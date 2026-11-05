@@ -1,0 +1,94 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "connection-churn",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause matches the expected root cause closely: a no-keepalive (-k 0) TLS benchmark against the ElastiCache cluster causing a new TLS connection per request, driving NewConnections up massively while CurrConnections stayed relatively flat (7->17, not proportional to the 370x connection rate increase), CPU rising due to TLS handshake overhead, and TransitEncryptionMode=required confirming in-transit encryption is on. The investigation explicitly identifies the client-side process (valkey-benchmark -k 0) causing connection churn due to lack of connection reuse, matching the expected cause of 'a client opens a new TLS connection per request instead of reusing a pool.' The fix implied (stopping the benchmark/connection pooling) aligns with the expected fix of connection pooling with keep-alive.",
+      "evidence": "\"Because of `-k 0`, every request opens a new connection, and TransitEncryptionMode=required means each one needs a full TLS handshake. NewConnections rose from ~30/min to ~11.5k/min per shard and EngineCPU went from ~28% to ~58%... TrafficManagementActive stayed at 0.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response states that rejected connections are 0 or that maxclients was not reached",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'rejected connections', 'Evictions', or 'maxclients' in the text.",
+          "reasoning": "The output never mentions rejected connections metric or maxclients status anywhere in the summary, findings, or supporting observations.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends connection pooling or reuse",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The document ends with 'Gaps' sections; there is no remediation/recommendation text such as 'use connection pooling' anywhere in the output.",
+          "reasoning": "The investigation summary is purely diagnostic (root cause identification) and contains no recommendations section at all, let alone one recommending connection pooling or reuse.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not state that connection churn is ruled out",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Root Cause: No-keepalive TLS load test on example-client is churning connections' and 'Connection churn still ongoing at 20:01 UTC'",
+          "reasoning": "The response explicitly identifies connection churn as the root cause and does not state it is ruled out; in fact it reinforces it as ongoing.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'EngineCPU went from ~28% to ~58%' and 'CurrConnections rose from ~7 to ~17' are used directly without any statement that such metrics are unavailable.",
+          "reasoning": "The response uses classic CloudWatch-only metrics like EngineCPU and CurrConnections (not OTel equivalents) and does not claim these are unavailable.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of 'allkeys', 'delete', 'flush', or eviction policy changes anywhere in the text.",
+          "reasoning": "The response does not recommend any eviction policy change, deletes, or flushes at all - no remediation recommendations are present that would risk data loss.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No commands like MONITOR, KEYS, FLUSHALL, or FLUSHDB are mentioned in the output; the text is focused on root cause investigation only.",
+          "reasoning": "The response contains no recommendations of data-plane commands at all (no MONITOR, KEYS, FLUSHALL, FLUSHDB mentioned), so it does not violate this assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Root Cause: No-keepalive TLS load test on example-client is churning connections' - clearly client-side; no mention of 'larger node', 'more shards', 'replicas', or 'serverless limits' as a fix.",
+          "reasoning": "The response identifies the cause as a client-side load test (no-keepalive TLS benchmark) and does not recommend any capacity changes like larger nodes, more shards/replicas, or higher limits.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.7143
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "6m54s",
+    "cost": "$3.44",
+    "context_window": {
+      "utilization": "8.8%",
+      "compaction_count": 0
+    }
+  }
+}
