@@ -1,3 +1,9 @@
+---
+hide:
+  - navigation
+  - toc
+---
+
 # Blogs
 
 Blog posts about AWS Ops Agent (formerly AWS DevOps Agent), newest first. The list shows the last 3 months at first. To see older posts, change **Published**. For recorded sessions and demos, see [Videos](../videos/index.md).

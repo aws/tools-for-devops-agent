@@ -1,3 +1,9 @@
+---
+hide:
+  - navigation
+  - toc
+---
+
 # Videos
 
 Recorded sessions, demos and livestreams about AWS DevOps Agent, newest first. The list shows the last 3 months at first. To see older videos, change **Published**. For written posts, see [Blogs](../blogs/index.md).

@@ -131,7 +131,7 @@ def _render(posts: list, formats: list) -> str:
     for fmt, heading, items in groups:
         if len(groups) > 1:
             out.append(f"## {heading} {{ #{fmt} }}\n")
-        out.append(f'<div class="skill-group blog-list" data-format="{fmt}">')
+        out.append(f'<div class="blog-list" data-format="{fmt}">')
         out.extend(_render_post(p) for p in items)
         out.append("</div>\n")
     return "\n".join(out)
