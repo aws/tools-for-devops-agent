@@ -115,15 +115,27 @@ class CheckTests(unittest.TestCase):
 class RenderTests(unittest.TestCase):
     def test_escapes_post_text(self):
         post = dict(GOOD, title='<script>alert("x")</script>', authors=['A "quoted" name'])
-        out = hook._render([post])
+        out = hook._render([post], ["written"])
         self.assertNotIn("<script>", out)
         self.assertIn("&lt;script&gt;", out)
         self.assertIn("A &quot;quoted&quot; name", out)
 
-    def test_skips_formats_with_no_posts(self):
-        out = hook._render([GOOD])
-        self.assertIn("## Written", out)
-        self.assertNotIn("## Video", out)
+    def test_lists_only_the_page_formats(self):
+        video = dict(GOOD, url="https://example.com/video", format="video", title="A video")
+        out = hook._render([GOOD, video], ["video"])
+        self.assertIn("A video", out)
+        self.assertNotIn("A post", out)
+
+    def test_headings_only_when_a_page_has_two_formats(self):
+        audio = dict(GOOD, url="https://example.com/audio", format="audio")
+        self.assertNotIn("## Written", hook._render([GOOD], ["written", "audio"]))
+        both = hook._render([GOOD, audio], ["written", "audio"])
+        self.assertIn("## Written", both)
+        self.assertIn("## Audio", both)
+
+    def test_every_format_is_on_a_page(self):
+        on_pages = {f for formats in hook.PAGES.values() for f in formats}
+        self.assertEqual(sorted(on_pages), sorted(dict(hook.FORMATS)))
 
 
 if __name__ == "__main__":
