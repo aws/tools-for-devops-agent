@@ -72,6 +72,11 @@ it UNKNOWN and recommend manual review.
 `rds:DescribeDBInstances`, `rds:DescribeDBClusters`, `rds:DescribeGlobalClusters`,
 `rds:DescribeDBEngineVersions`, `rds:ListTagsForResource`, `rds:DescribeEvents`,
 `rds:DescribeDBLogFiles`, `rds:DownloadDBLogFilePortion`. No mutating calls, ever.
+The proactive MySQL / Aurora MySQL analysis below additionally reads
+`rds:DescribeDBParameters` and `rds:DescribeDBClusterParameters` (parameter-group
+scan), `cloudwatch:GetMetricData` (performance-risk metrics), and
+`rds:DescribeDBSnapshots` / `rds:DescribeDBClusterSnapshots` (snapshot-readiness) —
+all read-only.
 See [the least-privilege IAM policy](references/iam-policy.json) when provisioning or scoping the DevOps Agent role's permissions for this skill.
 
 ---
@@ -151,6 +156,81 @@ Phase 1 output: a prioritized, multi-engine list of databases needing attention
 (DEPRECATED, then EXTENDED_SUPPORT, then UPCOMING_EOL) — or "all supported" — each
 with id, engine, current version, status, end-of-standard-support date + days
 remaining, recommended target, and the cited calendar source URL.
+
+---
+
+## Proactive pre-attempt analysis — MySQL / Aurora MySQL only
+
+Runs for `mysql` and `aurora-mysql` and assesses upgrade readiness BEFORE any
+upgrade is attempted — from the live configuration, with no precheck log required.
+This is the complement to Phase 2: Phase 2 reads evidence a PAST attempt left
+behind, whereas these steps run even when NO upgrade has been attempted (so there
+is no PrePatchCompatibility log to read). For engines other than `mysql` /
+`aurora-mysql`, skip this section. Read-only throughout.
+
+- [ ] Step 6: Scan the parameter group(s) against the MySQL blocker catalog.
+- [ ] Step 7: Score upgrade complexity (LOW / MEDIUM / HIGH).
+- [ ] Step 8: Assess performance risk from 7-day CloudWatch metrics.
+- [ ] Step 9: Estimate the Extended Support cost of not upgrading.
+
+### Step 6: Proactive parameter-group blocker scan
+Pick the blocker set that matches the hop determined in Phase 1 (`5.7 -> 8.0`
+and/or `8.0 -> 8.4`). Read the live parameter group(s) with `use_aws`:
+- RDS MySQL: `rds:DescribeDBParameters` on the instance parameter group (source
+  `user` to get user-set values).
+- Aurora MySQL: read BOTH the **cluster** (`rds:DescribeDBClusterParameters`) and
+  **instance** (`rds:DescribeDBParameters`) parameter groups — some settings are
+  cluster-level only. Treat non-modifiable parameters as informational.
+
+Match the user-set parameters against
+[the MySQL upgrade blocker catalog](references/mysql-upgrade-blockers.md) for the
+hop. For each match report the parameter, its risk level (BLOCKER / WARN / NOTICE),
+and why. Also surface the catalog's **Requires-SQL** checks — conditions this
+skill cannot confirm from the control plane (e.g. stored routines using removed
+replication syntax) — as "requires a client-side pre-checker run," never as
+pass/fail.
+
+Do NOT claim a database is "safe to upgrade." Report "no parameter-group blocker
+detected" plus the outstanding SQL-level checks. The authoritative pre-check is
+still the engine's own dry-run — which Phase 2 reads if an attempt has run.
+
+### Step 7: Score upgrade complexity (LOW / MEDIUM / HIGH)
+- **HIGH** if ANY: Multi-AZ; 2+ read replicas; Aurora MySQL v2 -> v3; storage
+  500 GB+; or ANY BLOCKER-level parameter detected in Step 6.
+- **MEDIUM** if not HIGH but ANY: two-hop path; 1 read replica; a custom
+  parameter group with user-set parameters (regardless of count); any WARN-level
+  parameter detected in Step 6; or production naming (prod / prd / live).
+- **LOW** otherwise: single hop, default parameter group, no replicas / Multi-AZ,
+  non-production.
+
+The number of user-set parameters is a CONTRIBUTOR to the score (it lands a
+database in MEDIUM via "custom parameter group"), not an automatic HIGH on its own
+— only a BLOCKER-level parameter, topology (Multi-AZ, replicas), size, or the
+v2->v3 path escalates to HIGH.
+
+### Step 8: Assess performance risk from 7-day CloudWatch metrics
+For each in-scope database with status `available` ONLY (stopped / failed /
+incompatible have no recent data), read 7-day `AWS/RDS` metrics with `use_aws`
+`cloudwatch:GetMetricData` and flag a risk ONLY where a threshold is exceeded —
+never a performance claim without metric evidence. The metric list, thresholds,
+per-flag upgrade guidance, and the `BufferCacheHitRatio` Aurora-only rule are in
+[the CloudWatch performance-risk thresholds](references/cloudwatch-perf-thresholds.md).
+
+### Step 9: Estimate the Extended Support cost of not upgrading
+For each in-scope database in — or within 180 days of entering — RDS Extended
+Support (from the Phase 1 Step 4 classification), estimate the monthly cost of
+staying past end of standard support. Compute it, never estimate mentally: show the
+formula and inputs. The formula, vCPU map, deployment multipliers, billed-status
+rule, Year-3 doubling, and the rate-sourcing rule (do NOT hardcode the rate — source
+and cite it, else mark it illustrative and point to the AWS Pricing Calculator) are
+in [the Extended Support cost reference](references/extended-support-cost.md).
+Report per-database and total fleet monthly exposure.
+
+Proactive-analysis output, per database: identifier, engine + version, hop(s) +
+target major, parameter group(s), detected blockers (BLOCKER -> WARN -> NOTICE with
+fixes), outstanding SQL-level checks, complexity score, performance-risk flags (with
+measured value + threshold), and Extended Support cost of inaction (with formula +
+source). Use Phase 1 for the EOL date and Phase 3 for the method.
 
 ---
 
@@ -289,6 +369,50 @@ pre-steps (tailor the replica step to the engine):
 4. Replicas: MySQL/MariaDB — upgrade replicas BEFORE the source; PostgreSQL/Db2 —
    replicas upgrade automatically with the primary (or promote/delete to exclude).
 
+### MySQL / Aurora MySQL pre-step detail (additive)
+Applies when `Engine` is `mysql` / `aurora-mysql`; augments the universal pre-steps
+above — it does NOT change the method ranking.
+- **Snapshot-readiness check (verify, don't just advise).** Query the latest backup
+  with `use_aws`: RDS MySQL -> `rds:DescribeDBSnapshots` (snapshotType `automated`,
+  the instance id); Aurora MySQL -> `rds:DescribeDBClusterSnapshots` (the cluster
+  id). Report: recent snapshot < 24h -> proceed; none or > 24h -> take a manual
+  snapshot before the window; automated backups disabled -> enable them first (also
+  required for Blue/Green).
+- **Target parameter-group prep card.** For a custom parameter group, produce the
+  MySQL 8.4 prep card from
+  [the 8.4 parameter-group prep reference](references/mysql-8.4-param-prep.md) —
+  create a `mysql8.4`-family group, copy custom values, and decide pin-vs-accept for
+  each default that changes in 8.4.
+
+---
+
+# Horizon — "I'm on the latest major, now what?" (forward-looking, read-only)
+
+When a database is SUPPORTED and already on the latest major RDS offers, don't stop
+at "nothing to do" — run a forward-looking pass so the next deadline is planned, not
+found late. Engine-dispatched across the same engines as this skill's EOL
+classification; open-source engines read a community release track, Db2 / Oracle /
+SQL Server are vendor-roadmap sourced. For any other engine, say Horizon is not yet
+covered and stop. All dates come from the EOL calendar or a cited source — never memory.
+
+- [ ] Step 1: Confirm it is on the latest RDS-offered major (`rds:DescribeDBEngineVersions`
+      shows no newer `available` major). If a newer major exists, it is a normal
+      Phase 1-3 upgrade, not Horizon.
+- [ ] Step 2: Report the current major's upcoming end-of-standard-support and
+      Extended Support dates from the engine's EOL calendar, cited.
+- [ ] Step 3: State minor currency as a POSITION — the running minor vs the
+      RDS-designated auto-upgrade target (N minors behind?), plus the next valid minor.
+- [ ] Step 4: Flag the next major + breaking changes to pre-test, per
+      [the Horizon roadmap](references/horizon-roadmap.md), dispatched by engine. If
+      none is announced, say so — never invent a version or date.
+- [ ] Step 5: Recommend a re-assessment cadence (default: earlier of 180 days before
+      end of standard support, or next quarter); note the RDS Database Preview
+      Environment where offered.
+
+Horizon output, per database: current major + EOS/ES dates (cited), minor position
+vs the auto-upgrade target, next major + pre-test items (or "none announced"), and
+the re-assessment date. Read-only; never initiates anything.
+
 ---
 
 # At-scale / scheduled audit mode
@@ -309,6 +433,20 @@ artifact), load [at-scale audit output format](assets/audit-output-format.md) wh
 producing an account-wide or scheduled audit's output. It defines the
 DETAIL_THRESHOLD, the per-database status glyph, the completed-upgrade scope note,
 the chat roll-up format, and the required artifact title and per-engine sections.
+
+## MySQL / Aurora MySQL fleet roll-up (additive)
+When an account-wide audit includes `mysql` / `aurora-mysql` databases, add a fleet
+layer on top of the per-database output, using
+[the MySQL fleet roll-up format](assets/mysql-fleet-rollup.md):
+- **Tier 1 — executive summary:** account x region x version distribution with
+  counts and the total Extended Support $/month exposure (Step 9).
+- **Tier 2 — priority list:** in-scope databases ordered by deadline, then cost,
+  then complexity (Step 7).
+- **Tier 3 — action cards:** per-database detail. Do NOT auto-expand Tier 3 for
+  fleets with more than 10 databases needing upgrade — offer it on demand.
+- **Pattern detection:** call out a parameter group shared across many databases,
+  account/region concentration, and environment clustering (prod / staging / dev)
+  so related fixes can be batched.
 
 ## Validation (check your own output before presenting)
 Before presenting results, verify:
