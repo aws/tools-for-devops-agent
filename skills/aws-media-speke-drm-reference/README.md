@@ -16,35 +16,7 @@ Upload the skill to your Agent Space through the DevOps Agent Operator Web App: 
 
 This skill is knowledge-only and requires no AWS API permissions of its own. When its guidance leads the agent to inspect MediaPackage encryption settings, those reads use the permissions of `aws-mediapackage-investigate`.
 
-The troubleshooting runbook also describes optional diagnostics against the SPEKE key provider's API Gateway REST API and its ACM certificate. If you want the agent to run those directly, set `EnableMediaSpekeDrmDiagnostics=true` (default `false`) in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml). `apigateway:GET` is scoped to REST API resources only, so API key values and client certificates stay out of reach.
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "SpekeDrmApiGatewayReadOnly",
-      "Effect": "Allow",
-      "Action": [
-        "apigateway:GET"
-      ],
-      "Resource": [
-        "arn:aws:apigateway:*::/restapis",
-        "arn:aws:apigateway:*::/restapis/*"
-      ]
-    },
-    {
-      "Sid": "SpekeDrmCertificateMetadata",
-      "Effect": "Allow",
-      "Action": [
-        "acm:DescribeCertificate",
-        "acm:ListCertificates"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
+The troubleshooting runbook also describes optional diagnostics against the SPEKE key provider's API Gateway REST API and its ACM certificate. Both reads (`apigateway:GET` on REST API resources and `acm:DescribeCertificate`, `acm:ListCertificates`) are already granted by the managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AIDevOpsAgentAccessPolicy.html), so no template parameter is needed for them. `EnableMediaSpekeDrmReference` in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml) exists so the skill list stays complete; toggling it changes nothing in the stack.
 
 ## Reference Files
 

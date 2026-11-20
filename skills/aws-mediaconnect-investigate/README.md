@@ -14,54 +14,7 @@ Upload the skill to your Agent Space through the DevOps Agent Operator Web App: 
 
 ## Prerequisites
 
-The skill is read-only by design and never performs write operations. The DevOps Agent role needs the actions below. They are granted by the opt-in `EnableMediaConnectInvestigate` parameter (default `true`) in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml), together with the CloudWatch metrics and Logs Insights reads the media investigation skills share. Some of these actions may already be granted by `AIDevOpsAgentAccessPolicy`; granting them again is harmless.
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "MediaConnectInvestigate",
-      "Effect": "Allow",
-      "Action": [
-        "mediaconnect:DescribeFlow",
-        "mediaconnect:ListFlows",
-        "mediaconnect:ListEntitlements",
-        "mediaconnect:ListBridges",
-        "mediaconnect:DescribeBridge",
-        "mediaconnect:ListRouterInputs",
-        "mediaconnect:ListRouterOutputs",
-        "mediaconnect:GetRouterInput",
-        "mediaconnect:GetRouterOutput",
-        "mediaconnect:GetRouterInputSourceMetadata",
-        "mediaconnect:GetRouterInputThumbnail",
-        "events:ListRules",
-        "medialive:ListInputDevices",
-        "medialive:DescribeInputDevice"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Sid": "SharedObservabilityReadOnly",
-      "Effect": "Allow",
-      "Action": [
-        "cloudwatch:ListMetrics",
-        "cloudwatch:GetMetricData",
-        "cloudwatch:GetMetricStatistics",
-        "logs:DescribeLogGroups",
-        "logs:FilterLogEvents",
-        "logs:StartQuery",
-        "logs:GetQueryResults",
-        "logs:StopQuery",
-        "logs:DescribeDeliverySources",
-        "logs:DescribeDeliveries",
-        "logs:DescribeDeliveryDestinations"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
+The skill is read-only by design and never performs write operations. The managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AIDevOpsAgentAccessPolicy.html) already grants every flow, bridge, entitlement, Router list, MediaLive Link device, CloudWatch metrics, CloudWatch Logs and EventBridge read the skill runs. The four MediaConnect Router `Get` reads (`mediaconnect:GetRouterInput`, `GetRouterOutput`, `GetRouterInputSourceMetadata`, `GetRouterInputThumbnail`) are not in the managed policy; the opt-in `EnableMediaConnectInvestigate` parameter (default `true`) in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml) grants them. Without it the flow steps still run and the Router steps report a permission gap instead of a reading. The template is the authoritative list of actions.
 
 ## Reference Files
 

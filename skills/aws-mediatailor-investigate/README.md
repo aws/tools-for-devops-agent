@@ -14,56 +14,9 @@ Upload the skill to your Agent Space through the DevOps Agent Operator Web App: 
 
 ## Prerequisites
 
-The skill is read-only by design and never performs write operations. The DevOps Agent role needs the actions below. They are granted by the opt-in `EnableMediaTailorInvestigate` parameter (default `true`) in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml), together with the CloudWatch metrics and Logs Insights reads the media investigation skills share. Some of these actions may already be granted by `AIDevOpsAgentAccessPolicy`; granting them again is harmless.
+The skill is read-only by design and never performs write operations. MediaTailor reads are not part of the managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AIDevOpsAgentAccessPolicy.html), so the opt-in `EnableMediaTailorInvestigate` parameter (default `true`) in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml) is required for the skill to function: it grants the fourteen playback configuration, prefetch schedule, channel, schedule, program, source location, VOD and live source, policy and alert reads the skill runs. The CloudWatch metrics and Logs reads are already in the managed policy. The template is the authoritative list of actions.
 
-MediaTailor reads are not part of `AIDevOpsAgentAccessPolicy`, so this statement is required for the skill to function.
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "MediaTailorInvestigate",
-      "Effect": "Allow",
-      "Action": [
-        "mediatailor:GetPlaybackConfiguration",
-        "mediatailor:ListPlaybackConfigurations",
-        "mediatailor:ListChannels",
-        "mediatailor:DescribeChannel",
-        "mediatailor:GetChannelSchedule",
-        "mediatailor:DescribeProgram",
-        "mediatailor:ListSourceLocations",
-        "mediatailor:DescribeSourceLocation",
-        "mediatailor:ListVodSources",
-        "mediatailor:DescribeVodSource",
-        "mediatailor:GetChannelPolicy",
-        "mediatailor:ListAlerts",
-        "mediatailor:ListPrefetchSchedules",
-        "mediatailor:ListLiveSources"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Sid": "SharedObservabilityReadOnly",
-      "Effect": "Allow",
-      "Action": [
-        "cloudwatch:ListMetrics",
-        "cloudwatch:GetMetricData",
-        "cloudwatch:GetMetricStatistics",
-        "logs:DescribeLogGroups",
-        "logs:FilterLogEvents",
-        "logs:StartQuery",
-        "logs:GetQueryResults",
-        "logs:StopQuery",
-        "logs:DescribeDeliverySources",
-        "logs:DescribeDeliveries",
-        "logs:DescribeDeliveryDestinations"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
+The playback configuration carries the ad decision server request (URL query values, headers, body). Every command in the skill projects the configuration to the fields the steps read and prints the ADS URLs with their query values redacted; the agent never reproduces a query value, header or body.
 
 ## Reference Files
 

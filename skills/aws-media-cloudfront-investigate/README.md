@@ -14,49 +14,7 @@ Upload the skill to your Agent Space through the DevOps Agent Operator Web App: 
 
 ## Prerequisites
 
-The skill is read-only by design and never performs write operations. The DevOps Agent role needs the actions below. They are granted by the opt-in `EnableMediaCloudFrontInvestigate` parameter (default `true`) in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml), together with the CloudWatch metrics and Logs Insights reads the media investigation skills share. Some of these actions may already be granted by `AIDevOpsAgentAccessPolicy`; granting them again is harmless.
-
-CloudFront IAM actions are global. The CloudWatch metric reads target us-east-1, where `AWS/CloudFront` publishes.
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "MediaCloudFrontInvestigate",
-      "Effect": "Allow",
-      "Action": [
-        "cloudfront:GetDistribution",
-        "cloudfront:GetDistributionConfig",
-        "cloudfront:ListDistributions",
-        "cloudfront:GetCachePolicy",
-        "cloudfront:ListCachePolicies",
-        "cloudfront:GetOriginRequestPolicy",
-        "cloudfront:ListOriginRequestPolicies"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Sid": "SharedObservabilityReadOnly",
-      "Effect": "Allow",
-      "Action": [
-        "cloudwatch:ListMetrics",
-        "cloudwatch:GetMetricData",
-        "cloudwatch:GetMetricStatistics",
-        "logs:DescribeLogGroups",
-        "logs:FilterLogEvents",
-        "logs:StartQuery",
-        "logs:GetQueryResults",
-        "logs:StopQuery",
-        "logs:DescribeDeliverySources",
-        "logs:DescribeDeliveries",
-        "logs:DescribeDeliveryDestinations"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-```
+The skill is read-only by design and never performs write operations. Every action it runs (CloudFront distribution, cache policy and origin request policy reads, CloudWatch metrics in us-east-1, where `AWS/CloudFront` publishes, and the CloudWatch Logs delivery reads) is already granted by the managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AIDevOpsAgentAccessPolicy.html), so no inline policy is added. The `EnableMediaCloudFrontInvestigate` parameter in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml) exists so the skill list stays complete; toggling it changes nothing in the stack.
 
 ## Reference Files
 
