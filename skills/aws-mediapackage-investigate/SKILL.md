@@ -72,10 +72,11 @@ which version by attempting both:
 
 ```
 aws mediapackage describe-channel --id $CHANNEL_ID \
-  --no-cli-pager --output json 2>&1
+  --query 'Id' --no-cli-pager --output json 2>&1
 ```
 
-If successful → v1 channel. Proceed to Step 2A.
+If successful → v1 channel. Proceed to Step 2A. Keep the `--query`: the
+unprojected response carries the ingest credentials.
 
 ### If v1 not found, try v2:
 
@@ -112,13 +113,16 @@ If successful → v2 channel. Proceed to Step 2B.
 
 ```
 aws mediapackage describe-channel --id $CHANNEL_ID \
-  --query '{Ingress:HlsIngest.IngestEndpoints[].{Id:Id,Url:Url,Username:Username},IngressLogs:IngressAccessLogs,EgressLogs:EgressAccessLogs}' \
+  --query '{Ingress:HlsIngest.IngestEndpoints[].{Id:Id,Url:Url},IngressLogs:IngressAccessLogs.LogGroupName,EgressLogs:EgressAccessLogs.LogGroupName}' \
   --no-cli-pager --output json
 ```
 
 v1 channels have two ingest endpoints for redundancy (matching MediaLive's
-dual-pipeline output). Each endpoint has a unique URL and WebDAV credentials
-(Username/Password).
+dual-pipeline output). Each endpoint has a unique URL and its own WebDAV
+credentials. The credentials are not part of this investigation: the
+projection above leaves `Username` and `Password` out, no step needs them,
+and the agent never selects, reads or reproduces them. A credential problem
+is diagnosed from the MediaLive side (below), not by reading the values.
 
 ### Credential verification
 

@@ -166,13 +166,19 @@ aws medialive list-inputs --no-cli-pager --output json
 aws medialive list-reservations --no-cli-pager --output json
 aws mediaconnect list-flows --no-cli-pager --output json
 aws mediaconnect list-reservations --no-cli-pager --output json
-aws mediapackage list-channels --no-cli-pager --output json
+aws mediapackage list-channels --query 'Channels[].{Id:Id,Arn:Arn,IngestEndpoints:length(HlsIngest.IngestEndpoints)}' --no-cli-pager --output json
 aws mediapackage list-origin-endpoints --no-cli-pager --output json
 aws mediapackagev2 list-channel-groups --no-cli-pager --output json
-aws mediatailor list-playback-configurations --no-cli-pager --output json
+aws mediatailor list-playback-configurations --query 'Items[].{Name:Name,Arn:PlaybackConfigurationArn,InsertionMode:InsertionMode,TranscodeProfileName:TranscodeProfileName,LogPercentEnabled:LogConfiguration.PercentEnabled}' --no-cli-pager --output json
 aws mediatailor list-channels --no-cli-pager --output json
 aws cloudfront list-distributions --no-cli-pager --output json
 ```
+
+Keep the two `--query` projections as written. The full MediaPackage v1
+channel record carries the ingest credentials and the full playback
+configuration carries the ad decision server request (URL query values,
+headers, body); neither is needed to price anything, and the agent never
+selects, reads or reproduces them.
 
 Follow up with `describe-*` on each resource that will appear in a
 recommendation. Capture the tier-selecting fields listed in
@@ -180,8 +186,9 @@ recommendation. Capture the tier-selecting fields listed in
 for MediaLive `InputSpecification`, `ChannelClass`, per-output codec,
 resolution, frame rate and rate control; for MediaConnect
 `Source.Transport.Protocol`, `FlowSize`, output destinations and AZ, Router
-`Tier`; for MediaPackage endpoint formats and ingest endpoints; for
-CloudFront cache behaviors and policies. These fields decide which SKU a
+`Tier`; for MediaPackage endpoint formats and the ingest endpoint count
+(`describe-channel --query 'length(HlsIngest.IngestEndpoints)'`, never the
+full record); for CloudFront cache behaviors and policies. These fields decide which SKU a
 resource bills at, so a recommendation cannot be priced without them.
 
 MediaConnect Router note: router inputs and outputs are independent

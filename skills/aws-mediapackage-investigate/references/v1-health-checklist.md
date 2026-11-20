@@ -15,13 +15,16 @@ and its origin endpoints.
 
 ```
 aws mediapackage describe-channel --id $CHANNEL_ID \
+  --query '{Ingress:HlsIngest.IngestEndpoints[].{Id:Id,Url:Url},IngressLogs:IngressAccessLogs.LogGroupName,EgressLogs:EgressAccessLogs.LogGroupName}' \
   --no-cli-pager --output json
 ```
 
 Extract:
-- `HlsIngest.IngestEndpoints[]` — URL, Username, Password (Id for reference)
-- `IngressAccessLogs.LogGroupName` — if set, ingress logs available
-- `EgressAccessLogs.LogGroupName` — if set, egress logs available
+- `Ingress[]` — Id and URL of each ingest endpoint (two expected). The
+  endpoint credentials are never selected, read or reproduced; the projection
+  leaves them out.
+- `IngressLogs` — if set, ingress logs available
+- `EgressLogs` — if set, egress logs available
 
 | Check | PASS | FAIL | Severity |
 |---|---|---|---|

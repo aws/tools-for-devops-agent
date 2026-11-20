@@ -152,7 +152,7 @@ SDK auto-paginates; passing caps causes errors and `--no-paginate` returns only
 one page.
 
 ```
-aws mediatailor list-playback-configurations --no-cli-pager --output json
+aws mediatailor list-playback-configurations --query 'Items[].{Name:Name,InsertionMode:InsertionMode,LogPercentEnabled:LogConfiguration.PercentEnabled}' --no-cli-pager --output json
 aws mediatailor list-channels --no-cli-pager --output json
 ```
 
@@ -194,11 +194,24 @@ plainly and stop; do not run the SSAI path against a non-SSAI complaint.
 
 ```
 aws mediatailor get-playback-configuration --name $CONFIG_NAME \
+  --query '{Name:Name,InsertionMode:InsertionMode,PersonalizationThresholdSeconds:PersonalizationThresholdSeconds,SlateAdUrl:SlateAdUrl,VideoContentSourceUrl:VideoContentSourceUrl,AvailSuppression:AvailSuppression,Bumper:Bumper,LivePreRollMaxDurationSeconds:LivePreRollConfiguration.MaxDurationSeconds,CdnConfiguration:CdnConfiguration,DashConfiguration:DashConfiguration,HlsConfiguration:HlsConfiguration,ManifestProcessingRules:ManifestProcessingRules,AdConditioningConfiguration:AdConditioningConfiguration,LogConfiguration:LogConfiguration,AdsPersonalizationTimeouts:AdsPersonalizationTimeouts,AdsPersonalizationConcurrency:AdsPersonalizationConcurrency,TranscodeProfileName:TranscodeProfileName,ConfigurationAliasKeys:keys(ConfigurationAliases || `{}`)}' \
   --no-cli-pager --output json
+aws mediatailor get-playback-configuration --name $CONFIG_NAME \
+  --query '[AdDecisionServerUrl, LivePreRollConfiguration.AdDecisionServerUrl]' \
+  --no-cli-pager --output text | sed -E 's/=[^&[]*(&|$)/=<redacted>\1/g'
 ```
 
 Read the configuration before touching metrics: it tells you what "expected"
-means and what is observable.
+means and what is observable. Run the two commands as written. The first
+projects the fields the steps below read and leaves out the ad decision
+server request (`AdDecisionServerConfiguration.HttpRequest`: headers and
+body), the `ConfigurationAliases` values (only the alias keys are listed),
+`YieldOptimizationConfiguration`, `FunctionMapping`, `BeaconingConfiguration`
+and `Tags`. The second prints the two ADS URLs with every query value
+replaced by `<redacted>`; parameter names and `[...]` template macros stay,
+which is all the macro and 502 checks need. Never run
+`get-playback-configuration` without a projection, and never reproduce a
+query value, header or body from any ADS request.
 
 Table: [Step S1: Configuration and logging precheck](references/lookup-tables.md#step-s1-configuration-and-logging-precheck). Load it when you run this step.
 
