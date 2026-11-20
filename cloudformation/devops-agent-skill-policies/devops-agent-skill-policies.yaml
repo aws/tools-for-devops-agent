@@ -38,6 +38,7 @@ Metadata:
           - EnableOpsaiCapacityCost
           - EnableOpsaiIncidentTriage
           - EnableStorageEbsOperations
+          - EnableDynamoDbCostOptimization
       - Label:
           default: Optional Resource Scoping
         Parameters:
@@ -243,6 +244,15 @@ Parameters:
       compute-optimizer:GetEBSVolumeRecommendations).
     AllowedValues: ['true', 'false']
     Default: 'true'
+  EnableDynamoDbCostOptimization:
+    Type: String
+    Description: >
+      DynamoDB Cost Optimization skill. DynamoDB, Application Auto Scaling, CloudWatch,
+      AWS Backup and Cost Explorer reads are already covered by AIDevOpsAgentAccessPolicy;
+      this parameter adds the AWS Pricing API permissions for unit prices and
+      savingsplans:DescribeSavingsPlans to see existing Database Savings Plans.
+    AllowedValues: ['true', 'false']
+    Default: 'true'
 
   EnableSsmAutomationExecutionRead:
     Type: String
@@ -277,6 +287,7 @@ Conditions:
   SkillOpsaiCapacityCost: !Equals [!Ref EnableOpsaiCapacityCost, 'true']
   SkillOpsaiIncidentTriage: !Equals [!Ref EnableOpsaiIncidentTriage, 'true']
   SkillStorageEbsOperations: !Equals [!Ref EnableStorageEbsOperations, 'true']
+  SkillDynamoDbCostOptimization: !Equals [!Ref EnableDynamoDbCostOptimization, 'true']
   ConfigAthenaCiAnalysis: !Equals [!Ref EnableConfigAthenaCiAnalysis, 'true']
   SsmAutomationExecutionRead: !Equals [!Ref EnableSsmAutomationExecutionRead, 'true']
   HasConfigDataBucketArn: !Not [!Equals [!Ref ConfigDataBucketArn, '']]
@@ -759,6 +770,34 @@ Resources:
               - bedrock-agentcore:GetGateway
             Resource: '*'
 
+  # dynamodb-cost-optimization: adds the AWS Pricing API permissions for unit prices and
+  # savingsplans:DescribeSavingsPlans for existing Database Savings Plans. Inventory and
+  # metrics (dynamodb:Describe*/List*, application-autoscaling:Describe*,
+  # cloudwatch:GetMetricData, backup:List*, kinesis:Describe*, ce:Get*) are already granted by
+  # AIDevOpsAgentAccessPolicy, so no discovery statement is added here.
+  PolicyDynamoDbCostOptimization:
+    Type: AWS::IAM::Policy
+    Condition: SkillDynamoDbCostOptimization
+    Properties:
+      PolicyName: DevOpsAgentSkill-DynamoDbCostOptimization
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DynamoDbCostPricingApi
+            Effect: Allow
+            Action:
+              - pricing:GetProducts
+              - pricing:GetAttributeValues
+              - pricing:DescribeServices
+            Resource: '*'
+          - Sid: DynamoDbCostSavingsPlansRead
+            Effect: Allow
+            Action:
+              - savingsplans:DescribeSavingsPlans
+            Resource: '*'
+
   # Optional: restrict agent to specific regions
   PolicyRegionalRestriction:
     Type: AWS::IAM::Policy
@@ -969,6 +1008,7 @@ Outputs:
         - opsai-capacity-cost: ${EnableOpsaiCapacityCost} (pricing:GetProducts, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway — Bedrock, Cost Explorer, CloudWatch, Logs, Service Quotas and s3:GetLifecycleConfiguration reads are covered by the managed policy; without it prices fall back to the pricing page or "unpriced")
         - opsai-incident-triage: ${EnableOpsaiIncidentTriage} (bedrock:GetFoundationModelAvailability/GetIngestionJob, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway)
         - storage-ebs-operations: ${EnableStorageEbsOperations} (ec2:GetEbsEncryptionByDefault/GetEbsDefaultKmsKeyId, dlm:GetLifecyclePolicies/GetLifecyclePolicy, rbin:ListRules/GetRule, fis:GetExperiment, compute-optimizer:GetEBSVolumeRecommendations)
+        - dynamodb-cost-optimization: ${EnableDynamoDbCostOptimization} (pricing:GetProducts/GetAttributeValues/DescribeServices, savingsplans:DescribeSavingsPlans — inventory and metrics are covered by the managed policy)
         - aws-systems-manager custom agent add-on: ${EnableSsmAutomationExecutionRead} (ssm:GetAutomationExecution on this account's automation executions, for the per-location settings of multi-account runs; the aws-systems-manager skill itself needs no extra policy)
       Skills covered by AIDevOpsAgentAccessPolicy (no extra policy needed):
         - aws-eks-operations-review, eks-upgrade-readiness, enrich-with-aws-security-agent, crm-production-investigation-guidelines

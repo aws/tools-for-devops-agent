@@ -1,0 +1,133 @@
+# DynamoDB Inventory and Cost Signal Collection
+
+Exact read-only calls for Steps 2 and 3. Load this when collecting spend, inventory,
+metrics, and prices. Every call is `Describe*`, `Get*`, or `List*`.
+
+## Keep the review's own cost bounded
+
+- Cost Explorer charges per request. Make **one** `GetCostAndUsage` call for spend
+  attribution, plus at most one more for commitments. Do not call it per table.
+- Batch CloudWatch metrics with `GetMetricData`, up to 500 metric queries per call.
+- When "all tables" covers more than 50 tables, rank tables by attributed spend and
+  analyze the top 50 in detail. List the rest in the report as not analyzed in detail.
+
+## Step 2: Attribute spend
+
+```
+ce.GetCostAndUsage
+  TimePeriod   = analysis window
+  Granularity  = DAILY
+  Metrics      = UnblendedCost, UsageQuantity
+  Filter       = SERVICE = "Amazon DynamoDB"
+  GroupBy      = USAGE_TYPE
+```
+
+Classify each returned usage type by the substrings below. Usage types carry a Region
+prefix (for example `USE1-`). Always use the strings Cost Explorer returns. Put
+anything that matches nothing into **other**, and never drop it.
+
+| Category | Typical substrings |
+|----------|--------------------|
+| Provisioned read/write | `ReadCapacityUnit-Hrs`, `WriteCapacityUnit-Hrs` |
+| On-demand read/write | `ReadRequestUnits`, `WriteRequestUnits` |
+| Storage | `TimedStorage-ByteHrs` |
+| PITR and backup | `TimedPITRStorage`, `TimedBackupStorage`, `Restore`, `Export` |
+| Replicated writes | `Repl` |
+| Streams | `Streams` |
+| Standard-IA | an `IA-` marker inside the usage type; classify by the rest of the string |
+
+If Cost Explorer is denied, continue with metrics and prices, and mark spend
+attribution `NO_COST_EXPLORER`.
+
+### Per-table attribution
+
+Cost Explorer does not split DynamoDB spend by table unless the account uses cost
+allocation tags. Compute each table's cost from its metrics and prices with the
+formulas in [billing-model.md](billing-model.md), then reconcile:
+
+    gap = |Σ computed table cost − Cost Explorer DynamoDB total| / Cost Explorer total
+
+Report the gap. It sets the confidence level (see SKILL.md). If the user names a cost
+allocation tag that identifies tables, group the same Cost Explorer call by that tag
+instead of computing.
+
+## Step 3: Inventory
+
+Per Region that has DynamoDB usage:
+
+```
+dynamodb.ListTables
+dynamodb.DescribeTable                      # BillingModeSummary, ProvisionedThroughput,
+                                            # TableClassSummary, TableSizeBytes, ItemCount,
+                                            # GlobalSecondaryIndexes (IndexSizeBytes,
+                                            # Projection, ProvisionedThroughput),
+                                            # LocalSecondaryIndexes, Replicas,
+                                            # OnDemandThroughput, StreamSpecification,
+                                            # CreationDateTime
+dynamodb.DescribeContinuousBackups          # PITR status and RecoveryPeriodInDays
+dynamodb.ListBackups (TableName, BackupType=ALL)   # on-demand and AWS Backup backups,
+                                                   # BackupCreationDateTime, BackupSizeBytes
+dynamodb.DescribeTimeToLive                 # TTL status
+dynamodb.DescribeContributorInsights        # per table and per GSI: status and mode
+dynamodb.DescribeKinesisStreamingDestination
+dynamodb.ListTagsOfResource                 # grouping only, never evidence
+application-autoscaling.DescribeScalableTargets  (ServiceNamespace=dynamodb)
+application-autoscaling.DescribeScalingPolicies  (ServiceNamespace=dynamodb)
+backup.ListRecoveryPointsByResource         # AWS Backup recovery points for the table ARN
+```
+
+For each Global Tables replica, call `DescribeTable` and collect metrics in the
+replica's own Region.
+
+## Step 3: Metrics
+
+Namespace `AWS/DynamoDB`, dimension `TableName`, plus `GlobalSecondaryIndexName` for
+each GSI.
+
+| Metric | Statistic | Period and range | Used by |
+|--------|-----------|------------------|---------|
+| `ConsumedReadCapacityUnits`, `ConsumedWriteCapacityUnits` | Sum | 1 hour over the window | Cost, utilization, idle, unused GSI, replicas, cold tables |
+| `ConsumedReadCapacityUnits`, `ConsumedWriteCapacityUnits` | Sum | 1 minute over the last 14 days | Traffic shape for §4.4 |
+| `ProvisionedReadCapacityUnits`, `ProvisionedWriteCapacityUnits` | Average | 1 hour over the window | Provisioned cost, utilization |
+| `ReadThrottleEvents`, `WriteThrottleEvents`, `ThrottledRequests` | Sum | 1 hour over the window | Guardrails |
+| `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | Sum | 1 hour over the window | Hot-partition guardrail |
+| `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | Sum | 1 hour over the window | Guardrails for §4.6 |
+| `SuccessfulRequestLatency` (dimension `Operation`) | p99 | 1 day over the window | Latency guardrail |
+
+A metric with no datapoints for a table that exists is `NO_METRICS`, not zero, unless
+the metric is a throttle count, where no datapoints means no throttles.
+
+## Step 3: Prices
+
+Call the Pricing API in `us-east-1`. Price each table in its **own** Region and never
+default to `us-east-1` for the workload.
+
+```
+pricing.GetProducts
+  ServiceCode = AmazonDynamoDB
+  Filters     = [{Type: TERM_MATCH, Field: usagetype, Value: <usage type>}]
+```
+
+- Take the usage type from the Cost Explorer results for that Region, so the filter
+  matches exactly.
+- For a usage type the account does not use yet, such as Standard-IA prices for a
+  Standard table, find the value with `pricing.GetAttributeValues` on `usagetype`
+  and pick the entry with the Region prefix and the `IA-` marker.
+- Use the OnDemand term's price per unit. Read the unit from the product, and convert
+  byte-hours to GB-months where needed.
+- For reserved capacity prices, use the product's Reserved terms if present.
+  Otherwise, mark the reserved capacity saving "not quantified" with `NO_PRICE`.
+- Zero products returned is a lookup failure (`NO_PRICE`), not a zero price.
+
+## Existing commitments
+
+```
+savingsplans.DescribeSavingsPlans           # active Database Savings Plans
+ce.GetCostAndUsage  Filter SERVICE = Amazon DynamoDB, GroupBy RECORD_TYPE
+                                            # reservation or Savings Plans line items
+                                            # show existing coverage
+```
+
+If neither call shows whether reserved capacity or a Database Savings Plan already
+covers the usage, set `COMMITMENTS_UNKNOWN`. Never size a new commitment without
+stating that existing coverage was checked, or that it could not be.
