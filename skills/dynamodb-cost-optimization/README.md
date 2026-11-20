@@ -36,7 +36,7 @@ The AWS managed `AIDevOpsAgentAccessPolicy` already covers:
 
 The skill also needs these, which the managed policy does not include:
 
-- `pricing:GetProducts`, `pricing:GetAttributeValues`, `pricing:DescribeServices` for unit prices
+- `pricing:GetProducts`, `pricing:GetAttributeValues`, `pricing:DescribeServices` for unit prices and free-tier tiers
 - `savingsplans:DescribeSavingsPlans` to see existing Database Savings Plans
 
 Grant them by setting `EnableDynamoDbCostOptimization` in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml).

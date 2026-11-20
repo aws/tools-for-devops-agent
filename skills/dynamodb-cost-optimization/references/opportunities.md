@@ -23,8 +23,10 @@ published AWS guidance. State them in the finding so the user can adjust them.
   30 days ago. Missing datapoints count as zero under the rule in
   [data-collection.md](data-collection.md).
 - **Saving:**
-  - Provisioned table: its full provisioned cost for the table and its GSIs.
-  - On-demand table: no throughput saving. Report its storage cost only.
+  - Provisioned table: the billed provisioned cost for the table and its GSIs, after
+    the Region's free tier. Capacity inside the free allowance saves $0; report it
+    as INFO, not as a saving.
+  - On-demand table: no throughput saving. Report its billed storage cost only.
 - **Recommendation:** confirm with the owner that the table is unused. Then either
   switch a provisioned table to on-demand, which stops throughput charges while it is
   idle, or back it up and delete it.
@@ -218,9 +220,10 @@ Run only after all other checks, on the throughput they leave.
   and mark the saving "not quantified" with `NO_PRICE`.
 - **Database Savings Plans:** a 1-year commitment, up to 35% off eligible DynamoDB
   usage, including on-demand, which reserved capacity cannot cover.
-  - If Cost Explorer returns a Database Savings Plans purchase recommendation, cite its
-    commitment and estimated saving.
-  - Otherwise present it as an option to evaluate, with saving not quantified.
+  - If `GetSavingsPlansPurchaseRecommendation` (type `DATABASE_SP`) returns a
+    recommendation, cite its hourly commitment and estimated saving.
+  - If it returns none, say that AWS found no commitment worth making for this usage.
+  - If the call fails, present it as an option to evaluate, with saving not quantified.
 - **Choose one per workload:** the two cannot combine on the same workload. Recommend
   the larger quantified saving, and show the other for comparison. Never add them.
 - **Existing coverage:** check first ([data-collection.md](data-collection.md)). If it

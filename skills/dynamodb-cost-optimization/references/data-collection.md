@@ -22,9 +22,12 @@ ce.GetCostAndUsage
   GroupBy      = USAGE_TYPE
 ```
 
-Classify each returned usage type by the substrings below. Usage types carry a Region
-prefix (for example `USE1-`). Always use the strings Cost Explorer returns. Put
-anything that matches nothing into **other**, and never drop it.
+Classify each returned usage type by the substrings below. Most usage types carry a
+Region prefix (for example `USE2-` or `EU-`), but in `us-east-1` the throughput and
+storage types have none (`TimedStorage-ByteHrs`), while backup and PITR types do
+(`USE1-TimedPITRStorage-ByteHrs`). Always use the strings Cost Explorer returns, and
+match on substrings, never on the prefix. Put anything that matches nothing into
+**other**, and never drop it.
 
 | Category | Typical substrings |
 |----------|--------------------|
@@ -113,18 +116,25 @@ default to `us-east-1` for the workload.
 ```
 pricing.GetProducts
   ServiceCode = AmazonDynamoDB
-  Filters     = [{Type: TERM_MATCH, Field: usagetype, Value: <usage type>}]
+  Filters     = [{Type: TERM_MATCH, Field: usagetype,  Value: <usage type>},
+                 {Type: TERM_MATCH, Field: regionCode, Value: <table Region>}]
 ```
 
+- Always include the `regionCode` filter. It returns exactly one product and works
+  whether or not the usage type has a Region prefix.
 - Take the usage type from the Cost Explorer results for that Region, so the filter
   matches exactly.
 - For a usage type the account does not use yet, such as Standard-IA prices for a
-  Standard table, find the value with `pricing.GetAttributeValues` on `usagetype`
-  and pick the entry with the Region prefix and the `IA-` marker.
-- Use the OnDemand term's price per unit. Read the unit from the product, and convert
-  byte-hours to GB-months where needed.
-- For reserved capacity prices, use the product's Reserved terms if present.
-  Otherwise, mark the reserved capacity saving "not quantified" with `NO_PRICE`.
+  Standard table, list the values with `pricing.GetAttributeValues` on `usagetype` and
+  pick the one with the `IA-` marker, then look it up with the `regionCode` filter.
+- Use the OnDemand term. A term can have several price tiers (`beginRange`): a $0
+  tier is the free tier (see [billing-model.md](billing-model.md)), and the next tier
+  is the price per billed unit. Read the unit from the product.
+- Reserved capacity prices are the product's `Reserved` terms on
+  `ReadCapacityUnit-Hrs` and `WriteCapacityUnit-Hrs`, with 1-year and 3-year
+  `LeaseContractLength`. Each has an upfront fee per capacity unit and an hourly rate.
+  Effective hourly price = upfront fee ÷ hours in the term + hourly rate. If no
+  Reserved terms are returned, mark the saving "not quantified" with `NO_PRICE`.
 - Zero products returned is a lookup failure (`NO_PRICE`), not a zero price.
 
 ## Existing commitments
@@ -132,10 +142,19 @@ pricing.GetProducts
 ```
 savingsplans.DescribeSavingsPlans           # active Database Savings Plans
 ce.GetCostAndUsage  Filter SERVICE = Amazon DynamoDB, GroupBy RECORD_TYPE
-                                            # reservation or Savings Plans line items
-                                            # show existing coverage
+                                            # anything other than "Usage" (for example a
+                                            # reservation fee or Savings Plan covered
+                                            # usage) shows existing coverage
+ce.GetReservationPurchaseRecommendation  Service = "Amazon DynamoDB Service"
+ce.GetSavingsPlansPurchaseRecommendation SavingsPlansType = DATABASE_SP,
+                                         TermInYears = ONE_YEAR,
+                                         PaymentOption = NO_UPFRONT,
+                                         LookbackPeriodInDays = THIRTY_DAYS
 ```
 
-If neither call shows whether reserved capacity or a Database Savings Plan already
-covers the usage, set `COMMITMENTS_UNKNOWN`. Never size a new commitment without
-stating that existing coverage was checked, or that it could not be.
+- If `RECORD_TYPE` returns only `Usage` and `DescribeSavingsPlans` returns no active
+  Database Savings Plan, record that no existing commitment was found.
+- If either call is denied, set `COMMITMENTS_UNKNOWN`. Never size a new commitment
+  without stating that existing coverage was checked, or that it could not be.
+- An empty purchase recommendation means AWS found nothing worth committing to. Cite
+  that next to the skill's own sizing.

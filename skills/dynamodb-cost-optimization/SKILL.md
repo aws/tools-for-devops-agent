@@ -183,6 +183,9 @@ total DynamoDB spend in the window, so the ranking is the same on every run.
 - **Mode and class change limits.** A table can switch from provisioned to on-demand
   up to four times in a 24-hour rolling window, and back to provisioned at any time.
   The table class can change twice in a 30-day period.
+- **Free tier.** 25 RCU, 25 WCU, and 25 GB of Standard storage are free per Region per
+  payer account. Removing capacity inside that allowance saves nothing, and moving to
+  Standard-IA gives up the free storage. Compute savings at the margin.
 - **PITR window.** Shortening the PITR recovery period does not reduce its price,
   because PITR is billed on table and LSI size. Never present it as a saving.
 - **Exports need PITR.** Export to S3 requires PITR to be enabled at export time.

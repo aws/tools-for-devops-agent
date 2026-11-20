@@ -84,8 +84,11 @@ guidance, but base the decision on the break-even computed from current prices.
 
 **Table class comparison**
 
-    cost_std = storage_gb × p_gb_std + throughput cost at Standard prices
+    cost_std = billed Standard storage + throughput cost at Standard prices
     cost_ia  = storage_gb × p_gb_ia  + throughput cost at Standard-IA prices
+
+Billed Standard storage applies the free 25 GB once per Region (see Free tier), so a
+table that uses the allowance saves less by moving to Standard-IA.
 
 AWS guidance: Standard-IA suits tables whose storage cost is about 50% or more of the
 table's monthly cost.
@@ -98,6 +101,21 @@ table's monthly cost.
 - **Database Savings Plans:** a 1-year commitment covering eligible DynamoDB usage,
   with up to 35% off. It cannot be combined with reserved capacity on the same
   workload.
-- **Free tier:** an account may receive free storage and provisioned capacity. Cost
-  Explorer already nets this out, so reconcile against Cost Explorer rather than
-  adjusting the formulas.
+## Free tier
+
+Each month, per Region and per payer account, the DynamoDB free tier includes 25 WCU,
+25 RCU, 25 GB of storage for **Standard-class** tables, 25 rWCU for global tables, and
+2.5 million DynamoDB Streams read requests. The Pricing API shows this as a price tier
+starting at zero (for example, storage is $0.00 for the first 25 GB-months).
+
+- **Price savings at the margin.** The free allowance is shared by every table in the
+  Region. Compute the Region's billed cost before and after a change, and report the
+  difference. Capacity or storage that fits inside the free allowance saves $0 when
+  removed.
+- **Standard-IA gets no free storage.** Moving a table to Standard-IA removes it from
+  the 25 GB Standard allowance. Include that in `cost_ia`.
+- **On-demand requests are not free.** The allowance covers provisioned capacity only.
+- **Linked accounts share the payer's allowance.** In a member account, state that the
+  free tier may already be used by other accounts, and reconcile against Cost Explorer.
+- Cost Explorer reports the billed amount after the free tier. Use it to check the
+  computed figures.
