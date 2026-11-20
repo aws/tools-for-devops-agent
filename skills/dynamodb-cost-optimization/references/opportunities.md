@@ -19,7 +19,9 @@ published AWS guidance. State them in the finding so the user can adjust them.
 ### 4.1 Idle tables
 
 - **Signal:** `ConsumedReadCapacityUnits` and `ConsumedWriteCapacityUnits` sum to zero
-  on the table and every GSI for the whole window, with at least 30 days of metrics.
+  on the table and every GSI for the whole window, and the table was created at least
+  30 days ago. Missing datapoints count as zero under the rule in
+  [data-collection.md](data-collection.md).
 - **Saving:**
   - Provisioned table: its full provisioned cost for the table and its GSIs.
   - On-demand table: no throughput saving. Report its storage cost only.
@@ -31,8 +33,10 @@ published AWS guidance. State them in the finding so the user can adjust them.
 
 ### 4.2 Unused GSIs
 
-- **Signal:** a GSI's `ConsumedReadCapacityUnits` sums to zero over at least 30 days,
-  while its table is not idle.
+- **Signal:** a GSI's `ConsumedReadCapacityUnits` sums to zero over a window of at
+  least 30 days, while its table is not idle. `DescribeTable` does not give a GSI's
+  creation date. If the GSI has no read datapoints at all, state that it may have been
+  added during the window.
 - **Saving:** the GSI's provisioned cost (or its consumed write cost if on-demand),
   plus its storage cost.
 - **Recommendation:** confirm that no query uses the index, then delete it.

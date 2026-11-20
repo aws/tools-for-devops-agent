@@ -94,8 +94,16 @@ each GSI.
 | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | Sum | 1 hour over the window | Guardrails for §4.6 |
 | `SuccessfulRequestLatency` (dimension `Operation`) | p99 | 1 day over the window | Latency guardrail |
 
-A metric with no datapoints for a table that exists is `NO_METRICS`, not zero, unless
-the metric is a throttle count, where no datapoints means no throttles.
+**History length** is the time since the table's `CreationDateTime`, capped at the
+window. It is not the number of datapoints returned, because an idle table can return
+few or none.
+
+**Missing datapoints:**
+- Throttle counts: no datapoints means no throttles.
+- Consumed capacity, on a table or GSI that existed for the whole window: no
+  datapoints means zero consumption. Say so in the finding, and set confidence no
+  higher than Medium.
+- Any other metric, or a table created during the window: `NO_METRICS`, never zero.
 
 ## Step 3: Prices
 

@@ -145,7 +145,7 @@ total DynamoDB spend in the window, so the ranking is the same on every run.
 |------|---------|
 | `NO_COST_EXPLORER` | Cost Explorer access denied or returned no DynamoDB data |
 | `NO_PRICE` | The Pricing API returned no product for the usage type and Region |
-| `SHORT_HISTORY` | Fewer than 14 days of metrics for the table or index |
+| `SHORT_HISTORY` | The table or index was created fewer than 14 days ago (30 days for §4.1 and §4.2) |
 | `NO_METRICS` | Required CloudWatch metrics are missing |
 | `COMMITMENTS_UNKNOWN` | Existing reserved capacity or Savings Plans could not be determined |
 | `NOT_APPLICABLE` | The check does not apply to this table (for example, reserved capacity on a Standard-IA table) |
