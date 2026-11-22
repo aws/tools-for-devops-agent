@@ -1,17 +1,17 @@
 ---
 name: dynamodb-cost-optimization
 description: Identify and quantify Amazon DynamoDB cost optimization opportunities
-  without adding throttling or resilience risk. Use this skill when a user asks to
-  reduce, review, audit, or optimize DynamoDB spend, or reports that a DynamoDB bill
-  is higher than expected. Activate on requests like "why is my DynamoDB bill so
-  high", "should this table be on-demand or provisioned", "should I buy DynamoDB
-  reserved capacity", "is Standard-IA cheaper for my table", "find idle DynamoDB
-  tables or unused GSIs", "are my global table replicas worth it", or "DynamoDB
-  backup and PITR costs". This skill attributes spend by table and usage type,
-  evaluates capacity mode, auto scaling, table class, GSIs, TTL, backups, Global
-  Tables replicas, Contributor Insights, Kinesis streaming, reserved capacity, and
-  Database Savings Plans through read-only APIs, and produces a severity-ranked
-  report of savings. Do not use it to diagnose throttling, latency, or hot keys.
+  and answer DynamoDB pricing and billing questions without adding throttling or
+  resilience risk. Use this skill when a user asks to reduce, review, or explain
+  DynamoDB spend, or asks whether a DynamoDB cost change is valid or safe. Activate on
+  requests like "why is my DynamoDB bill so high", "on-demand or provisioned",
+  "can I buy reserved capacity for this table", "does shortening PITR save money",
+  "is Standard-IA cheaper", "is it safe to cut provisioned capacity", "find idle
+  tables or unused GSIs", "are my global table replicas worth it", or "Database
+  Savings Plan or reserved capacity". It covers capacity mode, auto scaling, table
+  class, free tier, GSIs, TTL, backups and PITR, replicas, Contributor Insights,
+  Kinesis streaming, and commitments through read-only APIs, and produces a
+  severity-ranked report. It does not diagnose throttling, latency, or hot keys.
 metadata:
   author: monjumis
   version: "1.0.0"
@@ -69,6 +69,11 @@ the cost formulas, and the eligibility rules before computing any dollar figure.
 
 Work through these steps in order. Each step depends on the one before it.
 
+**Finish in one response.** Run the whole workflow and return the complete report in
+the same turn. Do not reply with a plan or a "the review is running" message and
+deliver results later. If you hand data collection to a sub-agent, wait for its
+results before you answer.
+
 - [ ] **Step 1: Identify scope.** Ask which account, Regions, and tables to review.
   Accept one table, a list of tables, or "all tables" in an account. If no scope is
   given, default to all tables in the current account across Regions that have
@@ -85,8 +90,9 @@ Work through these steps in order. Each step depends on the one before it.
   collect configuration, CloudWatch metrics, auto scaling settings, backup state,
   replicas, and feature settings, as listed in
   [references/data-collection.md](references/data-collection.md). Resolve every unit
-  price from the Pricing API for the table's own Region. Record anything missing as
-  "cannot evaluate" with its reason code, never as zero.
+  price from the Pricing API for the table's own Region. Collect every item for every
+  in-scope table. Record anything missing or skipped as "cannot evaluate" with its
+  reason code, never as zero.
 
 - [ ] **Step 4: Analyze opportunities in a fixed order.** Load
   [references/opportunities.md](references/opportunities.md) and evaluate the checks in
@@ -114,14 +120,17 @@ Work through these steps in order. Each step depends on the one before it.
 
   Drop or re-label any finding that fails.
 
-- [ ] **Step 7: Generate the report.** Produce a Markdown report artifact following
+- [ ] **Step 7: Generate the report.** Produce a Markdown report following
   [assets/report-template.md](assets/report-template.md), named
-  `dynamodb-cost-optimization-<account-id>-<YYYY-MM-DD>.md`.
+  `dynamodb-cost-optimization-<account-id>-<YYYY-MM-DD>.md`, and include it in your
+  response.
 
 ## Severity Definitions
 
 Severity is set by a finding's estimated monthly saving as a share of the account's
-total DynamoDB spend in the window, so the ranking is the same on every run.
+total DynamoDB spend in the window, so the ranking is the same on every run. A
+finding that saves less than $10 per month is LOW at most, whatever its share
+*(skill default)*, so a small bill does not produce CRITICAL findings.
 
 | Severity | Rule | Act within |
 |----------|------|------------|

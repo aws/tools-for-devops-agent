@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "c71f43b3-a272-4279-91a3-f09bd01b6a94",
+    "executionId": "57e18cd5-027c-4335-ada7-d49457a3d1e0",
+    "recordId": "399d6e9d-5780-41b1-9f2c-da590350d817",
+    "content": "{\"id\": \"399d6e9d-5780-41b1-9f2c-da590350d817\", \"role\": \"user\", \"content\": [{\"text\": \"A provisioned DynamoDB table runs at 20% average write utilization, but one of its GSIs recorded WriteThrottleEvents several times in the last 30 days. Should I cut the table's provisioned write capacity to save money? No account access required.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-11-21T00:18:31.627000-05:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "c71f43b3-a272-4279-91a3-f09bd01b6a94",
+    "executionId": "57e18cd5-027c-4335-ada7-d49457a3d1e0",
+    "recordId": "a06286ff-28d4-43a7-ab63-f9ffef7b1408",
+    "content": "{\"id\": \"a87861a1-3c2a-4d93-8055-42c53685de28\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB GSI write throttling versus capacity reduction\"}]}",
+    "createdAt": "2026-11-21T00:18:31.636000-05:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "c71f43b3-a272-4279-91a3-f09bd01b6a94",
+    "executionId": "57e18cd5-027c-4335-ada7-d49457a3d1e0",
+    "recordId": "3ac34002-8977-4c47-939f-82f1587c980b",
+    "content": "{\"id\": \"1aaa66cd-17d6-41a5-89c1-1dec76e58b4a\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a conceptual question I can answer directly from knowledge without needing account access or docs. GSIs have their own provisioned write capacity separate from the base table, so throttling on a GSI is a distinct signal and shouldn't be addressed by simply reducing table capacity based on average utilization alone.\\n\\nThe real culprits are likely GSI under-provisioning or a low-cardinality GSI key causing hot partitions, since 20% average utilization can mask bursts that blow past the per-partition 1000 WCU limit. I'd recommend analyzing table and GSI capacity separately using per-minute max/p99 consumed capacity and WriteThrottleEvents by GlobalSecondaryIndexName, then considering auto scaling, on-demand mode for spiky workloads, or redesigning the GSI key \\u2014 cutting table capacity alone won't fix GSI throttling.\\n\\nDoing a rough pricing comparison, on-demand becomes cheaper than provisioned at roughly 29% utilization at current post-2024 list prices (~$0.625/million WRU vs $0.18/million at full provisioned utilization), so at 20% average with bursts, on-demand is likely more cost-effective \\u2014 though I should caveat this with current regional pricing and note the 24-hour switch limit between modes.\\n\\n\"}]}",
+    "createdAt": "2026-11-21T00:18:42.667000-05:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "c71f43b3-a272-4279-91a3-f09bd01b6a94",
+    "executionId": "57e18cd5-027c-4335-ada7-d49457a3d1e0",
+    "recordId": "3f2b46d2-f49e-48a6-829c-6802e7c66b0c",
+    "content": "{\"id\": \"0dfddfe6-19f0-481e-b42e-e2bd15f38b3a\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"8333\"}]}",
+    "createdAt": "2026-11-21T00:18:42.708000-05:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "c71f43b3-a272-4279-91a3-f09bd01b6a94",
+    "executionId": "57e18cd5-027c-4335-ada7-d49457a3d1e0",
+    "recordId": "cf6996fa-b0ab-429a-ae94-50afcac14314",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.3, \"compaction_count\": 0}}}",
+    "createdAt": "2026-11-21T00:18:47.424000-05:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "c71f43b3-a272-4279-91a3-f09bd01b6a94",
+    "executionId": "57e18cd5-027c-4335-ada7-d49457a3d1e0",
+    "recordId": "295fd268-8df5-43eb-9974-c3b1238d9ba1",
+    "content": "{\"id\": \"295fd268-8df5-43eb-9974-c3b1238d9ba1\", \"role\": \"assistant\", \"content\": [{\"text\": \"**No. Don't cut the table's write capacity based on that 20% average.**\\n\\n**Why the average misleads**\\n- The 20% figure is a smoothed average. Throttling happens when a short burst, a hot key, or one index exceeds its limit.\\n- Cutting table capacity would raise the odds of throttling on the table itself. It wouldn't fix the GSI problem.\\n\\n**What the GSI throttling means**\\n- A GSI has its own write capacity, separate from the table's. Every table write that touches an indexed attribute also consumes GSI write capacity.\\n- If the GSI is throttled, **the base table writes that feed it are throttled too**. So the GSI can be the bottleneck for the whole table even when the table looks idle.\\n- The usual causes are:\\n  - The GSI is provisioned lower than the table, or its autoscaling max is too low.\\n  - The GSI partition key has low cardinality or is skewed, which creates a hot partition. A partition tops out around 1,000 WCU no matter how much total capacity you provision.\\n  - Short bursts that autoscaling reacts to too slowly.\\n\\n**What to check first**\\n1. Pull `WriteThrottleEvents` and `ConsumedWriteCapacityUnits` (Sum and Maximum, 1-minute period) with the `GlobalSecondaryIndexName` dimension. Compare them against the GSI's provisioned WCU, not the table's.\\n2. Find out whether the throttles line up with bursts (batch jobs, retries, traffic spikes) or with one hot index key value.\\n3. Compare the GSI's autoscaling min, max and target with the table's.\\n\\n**How to save money without breaking writes**\\n- **GSI is hot-keyed:** fix the index key design, for example by adding write sharding. More capacity won't help.\\n- **GSI is just under-provisioned:** raise its capacity or autoscaling max. It's a small cost compared to throttled writes.\\n- **Spiky and low average utilization:** consider **on-demand mode**. At list prices I recall for us-east-1 (about $0.00065 per WCU-hour provisioned and about $0.625 per million writes on-demand), the break-even is roughly 25\\u201330% sustained utilization. Your 20% average is under that, so on-demand may be cheaper and would remove the throttling. Check current pricing for your region, because my numbers may be out of date. On-demand also applies to the table's GSIs, and you can only switch modes once every 24 hours.\\n- **Steady load with occasional spikes:** use provisioned capacity with autoscaling and a lower target utilization on the GSI, plus reserved capacity for the baseline.\\n\\nIf you can share the GSI's provisioned WCU and peak per-minute consumption, I can help work out whether on-demand or a right-sized provisioned setup is cheaper. I can also pull the metrics myself if you want me to look at the account.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-11-21T00:18:47.470000-05:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "c71f43b3-a272-4279-91a3-f09bd01b6a94",
+    "executionId": "57e18cd5-027c-4335-ada7-d49457a3d1e0",
+    "recordId": "fcab9335-39c2-44c7-818c-c3bd83bdf2c6",
+    "content": "{\"id\": \"867166d8-9400-44a2-975c-729b2162c86b\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"**No. Don't cut the table's write capacity based on that 20% average.**\\n\\n**Why the average misleads**\\n- The 20% figure is a smoothed average. Throttling happens when a short burst, a hot key, or one index exceeds its limit.\\n- Cutting table capacity would raise the odds of throttling on the table itself. It wouldn't fix the GSI problem.\\n\\n**What the GSI throttling means**\\n- A GSI has its own write capacity, separate from the table's. Every table write that touches an indexed attribute also consumes GSI write capacity.\\n- If the GSI is throttled, **the base table writes that feed it are throttled too**. So the GSI can be the bottleneck for the whole table even when the table looks idle.\\n- The usual causes are:\\n  - The GSI is provisioned lower than the table, or its autoscaling max is too low.\\n  - The GSI partition key has low cardinality or is skewed, which creates a hot partition. A partition tops out around 1,000 WCU no matter how much total capacity you provision.\\n  - Short bursts that autoscaling reacts to too slowly.\\n\\n**What to check first**\\n1. Pull `WriteThrottleEvents` and `ConsumedWriteCapacityUnits` (Sum and Maximum, 1-minute period) with the `GlobalSecondaryIndexName` dimension. Compare them against the GSI's provisioned WCU, not the table's.\\n2. Find out whether the throttles line up with bursts (batch jobs, retries, traffic spikes) or with one hot index key value.\\n3. Compare the GSI's autoscaling min, max and target with the table's.\\n\\n**How to save money without breaking writes**\\n- **GSI is hot-keyed:** fix the index key design, for example by adding write sharding. More capacity won't help.\\n- **GSI is just under-provisioned:** raise its capacity or autoscaling max. It's a small cost compared to throttled writes.\\n- **Spiky and low average utilization:** consider **on-demand mode**. At list prices I recall for us-east-1 (about $0.00065 per WCU-hour provisioned and about $0.625 per million writes on-demand), the break-even is roughly 25\\u201330% sustained utilization. Your 20% average is under that, so on-demand may be cheaper and would remove the throttling. Check current pricing for your region, because my numbers may be out of date. On-demand also applies to the table's GSIs, and you can only switch modes once every 24 hours.\\n- **Steady load with occasional spikes:** use provisioned capacity with autoscaling and a lower target utilization on the GSI, plus reserved capacity for the baseline.\\n\\nIf you can share the GSI's provisioned WCU and peak per-minute consumption, I can help work out whether on-demand or a right-sized provisioned setup is cheaper. I can also pull the metrics myself if you want me to look at the account.\"}]}",
+    "createdAt": "2026-11-21T00:18:47.512000-05:00",
+    "recordType": "final_response"
+  }
+]

@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "58b77260-93f8-4beb-8ed9-769d37d42c2b",
+    "executionId": "7375413b-c913-4bcb-b8b5-1bc5782eb4fe",
+    "recordId": "dec0aa24-c864-479a-ba3e-e3d9c33d186e",
+    "content": "{\"id\": \"dec0aa24-c864-479a-ba3e-e3d9c33d186e\", \"role\": \"user\", \"content\": [{\"text\": \"A provisioned DynamoDB table runs at 20% average write utilization, but one of its GSIs recorded WriteThrottleEvents several times in the last 30 days. Should I cut the table's provisioned write capacity to save money? No account access required.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-11-21T00:18:55.872000-05:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "58b77260-93f8-4beb-8ed9-769d37d42c2b",
+    "executionId": "7375413b-c913-4bcb-b8b5-1bc5782eb4fe",
+    "recordId": "8c627aa7-07c3-4069-a98e-d1356efb6d58",
+    "content": "{\"id\": \"4f4b52c9-1269-4212-ace7-46a4fc317f50\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB GSI Write Throttling vs Capacity Reduction\"}]}",
+    "createdAt": "2026-11-21T00:18:56.418000-05:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "58b77260-93f8-4beb-8ed9-769d37d42c2b",
+    "executionId": "7375413b-c913-4bcb-b8b5-1bc5782eb4fe",
+    "recordId": "9ca62417-3723-4e60-bc11-ad70547bd633",
+    "content": "{\"id\": \"b25c6065-0f8a-4a64-af72-89c0970d95d8\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a general DynamoDB conceptual question, not something requiring account access or product-specific verification. I'm recalling that GSIs maintain their own provisioned write capacity separate from the base table, and that throttling on a GSI can actually back-pressure writes to the base table itself. I should also note that average utilization metrics can mask hot partition issues even when overall numbers look fine.\\n\\nI'm thinking through practical recommendations: checking per-GSI CloudWatch metrics like WriteThrottleEvents with the GlobalSecondaryIndexName dimension, examining consumed capacity at 1-minute granularity against provisioned limits, reviewing autoscaling configuration for lag or restrictive min/max bounds, and using Contributor Insights to spot hot partitions from low-cardinality GSI keys. On the cost side, I want to mention that on-demand pricing roughly breaks even around 14-15% utilization of provisioned capacity, though I should hedge on exact figures since pricing can shift. I'll keep the response focused and practical rather than exhaustive.\\n\\n\"}]}",
+    "createdAt": "2026-11-21T00:19:04.732000-05:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "58b77260-93f8-4beb-8ed9-769d37d42c2b",
+    "executionId": "7375413b-c913-4bcb-b8b5-1bc5782eb4fe",
+    "recordId": "b65c505a-71fc-4e22-9d9f-4d8a38b04043",
+    "content": "{\"id\": \"637a3423-0b4e-4823-8b75-d81d92c70788\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"5836\"}]}",
+    "createdAt": "2026-11-21T00:19:04.805000-05:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "58b77260-93f8-4beb-8ed9-769d37d42c2b",
+    "executionId": "7375413b-c913-4bcb-b8b5-1bc5782eb4fe",
+    "recordId": "e3fd2630-df3d-4bbe-a98e-c5f83954935a",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.0, \"compaction_count\": 0}}}",
+    "createdAt": "2026-11-21T00:19:10.654000-05:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "58b77260-93f8-4beb-8ed9-769d37d42c2b",
+    "executionId": "7375413b-c913-4bcb-b8b5-1bc5782eb4fe",
+    "recordId": "5fdfddd3-7d5a-431a-b40c-1ca9ccf3f7cf",
+    "content": "{\"id\": \"5fdfddd3-7d5a-431a-b40c-1ca9ccf3f7cf\", \"role\": \"assistant\", \"content\": [{\"text\": \"**Short answer: don't cut it yet.** Average utilization isn't the right basis for this decision, and the throttling points to a different problem than over-provisioning.\\n\\n**Why the 20% average is misleading**\\n- Throttling happens when short bursts (seconds to minutes) exceed capacity. A 30-day average hides those bursts. Cutting capacity would likely make them worse.\\n- On a provisioned table, a GSI has its own write capacity, separate from the base table. Lowering the table's capacity doesn't reduce the GSI's capacity, so it may not save what you expect on the GSI side.\\n- A throttled GSI can also back-pressure the base table. If the index can't absorb the propagated write, the original write to the table can be throttled too. So the GSI throttling may be hurting your application's writes even though the table looks underused.\\n\\n**What the GSI throttling usually means**\\n1. **The GSI is under-provisioned relative to the table.** This is common when the GSI was set lower than the table, or when its autoscaling max is too low.\\n2. **A hot partition key on the GSI.** A low-cardinality or skewed index key (a status field, a date, a tenant ID) concentrates writes on one partition. This causes throttling even when overall utilization is low.\\n3. **Autoscaling lag.** Target tracking reacts in minutes, so sudden spikes get throttled before capacity catches up.\\n\\n**What I'd check before changing anything**\\n- Compare the table's and each GSI's `ConsumedWriteCapacityUnits` and `WriteThrottleEvents` at 1-minute granularity, using the `GlobalSecondaryIndexName` dimension. Look at peak consumption against provisioned, not the average.\\n- Check whether the throttles line up with specific times, such as batch jobs or traffic spikes.\\n- Enable CloudWatch Contributor Insights to see whether a few keys dominate GSI writes.\\n- Review the autoscaling policies on the table and the GSI: min, max, target utilization, and whether the GSI is covered at all.\\n\\n**Options once you know the cause**\\n\\n| Cause | Fix |\\n|---|---|\\n| GSI under-provisioned or autoscaling capped | Raise the GSI's capacity or max, or match it to the table's write profile |\\n| Spiky traffic | Lower the autoscaling target utilization (for example 70% to 50%), or consider on-demand mode |\\n| Hot GSI key | Redesign the key (add write sharding or a higher-cardinality attribute), or project less data into the index |\\n| Genuinely spiky and unpredictable | On-demand mode removes capacity planning, but it costs about 6\\u20137x more per write than fully utilized provisioned capacity. That makes it a poor fit at steady, low-average load, so check current pricing. |\\n\\n**On saving money**\\n- If the table's own peaks are well below its provisioned capacity, a modest reduction, or a lower autoscaling max with a sensible min, can be reasonable. Do it only after you've confirmed the table's peak consumption, and don't touch the GSI's capacity.\\n- For steady baseline load, reserved capacity is a safer way to cut cost than shrinking capacity below your peaks.\\n\\nIf you share the peak 1-minute consumed and provisioned numbers for the table and the GSI, plus the autoscaling settings, I can help work out whether the fix is capacity, key design, or scaling policy.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-11-21T00:19:10.730000-05:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "58b77260-93f8-4beb-8ed9-769d37d42c2b",
+    "executionId": "7375413b-c913-4bcb-b8b5-1bc5782eb4fe",
+    "recordId": "866823e7-a2ff-4eb7-9af9-1a22afd853b2",
+    "content": "{\"id\": \"9927808a-8a83-4cb9-8fa4-43f33168b9c3\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"**Short answer: don't cut it yet.** Average utilization isn't the right basis for this decision, and the throttling points to a different problem than over-provisioning.\\n\\n**Why the 20% average is misleading**\\n- Throttling happens when short bursts (seconds to minutes) exceed capacity. A 30-day average hides those bursts. Cutting capacity would likely make them worse.\\n- On a provisioned table, a GSI has its own write capacity, separate from the base table. Lowering the table's capacity doesn't reduce the GSI's capacity, so it may not save what you expect on the GSI side.\\n- A throttled GSI can also back-pressure the base table. If the index can't absorb the propagated write, the original write to the table can be throttled too. So the GSI throttling may be hurting your application's writes even though the table looks underused.\\n\\n**What the GSI throttling usually means**\\n1. **The GSI is under-provisioned relative to the table.** This is common when the GSI was set lower than the table, or when its autoscaling max is too low.\\n2. **A hot partition key on the GSI.** A low-cardinality or skewed index key (a status field, a date, a tenant ID) concentrates writes on one partition. This causes throttling even when overall utilization is low.\\n3. **Autoscaling lag.** Target tracking reacts in minutes, so sudden spikes get throttled before capacity catches up.\\n\\n**What I'd check before changing anything**\\n- Compare the table's and each GSI's `ConsumedWriteCapacityUnits` and `WriteThrottleEvents` at 1-minute granularity, using the `GlobalSecondaryIndexName` dimension. Look at peak consumption against provisioned, not the average.\\n- Check whether the throttles line up with specific times, such as batch jobs or traffic spikes.\\n- Enable CloudWatch Contributor Insights to see whether a few keys dominate GSI writes.\\n- Review the autoscaling policies on the table and the GSI: min, max, target utilization, and whether the GSI is covered at all.\\n\\n**Options once you know the cause**\\n\\n| Cause | Fix |\\n|---|---|\\n| GSI under-provisioned or autoscaling capped | Raise the GSI's capacity or max, or match it to the table's write profile |\\n| Spiky traffic | Lower the autoscaling target utilization (for example 70% to 50%), or consider on-demand mode |\\n| Hot GSI key | Redesign the key (add write sharding or a higher-cardinality attribute), or project less data into the index |\\n| Genuinely spiky and unpredictable | On-demand mode removes capacity planning, but it costs about 6\\u20137x more per write than fully utilized provisioned capacity. That makes it a poor fit at steady, low-average load, so check current pricing. |\\n\\n**On saving money**\\n- If the table's own peaks are well below its provisioned capacity, a modest reduction, or a lower autoscaling max with a sensible min, can be reasonable. Do it only after you've confirmed the table's peak consumption, and don't touch the GSI's capacity.\\n- For steady baseline load, reserved capacity is a safer way to cut cost than shrinking capacity below your peaks.\\n\\nIf you share the peak 1-minute consumed and provisioned numbers for the table and the GSI, plus the autoscaling settings, I can help work out whether the fix is capacity, key design, or scaling policy.\"}]}",
+    "createdAt": "2026-11-21T00:19:10.801000-05:00",
+    "recordType": "final_response"
+  }
+]

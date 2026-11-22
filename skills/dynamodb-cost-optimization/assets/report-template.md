@@ -50,6 +50,9 @@ did not downgrade.
 
 ### Could Not Evaluate
 
+This section is required. Write each reason code exactly as defined in SKILL.md (for
+example `SHORT_HISTORY` or `NO_PRICE`). If every check was evaluated, write "None".
+
 | Check | Table / index | Reason code | What would allow evaluation |
 |-------|---------------|-------------|-----------------------------|
 
