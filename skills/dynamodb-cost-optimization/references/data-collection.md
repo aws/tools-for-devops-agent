@@ -74,12 +74,21 @@ dynamodb.DescribeTimeToLive                 # TTL status
 dynamodb.DescribeContributorInsights        # per table and per GSI: status and mode
 dynamodb.DescribeKinesisStreamingDestination
 dynamodb.ListTagsOfResource                 # grouping only, never evidence
-application-autoscaling.DescribeScalableTargets  (ServiceNamespace=dynamodb)
-application-autoscaling.DescribeScalingPolicies  (ServiceNamespace=dynamodb)
+application-autoscaling.DescribeScalableTargets  (ServiceNamespace=dynamodb,
+    ResourceIds=["table/<name>", "table/<name>/index/<gsi>" for each GSI])
+application-autoscaling.DescribeScalingPolicies  (ServiceNamespace=dynamodb,
+    ResourceId="table/<name>", then once per GSI)
+                                            # call per table, and follow NextToken.
+                                            # Record MinCapacity, MaxCapacity, and
+                                            # TargetValue for each dimension.
 backup.ListRecoveryPointsByResource         # AWS Backup recovery points for the table ARN
 kinesis.DescribeStreamSummary               # for each ACTIVE Kinesis destination:
                                             # OpenShardCount and StreamModeDetails
 ```
+
+Do not conclude that a table has no auto scaling from an account-wide listing.
+Query its own resource IDs: a target is missing only if the per-table call returns
+none.
 
 Make every per-table call above for **every** in-scope table, including tables created
 during the window. Configuration checks depend on these calls, not on metrics.

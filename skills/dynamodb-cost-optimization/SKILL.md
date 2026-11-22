@@ -70,9 +70,10 @@ the cost formulas, and the eligibility rules before computing any dollar figure.
 Work through these steps in order. Each step depends on the one before it.
 
 **Finish in one response.** Run the whole workflow and return the complete report in
-the same turn. Do not reply with a plan or a "the review is running" message and
-deliver results later. If you hand data collection to a sub-agent, wait for its
-results before you answer.
+the same turn. Make the API calls yourself, in this conversation. Do not start
+background sub-agents or background tasks for this review: they end your turn before
+results arrive, so the user receives a "still running" message instead of the report.
+Never reply with a plan or a progress message.
 
 - [ ] **Step 1: Identify scope.** Ask which account, Regions, and tables to review.
   Accept one table, a list of tables, or "all tables" in an account. If no scope is
