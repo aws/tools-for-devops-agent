@@ -16,7 +16,8 @@ DynamoDB cost depends on several levers: capacity mode, auto scaling, table clas
 - Finds the Standard vs Standard-IA break-even for each table
 - Flags growing tables without TTL and GSIs that project all attributes
 - Flags Global Tables replicas that serve very few reads, and PITR on cold tables, without ever recommending removal automatically
-- Flags Contributor Insights and Kinesis Data Streams charges
+- Flags Contributor Insights and Kinesis Data Streams charges, including the Kinesis stream's own shard cost
+- Reports a per-table coverage matrix, so every check has a finding, "none", or a reason code for every table
 - Sizes reserved capacity and evaluates Database Savings Plans last, after waste removal and right-sizing, and never counts both for the same workload
 - Checks throttling, hot-partition, and latency signals before recommending any saving that reduces headroom, and downgrades risky savings to "needs review"
 - Produces a severity-ranked report with dollar estimates, inputs, confidence levels, and a list of items it could not evaluate
@@ -32,6 +33,7 @@ The AWS managed `AIDevOpsAgentAccessPolicy` already covers:
 - `application-autoscaling:Describe*`
 - `cloudwatch:GetMetricData`, `cloudwatch:GetMetricStatistics`, `cloudwatch:List*`
 - `backup:List*`
+- `kinesis:Describe*` (shard count of a Kinesis streaming destination)
 - `ce:Get*` (Cost Explorer)
 
 The skill also needs these, which the managed policy does not include:

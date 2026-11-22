@@ -50,11 +50,20 @@ did not downgrade.
 
 ### Could Not Evaluate
 
-This section is required. Write each reason code exactly as defined in SKILL.md (for
-example `SHORT_HISTORY` or `NO_PRICE`). If every check was evaluated, write "None".
+This section is required. List every non-empty reason code from the coverage matrix
+here, written exactly as defined in SKILL.md (for example `SHORT_HISTORY` or
+`NO_PRICE`). If every check was evaluated, write "None".
 
 | Check | Table / index | Reason code | What would allow evaluation |
 |-------|---------------|-------------|-----------------------------|
+
+### Coverage Matrix
+
+Required. One row per in-scope table. Each cell holds a finding number from the tables
+above, "none", or a reason code. No cell may be empty.
+
+| Table | §4.1 Idle | §4.2 GSI | §4.3 Backups | §4.4 Mode | §4.5 Scaling | §4.6 Max | §4.7 Class | §4.8 TTL | §4.9 Projection | §4.10 Replicas | §4.11 PITR | §4.12 CI/Kinesis | §4.13 Commit |
+|-------|-----------|----------|--------------|-----------|--------------|----------|------------|----------|-----------------|----------------|------------|------------------|--------------|
 
 ### Priority Matrix
 

@@ -105,13 +105,23 @@ results before you answer.
 
   Each later check uses the state that the earlier recommendations would produce.
 
+  **Configuration checks need no history.** Run §4.3, the configuration conditions in
+  §4.5, §4.6, §4.9, and §4.12 on every in-scope table, including tables created during
+  the window. Only metric-based checks wait for 14 or 30 days.
+
+  **Detect features from configuration, not cost.** A feature with no charge yet in Cost
+  Explorer may still be enabled. Use the configuration API for each feature.
+
 - [ ] **Step 5: Apply performance and resilience guardrails.** Before reporting any
   saving, load [references/guardrails.md](references/guardrails.md) and check the
   throttling, latency, and hot-partition signals for the affected table and GSIs. A
   saving that adds risk is downgraded to "needs review" and handed off. Apply the
   resilience rules for backups and replicas.
 
-- [ ] **Step 6: Validate findings.** Confirm that:
+- [ ] **Step 6: Validate findings.** Fill in the coverage matrix in the report
+  template: one row per in-scope table, one cell per check. Every cell holds a finding
+  number, "none", or a reason code. An empty cell means the check was skipped, so go
+  back and run it. Then confirm that:
   - no saving is counted twice (see Known Quirks)
   - every dollar figure traces to a cited price, metric, and formula
   - every finding has a severity and a confidence level
@@ -154,7 +164,7 @@ finding that saves less than $10 per month is LOW at most, whatever its share
 |------|---------|
 | `NO_COST_EXPLORER` | Cost Explorer access denied or returned no DynamoDB data |
 | `NO_PRICE` | The Pricing API returned no product for the usage type and Region |
-| `SHORT_HISTORY` | The table or index was created fewer than 14 days ago (30 days for §4.1 and §4.2) |
+| `SHORT_HISTORY` | The table or index was created fewer than 14 days ago (30 days for §4.1 and §4.2). Applies to metric-based checks only |
 | `NO_METRICS` | Required CloudWatch metrics are missing |
 | `COMMITMENTS_UNKNOWN` | Existing reserved capacity or Savings Plans could not be determined |
 | `NOT_APPLICABLE` | The check does not apply to this table (for example, reserved capacity on a Standard-IA table) |

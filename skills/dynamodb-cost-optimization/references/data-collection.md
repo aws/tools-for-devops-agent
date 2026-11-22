@@ -77,7 +77,12 @@ dynamodb.ListTagsOfResource                 # grouping only, never evidence
 application-autoscaling.DescribeScalableTargets  (ServiceNamespace=dynamodb)
 application-autoscaling.DescribeScalingPolicies  (ServiceNamespace=dynamodb)
 backup.ListRecoveryPointsByResource         # AWS Backup recovery points for the table ARN
+kinesis.DescribeStreamSummary               # for each ACTIVE Kinesis destination:
+                                            # OpenShardCount and StreamModeDetails
 ```
+
+Make every per-table call above for **every** in-scope table, including tables created
+during the window. Configuration checks depend on these calls, not on metrics.
 
 For each Global Tables replica, call `DescribeTable` and collect metrics in the
 replica's own Region.

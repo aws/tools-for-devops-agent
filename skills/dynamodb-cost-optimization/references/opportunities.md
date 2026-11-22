@@ -47,9 +47,12 @@ published AWS guidance. State them in the finding so the user can adjust them.
 
 ### 4.3 Overlapping and stale backups
 
+Configuration check: runs on every table, whatever its age.
+
 - **Signal, overlapping:** the table is protected by more than one of these at once:
-  PITR enabled, AWS Backup recovery points, and on-demand backups created outside AWS
-  Backup.
+  PITR enabled (`DescribeContinuousBackups`), AWS Backup recovery points
+  (`ListRecoveryPointsByResource`), and on-demand backups created outside AWS Backup
+  (`ListBackups` with `BackupType = USER`). Call all three for every table.
 - **Signal, stale:** on-demand backups not managed by AWS Backup that are older than
   90 days *(skill default)*.
 - **Saving:**
@@ -97,14 +100,22 @@ Compare on-demand with provisioned plus auto scaling over at least 14 days of me
 ### 4.5 Auto scaling configuration
 
 For each provisioned table and GSI, using `DescribeScalableTargets` and
-`DescribeScalingPolicies`:
+`DescribeScalingPolicies`. Report every condition that holds, each as its own finding.
+
+**Configuration conditions** (run on every table, whatever its age):
 
 | Condition | Saving |
 |-----------|--------|
-| No scalable target for a read or write dimension | `cost_prov − cost_prov_as` for that dimension |
-| `MinCapacity` above the highest hourly `(consumed_sum / 3600) / target` in the window | `(MinCapacity − that value) × price × hours`, for hours where the minimum set the capacity |
-| `TargetValue` below 50% *(skill default)*; the console default is 70% | `cost_prov − cost_prov_as` recomputed at `target = 0.70` |
+| No scalable target for a read or write dimension | `cost_prov − cost_prov_as` for that dimension; `SHORT_HISTORY` for the saving if under 14 days, but still report the condition |
+| `TargetValue` below 50% *(skill default)*; the console default is 70% | `cost_prov − cost_prov_as` recomputed at `target = 0.70`; saving `SHORT_HISTORY` if under 14 days |
 | A GSI with no scaling while its table has scaling | As for "no scalable target" |
+| `MinCapacity` above current consumption, where provisioned capacity equals `MinCapacity` | `(MinCapacity − needed) × price × 730` per month, using the consumption observed so far, with confidence Low if under 14 days |
+
+**Metric condition** (needs 14 days):
+
+| Condition | Saving |
+|-----------|--------|
+| `MinCapacity` above the highest hourly `(consumed_sum / 3600) / target` in the window | `(MinCapacity − that value) × price × hours`, for hours where the minimum set the capacity |
 
 - **Guardrail:** raising target utilization or lowering minimum capacity reduces
   headroom. Apply the throttling checks.
@@ -186,17 +197,36 @@ For each provisioned table and GSI, using `DescribeScalableTargets` and
 
 ### 4.12 Contributor Insights and Kinesis streaming
 
-- **Contributor Insights:** enabled on a table or GSI in accessed-and-throttled-keys
-  mode.
+Configuration check: runs on every table, whatever its age. Detect each feature with
+its configuration API. Never conclude a feature is off because Cost Explorer shows no
+charge for it.
+
+- **Contributor Insights:** `DescribeContributorInsights` on the table and on each GSI
+  returns `ENABLED` with mode `ACCESSED_AND_THROTTLED_KEYS`.
   - Recommendation: if continuous monitoring is only for throttling, switch to
-    throttled-keys mode, which bills only throttled requests. Otherwise disable it
+    `THROTTLED_KEYS` mode, which bills only throttled requests. Otherwise disable it
     where it is no longer used.
-  - Saving: quantify from CloudWatch Contributor Insights usage types in Cost Explorer
-    when available. Otherwise not quantified.
-- **Kinesis Data Streams for DynamoDB:** an `ACTIVE` destination.
+  - Saving, billed in CloudWatch, priced with `pricing.GetProducts` on service code
+    `AmazonCloudWatch` (usage types containing `ContributorInsightRules` and
+    `ContributorInsightEvents`):
+
+        rules = 1 per enabled table or GSI (2 if it has a sort key)
+        events_month ≈ items read and written per month (×2 with a sort key)
+        cost_month = rules × p_rule + events_month × p_event
+
+    Estimate items from consumed capacity, and state that assumption. Switching to
+    throttled-keys mode keeps the rule cost and removes most of the event cost.
+- **Kinesis Data Streams for DynamoDB:** `DescribeKinesisStreamingDestination` returns
+  a destination with status `ACTIVE`.
   - Recommendation: confirm a consumer still uses the stream.
-  - Saving: quantify from the change data capture usage type when present.
-- **Severity:** LOW or by share. INFO if not quantified.
+  - Saving, two parts:
+    - DynamoDB change data capture units, about one per 1 KB written, priced from the
+      usage type containing `ChangeDataCaptureUnits-Kinesis`.
+    - The Kinesis stream's own cost, billed under Amazon Kinesis: shard-hours from
+      `kinesis.DescribeStreamSummary` (`OpenShardCount`) × the `Storage-ShardHour`
+      price, or on-demand stream charges. State that this part appears on the Kinesis
+      bill, not the DynamoDB bill.
+- **Severity:** by share, LOW at most under $10 per month. INFO if not quantified.
 
 ---
 
