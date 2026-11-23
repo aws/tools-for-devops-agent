@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "c9b4fa65-c716-49cc-b802-83fcdfc81289",
+    "executionId": "5080526e-92fc-4d79-93e7-3c91c282189d",
+    "recordId": "e015cd06-4c6c-446b-9d36-7897d67f5ad6",
+    "content": "{\"id\": \"e015cd06-4c6c-446b-9d36-7897d67f5ad6\", \"role\": \"user\", \"content\": [{\"text\": \"A provisioned DynamoDB table runs at 20% average write utilization, but one of its GSIs recorded WriteThrottleEvents several times in the last 30 days. Should I cut the table's provisioned write capacity to save money? No account access required.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-11-23T12:36:09.425000-05:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "c9b4fa65-c716-49cc-b802-83fcdfc81289",
+    "executionId": "5080526e-92fc-4d79-93e7-3c91c282189d",
+    "recordId": "20664db5-925a-4c9c-ad17-bbac8b5380d9",
+    "content": "{\"id\": \"58016d3c-fe02-4dd4-a2a9-7867625ea204\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB GSI Write Throttling and Capacity Decision\"}]}",
+    "createdAt": "2026-11-23T12:36:09.562000-05:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "c9b4fa65-c716-49cc-b802-83fcdfc81289",
+    "executionId": "5080526e-92fc-4d79-93e7-3c91c282189d",
+    "recordId": "7a59c630-54c6-4722-83a1-b02440a4e4bb",
+    "content": "{\"id\": \"d4915ec6-15c8-4aa3-9239-80b804e96c1c\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a conceptual AWS question I can answer directly from knowledge\\u2014GSI throttling causes back-pressure on base table writes since the GSI maintains its own provisioned capacity separate from the table, so reducing table write capacity won't fix GSI-related throttling; I should explain that the bottleneck is likely the index itself, not blindly cut capacity.\\n\\n\"}]}",
+    "createdAt": "2026-11-23T12:36:14.350000-05:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "c9b4fa65-c716-49cc-b802-83fcdfc81289",
+    "executionId": "5080526e-92fc-4d79-93e7-3c91c282189d",
+    "recordId": "c787fe1c-5867-4c36-9435-43252dbce66c",
+    "content": "{\"id\": \"3cb40d73-084b-4b50-aaa8-565641313301\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"1\"}]}",
+    "createdAt": "2026-11-23T12:36:14.418000-05:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "c9b4fa65-c716-49cc-b802-83fcdfc81289",
+    "executionId": "5080526e-92fc-4d79-93e7-3c91c282189d",
+    "recordId": "83d7ccf9-0b54-43a2-90d7-e0c7c4ca46b7",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-11-23T12:36:20.356000-05:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "c9b4fa65-c716-49cc-b802-83fcdfc81289",
+    "executionId": "5080526e-92fc-4d79-93e7-3c91c282189d",
+    "recordId": "4525792e-3a55-465e-89ce-5ba35369a29c",
+    "content": "{\"id\": \"4525792e-3a55-465e-89ce-5ba35369a29c\", \"role\": \"assistant\", \"content\": [{\"text\": \"**Don't cut it yet.** The 20% average doesn't show whether you can safely lower capacity, and the GSI throttling is a warning sign.\\n\\n**Why the average misleads**\\n- Average utilization hides bursts. Throttling happens when a one-second window exceeds capacity or when a single partition runs hot, even if the 30-day average is low.\\n- A GSI has its own provisioned write capacity, separate from the table's. Lowering the table's WCU doesn't change the GSI's capacity. It only reduces the headroom on the base table.\\n- A throttled GSI also back-pressures the base table. Every base-table write that touches the index is replicated to it. If the GSI can't absorb the write, the base-table write is throttled too. You may see `WriteThrottleEvents` on the table, or `ThrottledRequests` on the `PutItem`/`UpdateItem` calls, caused by the index.\\n\\n**What the GSI throttling usually means**\\n1. **GSI under-provisioned.** Its WCU is lower than the table's, or it doesn't scale with the table. Writes to the index should have capacity comparable to the table's write rate for items that project into it.\\n2. **Hot GSI partition key.** The index key has low cardinality or skew, such as a status field or a date. Total capacity looks fine while one partition is saturated. Raising capacity only partly helps here, so the fix is a better key, such as write sharding.\\n3. **Bursty traffic.** Short spikes exceed capacity even though the average is low.\\n\\n**What I'd do**\\n- Look at `ConsumedWriteCapacityUnits` against `ProvisionedWriteCapacityUnits` for the table and for the GSI separately. Use 1-minute granularity and the Maximum or Sum statistic, not the average. Compare the peaks to provisioned capacity, and check the GSI's `WriteThrottleEvents` timestamps against traffic spikes.\\n- If you want to save money, use one of these instead of a flat cut:\\n  - **Auto scaling** on the table and on each GSI, with a sensible minimum, a target utilization of about 70%, and a scale-out that can keep up with your bursts.\\n  - **On-demand mode.** At 20% average utilization with spikes, it may cost about the same or less. Compare costs using your real consumed WCU. Reserved capacity is an option if the load is steady.\\n- Fix the GSI first, then right-size the table. Raise or auto-scale the GSI's WCU, or fix its key design if the throttling is a hot-partition problem.\\n- Check whether the GSI needs to project all attributes. Projecting fewer attributes reduces index write cost.\\n\\n**Bottom line:** Cutting the table's WCU now could cause throttling on the table itself and wouldn't fix the GSI problem. Fix or auto-scale the GSI first. Then use auto scaling or on-demand for the cost savings, based on peak consumption data rather than the average.\\n\\nIf you want, I can pull the table and GSI metrics and compare peaks to provisioned capacity. That would need account access.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-11-23T12:36:20.400000-05:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "c9b4fa65-c716-49cc-b802-83fcdfc81289",
+    "executionId": "5080526e-92fc-4d79-93e7-3c91c282189d",
+    "recordId": "b0cebd01-454d-4a12-a8df-12167e9f6345",
+    "content": "{\"id\": \"0b749ce2-e59f-4443-a971-c1c0633a2645\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"**Don't cut it yet.** The 20% average doesn't show whether you can safely lower capacity, and the GSI throttling is a warning sign.\\n\\n**Why the average misleads**\\n- Average utilization hides bursts. Throttling happens when a one-second window exceeds capacity or when a single partition runs hot, even if the 30-day average is low.\\n- A GSI has its own provisioned write capacity, separate from the table's. Lowering the table's WCU doesn't change the GSI's capacity. It only reduces the headroom on the base table.\\n- A throttled GSI also back-pressures the base table. Every base-table write that touches the index is replicated to it. If the GSI can't absorb the write, the base-table write is throttled too. You may see `WriteThrottleEvents` on the table, or `ThrottledRequests` on the `PutItem`/`UpdateItem` calls, caused by the index.\\n\\n**What the GSI throttling usually means**\\n1. **GSI under-provisioned.** Its WCU is lower than the table's, or it doesn't scale with the table. Writes to the index should have capacity comparable to the table's write rate for items that project into it.\\n2. **Hot GSI partition key.** The index key has low cardinality or skew, such as a status field or a date. Total capacity looks fine while one partition is saturated. Raising capacity only partly helps here, so the fix is a better key, such as write sharding.\\n3. **Bursty traffic.** Short spikes exceed capacity even though the average is low.\\n\\n**What I'd do**\\n- Look at `ConsumedWriteCapacityUnits` against `ProvisionedWriteCapacityUnits` for the table and for the GSI separately. Use 1-minute granularity and the Maximum or Sum statistic, not the average. Compare the peaks to provisioned capacity, and check the GSI's `WriteThrottleEvents` timestamps against traffic spikes.\\n- If you want to save money, use one of these instead of a flat cut:\\n  - **Auto scaling** on the table and on each GSI, with a sensible minimum, a target utilization of about 70%, and a scale-out that can keep up with your bursts.\\n  - **On-demand mode.** At 20% average utilization with spikes, it may cost about the same or less. Compare costs using your real consumed WCU. Reserved capacity is an option if the load is steady.\\n- Fix the GSI first, then right-size the table. Raise or auto-scale the GSI's WCU, or fix its key design if the throttling is a hot-partition problem.\\n- Check whether the GSI needs to project all attributes. Projecting fewer attributes reduces index write cost.\\n\\n**Bottom line:** Cutting the table's WCU now could cause throttling on the table itself and wouldn't fix the GSI problem. Fix or auto-scale the GSI first. Then use auto scaling or on-demand for the cost savings, based on peak consumption data rather than the average.\\n\\nIf you want, I can pull the table and GSI metrics and compare peaks to provisioned capacity. That would need account access.\"}]}",
+    "createdAt": "2026-11-23T12:36:20.485000-05:00",
+    "recordType": "final_response"
+  }
+]
