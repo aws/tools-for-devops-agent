@@ -2,6 +2,20 @@
 
 All notable changes to the RDS / Aurora Upgrade Advisor skill are documented here.
 
+## 1.2.0
+
+- **Live lifecycle sourcing (open-source engines).** MySQL, Aurora MySQL,
+  PostgreSQL, Aurora PostgreSQL and MariaDB source support status, end-of-support
+  dates and recommended targets LIVE from `rds:DescribeDBMajorEngineVersions` and
+  `rds:DescribeDBEngineVersions` via `references/open-source-lifecycle-source.md`.
+  Bundled `*-eol-calendar.md` dates for these engines are fallback-only. Commercial
+  engines (Oracle, SQL Server, Db2) keep curated calendars — the API returns no
+  lifecycle dates for them.
+- Added `rds:DescribeDBMajorEngineVersions` to the least-privilege IAM policy.
+- **Per-hop MySQL blocker modules.** Split `references/mysql-upgrade-blockers.md`
+  into one module per hop behind `references/mysql-blockers-index.md`. Supporting a
+  new major (e.g. 8.4 → 9.x) is one module, not a core edit.
+
 ## 1.1.0
 
 Restructured to follow the Agent Skills best-practices spec; no change in

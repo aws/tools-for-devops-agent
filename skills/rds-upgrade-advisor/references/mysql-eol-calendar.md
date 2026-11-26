@@ -1,6 +1,11 @@
 # MySQL / Aurora MySQL Support-Date Calendar
 
-Authoritative support dates, cross-referenced from AWS documentation
+> **FALLBACK ONLY.** Authoritative MySQL / Aurora MySQL support dates come LIVE from
+> `references/open-source-lifecycle-source.md` (`describe-db-major-engine-versions`).
+> Use the dated rows below only when the API is unreachable, and say so. Never
+> present these dates as current.
+
+Cached support dates, cross-referenced from AWS documentation
 (verified 2026-09-18). RDS-for-MySQL and Aurora MySQL are tracked separately
 because their dates differ even where MySQL-compat versions overlap.
 
@@ -28,3 +33,5 @@ Source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraMySQLReleaseNotes/Aur
   support unless `EngineLifecycleSupport` is set to disable it.
 - Treat end of standard support (not Extended Support) as the migration
   milestone for production systems.
+- The recommended-target column is a fallback hint only; the live recommended
+  target is the highest major in `ValidUpgradeTarget` (see the lifecycle source).

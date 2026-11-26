@@ -1,0 +1,64 @@
+# Open-source engine lifecycle — sourced LIVE (single source of truth)
+
+Source engine versions, support status, end-of-support dates, and valid upgrade
+targets for the **open-source engines** LIVE from the RDS control plane — never
+from a hardcoded table. One shared primitive for the whole skill: Phase 1
+classification, the MySQL / Aurora MySQL deep dive (Extended-Support cost), and
+Horizon all call this, so a database gets ONE support answer. Read-only.
+
+Applies to: `mysql`, `aurora-mysql`, `postgres`, `aurora-postgresql`, `mariadb`.
+Commercial engines (`oracle-*`, `sqlserver-*`, `db2-*`) return NO lifecycle dates
+from this API — they keep their curated calendar files (see engine-dispatch).
+
+Load this whenever you need an open-source engine version's standard/Extended
+support dates or its valid upgrade targets.
+
+## Tools (read-only, via use_aws)
+Call per engine value — RDS and Aurora of the same community version have
+DIFFERENT dates, so `mysql` and `aurora-mysql` (and `postgres` vs
+`aurora-postgresql`) are separate calls.
+
+1. **Lifecycle dates** — `rds:DescribeDBMajorEngineVersions`
+   ```
+   aws rds describe-db-major-engine-versions --engine <engine> --no-cli-pager --output json
+   ```
+   Returns `DBMajorEngineVersions[]`, each with `MajorEngineVersion` and
+   `SupportedEngineLifecycles[]`. Each lifecycle object:
+   - `LifecycleSupportName` — `open-source-rds-standard-support` or
+     `open-source-rds-extended-support`
+   - `LifecycleSupportStartDate`, `LifecycleSupportEndDate` (UTC timestamps)
+   MariaDB returns standard-support only (no Extended tier).
+
+2. **Version status + valid upgrade targets** — `rds:DescribeDBEngineVersions`
+   ```
+   aws rds describe-db-engine-versions --engine <engine> --no-cli-pager --output json
+   ```
+   Per version: `Status` (`available`, `deprecated`, …) and
+   `ValidUpgradeTarget[]` (`EngineVersion`, `IsMajorVersionUpgrade`).
+
+## Classify a running version (compare TODAY to the live dates)
+Parse the database's major per `references/engine-dispatch.md`, match it to the
+`MajorEngineVersion` row, read its lifecycle objects, then:
+- Past Extended-support end (or no Extended lifecycle and past standard-support
+  end) → **DEPRECATED**.
+- Past standard-support end, on/before Extended-support end → **EXTENDED_SUPPORT** (paid).
+- Within 180 days before standard-support end → **UPCOMING_EOL**.
+- Otherwise → **SUPPORTED**.
+- Major not returned by the API → **UNKNOWN** (manual review).
+
+## Recommended target (live, not a static column)
+From `ValidUpgradeTarget[]` take entries with `IsMajorVersionUpgrade = true` and
+pick the highest major. RDS does not list short-lived Innovation majors (e.g.
+MySQL 9.x) as upgrade targets — only LTS — so the live target set is already
+LTS-only; no hardcoded LTS list is needed. No major target returned → the database
+is on the latest RDS-offered major → hand to Horizon.
+
+## Scope
+`DescribeDBMajorEngineVersions` returns `SupportedEngineLifecycles` only for the
+open-source engines above.
+Source: https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_SupportedEngineLifecycle.html
+
+## Fallback (API unreachable only)
+Fall back to the dated rows in the engine's `*-eol-calendar.md`, state the figures
+are a cached fallback with their verification date, and tell the user to confirm
+via `describe-db-major-engine-versions`. Never present fallback dates as current.

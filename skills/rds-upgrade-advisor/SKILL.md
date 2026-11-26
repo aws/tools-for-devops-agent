@@ -15,7 +15,7 @@ description: Use this skill to assess Amazon RDS and Aurora databases for
   upgrade strategy. Read-only; it never modifies, upgrades, or initiates a change.
 metadata:
   author: leachwi
-  version: "1.1.0"
+  version: "1.2.0"
   aws-devops-agent-skills.agent-types: "Chat tasks, Evaluation"
   aws-devops-agent-skills.aws-services: "Amazon RDS"
   aws-devops-agent-skills.technical-domains: "Databases"
@@ -70,7 +70,8 @@ it UNKNOWN and recommend manual review.
 ## Tools (all READ-ONLY, via built-in use_aws)
 `ec2:DescribeRegions` (to enumerate regions for an account-wide sweep),
 `rds:DescribeDBInstances`, `rds:DescribeDBClusters`, `rds:DescribeGlobalClusters`,
-`rds:DescribeDBEngineVersions`, `rds:ListTagsForResource`, `rds:DescribeEvents`,
+`rds:DescribeDBEngineVersions`, `rds:DescribeDBMajorEngineVersions`,
+`rds:ListTagsForResource`, `rds:DescribeEvents`,
 `rds:DescribeDBLogFiles`, `rds:DownloadDBLogFilePortion`. No mutating calls, ever.
 The proactive MySQL / Aurora MySQL analysis below additionally reads
 `rds:DescribeDBParameters` and `rds:DescribeDBClusterParameters` (parameter-group
@@ -125,6 +126,11 @@ not already. Aurora and RDS of the same community version can have DIFFERENT
 dates, so always use the correct engine section of the calendar.
 
 ### Step 4: Classify each version against the engine's calendar
+For the open-source engines (`mysql`, `aurora-mysql`, `postgres`,
+`aurora-postgresql`, `mariadb`) source support dates LIVE from
+[the open-source lifecycle source](references/open-source-lifecycle-source.md) —
+the bundled calendars are FALLBACK only. For the commercial engines (`oracle-*`,
+`sqlserver-*`, `db2-*`) read the engine's calendar file.
 Open the engine's calendar file (identified in Step 3). Read the engine's EOL
 calendar when classifying that engine's version — load
 [mysql/Aurora MySQL](references/mysql-eol-calendar.md) for `mysql`/`aurora-mysql`,
@@ -155,7 +161,9 @@ upgrade attempt" once — not an error.
 Phase 1 output: a prioritized, multi-engine list of databases needing attention
 (DEPRECATED, then EXTENDED_SUPPORT, then UPCOMING_EOL) — or "all supported" — each
 with id, engine, current version, status, end-of-standard-support date + days
-remaining, recommended target, and the cited calendar source URL.
+remaining, recommended target (from `ValidUpgradeTarget` for open-source engines),
+and the cited support-date source (live `describe-db-major-engine-versions` for
+open-source engines; calendar URL for commercial engines or fallback).
 
 ---
 
@@ -182,9 +190,9 @@ and/or `8.0 -> 8.4`). Read the live parameter group(s) with `use_aws`:
   **instance** (`rds:DescribeDBParameters`) parameter groups — some settings are
   cluster-level only. Treat non-modifiable parameters as informational.
 
-Match the user-set parameters against
-[the MySQL upgrade blocker catalog](references/mysql-upgrade-blockers.md) for the
-hop. For each match report the parameter, its risk level (BLOCKER / WARN / NOTICE),
+Match the user-set parameters against the per-hop module from
+[the MySQL blocker catalog index](references/mysql-blockers-index.md) for the hop.
+For each match report the parameter, its risk level (BLOCKER / WARN / NOTICE),
 and why. Also surface the catalog's **Requires-SQL** checks — conditions this
 skill cannot confirm from the control plane (e.g. stored routines using removed
 replication syntax) — as "requires a client-side pre-checker run," never as
@@ -399,7 +407,9 @@ covered and stop. All dates come from the EOL calendar or a cited source — nev
       shows no newer `available` major). If a newer major exists, it is a normal
       Phase 1-3 upgrade, not Horizon.
 - [ ] Step 2: Report the current major's upcoming end-of-standard-support and
-      Extended Support dates from the engine's EOL calendar, cited.
+      Extended Support dates from [the open-source lifecycle source](references/open-source-lifecycle-source.md)
+      (open-source engines; bundled calendar as fallback) or the engine's EOL
+      calendar (commercial engines), cited.
 - [ ] Step 3: State minor currency as a POSITION — the running minor vs the
       RDS-designated auto-upgrade target (N minors behind?), plus the next valid minor.
 - [ ] Step 4: Flag the next major + breaking changes to pre-test, per
@@ -453,9 +463,11 @@ Before presenting results, verify:
 - The roll-up total equals the sum of the per-engine counts (confirms Aurora
   de-dup in Phase 1 Step 2 — one cluster counted once, not also as its writer).
 - Every non-SUPPORTED database has a recommended target version and a cited
-  calendar source URL for its support-date claim.
-- Each support status was read from the engine's calendar file, not from memory,
-  and the correct per-engine calendar was used (Aurora vs RDS dates differ).
+  support-date source (live API for open-source engines; calendar URL for
+  commercial engines or fallback).
+- Each support status was read from the live lifecycle source (open-source
+  engines) or the engine's calendar file (commercial / fallback), not from memory,
+  with Aurora vs RDS tracked separately.
 - Only FAILED/BLOCKED upgrades were parsed in Phase 2; no completed-upgrade
   precheck was reported.
 - In an account-wide audit, the artifact's first line is the required titled H1.
