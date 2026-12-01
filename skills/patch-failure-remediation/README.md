@@ -47,8 +47,14 @@ Safety rules the skill enforces:
 1. An AWS DevOps Agent Space with each account that holds instances to remediate associated as a
    cloud source. Instances must be managed by AWS Systems Manager (SSM Agent online).
 2. Read access for the agent role: the AWS managed policy `AIDevOpsAgentAccessPolicy` covers the
-   Systems Manager and EC2 reads the skill uses (`ssm:ListCommands`, `ssm:GetCommandInvocation`,
-   `ssm:DescribeInstanceInformation`, maintenance window reads, `ec2:DescribeInstances`).
+   Systems Manager and EC2 reads the skill uses: `ssm:ListCommands`, `ssm:GetCommandInvocation`,
+   `ssm:DescribeInstanceInformation`, the maintenance window reads
+   `ssm:DescribeMaintenanceWindowsForTarget`, `ssm:DescribeMaintenanceWindows`,
+   `ssm:DescribeMaintenanceWindowExecutions` and
+   `ssm:DescribeMaintenanceWindowExecutionTaskInvocations`, the association reads
+   `ssm:DescribeAssociationExecutions` and `ssm:DescribeAssociationExecutionTargets`, and
+   `ec2:DescribeInstances`. The skill doesn't read command output from Amazon S3; if the error
+   isn't in what `GetCommandInvocation` returns, it asks you for the full output.
 3. To let the agent run fixes (optional — without it the agent stays read-only and gives the
    Command plan for you to run):
    1. Enable **directed actions** on the Agent Space.
@@ -59,9 +65,22 @@ Safety rules the skill enforces:
       association, and wait for it to show `valid`.
    4. In the console, check that `ssm:SendCommand` is on the **View Supported Actions** list.
 
-   The elevated role can only run `AWS-RunShellScript`, `AWS-RunPowerShellScript` and
-   `AWS-RunPatchBaseline`, by default only on instances tagged `DevOpsAgentPatchRemediation=true`,
-   and only for the one Agent Space named in the stack. Every action still needs operator approval.
+   **What the elevated role allows.** It lets the named Agent Space call `ssm:SendCommand` with
+   `AWS-RunShellScript`, `AWS-RunPowerShellScript` or `AWS-RunPatchBaseline`, only on instances in
+   its own account tagged `DevOpsAgentPatchRemediation=true`, and read the results of those
+   commands. Be clear about what that means:
+
+   - Naming the documents limits **which document** runs, not **which commands**.
+     `AWS-RunShellScript` and `AWS-RunPowerShellScript` run whatever script they're given, as
+     `root` on Linux and `SYSTEM` on Windows.
+   - That script runs on the instance with the **instance profile's AWS credentials**, so it can
+     do anything the instance profile allows.
+   - What keeps the commands to the reviewed SOPs is the skill's rules (copy SOP code blocks
+     verbatim, one step per command) and your approval of each action, which shows the command.
+     The role itself doesn't enforce it.
+
+   Only tag instances you're willing to have remediated this way, and keep their instance
+   profiles narrow. Every action still needs operator approval.
 
 To run a Command plan yourself you need AWS CloudShell (or a shell with AWS CLI v2 and `python3`)
 in the instance's account and Region, with permission to call `ssm:SendCommand` and
