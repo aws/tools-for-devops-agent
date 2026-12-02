@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Tier correction for `AWSSupport-EmptyS3Bucket` (destructive): it suspends bucket versioning and expires every object through a lifecycle rule, which cannot be undone. The lifecycle write is in a script attachment the catalog's step analysis cannot inspect, so only the `s3:PutBucketVersioning` call was visible and the runbook was tiered `mutating-reversible`. Regenerated the catalog counts and the by-resource-type index. Fixes #307.
+
 ## 1.0.1
 
 - Added a Demo videos subsection to the README's "How to Use This Skill" section, linking two demo recordings hosted as GitHub attachments. Only README text changes; the published skill package gains no files.
