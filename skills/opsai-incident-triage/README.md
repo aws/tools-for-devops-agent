@@ -1,9 +1,10 @@
 # Incident Triage for AI Workloads
-An incident triage skill for [AWS DevOps Agent](https://aws.amazon.com/devops-agent/) that works out where a failing or slow model call breaks. It covers Amazon Bedrock, SageMaker endpoints, Bedrock AgentCore and models self-hosted on EC2, ECS, EKS or Lambda, reads the error, throttle and latency signals, and rules whether the fault sits with the provider, your infrastructure or your application before any fix is recommended.
+An incident triage skill for [AWS Ops Agent](https://aws.amazon.com/devops-agent/) (formerly AWS DevOps Agent) that works out where a failing or slow model call breaks. It covers Amazon Bedrock, SageMaker endpoints, Bedrock AgentCore and models self-hosted on EC2, ECS, EKS or Lambda, reads the error, throttle and latency signals, and rules whether the fault sits with the provider, your infrastructure or your application before any fix is recommended. It then names the most likely cause and the next step that would confirm or fix it.
 
 > **Non-production disclaimer.** This skill is an operational aid for triaging the LLM layer of an
-> incident on AWS. It performs **read-only** analysis and returns a fault-locus assessment; it does
-> not modify any resource and it does not rule root cause. Assessments and remediations are guidance,
+> incident on AWS. It performs **read-only** analysis and returns a fault-locus ruling with the most
+> likely cause and a fix or next step. It does not modify any resource, and it does not confirm a root
+> cause beyond the evidence it can read. Assessments and remediations are guidance,
 > not guarantees — confirm with AWS Support and the AWS Health Dashboard before acting on a
 > provider-side determination. Not an AWS-published commitment. Validate in a non-production context
 > before relying on it operationally.
@@ -14,10 +15,11 @@ An incident triage skill for [AWS DevOps Agent](https://aws.amazon.com/devops-ag
 customers ask during an incident — **"is this an AWS problem or mine?"** — with evidence instead of a
 guess.
 
-**It does not own the investigation.** The DevOps Agent's investigation discovers the workload, holds
-the topology and change history, and writes the operator-facing answer. This skill is loaded once an
-LLM call or agent loop is **confirmed from evidence** in the failing path, and it returns an
-assessment for the host to reconcile.
+**It covers one layer of the investigation.** The Ops Agent's investigation discovers the workload
+and holds the topology and change history. This skill is loaded once an LLM call or agent loop is
+**confirmed from evidence** in the failing path, and it is the procedure the agent follows for the
+model path. The agent weighs the `TRIAGE:` line with everything else it found, then concludes with
+the most likely cause and the single next step that would confirm or fix it.
 
 It provides:
 
@@ -97,7 +99,7 @@ it reads the guardrail configuration with `bedrock:GetGuardrail`).
 
 No write, modify, or delete permissions are needed or used.
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 Package the skill as a zip with `SKILL.md` at the **archive root** (not nested under a folder). Zip
 from **inside** the skill directory:
@@ -133,6 +135,55 @@ the repo-management files excluded.
 - "Latency spiked and we didn't change anything." → classifier Steps 3–4; broad blast radius + abrupt
   uncorrelated onset leans `PROVIDER`.
 
+## Example output
+This is a real answer from a functional evaluation run against a connected test account, shortened
+where marked. The prompt was: "Our Bedrock calls in us-east-1 are getting intermittent
+ThrottlingException errors, but our quota and retry config both look correct. Are we being throttled
+by our own quota or by something on the service side?" Every answer opens with the `TRIAGE:` line,
+then the prose, then a `Findings` block with one line per signal.
+```text
+TRIAGE: binding=bedrock locus=APPLICATION transience=PERSISTENT — LLM-INV-007 (INFO) — Step 6/R1:
+36 client errors, no InvocationThrottles datapoints and no server errors in this account's us-east-1
+Direct answer: I can't confirm throttling in this account, from your quota or from the service side.
+This account has recorded no Bedrock throttles in us-east-1.
+- No throttle metric exists at all. InvocationThrottles has no datapoints and no metric stream in
+  us-east-1 over the last 14 days. Every other AWS/Bedrock metric does have data.
+- No ThrottlingException in the invocation logs. Invocation logging is on. The last 3 days of the
+  log group hold 52 error records and none are throttles. They are ValidationException (47, across
+  several models) and AccessDeniedException (10, us.amazon.nova-lite-v1:0). Those are errors in how
+  your requests are built or permitted, not capacity errors.
+- No sign of a service-side problem. InvocationServerErrors has no datapoints for 14 days. Health
+  shows no open Bedrock event for us-east-1.
+- Your quota is not under visible pressure. [...]
+What this means: the ThrottlingException errors your callers see are not coming from this account's
+us-east-1 Bedrock traffic. The most likely explanations are a different layer or a different place.
+They could be calls from another account or Region, a different service in the path, or Bedrock
+control-plane calls such as list or describe operations.
+Next step: take one failing request's request ID, timestamp and caller account from your
+application logs. The error message and the API name (bedrock-runtime or bedrock) show whether it's
+a model-invocation throttle or a control-plane throttle. They also show which account and Region it
+came from. If it came from another account, I can run the same checks there.
+Findings
+LLM-INV-007 (INFO) — no-datapoints (InvocationThrottles; ThrottlingException count in logs = 0) —
+  2026-11-11 → 2026-11-25 (metric); last 3 days (logs) — cloudwatch:GetMetricData,
+  cloudwatch:ListMetrics, logs:StartQuery — owner:capacity-and-quota —
+  https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html
+LLM-INV-007 (INFO) — no-datapoints (InvocationServerErrors) — 2026-11-11 → 2026-11-25 —
+  cloudwatch:GetMetricData — owner:host-investigation —
+  https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html
+LLM-INV-011 (INFO) — measured 36 InvocationClientErrors in the 05:38 UTC hour; 47 ValidationException
+  log records — cloudwatch:GetMetricData, logs:StartQuery — owner:caller —
+  https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html
+LLM-INV-004 (INFO) — measured 10 AccessDeniedException on us.amazon.nova-lite-v1:0 — last 3 days —
+  logs:StartQuery — owner:bedrock-configuration —
+  https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html
+[...]
+Boundary row (INFO) — not-queried — callers in other accounts or Regions, and non-Bedrock layers in
+  the request path — owner:the application team, who hold the failing request's logs and request ID
+Scope not covered: I didn't query CloudTrail for Bedrock control-plane changes. [...] I looked only
+at this account's us-east-1.
+```
+A full report follows `assets/triage-report-template.md`.
 ## Version History
 
 See the `CHANGELOG.md` file in this directory.

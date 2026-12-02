@@ -1,4 +1,7 @@
 # Changelog
+## 1.0.3
+- README has an "Example output" section: a real quota-headroom answer from a functional evaluation run. No change to what the skill tells the agent.
+- README names the product AWS Ops Agent (formerly AWS DevOps Agent). Identifiers, CLI names, URLs and template paths are unchanged.
 ## 1.0.2
 - Added the `title` "Capacity and Cost Analysis for AI Workloads"; the README heading matches.
 - Latency-optimized quotas: where their throttles are reported, and the Nova Pro quota codes.
