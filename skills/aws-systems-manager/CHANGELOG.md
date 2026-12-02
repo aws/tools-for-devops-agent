@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Catalog: `AWSSupport-EmptyS3Bucket` is now tiered `destructive` instead of `mutating-reversible`. Its own API calls are `Put*`, but the lifecycle rule it adds permanently deletes every object and version in the bucket, as its AWS reference page states, so the stricter approval and `--max-concurrency 1` defaults apply. Category counts in `runbook-catalog.md` are updated to match (#307).
+
 ## 1.0.1
 
 - Added a Demo videos subsection to the README's "How to Use This Skill" section, linking two demo recordings hosted as GitHub attachments. Only README text changes; the published skill package gains no files.
