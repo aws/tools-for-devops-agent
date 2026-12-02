@@ -22,8 +22,8 @@ replaced. Core check count 288 → 289 (Resilience 26 → 27).
   pods carry the `target-health.elbv2.k8s.aws/...` gate, since the webhook injects it at pod creation.
 - Inventory: tolerations (areas 4, 5), PDB `unhealthyPodEvictionPolicy` and status (area 14),
   Ready replicas per node and readiness-gate evidence (area 35); new derived signals in
-  `inventory-schema.md`, listed in the extraction cells of `kubectl-discovery-commands.md` and
-  its deep-dive. No new permissions: the same objects are read.
+  `inventory-schema.md`, listed in the extraction cells of `kubectl-discovery-commands.md`, its
+  deep-dive and `runtime/discovery-manifest.md`. No new permissions: the same objects are read.
 - Counts updated in the manifest, QA checklist, report contract, operator guide, README, SKILL.md,
   `llms.txt`, and the custom agent prompt. Evals: three scenario cases (grace period equal to
   preStop, N16 on IP targets only, R23 with a DaemonSet and a `NoSchedule` toleration).
