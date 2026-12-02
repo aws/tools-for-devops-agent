@@ -2,6 +2,12 @@
 
 All notable changes to this skill are documented here. New entries go at the top.
 
+## [1.0.4] - 2026-12-02
+- Vault encryption (check 4.1) now reads `EncryptionKeyType` from `DescribeBackupVault`. A logically air-gapped vault with an AWS owned key, its default and recommended key, is no longer reported as a finding, and `kms:DescribeKey` is called only for keys that are not AWS owned.
+- Vault checks now read `VaultType`. A restore access backup vault holds no recovery points of its own, so it is listed once as INFO and left out of checks 4.1, 4.2, 4.3 and 4.5.
+- Vault Lock (check 4.2) picks one mode per locked vault from `LockDate`. A future `LockDate` is compliance mode in its grace time, not governance mode. The Check Coverage Matrix lists every locked vault with its mode.
+- Added `metadata.summary`.
+
 ## [1.0.3] - 2026-10-22
 - Updated the link to the skill IAM policies template, which moved to `cloudformation/devops-agent-skill-policies/`.
 
