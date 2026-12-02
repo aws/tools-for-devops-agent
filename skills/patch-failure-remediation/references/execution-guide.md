@@ -161,6 +161,24 @@ Only if the failed run was an `Install`.
 Remove every parameter the failed run didn't have; don't send placeholder values. If
 `RebootOption` is `RebootIfNeeded`, the instance may reboot: say so in the approval request.
 
+### 3. Wait for the Install, then restore
+
+Poll `get_command_invocation` for the Install command every 60 seconds until its status is
+`Success`, `Failed`, `TimedOut` or `Cancelled`. Allow the failed run's `StepTimeoutSeconds` if it
+had one, otherwise up to 2 hours. During a reboot the instance's SSM `PingStatus` goes offline for
+a few minutes; keep polling.
+
+Then run each **Restore After Patching** step of the SOP the same way as a remediation step (one
+`send_command` per step, verbatim, `Comment` `<SOP-ID> restore <N>`), whatever the Install's
+result. Do the same straight away if remediation aborted. A restore step does nothing when the
+change it undoes was never made.
+
+## Operator commands
+
+A block fenced as ` ```aws-cli ` is for the operator's own shell. Never send it with
+`send_command`. Show it to the operator with `<instance-id>`, `<region>`, `<ops-item-id>`,
+`<role>` and `<account-id>` filled in, and use the output they report.
+
 ## Never
 
 - Run a command that isn't an SOP code block, or edit one.

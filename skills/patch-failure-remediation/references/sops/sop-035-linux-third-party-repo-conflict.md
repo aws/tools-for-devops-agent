@@ -66,11 +66,13 @@ On failure: continue
 ### Step 2: Disable problematic third-party repos temporarily
 
 ```bash
-DISABLED_FILE="/tmp/sop035_disabled_repos.txt"; > "$DISABLED_FILE"; if command -v dnf &>/dev/null; then THIRD_PARTY=$(dnf repolist --enabled 2>/dev/null | grep -iv "baseos\|appstream\|base\|updates\|extras\|oracle\|rhui\|amzn" | awk '{print $1}' | grep -v "^repo"); for repo in $THIRD_PARTY; do dnf config-manager --set-disabled "$repo" 2>/dev/null && echo "$repo" >> "$DISABLED_FILE" && echo "Disabled: $repo"; done; elif command -v apt-get &>/dev/null; then find /etc/apt/sources.list.d/ -name "*.list" -not -name "*.disabled" | while read f; do if ! grep -qi "ubuntu\|debian\|canonical" "$f"; then mv "$f" "${f}.disabled" && echo "$f" >> "$DISABLED_FILE" && echo "Disabled: $f"; fi; done; fi; echo "Third-party repos disabled ($(wc -l < "$DISABLED_FILE") tracked)"
+DISABLED_FILE="/var/tmp/sop035-repos.txt"; touch "$DISABLED_FILE"; if command -v dnf &>/dev/null; then THIRD_PARTY=$(dnf repolist --enabled 2>/dev/null | grep -iv "baseos\|appstream\|base\|updates\|extras\|oracle\|rhui\|amzn" | awk '{print $1}' | grep -v "^repo"); for repo in $THIRD_PARTY; do dnf config-manager --set-disabled "$repo" 2>/dev/null && { grep -qxF "$repo" "$DISABLED_FILE" || echo "$repo" >> "$DISABLED_FILE"; } && echo "Disabled: $repo"; done; elif command -v apt-get &>/dev/null; then find /etc/apt/sources.list.d/ -name "*.list" -not -name "*.disabled" | while read f; do if ! grep -qi "ubuntu\|debian\|canonical" "$f"; then mv "$f" "${f}.disabled" && { grep -qxF "$f" "$DISABLED_FILE" || echo "$f" >> "$DISABLED_FILE"; } && echo "Disabled: $f"; fi; done; fi; echo "Third-party repos disabled ($(wc -l < "$DISABLED_FILE") tracked)"
 ```
 
 Expected output: List of disabled repos
 On failure: continue
+
+Only repos that were enabled are disabled, and each one disabled is recorded in `/var/tmp/sop035-repos.txt` (a dnf repo id, or the full path of an apt `.list` file). The file lives under `/var/tmp` so it survives a reboot, and a re-run of this step appends to it rather than truncating it. The repos stay disabled through the patch Scan and Install.
 
 ### Step 3: Attempt update with only base repos
 
@@ -98,11 +100,40 @@ if command -v dnf &>/dev/null; then dnf check-update 2>&1 >/dev/null; RC=$?; [ $
 
 Expected: "REPO CONFLICTS RESOLVED"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Re-enable the third-party repos disabled in Step 2
 
 ```bash
-DISABLED_FILE="/tmp/sop035_disabled_repos.txt"; if [ -f "$DISABLED_FILE" ]; then if command -v dnf &>/dev/null; then while read -r repo; do dnf config-manager --set-enabled "$repo" 2>/dev/null; done < "$DISABLED_FILE"; echo "Tracked repos re-enabled"; fi; if command -v apt-get &>/dev/null; then while read -r f; do mv "${f}.disabled" "$f" 2>/dev/null; done < "$DISABLED_FILE"; apt-get update 2>&1; echo "Tracked repos re-enabled"; fi; rm -f "$DISABLED_FILE"; else echo "No tracked repos file found"; fi
+T=/var/tmp/sop035-repos.txt
+if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+FAIL=0; APT_CHANGED=0
+while read -r r; do
+  [ -z "$r" ] && continue
+  case "$r" in
+    /*)
+      if [ -f "${r}.disabled" ] && [ ! -e "$r" ]; then
+        if mv "${r}.disabled" "$r"; then echo "Re-enabled: $r"; APT_CHANGED=1; else echo "WARNING: could not re-enable $r"; FAIL=1; fi
+      elif [ -f "$r" ]; then echo "Already enabled: $r"
+      else echo "WARNING: neither $r nor ${r}.disabled exists - nothing to restore"; fi
+      ;;
+    *)
+      if command -v dnf >/dev/null 2>&1 && dnf config-manager --set-enabled "$r" >/dev/null 2>&1; then echo "Re-enabled: $r"; else echo "WARNING: could not re-enable repo $r"; FAIL=1; fi
+      ;;
+  esac
+done < "$T"
+if [ "$APT_CHANGED" -eq 1 ]; then apt-get update >/dev/null 2>&1 || echo "WARNING: apt-get update reported errors after re-enabling sources"; fi
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Repos restored"; else echo "WARNING: some repos not restored - $T kept for retry"; fi
 ```
+
+Expected output: "Repos restored" or "Nothing to restore"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Escalation
 

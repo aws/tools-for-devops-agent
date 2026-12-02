@@ -68,29 +68,35 @@ On failure: continue
 ### Step 2: Disable problematic plugin (RPM-based)
 
 ```bash
-if command -v dnf &>/dev/null; then PLUGIN_TRACK=/var/tmp/sop049-plugins.txt; : > "$PLUGIN_TRACK"; for plugin_conf in /etc/dnf/plugins/*.conf; do PNAME=$(basename "$plugin_conf" .conf); if ! dnf --disableplugin="$PNAME" repolist 2>&1 | grep -qi "error\|exception"; then echo "Disabling broken plugin: $PNAME"; sed -i 's/^enabled.*=.*1/enabled=0/' "$plugin_conf"; echo "$plugin_conf" >> "$PLUGIN_TRACK"; fi; done 2>/dev/null; dnf repolist 2>&1 | grep -qi "error" && echo "Still errors" || echo "Plugin errors resolved"; fi
+if command -v dnf &>/dev/null; then PLUGIN_TRACK=/var/tmp/sop049-plugins.txt; touch "$PLUGIN_TRACK"; if dnf repolist 2>&1 | grep -qi "error\|exception"; then for plugin_conf in /etc/dnf/plugins/*.conf; do PNAME=$(basename "$plugin_conf" .conf); grep -qE '^enabled[[:space:]]*=[[:space:]]*1[[:space:]]*$' "$plugin_conf" || continue; if ! dnf --disableplugin="$PNAME" repolist 2>&1 | grep -qi "error\|exception"; then echo "Disabling broken plugin: $PNAME"; grep -qxF "$plugin_conf" "$PLUGIN_TRACK" || echo "$plugin_conf" >> "$PLUGIN_TRACK"; sed -i -E 's/^(enabled[[:space:]]*=[[:space:]]*)1([[:space:]]*)$/\10\2/' "$plugin_conf"; fi; done 2>/dev/null; else echo "dnf repolist shows no errors - leaving all plugins as they are"; fi; dnf repolist 2>&1 | grep -qi "error" && echo "Still errors" || echo "Plugin errors resolved"; fi
 ```
 
 Expected output: "Plugin errors resolved"
 On failure: continue
 
+Plugins are disabled only when `dnf repolist` is currently failing, and only plugin confs that are currently `enabled=1` are considered, so a plugin the customer had already disabled is never recorded. Each plugin conf changed is recorded in `/var/tmp/sop049-plugins.txt` (appended, not truncated, on a re-run) before its `enabled` value is flipped from 1 to 0.
+
 ### Step 3: Fix subscription-manager plugin specifically
 
 ```bash
-if rpm -q subscription-manager &>/dev/null; then dnf reinstall -y subscription-manager python3-subscription-manager-rhsm 2>&1 | tail -3; echo "subscription-manager reinstalled"; elif [ -f /etc/dnf/plugins/subscription-manager.conf ]; then sed -i 's/^enabled.*=.*1/enabled=0/' /etc/dnf/plugins/subscription-manager.conf; echo /etc/dnf/plugins/subscription-manager.conf >> /var/tmp/sop049-plugins.txt; echo "subscription-manager plugin disabled (not installed)"; else echo "subscription-manager not applicable"; fi
+if rpm -q subscription-manager &>/dev/null; then dnf reinstall -y subscription-manager python3-subscription-manager-rhsm 2>&1 | tail -3; echo "subscription-manager reinstalled"; elif [ -f /etc/dnf/plugins/subscription-manager.conf ]; then C=/etc/dnf/plugins/subscription-manager.conf; if grep -qE '^enabled[[:space:]]*=[[:space:]]*1[[:space:]]*$' "$C"; then grep -qxF "$C" /var/tmp/sop049-plugins.txt 2>/dev/null || echo "$C" >> /var/tmp/sop049-plugins.txt; sed -i -E 's/^(enabled[[:space:]]*=[[:space:]]*)1([[:space:]]*)$/\10\2/' "$C"; fi; echo "subscription-manager plugin disabled (not installed)"; else echo "subscription-manager not applicable"; fi
 ```
 
 Expected output: Plugin status
 On failure: continue
 
+The subscription-manager plugin conf is changed (and recorded in `/var/tmp/sop049-plugins.txt`) only if it was `enabled=1`. Reinstalling subscription-manager is a repair, not a temporary change, and is not undone.
+
 ### Step 4: Fix APT hook errors (Debian-based)
 
 ```bash
-if command -v apt-get &>/dev/null; then HOOK_TRACK=/var/tmp/sop049-hooks.txt; : > "$HOOK_TRACK"; UPD_ERR=$(apt-get update 2>&1); if echo "$UPD_ERR" | grep -qiE "Problem executing scripts|Post-Invoke|Pre-Invoke|sub-process.*returned an error"; then echo "apt-get update is failing on a Post/Pre-Invoke hook - disabling hook scripts to unblock (recorded for Rollback):"; for hook in $(find /etc/apt/apt.conf.d/ -type f -exec grep -l "Post-Invoke\|Pre-Invoke" {} \; 2>/dev/null); do mv "$hook" "${hook}.disabled" && echo "$hook" >> "$HOOK_TRACK" && echo "  disabled: $hook"; done; echo "Re-testing:"; apt-get update 2>&1 | tail -3; else echo "apt-get update succeeded - APT hooks are not the problem; leaving them intact (do NOT syntax-check/disable working hooks like unattended-upgrades or needrestart)"; fi; else echo "Not Debian-based"; fi
+if command -v apt-get &>/dev/null; then HOOK_TRACK=/var/tmp/sop049-hooks.txt; touch "$HOOK_TRACK"; UPD_ERR=$(apt-get update 2>&1); if echo "$UPD_ERR" | grep -qiE "Problem executing scripts|Post-Invoke|Pre-Invoke|sub-process.*returned an error"; then echo "apt-get update is failing on a Post/Pre-Invoke hook - disabling hook scripts to unblock (recorded for Restore After Patching):"; for hook in $(find /etc/apt/apt.conf.d/ -type f -not -name "*.disabled" -exec grep -l "Post-Invoke\|Pre-Invoke" {} \; 2>/dev/null); do mv "$hook" "${hook}.disabled" && { grep -qxF "$hook" "$HOOK_TRACK" || echo "$hook" >> "$HOOK_TRACK"; } && echo "  disabled: $hook"; done; echo "Re-testing:"; apt-get update 2>&1 | tail -3; else echo "apt-get update succeeded - APT hooks are not the problem; leaving them intact (do NOT syntax-check/disable working hooks like unattended-upgrades or needrestart)"; fi; else echo "Not Debian-based"; fi
 ```
 
 Expected output: "APT hooks checked"
 On failure: continue
+
+Each hook file renamed to `.disabled` is recorded in `/var/tmp/sop049-hooks.txt` (appended, not truncated, on a re-run). Files already ending in `.disabled` are skipped. The plugins and hooks stay disabled through the patch Scan and Install.
 
 ### Step 5: Verify package manager works without plugin errors
 
@@ -109,27 +115,49 @@ if command -v dnf &>/dev/null; then dnf check-update -q 2>&1 | head -1; echo "Ex
 
 Expected: "PLUGINS OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Re-enable the plugins disabled in Steps 2-3
 
 ```bash
-# Re-enable ONLY the plugins this SOP disabled in Steps 2-3 (recorded in the tracking file) - never blindly flip every plugin conf, which would clobber plugins the customer had already disabled
-PLUGIN_TRACK=/var/tmp/sop049-plugins.txt
-if [ -f "$PLUGIN_TRACK" ]; then
-  while read -r conf; do [ -n "$conf" ] && [ -f "$conf" ] && sed -i 's/^enabled.*=.*0/enabled=1/' "$conf" 2>/dev/null && echo "Plugin re-enabled: $conf"; done < "$PLUGIN_TRACK"
-  rm -f "$PLUGIN_TRACK"
-else
-  echo "No tracked plugins to re-enable"
-fi
-# Re-enable ONLY the APT hooks this SOP disabled in Step 4 (recorded in the tracking file)
-HOOK_TRACK=/var/tmp/sop049-hooks.txt
-if [ -f "$HOOK_TRACK" ]; then
-  while read -r hook; do [ -n "$hook" ] && [ -f "${hook}.disabled" ] && mv "${hook}.disabled" "$hook" 2>/dev/null && echo "Hook re-enabled: $hook"; done < "$HOOK_TRACK"
-  rm -f "$HOOK_TRACK"
-else
-  echo "No tracked APT hooks to re-enable"
-fi
-echo "Plugins re-enabled"
+T=/var/tmp/sop049-plugins.txt
+if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+FAIL=0
+for conf in $(sort -u "$T"); do
+  if [ ! -f "$conf" ]; then echo "WARNING: $conf no longer exists - nothing to re-enable"; continue; fi
+  if grep -qE '^enabled[[:space:]]*=[[:space:]]*0[[:space:]]*$' "$conf"; then
+    if sed -i -E 's/^(enabled[[:space:]]*=[[:space:]]*)0([[:space:]]*)$/\11\2/' "$conf"; then echo "Plugin re-enabled: $conf"; else echo "WARNING: could not re-enable $conf"; FAIL=1; fi
+  else echo "Already enabled: $conf"; fi
+done
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Plugins restored"; else echo "WARNING: some plugins not restored - $T kept for retry"; fi
 ```
+
+Expected output: "Plugins restored" or "Nothing to restore"
+On failure: continue
+
+### Restore Step 2: Re-enable the APT hooks disabled in Step 4
+
+```bash
+T=/var/tmp/sop049-hooks.txt
+if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+FAIL=0
+for hook in $(sort -u "$T"); do
+  if [ -f "${hook}.disabled" ] && [ ! -e "$hook" ]; then
+    if mv "${hook}.disabled" "$hook"; then echo "Hook re-enabled: $hook"; else echo "WARNING: could not re-enable $hook"; FAIL=1; fi
+  elif [ -f "$hook" ]; then echo "Already enabled: $hook"
+  else echo "WARNING: neither $hook nor ${hook}.disabled exists - nothing to restore"; fi
+done
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Hooks restored"; else echo "WARNING: some hooks not restored - $T kept for retry"; fi
+```
+
+Expected output: "Hooks restored" or "Nothing to restore"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Escalation
 

@@ -83,7 +83,31 @@ On failure: continue
 ### Step 3: Disable Automatic Maintenance during patch window
 
 ```powershell
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$trackFile = Join-Path $trackDir 'sop072-maintenance.json'
+function Save-RegState([string]$File, [string]$Path, [string]$Name) {
+    # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
+    $entries = @()
+    if (Test-Path $File) { $entries = @((Get-Content -Raw $File | ConvertFrom-Json).Entries) }
+    if (@($entries | Where-Object { $_.Path -eq $Path -and $_.Name -eq $Name }).Count -gt 0) { return }
+    $state = [ordered]@{ Path = $Path; Name = $Name; KeyExisted = (Test-Path $Path); Existed = $false; Type = $null; Value = $null }
+    if ($state.KeyExisted) {
+        $key = Get-Item -Path $Path
+        if ($key.GetValueNames() -contains $Name) {
+            $state.Existed = $true
+            $state.Type = $key.GetValueKind($Name).ToString()
+            $raw = $key.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+            if ($state.Type -eq 'Binary') { $raw = [Convert]::ToBase64String([byte[]]$raw) }
+            $state.Value = $raw
+        }
+    }
+    $entries += [pscustomobject]$state
+    ConvertTo-Json -InputObject ([pscustomobject]@{ Entries = @($entries) }) -Depth 5 | Set-Content -Path $File -Encoding UTF8 -ErrorAction Stop
+}
 $maintPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'
+# Record whether the key and MaintenanceDisabled existed, and the original value and type (put back by Restore After Patching)
+Save-RegState -File $trackFile -Path $maintPath -Name 'MaintenanceDisabled'
 if (-not (Test-Path $maintPath)) { New-Item $maintPath -Force | Out-Null }
 Set-ItemProperty $maintPath -Name 'MaintenanceDisabled' -Value 1 -Type DWord
 Write-Output "Automatic Maintenance disabled"
@@ -126,19 +150,6 @@ else { Write-Output "STILL CONFLICTING: Processes=$($conflicts.Count) Tasks=$($t
 Expected output: "SCHEDULE CONFLICT CLEARED"
 On failure: abort
 
-### Step 6: Re-enable Automatic Maintenance
-
-```powershell
-# Step 3 disabled Automatic Maintenance for the patch window; re-enable it on the success path
-# so it is not left disabled after remediation completes (Rollback also re-enables it).
-$maintPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'
-Remove-ItemProperty $maintPath -Name 'MaintenanceDisabled' -Force -ErrorAction SilentlyContinue
-Write-Output "Automatic Maintenance re-enabled"
-```
-
-Expected output: "Automatic Maintenance re-enabled"
-On failure: continue
-
 ## Validation
 
 ```powershell
@@ -149,14 +160,60 @@ if ($procs.Count -eq 0 -and $tasks.Count -eq 0) { "SCHEDULE REMEDIATION OK" } el
 
 Expected: "SCHEDULE REMEDIATION OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Restore the original Automatic Maintenance setting
 
 ```powershell
-# Re-enable Automatic Maintenance
-$maintPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'
-Remove-ItemProperty $maintPath -Name 'MaintenanceDisabled' -Force -ErrorAction SilentlyContinue
-Write-Output "Automatic Maintenance re-enabled"
+# Step 3 disabled Automatic Maintenance for the patch window; put MaintenanceDisabled back exactly as it was
+# (delete it if it did not exist before, otherwise restore its original value and type)
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+$found = 0; $failed = 0
+foreach ($n in @('sop072-maintenance.json')) {
+    $trackFile = Join-Path $trackDir $n
+    if (-not (Test-Path $trackFile)) { Write-Output "No tracking file $n - nothing to restore for it"; continue }
+    $found++; $fileFailed = $false
+    foreach ($e in @((Get-Content -Raw $trackFile | ConvertFrom-Json).Entries)) {
+        try {
+            if ($e.Existed) {
+                if (-not (Test-Path $e.Path)) { New-Item -Path $e.Path -Force -ErrorAction Stop | Out-Null }
+                $v = $e.Value
+                if ($e.Type -eq 'Binary') { $v = [Convert]::FromBase64String([string]$e.Value) }
+                elseif ($e.Type -eq 'MultiString') { $v = [string[]]@($e.Value) }
+                New-ItemProperty -Path $e.Path -Name $e.Name -Value $v -PropertyType $e.Type -Force -ErrorAction Stop | Out-Null
+                Write-Output "Restored $($e.Path)\$($e.Name) to its original value $($e.Value) ($($e.Type))"
+            } else {
+                Remove-ItemProperty -Path $e.Path -Name $e.Name -ErrorAction SilentlyContinue
+                Write-Output "Removed $($e.Path)\$($e.Name) (it did not exist before)"
+                if (-not $e.KeyExisted -and (Test-Path $e.Path)) {
+                    $k = Get-Item -Path $e.Path
+                    if ($k.ValueCount -eq 0 -and $k.SubKeyCount -eq 0) {
+                        Remove-Item -Path $e.Path -Force -ErrorAction SilentlyContinue
+                        Write-Output "Removed key $($e.Path) (it did not exist before)"
+                    }
+                }
+            }
+        } catch {
+            $fileFailed = $true
+            Write-Output "WARNING: could not restore $($e.Path)\$($e.Name): $($_.Exception.Message)"
+        }
+    }
+    if ($fileFailed) { $failed++; Write-Output "Kept $trackFile so this step can be re-run" }
+    else { Remove-Item -Path $trackFile -Force -ErrorAction SilentlyContinue }
+}
+if ($found -eq 0) { Write-Output "NOTHING TO RESTORE: no SOP-072 tracking file found (Automatic Maintenance setting was not changed)" }
+elseif ($failed -eq 0) { Write-Output "SOP-072 AUTOMATIC MAINTENANCE SETTING RESTORED" }
+else { Write-Output "SOP-072 RESTORE INCOMPLETE: tracking file kept" }
 ```
+
+Expected output: "SOP-072 AUTOMATIC MAINTENANCE SETTING RESTORED"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Escalation
 

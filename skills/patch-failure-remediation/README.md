@@ -26,6 +26,10 @@ When a patch run fails, the skill has the agent:
 6. In chat, when an operator asks, run the plan one step at a time as directed actions, each one
    approved by the operator, checking every step's output before going on.
 
+7. After the Install finishes, whether it succeeded or failed, run the SOP's **Restore After
+   Patching** steps, which undo the temporary changes the remediation made (services stopped,
+   protections or timers disabled, version locks or repositories turned off). On abort, it runs
+   them straight away. The instance is left as the skill found it.
 Safety rules the skill enforces:
 
 - Only commands from the bundled SOPs run on an instance, copied exactly. Commands are never

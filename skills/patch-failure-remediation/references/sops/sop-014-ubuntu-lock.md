@@ -102,11 +102,13 @@ On failure: abort
 ### Step 5: Disable unattended-upgrades temporarily and stop apt timers
 
 ```bash
-systemctl stop unattended-upgrades 2>/dev/null; systemctl stop apt-daily.timer 2>/dev/null; systemctl stop apt-daily-upgrade.timer 2>/dev/null; systemctl stop snapd.refresh.timer 2>/dev/null; echo "Auto-update services stopped"
+T=/var/tmp/sop014-services.txt; touch "$T"; for u in unattended-upgrades apt-daily.timer apt-daily-upgrade.timer snapd.refresh.timer; do if systemctl is-active --quiet "$u" 2>/dev/null; then grep -qxF "$u" "$T" || echo "$u" >> "$T"; systemctl stop "$u" 2>/dev/null && echo "Stopped: $u (recorded in $T)"; fi; done; echo "Auto-update services stopped"
 ```
 
 Expected output: "Auto-update services stopped"
 On failure: continue
+
+Only units that were active are stopped. Each one is recorded in `/var/tmp/sop014-services.txt` before it is stopped. They stay stopped through the patch Scan and Install, and Restore After Patching restarts exactly those units afterwards (or straight away if remediation aborts).
 
 ### Step 6: Verify package manager is usable
 
@@ -117,17 +119,6 @@ apt-get update -qq 2>&1; echo "APT_EXIT:$?"
 Expected output: "APT_EXIT:0"
 On failure: abort
 
-### Step 7: Re-enable auto-update services
-
-```bash
-systemctl start apt-daily.timer 2>/dev/null; systemctl start apt-daily-upgrade.timer 2>/dev/null; systemctl start snapd.refresh.timer 2>/dev/null; systemctl start unattended-upgrades 2>/dev/null; echo "Auto-update services re-enabled"
-```
-
-Expected output: "Auto-update services re-enabled"
-On failure: continue
-
-This restores the services disabled in Step 5 on the success path. If remediation aborts before this step, the Rollback section re-enables them instead.
-
 ## Validation
 
 ```bash
@@ -136,11 +127,32 @@ apt-get check 2>&1 && apt-get -s upgrade 2>&1 | tail -3 && echo "APT OK"
 
 Expected: "APT OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Restart the auto-update services and timers stopped in Step 5
 
 ```bash
-systemctl start unattended-upgrades 2>/dev/null; systemctl start apt-daily.timer 2>/dev/null; systemctl start apt-daily-upgrade.timer 2>/dev/null; systemctl start snapd.refresh.timer 2>/dev/null; echo "Auto-update services re-enabled"
+T=/var/tmp/sop014-services.txt
+if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+FAIL=0
+for u in $(sort -u "$T"); do
+  if systemctl is-active --quiet "$u" 2>/dev/null; then echo "Already active: $u"
+  elif systemctl start "$u" 2>/dev/null; then echo "Started: $u"
+  else echo "WARNING: could not start $u"; FAIL=1; fi
+done
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Auto-update services restored"; else echo "WARNING: some services not restored - $T kept for retry"; fi
 ```
+
+Expected output: "Auto-update services restored" or "Nothing to restore"
+On failure: continue
+
+These services are deliberately left stopped until the patch has finished, so that unattended-upgrades and the apt timers cannot take the dpkg lock again during the patch Install.
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Prevention
 

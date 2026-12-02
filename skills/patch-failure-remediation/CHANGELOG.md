@@ -11,5 +11,9 @@
 - Every plan ends with a ready-to-run AWS CloudShell Command plan; copied patch parameters are
   validated against their documented formats.
 - Runs the plan as directed actions in chat, one operator-approved step at a time.
-- Scoped elevated-role CloudFormation template (Run Command on three AWS-owned documents, tagged
-  instances by default, one Agent Space).
+- SOPs that make temporary changes record the prior state and undo it in a Restore After Patching
+  section, which the skill runs after the Install finishes (success or failure) and on abort.
+- Operator-side AWS CLI commands in SOPs are marked as `aws-cli` blocks and are never sent to an
+  instance; every block sent to an instance runs as written.
+- Scoped elevated-role CloudFormation template (Run Command on three AWS-owned documents, only on
+  instances tagged DevOpsAgentPatchRemediation=true, one Agent Space).

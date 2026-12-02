@@ -74,11 +74,13 @@ On failure: continue
 ### Step 3: Temporarily clear versionlock for patching
 
 ```bash
-if command -v dnf &>/dev/null; then cp /etc/dnf/plugins/versionlock.list /etc/dnf/plugins/versionlock.list.bak 2>/dev/null; dnf versionlock clear 2>&1; echo "Versionlock cleared"; elif command -v yum &>/dev/null; then cp /etc/yum/pluginconf.d/versionlock.list /etc/yum/pluginconf.d/versionlock.list.bak 2>/dev/null; yum versionlock clear 2>&1; echo "Versionlock cleared"; elif command -v zypper &>/dev/null; then zypper locks > /tmp/zypper_locks_backup.txt 2>/dev/null; zypper rl '*' 2>/dev/null; echo "Zypper locks cleared"; fi
+T=/var/tmp/sop030-versionlock.txt; if command -v dnf >/dev/null 2>&1; then L=/etc/dnf/plugins/versionlock.list; TOOL=dnf; elif command -v yum >/dev/null 2>&1; then L=/etc/yum/pluginconf.d/versionlock.list; TOOL=yum; else L=""; TOOL=""; fi; if [ -n "$TOOL" ]; then if [ -f "$L" ] && ! grep -qxF "$L" "$T" 2>/dev/null; then cp -p "$L" "$L.bak" && echo "$L" >> "$T" || { echo "ERROR: could not back up $L - NOT clearing versionlock"; exit 1; }; fi; $TOOL versionlock clear 2>&1; echo "Versionlock cleared"; elif command -v zypper >/dev/null 2>&1; then Z=/var/tmp/sop030-zypp-locks.txt; if [ -f /etc/zypp/locks ] && [ ! -f "$Z" ]; then cp -p /etc/zypp/locks "$Z" || { echo "ERROR: could not back up /etc/zypp/locks - NOT clearing zypper locks"; exit 1; }; fi; zypper rl '*' 2>/dev/null; echo "Zypper locks cleared"; fi
 ```
 
 Expected output: "Versionlock cleared" or "Zypper locks cleared"
 On failure: continue
+
+The original versionlock list is copied to `versionlock.list.bak` (and its path recorded in `/var/tmp/sop030-versionlock.txt`) only on the first run, so a retry of this step cannot overwrite the backup with the already-cleared list. On SLES the original `/etc/zypp/locks` file is copied to `/var/tmp/sop030-zypp-locks.txt`. Nothing is cleared if the backup cannot be written.
 
 ### Step 4: Resolve modular filtering issues (RHEL 8/9)
 
@@ -106,13 +108,38 @@ if command -v dnf &>/dev/null; then dnf check-update 2>&1; RC=$?; [ $RC -eq 100 
 
 Expected: "UPDATES AVAILABLE - EXCLUSIONS CLEARED" (exit code 100 means updates available)
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Restore versionlock / zypper locks cleared in Step 3
 
 ```bash
-if [ -f /etc/dnf/plugins/versionlock.list.bak ]; then cp /etc/dnf/plugins/versionlock.list.bak /etc/dnf/plugins/versionlock.list; echo "Versionlock restored"; fi
-if [ -f /etc/yum/pluginconf.d/versionlock.list.bak ]; then cp /etc/yum/pluginconf.d/versionlock.list.bak /etc/yum/pluginconf.d/versionlock.list; echo "Versionlock restored"; fi
-if [ -f /tmp/zypper_locks_backup.txt ]; then awk '/^#|^$/{next} {print $3}' /tmp/zypper_locks_backup.txt | while read pkg; do zypper al "$pkg" 2>/dev/null; done; echo "Zypper locks restored"; fi
+T=/var/tmp/sop030-versionlock.txt; Z=/var/tmp/sop030-zypp-locks.txt
+if [ ! -f "$T" ] && [ ! -f "$Z" ]; then echo "Nothing to restore: no SOP-030 tracking files found"; exit 0; fi
+FAIL=0
+if [ -f "$T" ]; then
+  for L in $(sort -u "$T"); do
+    if [ -f "$L.bak" ]; then
+      if cp -p "$L.bak" "$L"; then rm -f "$L.bak"; echo "Versionlock restored: $L"; else echo "WARNING: could not restore $L (backup kept at $L.bak)"; FAIL=1; fi
+    else
+      echo "WARNING: $L.bak not found - nothing to copy back for $L"
+    fi
+  done
+  if [ "$FAIL" -eq 0 ]; then rm -f "$T"; fi
+fi
+if [ -f "$Z" ]; then
+  if cp -p "$Z" /etc/zypp/locks; then rm -f "$Z"; echo "Zypper locks restored"; else echo "WARNING: could not restore /etc/zypp/locks (backup kept at $Z)"; FAIL=1; fi
+fi
+if [ "$FAIL" -eq 0 ]; then echo "Locks restored"; else echo "WARNING: locks only partially restored - tracking files kept for retry"; fi
 ```
+
+Expected output: "Locks restored" or "Nothing to restore"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Escalation
 

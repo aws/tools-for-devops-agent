@@ -76,10 +76,34 @@ On failure: abort
 ### Step 2: Temporarily disable NoAutoUpdate if set
 
 ```powershell
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$trackFile = Join-Path $trackDir 'sop056-noautoupdate.json'
+function Save-RegState([string]$File, [string]$Path, [string]$Name) {
+    # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
+    $entries = @()
+    if (Test-Path $File) { $entries = @((Get-Content -Raw $File | ConvertFrom-Json).Entries) }
+    if (@($entries | Where-Object { $_.Path -eq $Path -and $_.Name -eq $Name }).Count -gt 0) { return }
+    $state = [ordered]@{ Path = $Path; Name = $Name; KeyExisted = (Test-Path $Path); Existed = $false; Type = $null; Value = $null }
+    if ($state.KeyExisted) {
+        $key = Get-Item -Path $Path
+        if ($key.GetValueNames() -contains $Name) {
+            $state.Existed = $true
+            $state.Type = $key.GetValueKind($Name).ToString()
+            $raw = $key.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+            if ($state.Type -eq 'Binary') { $raw = [Convert]::ToBase64String([byte[]]$raw) }
+            $state.Value = $raw
+        }
+    }
+    $entries += [pscustomobject]$state
+    ConvertTo-Json -InputObject ([pscustomobject]@{ Entries = @($entries) }) -Depth 5 | Set-Content -Path $File -Encoding UTF8 -ErrorAction Stop
+}
 $auPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 if (Test-Path $auPath) {
     $val = (Get-ItemProperty $auPath -Name NoAutoUpdate -ErrorAction SilentlyContinue).NoAutoUpdate
     if ($val -eq 1) {
+        # Record the original value and type first (put back by Restore After Patching)
+        Save-RegState -File $trackFile -Path $auPath -Name 'NoAutoUpdate'
         Set-ItemProperty $auPath -Name NoAutoUpdate -Value 0
         Write-Output "NoAutoUpdate cleared (was 1)"
     } else { Write-Output "NoAutoUpdate already not blocking" }
@@ -92,10 +116,34 @@ On failure: continue
 ### Step 3: Disable DisableWindowsUpdateAccess if set
 
 ```powershell
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$trackFile = Join-Path $trackDir 'sop056-wuaccess.json'
+function Save-RegState([string]$File, [string]$Path, [string]$Name) {
+    # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
+    $entries = @()
+    if (Test-Path $File) { $entries = @((Get-Content -Raw $File | ConvertFrom-Json).Entries) }
+    if (@($entries | Where-Object { $_.Path -eq $Path -and $_.Name -eq $Name }).Count -gt 0) { return }
+    $state = [ordered]@{ Path = $Path; Name = $Name; KeyExisted = (Test-Path $Path); Existed = $false; Type = $null; Value = $null }
+    if ($state.KeyExisted) {
+        $key = Get-Item -Path $Path
+        if ($key.GetValueNames() -contains $Name) {
+            $state.Existed = $true
+            $state.Type = $key.GetValueKind($Name).ToString()
+            $raw = $key.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+            if ($state.Type -eq 'Binary') { $raw = [Convert]::ToBase64String([byte[]]$raw) }
+            $state.Value = $raw
+        }
+    }
+    $entries += [pscustomobject]$state
+    ConvertTo-Json -InputObject ([pscustomobject]@{ Entries = @($entries) }) -Depth 5 | Set-Content -Path $File -Encoding UTF8 -ErrorAction Stop
+}
 $wuPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 if (Test-Path $wuPath) {
     $val = (Get-ItemProperty $wuPath -Name DisableWindowsUpdateAccess -ErrorAction SilentlyContinue).DisableWindowsUpdateAccess
     if ($val -eq 1) {
+        # Record the original value and type first (put back by Restore After Patching)
+        Save-RegState -File $trackFile -Path $wuPath -Name 'DisableWindowsUpdateAccess'
         Set-ItemProperty $wuPath -Name DisableWindowsUpdateAccess -Value 0
         Write-Output "DisableWindowsUpdateAccess cleared"
     } else { Write-Output "WU access not disabled by policy" }
@@ -108,10 +156,34 @@ On failure: continue
 ### Step 4: Override WSUS to allow direct Microsoft Update (if WSUS unreachable)
 
 ```powershell
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$trackFile = Join-Path $trackDir 'sop056-usewuserver.json'
+function Save-RegState([string]$File, [string]$Path, [string]$Name) {
+    # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
+    $entries = @()
+    if (Test-Path $File) { $entries = @((Get-Content -Raw $File | ConvertFrom-Json).Entries) }
+    if (@($entries | Where-Object { $_.Path -eq $Path -and $_.Name -eq $Name }).Count -gt 0) { return }
+    $state = [ordered]@{ Path = $Path; Name = $Name; KeyExisted = (Test-Path $Path); Existed = $false; Type = $null; Value = $null }
+    if ($state.KeyExisted) {
+        $key = Get-Item -Path $Path
+        if ($key.GetValueNames() -contains $Name) {
+            $state.Existed = $true
+            $state.Type = $key.GetValueKind($Name).ToString()
+            $raw = $key.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+            if ($state.Type -eq 'Binary') { $raw = [Convert]::ToBase64String([byte[]]$raw) }
+            $state.Value = $raw
+        }
+    }
+    $entries += [pscustomobject]$state
+    ConvertTo-Json -InputObject ([pscustomobject]@{ Entries = @($entries) }) -Depth 5 | Set-Content -Path $File -Encoding UTF8 -ErrorAction Stop
+}
 $wuPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
 if (Test-Path $wuPath) {
     $useWsus = (Get-ItemProperty $wuPath -Name UseWUServer -ErrorAction SilentlyContinue).UseWUServer
     if ($useWsus -eq 1) {
+        # Record the original value and type first (put back by Restore After Patching)
+        Save-RegState -File $trackFile -Path $wuPath -Name 'UseWUServer'
         Set-ItemProperty $wuPath -Name UseWUServer -Value 0
         Write-Output "UseWUServer disabled — will use Microsoft Update directly"
     } else { Write-Output "Not using WSUS policy" }
@@ -143,12 +215,78 @@ if (-not $blocked) { "GPO REMEDIATION OK" } else { "STILL BLOCKED BY POLICY" }
 
 Expected: "GPO REMEDIATION OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Restore the original Windows Update policy values
 
 ```powershell
-# Force GPO refresh to restore original policy
-& gpupdate /force 2>&1 | Out-Null
-Write-Output "GPO refreshed — original domain policies restored"
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+$found = 0; $failed = 0
+foreach ($n in @('sop056-noautoupdate.json', 'sop056-wuaccess.json', 'sop056-usewuserver.json')) {
+    $trackFile = Join-Path $trackDir $n
+    if (-not (Test-Path $trackFile)) { Write-Output "No tracking file $n - nothing to restore for it"; continue }
+    $found++; $fileFailed = $false
+    foreach ($e in @((Get-Content -Raw $trackFile | ConvertFrom-Json).Entries)) {
+        try {
+            if ($e.Existed) {
+                if (-not (Test-Path $e.Path)) { New-Item -Path $e.Path -Force -ErrorAction Stop | Out-Null }
+                $v = $e.Value
+                if ($e.Type -eq 'Binary') { $v = [Convert]::FromBase64String([string]$e.Value) }
+                elseif ($e.Type -eq 'MultiString') { $v = [string[]]@($e.Value) }
+                New-ItemProperty -Path $e.Path -Name $e.Name -Value $v -PropertyType $e.Type -Force -ErrorAction Stop | Out-Null
+                Write-Output "Restored $($e.Path)\$($e.Name) to its original value $($e.Value) ($($e.Type))"
+            } else {
+                Remove-ItemProperty -Path $e.Path -Name $e.Name -ErrorAction SilentlyContinue
+                Write-Output "Removed $($e.Path)\$($e.Name) (it did not exist before)"
+                if (-not $e.KeyExisted -and (Test-Path $e.Path)) {
+                    $k = Get-Item -Path $e.Path
+                    if ($k.ValueCount -eq 0 -and $k.SubKeyCount -eq 0) {
+                        Remove-Item -Path $e.Path -Force -ErrorAction SilentlyContinue
+                        Write-Output "Removed key $($e.Path) (it did not exist before)"
+                    }
+                }
+            }
+        } catch {
+            $fileFailed = $true
+            Write-Output "WARNING: could not restore $($e.Path)\$($e.Name): $($_.Exception.Message)"
+        }
+    }
+    if ($fileFailed) { $failed++; Write-Output "Kept $trackFile so this step can be re-run" }
+    else { Remove-Item -Path $trackFile -Force -ErrorAction SilentlyContinue }
+}
+if ($found -eq 0) { Write-Output "NOTHING TO RESTORE: no SOP-056 tracking files found (no policy values were changed)" }
+elseif ($failed -eq 0) { Write-Output "SOP-056 POLICY VALUES RESTORED" }
+else { Write-Output "SOP-056 RESTORE INCOMPLETE: $failed tracking file(s) kept" }
+```
+
+Expected output: "SOP-056 POLICY VALUES RESTORED"
+On failure: continue
+
+### Restore Step 2: Restart Windows Update so it re-reads the restored policy
+
+```powershell
+$wu = Get-Service wuauserv -ErrorAction SilentlyContinue
+if ($wu -and $wu.Status -eq 'Running') {
+    Restart-Service wuauserv -Force -ErrorAction SilentlyContinue
+    Write-Output "WUA restarted to apply restored policy"
+} else { Write-Output "WUA not running - not started (service state left unchanged)" }
+```
+
+Expected output: "WUA restarted to apply restored policy"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching first if they have not already run. Then, only on a domain-joined instance (where a domain GPO would re-apply), refresh Group Policy so the domain's policy is re-applied on top of the restored local values:
+
+```powershell
+$cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+if ($cs -and $cs.PartOfDomain) {
+    & gpupdate /force 2>&1 | Out-Null
+    Write-Output "GPO refreshed - domain policies re-applied"
+} else { Write-Output "Not domain-joined - no GPO refresh needed (local values already restored)" }
 ```
 
 ## Escalation

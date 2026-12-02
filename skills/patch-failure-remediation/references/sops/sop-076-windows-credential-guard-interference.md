@@ -91,15 +91,40 @@ On failure: continue
 ### Step 3: Disable VBS/HVCI if causing update failures (temporary for patching)
 
 ```powershell
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$trackFile = Join-Path $trackDir 'sop076-deviceguard.json'
+function Save-RegState([string]$File, [string]$Path, [string]$Name) {
+    # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
+    $entries = @()
+    if (Test-Path $File) { $entries = @((Get-Content -Raw $File | ConvertFrom-Json).Entries) }
+    if (@($entries | Where-Object { $_.Path -eq $Path -and $_.Name -eq $Name }).Count -gt 0) { return }
+    $state = [ordered]@{ Path = $Path; Name = $Name; KeyExisted = (Test-Path $Path); Existed = $false; Type = $null; Value = $null }
+    if ($state.KeyExisted) {
+        $key = Get-Item -Path $Path
+        if ($key.GetValueNames() -contains $Name) {
+            $state.Existed = $true
+            $state.Type = $key.GetValueKind($Name).ToString()
+            $raw = $key.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+            if ($state.Type -eq 'Binary') { $raw = [Convert]::ToBase64String([byte[]]$raw) }
+            $state.Value = $raw
+        }
+    }
+    $entries += [pscustomobject]$state
+    ConvertTo-Json -InputObject ([pscustomobject]@{ Entries = @($entries) }) -Depth 5 | Set-Content -Path $File -Encoding UTF8 -ErrorAction Stop
+}
 $dgPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
 if (Test-Path $dgPath) {
     $vbs = (Get-ItemProperty $dgPath -Name 'EnableVirtualizationBasedSecurity' -ErrorAction SilentlyContinue).EnableVirtualizationBasedSecurity
     if ($vbs -eq 1) {
+        # Record the original value and type first (put back by Restore After Patching)
+        Save-RegState -File $trackFile -Path $dgPath -Name 'EnableVirtualizationBasedSecurity'
         Set-ItemProperty $dgPath -Name 'EnableVirtualizationBasedSecurity' -Value 0
         Write-Output "VBS disabled (will take effect after reboot)"
     } else { Write-Output "VBS not enabled" }
     $hvci = (Get-ItemProperty $dgPath -Name 'HypervisorEnforcedCodeIntegrity' -ErrorAction SilentlyContinue).HypervisorEnforcedCodeIntegrity
     if ($hvci -eq 1) {
+        Save-RegState -File $trackFile -Path $dgPath -Name 'HypervisorEnforcedCodeIntegrity'
         Set-ItemProperty $dgPath -Name 'HypervisorEnforcedCodeIntegrity' -Value 0
         Write-Output "HVCI disabled (will take effect after reboot)"
     }
@@ -112,9 +137,33 @@ On failure: continue
 ### Step 4: Disable Credential Guard if blocking updates
 
 ```powershell
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$trackFile = Join-Path $trackDir 'sop076-lsa.json'
+function Save-RegState([string]$File, [string]$Path, [string]$Name) {
+    # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
+    $entries = @()
+    if (Test-Path $File) { $entries = @((Get-Content -Raw $File | ConvertFrom-Json).Entries) }
+    if (@($entries | Where-Object { $_.Path -eq $Path -and $_.Name -eq $Name }).Count -gt 0) { return }
+    $state = [ordered]@{ Path = $Path; Name = $Name; KeyExisted = (Test-Path $Path); Existed = $false; Type = $null; Value = $null }
+    if ($state.KeyExisted) {
+        $key = Get-Item -Path $Path
+        if ($key.GetValueNames() -contains $Name) {
+            $state.Existed = $true
+            $state.Type = $key.GetValueKind($Name).ToString()
+            $raw = $key.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+            if ($state.Type -eq 'Binary') { $raw = [Convert]::ToBase64String([byte[]]$raw) }
+            $state.Value = $raw
+        }
+    }
+    $entries += [pscustomobject]$state
+    ConvertTo-Json -InputObject ([pscustomobject]@{ Entries = @($entries) }) -Depth 5 | Set-Content -Path $File -Encoding UTF8 -ErrorAction Stop
+}
 $lsaPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
 $lsaCfg = (Get-ItemProperty $lsaPath -Name 'LsaCfgFlags' -ErrorAction SilentlyContinue).LsaCfgFlags
 if ($lsaCfg -and $lsaCfg -ne 0) {
+    # Record the original value and type first (1 = with UEFI lock, 2 = without); put back by Restore After Patching
+    Save-RegState -File $trackFile -Path $lsaPath -Name 'LsaCfgFlags'
     Set-ItemProperty $lsaPath -Name 'LsaCfgFlags' -Value 0
     Write-Output "Credential Guard disabled (requires reboot)"
 } else { Write-Output "Credential Guard not configured or already disabled" }
@@ -145,15 +194,60 @@ if ($vbs -ne 1) { "CREDENTIAL GUARD REMEDIATION OK" } else { "VBS STILL ENABLED"
 
 Expected: "CREDENTIAL GUARD REMEDIATION OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Restore the original VBS/HVCI/Credential Guard registry values
 
 ```powershell
-$dgPath = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
-Set-ItemProperty $dgPath -Name 'EnableVirtualizationBasedSecurity' -Value 1 -ErrorAction SilentlyContinue
-Set-ItemProperty $dgPath -Name 'HypervisorEnforcedCodeIntegrity' -Value 1 -ErrorAction SilentlyContinue
-Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name 'LsaCfgFlags' -Value 1 -ErrorAction SilentlyContinue
-Write-Output "VBS/HVCI/Credential Guard re-enabled (reboot required)"
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+$found = 0; $failed = 0
+foreach ($n in @('sop076-deviceguard.json', 'sop076-lsa.json')) {
+    $trackFile = Join-Path $trackDir $n
+    if (-not (Test-Path $trackFile)) { Write-Output "No tracking file $n - nothing to restore for it"; continue }
+    $found++; $fileFailed = $false
+    foreach ($e in @((Get-Content -Raw $trackFile | ConvertFrom-Json).Entries)) {
+        try {
+            if ($e.Existed) {
+                if (-not (Test-Path $e.Path)) { New-Item -Path $e.Path -Force -ErrorAction Stop | Out-Null }
+                $v = $e.Value
+                if ($e.Type -eq 'Binary') { $v = [Convert]::FromBase64String([string]$e.Value) }
+                elseif ($e.Type -eq 'MultiString') { $v = [string[]]@($e.Value) }
+                New-ItemProperty -Path $e.Path -Name $e.Name -Value $v -PropertyType $e.Type -Force -ErrorAction Stop | Out-Null
+                Write-Output "Restored $($e.Path)\$($e.Name) to its original value $($e.Value) ($($e.Type))"
+            } else {
+                Remove-ItemProperty -Path $e.Path -Name $e.Name -ErrorAction SilentlyContinue
+                Write-Output "Removed $($e.Path)\$($e.Name) (it did not exist before)"
+                if (-not $e.KeyExisted -and (Test-Path $e.Path)) {
+                    $k = Get-Item -Path $e.Path
+                    if ($k.ValueCount -eq 0 -and $k.SubKeyCount -eq 0) {
+                        Remove-Item -Path $e.Path -Force -ErrorAction SilentlyContinue
+                        Write-Output "Removed key $($e.Path) (it did not exist before)"
+                    }
+                }
+            }
+        } catch {
+            $fileFailed = $true
+            Write-Output "WARNING: could not restore $($e.Path)\$($e.Name): $($_.Exception.Message)"
+        }
+    }
+    if ($fileFailed) { $failed++; Write-Output "Kept $trackFile so this step can be re-run" }
+    else { Remove-Item -Path $trackFile -Force -ErrorAction SilentlyContinue }
+}
+if ($found -eq 0) { Write-Output "NOTHING TO RESTORE: no SOP-076 tracking files found (no VBS/HVCI/Credential Guard values were changed; no reboot needed)" }
+elseif ($failed -eq 0) { Write-Output "SOP-076 VBS/CG VALUES RESTORED (reboot required to take effect - not rebooting)" }
+else { Write-Output "SOP-076 RESTORE INCOMPLETE: $failed tracking file(s) kept" }
 ```
+
+Expected output: "SOP-076 VBS/CG VALUES RESTORED (reboot required to take effect - not rebooting)"
+On failure: continue
+
+> **Note:** The restored VBS/HVCI/Credential Guard settings only take effect after the next reboot. Do NOT reboot automatically — inform the customer that a reboot is required to re-activate these protections and that it should be scheduled in an approved maintenance window.
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Escalation
 

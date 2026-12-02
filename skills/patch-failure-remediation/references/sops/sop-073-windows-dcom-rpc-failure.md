@@ -63,7 +63,7 @@ Get-WinEvent -LogName System -MaxEvents 20 | Where-Object { $_.Id -eq 10016 -or 
 $services = @('RpcSs','DcomLaunch','RpcEptMapper')
 foreach ($svc in $services) {
     $s = Get-Service $svc -ErrorAction SilentlyContinue
-    Write-Output "$svc: $($s.Status) ($($s.StartType))"
+    Write-Output "${svc}: $($s.Status) ($($s.StartType))"
     if ($s.Status -ne 'Running') {
         Start-Service $svc -ErrorAction SilentlyContinue
         Write-Output "  Started $svc"

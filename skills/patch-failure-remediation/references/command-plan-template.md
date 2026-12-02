@@ -45,7 +45,9 @@ account and region. Build it from this template.
 
 Run in **AWS CloudShell** in account `<account_id>`, region `<region>`, during the maintenance
 window. Run one block at a time and check each result against "Expected" before going on. If a
-step marked **abort on failure** fails, stop and don't run the rest.
+step marked **abort on failure** fails, don't run the remaining steps or the re-patch: go straight
+to the **Restore After Patching** blocks at the end. Blocks marked **Operator command** run in
+CloudShell itself, not on the instance.
 
 ```bash
 # --- Setup (run once) ---
@@ -149,10 +151,37 @@ aws ssm get-command-invocation --command-id "$SCAN" --instance-id "$INSTANCE_ID"
 # --- Re-patch 2: Install (only after the Scan succeeded) ---
 # RebootOption=<value>: <the instance may reboot | the instance will not reboot>
 P=$(patch_params Install) && \
-aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunPatchBaseline \
+INSTALL=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunPatchBaseline \
   --comment "post-remediation install" --parameters "$P" \
-  --query Command.CommandId --output text
+  --query Command.CommandId --output text) && echo "CommandId: $INSTALL"
 ```
+
+```bash
+# --- Re-patch 3: wait for the Install to finish (it may reboot the instance) ---
+until S=$(aws ssm get-command-invocation --command-id "$INSTALL" --instance-id "$INSTANCE_ID" \
+      --query Status --output text 2>/dev/null) && case "$S" in Success|Failed|TimedOut|Cancelled) true;; *) false;; esac
+do echo "Install status: ${S:-pending}"; sleep 60; done; echo "Install finished: $S"
+```
+
+```bash
+# --- <SOP-ID> Restore Step <n>: <title> --- (run after the Install, whatever its result)
+# Expected: <expected output>
+cat > restore<n>.sh <<'SOP_STEP'
+<restore step n code block, verbatim>
+SOP_STEP
+run_step AWS-RunShellScript "<SOP-ID> restore <n>" restore<n>.sh
+```
+
+Repeat the restore block for each Restore After Patching step, in order. Leave them out only when
+the SOP has no Restore After Patching section; then write `# Restore: none - this SOP makes no
+temporary changes`.
+
+```bash
+# --- Operator command (<SOP-ID> step <n>): runs here in CloudShell, not on the instance ---
+<the step's aws-cli block, with <instance-id>, <region>, <ops-item-id>, <role>, <account-id> filled in>
+```
+
+Put each operator command where its step falls in the SOP's order.
 
 To run a step directly on the instance instead (Session Manager shell), paste the contents of the
 step's `SOP_STEP` block and run it as root.

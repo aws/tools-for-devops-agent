@@ -47,7 +47,9 @@ The defining characteristic: **the failure is cosmetic** — current compliance 
 
 Determine whether this is a transient (succeeded) failure or a genuine one. **This gate is mandatory before any auto-close.**
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 # 1. Current compliance state
 aws ssm describe-instance-patch-states --instance-ids <instance-id> --region <region> \
   --query "InstancePatchStates[0].{Op:Operation,Failed:FailedCount,Missing:MissingCount,PendingReboot:InstalledPendingRebootCount,InstalledOther:InstalledOtherCount}" --output table
@@ -66,9 +68,13 @@ aws ssm describe-instance-patches --instance-id <instance-id> --region <region> 
 
 ### Step 1: Verify current patch compliance state
 
+This step runs in the operator's shell only; nothing is sent to the instance.
+
 Confirm the instance is currently compliant (the transient failure was cosmetic):
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 aws ssm describe-instance-patch-states --instance-ids <instance-id> --region <region> \
   --query "InstancePatchStates[0].{Failed:FailedCount,Missing:MissingCount,PendingReboot:InstalledPendingRebootCount}" --output table
 ```
@@ -78,7 +84,11 @@ On failure (any non-zero): abort auto-close, route to the matching root-cause SO
 
 ### Step 2: Confirm no patches in Failed state
 
-```bash
+This step runs in the operator's shell only; nothing is sent to the instance.
+
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 aws ssm describe-instance-patches --instance-id <instance-id> --region <region> \
   --filters Key=State,Values=Failed --query "Patches[].{KB:KBId,Title:Title,State:State}" --output table
 ```
@@ -88,9 +98,13 @@ On failure: abort auto-close, route to the matching root-cause SOP.
 
 ### Step 3: Auto-close the OpsItem with evidence
 
+This step runs in the operator's shell only; nothing is sent to the instance.
+
 Only if Steps 1 and 2 confirmed clean:
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 aws ssm update-ops-item --ops-item-id <ops-item-id> --status Resolved \
   --operational-data '{"resolutionNote":{"Value":"Transient post-patch scan failure (SOP-018). Fresh scan confirms FailedCount=0, MissingCount=0; patches installed successfully. Auto-resolved.","Type":"String"}}' \
   --region <region>
@@ -101,7 +115,9 @@ On failure: continue to manual close and flag the permissions gap.
 
 ## Validation
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 aws ssm get-ops-item --ops-item-id <ops-item-id> --region <region> \
   --query "OpsItem.{Id:OpsItemId,Status:Status,Title:Title}" --output table
 ```
@@ -112,7 +128,9 @@ Expected: `Status=Resolved`.
 
 Re-open the OpsItem if later evidence shows a genuine failure:
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 aws ssm update-ops-item --ops-item-id <ops-item-id> --status Open --region <region>
 ```
 

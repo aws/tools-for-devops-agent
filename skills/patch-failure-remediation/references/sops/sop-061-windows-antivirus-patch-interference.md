@@ -95,7 +95,21 @@ if ($defenderActive) {
         "$env:SystemRoot\System32\catroot2",
         "$env:SystemRoot\Temp\MpCmdRun.log"
     )
-    foreach ($ex in $exclusions) { Add-MpPreference -ExclusionPath $ex -ErrorAction SilentlyContinue }
+    # Record the exclusions that already existed and the ones this step adds; only the added ones are removed by Restore After Patching
+    $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+    if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+    $trackFile = Join-Path $trackDir 'sop061-defender-exclusions.json'
+    $current = @((Get-MpPreference -ErrorAction Stop).ExclusionPath | Where-Object { $_ })
+    $toAdd = @($exclusions | Where-Object { $current -notcontains $_ })
+    $preexisting = $current; $added = @()
+    if (Test-Path $trackFile) {
+        $prev = Get-Content -Raw $trackFile | ConvertFrom-Json
+        $preexisting = @($prev.PreexistingExclusionPaths | Where-Object { $_ })
+        $added = @($prev.AddedExclusionPaths | Where-Object { $_ })
+    }
+    $added = @(@($added) + @($toAdd) | Select-Object -Unique)
+    ConvertTo-Json -InputObject ([pscustomobject]@{ PreexistingExclusionPaths = @($preexisting); AddedExclusionPaths = @($added) }) -Depth 3 | Set-Content -Path $trackFile -Encoding UTF8 -ErrorAction Stop
+    foreach ($ex in $toAdd) { Add-MpPreference -ExclusionPath $ex -ErrorAction SilentlyContinue }
     Write-Output "Defender exclusions added for WU paths"
 } else { Write-Output "Defender not active — third-party AV likely in use" }
 ```
@@ -105,11 +119,19 @@ On failure: continue
 
 ### Step 4: Temporarily disable real-time protection for patch installation
 
-> Note: Real-time protection is disabled ONLY for the patch window and MUST be restored afterward — Step 6 (on success) and Rollback (on failure) both re-enable it.
+> Note: Real-time protection is disabled ONLY for the patch window. This step records the original setting first; Restore After Patching puts it back after the patch Install (whether it succeeded or failed) and straight away if remediation aborts (for example at Step 5).
 
 ```powershell
 $defenderActive = (Get-Service WinDefend -ErrorAction SilentlyContinue).Status -eq 'Running'
 if ($defenderActive) {
+    # Record the original real-time monitoring preference first (never overwrite an earlier record)
+    $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+    if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+    $trackFile = Join-Path $trackDir 'sop061-defender-realtime.json'
+    if (-not (Test-Path $trackFile)) {
+        $orig = [bool](Get-MpPreference -ErrorAction Stop).DisableRealtimeMonitoring
+        [pscustomobject]@{ Setting = 'DisableRealtimeMonitoring'; OriginalValue = $orig } | ConvertTo-Json | Set-Content -Path $trackFile -Encoding UTF8 -ErrorAction Stop
+    }
     Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
     Write-Output "Defender real-time monitoring disabled temporarily"
 } else {
@@ -137,24 +159,6 @@ try {
 Expected output: "AV INTERFERENCE CLEARED"
 On failure: abort
 
-### Step 6: Re-enable Defender real-time protection (restore security posture)
-
-```powershell
-$defenderActive = (Get-Service WinDefend -ErrorAction SilentlyContinue).Status -eq 'Running'
-if ($defenderActive) {
-    Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    $rtOff = (Get-MpPreference).DisableRealtimeMonitoring
-    if (-not $rtOff) { Write-Output "Defender real-time monitoring RE-ENABLED (verified ON)" }
-    else { Write-Output "WARNING: Defender real-time monitoring still OFF - manual restoration required" }
-} else {
-    Write-Output "MANUAL ACTION: Re-enable third-party AV real-time scan disabled in Step 4"
-}
-```
-
-Expected output: "Defender real-time monitoring RE-ENABLED (verified ON)"
-On failure: abort
-
 ## Validation
 
 ```powershell
@@ -169,13 +173,65 @@ try {
 
 Expected: "AV REMEDIATION OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Restore Defender real-time protection to its original setting
 
 ```powershell
-# Re-enable Defender real-time protection
-Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
-Write-Output "Defender real-time monitoring re-enabled"
+$trackFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop061-defender-realtime.json'
+if (-not (Test-Path $trackFile)) {
+    Write-Output "NOTHING TO RESTORE: no SOP-061 real-time monitoring tracking file found (Defender real-time monitoring was not changed)"
+    Write-Output "MANUAL ACTION: if third-party AV real-time scanning was disabled by hand for Step 4, re-enable it now"
+} else {
+    $orig = [bool](Get-Content -Raw $trackFile | ConvertFrom-Json).OriginalValue
+    Set-MpPreference -DisableRealtimeMonitoring $orig -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    $mp = Get-MpPreference -ErrorAction SilentlyContinue
+    if ($mp -and [bool]$mp.DisableRealtimeMonitoring -eq $orig) {
+        Remove-Item -Path $trackFile -Force -ErrorAction SilentlyContinue
+        Write-Output "DisableRealtimeMonitoring=$orig (as before remediation)"
+        Write-Output "SOP-061 DEFENDER REAL-TIME MONITORING RESTORED"
+    } else {
+        Write-Output "WARNING: DisableRealtimeMonitoring is '$($mp.DisableRealtimeMonitoring)' but was '$orig' before remediation - tracking file kept; manual restoration required (check Tamper Protection)"
+    }
+}
 ```
+
+Expected output: "SOP-061 DEFENDER REAL-TIME MONITORING RESTORED"
+On failure: continue
+
+### Restore Step 2: Remove only the Defender exclusions this SOP added
+
+```powershell
+$trackFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop061-defender-exclusions.json'
+if (-not (Test-Path $trackFile)) {
+    Write-Output "NOTHING TO RESTORE: no SOP-061 exclusions tracking file found (no Defender exclusions were added)"
+} else {
+    $added = @((Get-Content -Raw $trackFile | ConvertFrom-Json).AddedExclusionPaths | Where-Object { $_ })
+    foreach ($ex in $added) {
+        Remove-MpPreference -ExclusionPath $ex -ErrorAction SilentlyContinue
+        Write-Output "Removed exclusion added by SOP-061: $ex"
+    }
+    $mp = Get-MpPreference -ErrorAction SilentlyContinue
+    $left = @()
+    if ($mp) { $now = @($mp.ExclusionPath | Where-Object { $_ }); $left = @($added | Where-Object { $now -contains $_ }) }
+    if ($mp -and $left.Count -eq 0) {
+        Remove-Item -Path $trackFile -Force -ErrorAction SilentlyContinue
+        Write-Output "SOP-061 DEFENDER EXCLUSIONS RESTORED"
+    } else {
+        Write-Output "WARNING: could not confirm removal of exclusion(s): $($left -join ', ') - tracking file kept"
+    }
+}
+```
+
+Expected output: "SOP-061 DEFENDER EXCLUSIONS RESTORED"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Escalation
 

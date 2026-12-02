@@ -22,6 +22,8 @@ Steps to run:    <SOP-ID> step <n> - <title>  (AWS-RunShellScript | AWS-RunPower
 Skipped:         step <n> - <reason, e.g. SLES only>; step <n> - <reason>
 Re-patch:        AWS-RunPatchBaseline Scan, then Install with RebootOption=<value>
                  [SnapshotId=<value>] [InstallOverrideList=<url>] [BaselineOverride=<url>] [AssociationId=<id>]
+Restore:         after the Install finishes (success or failure), <SOP-ID> Restore Step <n> - <title>; ...
+                 (also run straight away on abort; or none - this SOP makes no temporary changes)
 Status:          <ready to execute in chat | unverified: reason; check the gates before running | blocked: reason | no SOP - no action taken>
 ```
 

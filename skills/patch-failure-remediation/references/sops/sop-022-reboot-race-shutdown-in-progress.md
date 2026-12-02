@@ -39,7 +39,9 @@ The patch operation started while the OS was **already shutting down or rebootin
 
 Confirm the instance is mid-reboot rather than genuinely failed:
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 # Is SSM reporting the agent online yet?
 aws ssm describe-instance-information --filters Key=InstanceIds,Values=<instance-id> \
   --region <region> --query "InstanceInformationList[0].{Ping:PingStatus,LastPing:LastPingDateTime}" --output table
@@ -64,7 +66,11 @@ $pending = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component 
 
 ### Step 1: Wait for boot to complete — BOUNDED (max 10 polls, ~60s each)
 
-```bash
+This step runs in the operator's shell only; nothing is sent to the instance.
+
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 # bash control loop with a hard cap; no infinite loop
 ok=false
 for i in $(seq 1 10); do
@@ -85,7 +91,9 @@ Expected: `ONLINE=true` within 10 polls.
 
 Before issuing the single retry, confirm the instance is genuinely back and not still finalizing a reboot — so the retry does not race the tail of the same reboot:
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 # 1. Agent reports Online
 aws ssm describe-instance-information --filters Key=InstanceIds,Values=<instance-id> \
   --region <region> --query "InstanceInformationList[0].PingStatus" --output text

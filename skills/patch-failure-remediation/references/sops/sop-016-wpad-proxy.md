@@ -84,6 +84,38 @@ On failure: continue
 ### Step 3: Disable WinHttpAutoProxySvc and reset proxy
 
 ```powershell
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$trackFile = Join-Path $trackDir 'sop016-winhttp-proxy.json'
+function Save-RegState([string]$File, [string]$Path, [string]$Name) {
+    # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
+    $entries = @()
+    if (Test-Path $File) { $entries = @((Get-Content -Raw $File | ConvertFrom-Json).Entries) }
+    if (@($entries | Where-Object { $_.Path -eq $Path -and $_.Name -eq $Name }).Count -gt 0) { return }
+    $state = [ordered]@{ Path = $Path; Name = $Name; KeyExisted = (Test-Path $Path); Existed = $false; Type = $null; Value = $null }
+    if ($state.KeyExisted) {
+        $key = Get-Item -Path $Path
+        if ($key.GetValueNames() -contains $Name) {
+            $state.Existed = $true
+            $state.Type = $key.GetValueKind($Name).ToString()
+            $raw = $key.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+            if ($state.Type -eq 'Binary') { $raw = [Convert]::ToBase64String([byte[]]$raw) }
+            $state.Value = $raw
+        }
+    }
+    $entries += [pscustomobject]$state
+    ConvertTo-Json -InputObject ([pscustomobject]@{ Entries = @($entries) }) -Depth 5 | Set-Content -Path $File -Encoding UTF8 -ErrorAction Stop
+}
+# Record the WinHTTP proxy settings that 'netsh winhttp reset proxy' overwrites (64-bit and 32-bit views)
+Save-RegState -File $trackFile -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\Connections' -Name 'WinHttpSettings'
+Save-RegState -File $trackFile -Path 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Internet Settings\Connections' -Name 'WinHttpSettings'
+# Record the original WinHttpAutoProxySvc StartupType and Status (never overwrite an earlier record)
+$svcFile = Join-Path $trackDir 'sop016-winhttpautoproxysvc.json'
+$svc = Get-Service WinHttpAutoProxySvc -ErrorAction SilentlyContinue
+if ($svc -and -not (Test-Path $svcFile)) {
+    $delayed = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\WinHttpAutoProxySvc' -Name DelayedAutostart -ErrorAction SilentlyContinue).DelayedAutostart -eq 1
+    [pscustomobject]@{ Name = 'WinHttpAutoProxySvc'; StartupType = $svc.StartType.ToString(); DelayedAutoStart = [bool]$delayed; Status = $svc.Status.ToString() } | ConvertTo-Json | Set-Content -Path $svcFile -Encoding UTF8 -ErrorAction Stop
+}
 Set-Service -Name WinHttpAutoProxySvc -StartupType Disabled -ErrorAction SilentlyContinue; Stop-Service -Name WinHttpAutoProxySvc -Force -ErrorAction SilentlyContinue; netsh winhttp reset proxy; Restart-Service wuauserv -Force -ErrorAction SilentlyContinue; Write-Output "WPAD disabled, proxy reset, WUA restarted"
 ```
 
@@ -101,15 +133,6 @@ $result = Test-NetConnection -ComputerName "windowsupdate.microsoft.com" -Port 4
 Expected output: "WU connectivity OK"
 On failure: abort
 
-### Step 5: Revert WinHttpAutoProxySvc to original state after patching
-
-```powershell
-Set-Service -Name WinHttpAutoProxySvc -StartupType Manual -ErrorAction SilentlyContinue; Start-Service -Name WinHttpAutoProxySvc -ErrorAction SilentlyContinue; Write-Output "WPAD service reverted to Manual"
-```
-
-Expected output: "WPAD service reverted to Manual"
-On failure: continue
-
 ## Validation
 
 ```powershell
@@ -118,13 +141,83 @@ $svc = Get-Service WinHttpAutoProxySvc -ErrorAction SilentlyContinue; $wu = Test
 
 Expected: "WPAD REMEDIATION OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Restore the original WinHTTP proxy settings
 
 ```powershell
-Set-Service -Name WinHttpAutoProxySvc -StartupType Manual -ErrorAction SilentlyContinue
-Start-Service -Name WinHttpAutoProxySvc -ErrorAction SilentlyContinue
-Write-Output "WinHttpAutoProxySvc reverted to Manual startup"
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+$found = 0; $failed = 0
+foreach ($n in @('sop016-winhttp-proxy.json')) {
+    $trackFile = Join-Path $trackDir $n
+    if (-not (Test-Path $trackFile)) { Write-Output "No tracking file $n - nothing to restore for it"; continue }
+    $found++; $fileFailed = $false
+    foreach ($e in @((Get-Content -Raw $trackFile | ConvertFrom-Json).Entries)) {
+        try {
+            if ($e.Existed) {
+                if (-not (Test-Path $e.Path)) { New-Item -Path $e.Path -Force -ErrorAction Stop | Out-Null }
+                $v = $e.Value
+                if ($e.Type -eq 'Binary') { $v = [Convert]::FromBase64String([string]$e.Value) }
+                elseif ($e.Type -eq 'MultiString') { $v = [string[]]@($e.Value) }
+                New-ItemProperty -Path $e.Path -Name $e.Name -Value $v -PropertyType $e.Type -Force -ErrorAction Stop | Out-Null
+                Write-Output "Restored $($e.Path)\$($e.Name) to its original value $($e.Value) ($($e.Type))"
+            } else {
+                Remove-ItemProperty -Path $e.Path -Name $e.Name -ErrorAction SilentlyContinue
+                Write-Output "Removed $($e.Path)\$($e.Name) (it did not exist before)"
+                if (-not $e.KeyExisted -and (Test-Path $e.Path)) {
+                    $k = Get-Item -Path $e.Path
+                    if ($k.ValueCount -eq 0 -and $k.SubKeyCount -eq 0) {
+                        Remove-Item -Path $e.Path -Force -ErrorAction SilentlyContinue
+                        Write-Output "Removed key $($e.Path) (it did not exist before)"
+                    }
+                }
+            }
+        } catch {
+            $fileFailed = $true
+            Write-Output "WARNING: could not restore $($e.Path)\$($e.Name): $($_.Exception.Message)"
+        }
+    }
+    if ($fileFailed) { $failed++; Write-Output "Kept $trackFile so this step can be re-run" }
+    else { Remove-Item -Path $trackFile -Force -ErrorAction SilentlyContinue }
+}
+if ($found -eq 0) { Write-Output "NOTHING TO RESTORE: no SOP-016 WinHTTP proxy tracking file found (proxy settings were not changed)" }
+elseif ($failed -eq 0) { Write-Output "SOP-016 WINHTTP PROXY RESTORED" }
+else { Write-Output "SOP-016 WINHTTP PROXY RESTORE INCOMPLETE: tracking file kept" }
 ```
+
+Expected output: "SOP-016 WINHTTP PROXY RESTORED"
+On failure: continue
+
+### Restore Step 2: Restore WinHttpAutoProxySvc startup type and status
+
+```powershell
+$svcFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop016-winhttpautoproxysvc.json'
+if (-not (Test-Path $svcFile)) {
+    Write-Output "NOTHING TO RESTORE: no SOP-016 WinHttpAutoProxySvc tracking file found (service was not changed)"
+} else {
+    $s = Get-Content -Raw $svcFile | ConvertFrom-Json
+    if ($s.StartupType -eq 'Automatic' -and $s.DelayedAutoStart) { & sc.exe config WinHttpAutoProxySvc start= delayed-auto | Out-Null }
+    else { Set-Service -Name WinHttpAutoProxySvc -StartupType $s.StartupType -ErrorAction SilentlyContinue }
+    if ($s.Status -eq 'Running') { Start-Service -Name WinHttpAutoProxySvc -ErrorAction SilentlyContinue }
+    $now = Get-Service WinHttpAutoProxySvc -ErrorAction SilentlyContinue
+    if ($now -and $now.StartType.ToString() -eq $s.StartupType -and ($s.Status -ne 'Running' -or $now.Status -eq 'Running')) {
+        Remove-Item -Path $svcFile -Force -ErrorAction SilentlyContinue
+        Write-Output "WinHttpAutoProxySvc StartupType=$($s.StartupType) Status=$($now.Status) (was $($s.Status) before remediation)"
+        Write-Output "SOP-016 WINHTTPAUTOPROXYSVC RESTORED"
+    } else {
+        Write-Output "WARNING: WinHttpAutoProxySvc is StartupType=$($now.StartType) Status=$($now.Status), expected StartupType=$($s.StartupType) Status=$($s.Status) - tracking file kept"
+    }
+}
+```
+
+Expected output: "SOP-016 WINHTTPAUTOPROXYSVC RESTORED"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Prevention
 

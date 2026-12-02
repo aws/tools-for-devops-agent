@@ -67,20 +67,24 @@ On failure: continue
 ### Step 2: Disable conflicting kernel repo
 
 ```bash
-KERN=$(uname -r); if echo "$KERN" | grep -q "uek"; then dnf config-manager --set-disabled ol*_RHCK 2>/dev/null || yum-config-manager --disable ol*_RHCK 2>/dev/null; echo "Disabled RHCK repos (keeping UEK)"; else dnf config-manager --set-disabled ol*_UEK* 2>/dev/null || yum-config-manager --disable ol*_UEK* 2>/dev/null; echo "Disabled UEK repos (keeping RHCK)"; fi
+T=/var/tmp/sop037-repos.txt; touch "$T"; PM=dnf; command -v dnf >/dev/null 2>&1 || PM=yum; ENABLED=$($PM repolist --enabled 2>/dev/null | awk '$1!="repo" && $1!="Last" {print $1}' | sed 's/^[!*]//; s#/.*##'); KERN=$(uname -r); if echo "$KERN" | grep -q "uek"; then for id in $ENABLED; do case "$id" in ol*_RHCK) if dnf config-manager --set-disabled "$id" >/dev/null 2>&1 || yum-config-manager --disable "$id" >/dev/null 2>&1; then grep -qxF "$id" "$T" || echo "$id" >> "$T"; echo "Disabled: $id"; fi;; esac; done; echo "Disabled RHCK repos (keeping UEK)"; else for id in $ENABLED; do case "$id" in ol*_UEK*) if dnf config-manager --set-disabled "$id" >/dev/null 2>&1 || yum-config-manager --disable "$id" >/dev/null 2>&1; then grep -qxF "$id" "$T" || echo "$id" >> "$T"; echo "Disabled: $id"; fi;; esac; done; echo "Disabled UEK repos (keeping RHCK)"; fi
 ```
 
 Expected output: "Disabled RHCK repos" or "Disabled UEK repos"
 On failure: continue
 
+Only repos that are currently enabled and match the same patterns as before (`ol*_RHCK` or `ol*_UEK*`) are disabled, one by one, and each one disabled is recorded in `/var/tmp/sop037-repos.txt`. The file lives under `/var/tmp` so it survives the reboot this SOP may need. The repos stay disabled through the patch Scan and Install.
+
 ### Step 3: Disable ksplice if causing conflicts
 
 ```bash
-if rpm -q ksplice-tools &>/dev/null; then systemctl stop uptrack 2>/dev/null; dnf config-manager --set-disabled ol*_ksplice 2>/dev/null || yum-config-manager --disable ol*_ksplice 2>/dev/null; echo "Ksplice disabled for patching"; else echo "Ksplice not installed"; fi
+if rpm -q ksplice-tools &>/dev/null; then T=/var/tmp/sop037-repos.txt; S=/var/tmp/sop037-services.txt; touch "$T" "$S"; if systemctl is-active --quiet uptrack 2>/dev/null; then grep -qxF uptrack "$S" || echo uptrack >> "$S"; systemctl stop uptrack 2>/dev/null && echo "Stopped: uptrack"; fi; PM=dnf; command -v dnf >/dev/null 2>&1 || PM=yum; for id in $($PM repolist --enabled 2>/dev/null | awk '$1!="repo" && $1!="Last" {print $1}' | sed 's/^[!*]//; s#/.*##'); do case "$id" in ol*_ksplice) if dnf config-manager --set-disabled "$id" >/dev/null 2>&1 || yum-config-manager --disable "$id" >/dev/null 2>&1; then grep -qxF "$id" "$T" || echo "$id" >> "$T"; echo "Disabled: $id"; fi;; esac; done; echo "Ksplice disabled for patching"; else echo "Ksplice not installed"; fi
 ```
 
 Expected output: "Ksplice disabled for patching" or "Ksplice not installed"
 On failure: continue
+
+`uptrack` is stopped only if it was active (recorded in `/var/tmp/sop037-services.txt` before stopping), and only enabled `ol*_ksplice` repos are disabled (recorded in `/var/tmp/sop037-repos.txt`).
 
 ### Step 4: Clean metadata and verify resolution
 
@@ -108,13 +112,47 @@ if command -v dnf &>/dev/null; then dnf check 2>&1 && echo "ORACLE LINUX KERNEL 
 
 Expected: "ORACLE LINUX KERNEL CONFIG OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+If the patch rebooted the instance, run them once it is back online; the tracking files are under `/var/tmp` and survive the reboot.
+
+### Restore Step 1: Re-enable the kernel and ksplice repos disabled in Steps 2-3
 
 ```bash
-dnf config-manager --set-enabled ol*_UEK* ol*_RHCK 2>/dev/null || yum-config-manager --enable ol*_UEK* ol*_RHCK 2>/dev/null
-if rpm -q ksplice-tools &>/dev/null; then dnf config-manager --set-enabled ol*_ksplice 2>/dev/null; systemctl start uptrack 2>/dev/null; fi
-echo "All Oracle Linux repos re-enabled"
+T=/var/tmp/sop037-repos.txt
+if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+FAIL=0
+for id in $(sort -u "$T"); do
+  if dnf config-manager --set-enabled "$id" >/dev/null 2>&1 || yum-config-manager --enable "$id" >/dev/null 2>&1; then echo "Re-enabled: $id"; else echo "WARNING: could not re-enable repo $id"; FAIL=1; fi
+done
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Repos restored"; else echo "WARNING: some repos not restored - $T kept for retry"; fi
 ```
+
+Expected output: "Repos restored" or "Nothing to restore"
+On failure: continue
+
+### Restore Step 2: Restart uptrack if Step 3 stopped it
+
+```bash
+S=/var/tmp/sop037-services.txt
+if [ ! -f "$S" ]; then echo "Nothing to restore: $S not found"; exit 0; fi
+FAIL=0
+for u in $(sort -u "$S"); do
+  if systemctl is-active --quiet "$u" 2>/dev/null; then echo "Already active: $u"
+  elif systemctl start "$u" 2>/dev/null; then echo "Started: $u"
+  else echo "WARNING: could not start $u"; FAIL=1; fi
+done
+if [ "$FAIL" -eq 0 ]; then rm -f "$S"; echo "Services restored"; else echo "WARNING: some services not restored - $S kept for retry"; fi
+```
+
+Expected output: "Services restored" or "Nothing to restore"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Escalation
 

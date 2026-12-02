@@ -47,10 +47,10 @@ This SOP is often needed after:
 
 ## Diagnosis
 
-Before running remediation, identify the specific conflict:
+Before running remediation, identify the specific conflict (read-only; no package name needed):
 
 ```bash
-yum deplist <failing-package> 2>/dev/null || dnf repoquery --deplist <failing-package> 2>/dev/null
+if command -v dnf >/dev/null 2>&1; then dnf check 2>&1 | head -50; dnf repoquery --unsatisfied 2>/dev/null | head -50; elif command -v yum >/dev/null 2>&1; then yum check 2>&1 | head -50; else echo "Neither dnf nor yum found"; fi
 ```
 
 Check if versionlock is blocking updates:

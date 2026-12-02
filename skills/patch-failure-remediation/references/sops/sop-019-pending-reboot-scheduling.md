@@ -44,7 +44,9 @@ This is **not a patch failure** — it is a deferred-reboot policy side effect. 
 
 Confirm the non-compliance is purely reboot-pending and quantify it:
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 # Confirm pending-reboot is the only issue
 aws ssm describe-instance-patch-states --instance-ids <instance-id> --region <region> \
   --query "InstancePatchStates[0].{Failed:FailedCount,Missing:MissingCount,PendingReboot:InstalledPendingRebootCount,LastOp:Operation}" --output table
@@ -114,7 +116,9 @@ On failure (no reboot pending): re-scan (SOP-018 Step 1) — state may already b
 
 ## Validation
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 aws ssm describe-instance-patch-states --instance-ids <instance-id> --region <region> \
   --query "InstancePatchStates[0].{Failed:FailedCount,Missing:MissingCount,PendingReboot:InstalledPendingRebootCount}" --output table
 ```

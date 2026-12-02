@@ -53,7 +53,9 @@ The instance cannot maintain its connection to the SSM service, so Patch Manager
 
 Enumerate all unreachable instances and classify EC2 vs hybrid:
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 # All non-Online managed instances with last-ping age
 aws ssm describe-instance-information --region <region> \
   --query "InstanceInformationList[?PingStatus!='Online'].{Id:InstanceId,Type:ResourceType,Ping:PingStatus,LastPing:LastPingDateTime,Agent:AgentVersion,Platform:PlatformName}" \
@@ -62,7 +64,9 @@ aws ssm describe-instance-information --region <region> \
 
 For an EC2 instance (Class A), confirm its state and instance profile from the control plane:
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 aws ec2 describe-instances --instance-ids <instance-id> --region <region> \
   --query "Reservations[].Instances[].{State:State.Name,Profile:IamInstanceProfile.Arn,Subnet:SubnetId}" --output table
 ```
@@ -76,11 +80,15 @@ aws ec2 describe-instances --instance-ids <instance-id> --region <region> \
 
 ### Step 1: Document instance details and escalate to the customer
 
+This step runs in the operator's shell only; nothing is sent to the instance.
+
 SSM is the only path to the instance; if it is not Online, the agent cannot be restarted remotely. Capture the facts and escalate to the customer/instance owner to investigate and restore the SSM agent on their side.
 
 Record from Diagnosis: `InstanceId`, region, `PingStatus`, `LastPingDateTime`, `AgentVersion`, platform, EC2 `State`, subnet, and instance-profile ARN.
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 aws ssm describe-instance-information --region <region> \
   --filters Key=InstanceIds,Values=<instance-id> \
   --query "InstanceInformationList[].{Id:InstanceId,Ping:PingStatus,LastPing:LastPingDateTime,Agent:AgentVersion,Platform:PlatformName}" --output table
@@ -90,9 +98,13 @@ Escalate to the customer with this evidence (the agent must be brought back onli
 
 ### Step 2: Verify the IAM instance profile / role (control-plane; flag missing permission)
 
+This step runs in the operator's shell only; nothing is sent to the instance.
+
 This is the one cause addressable without in-guest access. Confirm the instance has an instance profile and that its role carries SSM managed-instance permissions; **call out any missing permission**.
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 # Instance profile attached?
 aws ec2 describe-instances --instance-ids <instance-id> --region <region> \
   --query "Reservations[].Instances[].IamInstanceProfile.Arn" --output text
@@ -106,11 +118,15 @@ If a required policy is **missing** → report it to the customer to attach (thi
 
 ### Step 3: Exclude the unreachable instance from the current patch run (do not let it fail the window)
 
+This step runs in the operator's shell only; nothing is sent to the instance.
+
 Remove the instance from the current patch list / maintenance-window target set so it is tracked as **excluded**, not counted as a hard patch failure. Record the list from Diagnosis and notify the owner; re-include once connectivity is restored. Do **not** deregister the managed instance.
 
 ## Validation
 
-```bash
+Run this in AWS CloudShell (or your own shell), not on the instance:
+
+```aws-cli
 # Once the customer restores the agent, confirm the instance returns Online
 aws ssm describe-instance-information --region <region> \
   --filters Key=InstanceIds,Values=<instance-id> \

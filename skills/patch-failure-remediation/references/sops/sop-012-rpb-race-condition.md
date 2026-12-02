@@ -84,11 +84,13 @@ On failure: continue
 ### Step 3: Disable background package services temporarily
 
 ```bash
-systemctl stop packagekit 2>/dev/null; systemctl stop dnf-makecache.timer 2>/dev/null; systemctl stop yum-cron 2>/dev/null; systemctl stop dnf-automatic.timer 2>/dev/null; systemctl stop unattended-upgrades 2>/dev/null; echo "Background services stopped"
+T=/var/tmp/sop012-services.txt; touch "$T"; for u in packagekit dnf-makecache.timer yum-cron dnf-automatic.timer unattended-upgrades; do if systemctl is-active --quiet "$u" 2>/dev/null; then grep -qxF "$u" "$T" || echo "$u" >> "$T"; systemctl stop "$u" 2>/dev/null && echo "Stopped: $u (recorded in $T)"; fi; done; echo "Background services stopped"
 ```
 
 Expected output: "Background services stopped"
 On failure: continue
+
+Only units that were active are stopped. Each one is recorded in `/var/tmp/sop012-services.txt` before it is stopped, so Restore After Patching restarts exactly those. A re-run of this step appends to the file and never records the same unit twice. The units stay stopped through the patch Scan and Install.
 
 ### Step 4: Clean up incomplete transactions
 
@@ -118,11 +120,30 @@ yum check-update 2>/dev/null || dnf check-update 2>/dev/null || apt-get -s upgra
 
 Expected: "PACKAGE MANAGER OK"
 
-## Rollback
+## Restore After Patching
+
+Run these steps after the patch Install has finished — whether it succeeded or failed — and also straight away if remediation aborts. They undo only what this SOP changed, using the tracking files it wrote.
+
+### Restore Step 1: Restart background package services stopped in Step 3
 
 ```bash
-systemctl start packagekit 2>/dev/null; systemctl start dnf-makecache.timer 2>/dev/null; systemctl start yum-cron 2>/dev/null; systemctl start dnf-automatic.timer 2>/dev/null; echo "Background services re-enabled"
+T=/var/tmp/sop012-services.txt
+if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+FAIL=0
+for u in $(sort -u "$T"); do
+  if systemctl is-active --quiet "$u" 2>/dev/null; then echo "Already active: $u"
+  elif systemctl start "$u" 2>/dev/null; then echo "Started: $u"
+  else echo "WARNING: could not start $u"; FAIL=1; fi
+done
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Services restored"; else echo "WARNING: some services not restored - $T kept for retry"; fi
 ```
+
+Expected output: "Services restored" or "Nothing to restore"
+On failure: continue
+
+## Rollback
+
+Run the steps in Restore After Patching.
 
 ## Prevention
 
