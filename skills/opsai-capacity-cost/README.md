@@ -1,6 +1,6 @@
 # Capacity and Cost Analysis for AI Workloads
 
-A cost and capacity review skill for [AWS DevOps Agent](https://aws.amazon.com/devops-agent/) that analyzes Amazon Bedrock spend and quota headroom. It shows what drives cost by model, team or IAM caller, explains billing that doesn't add up, and recommends more cost-efficient models, pricing tiers, prompt caching and right-sized Provisioned Throughput.
+A cost and capacity review skill for [AWS Ops Agent](https://aws.amazon.com/devops-agent/) (formerly AWS DevOps Agent) that analyzes Amazon Bedrock spend and quota headroom. It shows what drives cost by model, team or IAM caller, explains billing that doesn't add up, and recommends more cost-efficient models, pricing tiers, prompt caching and right-sized Provisioned Throughput.
 
 The skill is read-only. It never creates, resizes or deletes a resource, and never changes a quota.
 When a change is recommended, it gives you the exact command to run.
@@ -22,6 +22,7 @@ When a change is recommended, it gives you the exact command to run.
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
 - [Example questions](#example-questions)
+- [Example output](#example-output)
 - [Limitations](#limitations)
 - [Version history](#version-history)
 
@@ -34,7 +35,7 @@ rather than estimated by hand.
 
 ## How it works
 
-The DevOps Agent loads this skill when you ask about Bedrock cost or capacity in chat. The skill
+AWS Ops Agent loads this skill when you ask about Bedrock cost or capacity in chat. The skill
 then reads data from the connected account through the agent's `use_aws` tool and returns findings
 with the evidence behind each one. A full review runs in this order:
 
@@ -149,7 +150,7 @@ invocation-log storage. Questions outside that scope belong to these skills. Rel
 
 **Account setup**
 
-- An AWS DevOps Agent Agent Space with the `use_aws` tool enabled.
+- An AWS Ops Agent Agent Space with the `use_aws` tool enabled.
 - AWS Cost Explorer enabled in the account. If it was enabled recently, allow up to 24 hours before
   cost data is available. Without Cost Explorer the skill still runs, and reports spend as
   `(estimated)` from token metrics.
@@ -170,7 +171,7 @@ The agent role needs these read-only actions in each account and Region you want
 | Amazon CloudWatch Logs | `logs:DescribeLogGroups`, `logs:StartQuery`, `logs:GetQueryResults` | Log retention, output-token and cache analysis |
 | Amazon S3 | `s3:GetLifecycleConfiguration` | Retention of an S3 log destination, if one is configured |
 
-The default DevOps Agent policy, `AIDevOpsAgentAccessPolicy`, grants every action above except
+The default Ops Agent policy, `AIDevOpsAgentAccessPolicy`, grants every action above except
 `pricing:GetProducts`. The `EnableOpsaiCapacityCost` parameter of the
 [`devops-agent-skill-policies`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/README.md)
 CloudFormation template adds it (a metadata read: the Price List API returns published prices, no
@@ -220,6 +221,36 @@ instead of a new version, which leaves two active copies of the same skill.
 - "How should we alarm on token spend and quota?" Recommended alarms with their thresholds and the
   source of each.
 
+## Example output
+This is a real answer from a functional evaluation run, shortened where marked. The prompt was: "We
+call Claude Sonnet 5 through the us. inference profile from us-east-1. What is our applied
+tokens-per-minute quota for it, and how much headroom did we have at our peak over the last 15
+days?" The quota value and usage figures are from the test account, not defaults.
+```text
+Your applied quota is 6,000,000 tokens per minute. At your 15-day peak you used about 36% of it,
+which leaves about 3.84M tokens per minute of headroom.
+| Quota name                                                                   | Code       | Applied value | Adjustable          |
+|------------------------------------------------------------------------------|------------|---------------|---------------------|
+| Cross-region model inference tokens per minute for Anthropic Claude Sonnet 5 | L-D4FBCF4E | 6,000,000     | Yes (account level) |
+I read this live from Service Quotas in us-east-1. The returned name matches Sonnet 5 on the
+cross-region form, which is the quota a us. profile uses.
+Peak over the last 15 days (2026-11-10 10:03 UTC to 2026-11-25 10:03 UTC):
+- Peak: 2,160,974 estimated tokens in one minute, at 2026-11-20 09:03 UTC. I measured this on
+  us.anthropic.claude-sonnet-5 with EstimatedTPMQuotaUsage, summed per 60 seconds over the whole
+  window.
+- Headroom: 6,000,000 − 2,160,974 = 3,839,026 tokens per minute, so the peak was about 36.0% of
+  the quota.
+[...]
+Caveats:
+- Estimate only: the metric is an approximation. It doesn't include the up-front reservation of
+  input tokens plus max_tokens that Bedrock counts toward the limit. A workload with a large
+  max_tokens could throttle at a lower measured peak.
+- Not checked: I didn't check throttle or quota-rejection counts. If you've seen throttling, I can
+  check those and your requests-per-minute quota next.
+- Single profile: us.anthropic.claude-sonnet-5 was the only Sonnet 5 form with quota-usage data in
+  us-east-1. The global. profile has its own separate quota and showed no usage.
+```
+A full review follows `assets/capacity-cost-report-template.md`.
 ## Limitations
 
 - **Connected account only.** The skill reads the account and Regions the Agent Space is connected

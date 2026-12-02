@@ -12,9 +12,9 @@ description: Triage a live failure or slowdown where a model call is in the fail
   path.
 metadata:
   author: "aws/aws-support"
-  version: "1.0.2"
+  version: "1.0.3"
   tier: "aws-support-managed"
-  summary: "An incident triage skill for Bedrock, SageMaker, AgentCore and self-hosted model calls. Classifies errors, throttling and latency in AI workloads to find the root cause and the fix."
+  summary: "An incident triage skill for Bedrock, SageMaker, AgentCore and self-hosted model calls. Classifies errors, throttling and latency in AI workloads to find the likely cause and the next step."
   aws-devops-agent-skills.agent-types: "GENERIC"
   aws-devops-agent-skills.aws-services: "Amazon Bedrock, Amazon SageMaker AI, Amazon Bedrock AgentCore, Amazon CloudWatch"
   aws-devops-agent-skills.technical-domains: "AI/ML, Observability, Operations"
