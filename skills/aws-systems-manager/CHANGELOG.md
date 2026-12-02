@@ -8,6 +8,9 @@
   - `AWSSupport-ModifyRDSSnapshotPermission` (destructive): its `remove` and make-private paths revoke snapshot access the runbook did not grant.
   - `AWSEC2-SQLServerDBRestore` (destructive): resets the SQL Server SA password on every run, and the restore can overwrite an existing database.
   - `AWSResilienceHub-IncreaseVolumeSizeEbsSOP_2020-05-26` (destructive): grows an EBS volume, and a volume's size cannot be decreased again.
+- Two tier corrections from reading the document bodies of runbooks that have no published reference page:
+  - `AWSSQLServer-Restore` (destructive): its restore path overwrites the named live database with the backup state; the logic lives in a script the document downloads from S3 at run time, invisible to step analysis.
+  - `AWSEC2-RestoreSqlServerDatabaseWithVss` (destructive): when the optional `TargetDatabaseName` is left empty, it re-points the live source database to snapshot files, rolling it back in place with no documented undo.
 
 ## 1.0.1
 

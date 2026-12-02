@@ -20,7 +20,7 @@ Pick the category that matches the symptom, then open its file. Tier is derived 
 | Patch, update or upgrade OS / agents / AMIs; patching failures | [references/automation/catalog/runbooks-patching-os.md](references/automation/catalog/runbooks-patching-os.md) | 20 | 0 | 16 | 4 |
 | Network connectivity / DNS / VPN / endpoint reachability failure | [references/automation/catalog/runbooks-network-connectivity.md](references/automation/catalog/runbooks-network-connectivity.md) | 21 | 3 | 18 | 0 |
 | Load balancer 5XX errors, unhealthy targets, health checks failing | [references/automation/catalog/runbooks-load-balancer-5xx.md](references/automation/catalog/runbooks-load-balancer-5xx.md) | 6 | 0 | 6 | 0 |
-| Back up, snapshot, restore or recover data / AMIs | [references/automation/catalog/runbooks-backup-restore.md](references/automation/catalog/runbooks-backup-restore.md) | 39 | 1 | 28 | 10 |
+| Back up, snapshot, restore or recover data / AMIs | [references/automation/catalog/runbooks-backup-restore.md](references/automation/catalog/runbooks-backup-restore.md) | 39 | 1 | 26 | 12 |
 | Access denied / IAM permission or credential problem | [references/automation/catalog/runbooks-iam-access.md](references/automation/catalog/runbooks-iam-access.md) | 7 | 0 | 5 | 2 |
 | Collect logs or diagnostics for a support case or deeper analysis | [references/automation/catalog/runbooks-log-collection-diagnostics.md](references/automation/catalog/runbooks-log-collection-diagnostics.md) | 4 | 0 | 4 | 0 |
 | Database unavailable, failover, restore or connection problem (RDS, Aurora, DynamoDB, DocumentDB, Redshift, SQL Server) | [references/automation/catalog/runbooks-database.md](references/automation/catalog/runbooks-database.md) | 15 | 0 | 13 | 2 |
