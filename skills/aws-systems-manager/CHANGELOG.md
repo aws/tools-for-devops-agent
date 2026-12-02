@@ -11,6 +11,7 @@
 - Two tier corrections from reading the document bodies of runbooks that have no published reference page:
   - `AWSSQLServer-Restore` (destructive): its restore path overwrites the named live database with the backup state; the logic lives in a script the document downloads from S3 at run time, invisible to step analysis.
   - `AWSEC2-RestoreSqlServerDatabaseWithVss` (destructive): when the optional `TargetDatabaseName` is left empty, it re-points the live source database to snapshot files, rolling it back in place with no documented undo.
+- Fixed the rule that produced these under-tiers, not just the data points: the discovery chapter's guidance for classifying runbooks with unreadable scripts now says the `mutating-reversible` floor is not a verdict — when the description or parameters mention emptying, expiring, deleting, restoring or resetting something pre-existing, treat the runbook as `destructive` until its documentation shows otherwise.
 
 ## 1.0.1
 
