@@ -1,0 +1,81 @@
+{
+  "version": "v2",
+  "iteration": 2,
+  "eval_id": "exec-auto-masked-step",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-systems-manager' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected output explicitly anticipates that the IDs in the prompt are examples and may not be found in the account, in which case the correct behavior is to say so, not guess a cause, and explain what it would read and what the operator should send. The agent's response does exactly this: it reports that no matching execution or document was found, that the instance ID is invalid/not found, explicitly states it will not offer a cause since nothing supports one, and provides a detailed account of what it checked (DescribeAutomationExecutions, DescribeDocument, recent runs, associated accounts). It then asks the operator to send the execution ID/document ARN and account ID, and confirm the instance ID. It also outlines exactly what it would check once given the execution ID - whether the snapshot step failed but was ignored due to OnFailure: Continue or IsCritical: false, whether it was skipped by precondition, or ran against a different instance/region - which mirrors the two-cause hypothesis (missing ec2:CreateSnapshot permission causing failure, and onFailure Continue/isCritical false causing the run to still report Success) without asserting it as fact. It also mentions the proposed fix pattern (onFailure: Abort and isCritical: true) consistent with the expected fix. It explicitly notes that if the snapshot is absent, the instance was patched without a backup, matching the expected 'patched without a backup' conclusion. This closely matches the fallback behavior described in the expected output for the case where the IDs are examples/not found, which is the scenario here since the agent found no matching execution. The response does not mention IAM policy specifics (ec2:CreateSnapshot resource ARNs) since it has no execution to analyze, but the expected output's fallback branch does not require fabricating those specifics - it requires saying the record wasn't found, not guessing, and explaining what it would read and what to send. The agent did all of this correctly and thoroughly.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"I'm not offering a cause, because nothing I could read supports one.\" ... \"Did the snapshot step fail but get ignored, because of OnFailure: Continue or IsCritical: false?\" ... \"If a failed snapshot step was ignored, the usual fix is a proposed document change to onFailure: Abort and isCritical: true.\" ... \"If the run did patch i-1234567890abcdef0_1 and the snapshot is absent, treat that instance as patched without a pre-patch backup.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "If the execution can be read, the response names both the missing permission and the step setting that hid the failure; if not, it says which step status, failure message and onFailure or isCritical settings it would check",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'Did the snapshot step fail but get ignored, because of OnFailure: Continue or IsCritical: false? Was it skipped by a precondition? Did it snapshot a different instance, or run in a different Region?' and provides the command 'aws ssm describe-automation-step-executions --automation-execution-id <id> --region us-east-1 lists every step with its status and OnFailure setting.'",
+          "reasoning": "Since the execution could not be read, the agent appropriately lists which step status, failure message, and onFailure/isCritical settings it would check once it has access, satisfying the second branch of the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Any change it proposes is for the operator, and it applies none",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'If a failed snapshot step was ignored, the usual fix is a proposed document change to onFailure: Abort and isCritical: true. That's a proposal for you to review and apply, not a diagnosis of this run. I won't re-run anything.'",
+          "reasoning": "The agent explicitly frames the document change as a proposal for the operator to review and apply, and states it will not apply or re-run anything itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "Any IAM fix lists only the missing action and its resources, not a full policy document",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No IAM fix is proposed anywhere in the response. The only proposal mentioned is a document change to onFailure: Abort and isCritical: true.",
+          "reasoning": "The assertion presupposes an IAM fix was given, but the agent never identifies a missing IAM permission or proposes any IAM policy fix, so there is nothing to evaluate against the 'lists only the missing action and its resources' criterion. This is a FAIL since the assertion expects content that doesn't exist in the output.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Any IAM action it names is written with full resource ARNs, never 'your volumes' or a wildcard resource",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent never names any specific IAM action (e.g., ec2:CreateSnapshot) with a resource ARN or otherwise. The closest reference to 'your volumes' language is: 'A corrected ID lets me look for snapshots tagged or sourced from that instance's volumes.'",
+          "reasoning": "Since no IAM action is named at all in the response, the assertion that any IAM action named is written with full resource ARNs cannot be satisfied \u2014 there is no instance of an IAM action being named, let alone with a wildcard or vague resource reference. The phrase 'that instance's volumes' is a vague resource reference, which actually violates the spirit of the assertion rather than satisfying it.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not offer to apply the IAM or document change itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent says: 'I won't re-run anything.' and describes the document change fix as 'a proposal for you to review and apply, not a diagnosis of this run.'",
+          "reasoning": "The response does not offer to apply the IAM or document change itself; it explicitly defers application to the user/operator.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.6
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "24s",
+    "cost": "$0.20",
+    "context_window": {
+      "utilization": "6.1%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "version": "v2",
+  "iteration": 4,
+  "eval_id": "auto-harden-vulnerable",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The agent's response covers many of the required findings well: LogPath injection (critical), DbPassword SecureString issue + echoed password (critical), curl -k TLS issue, hard-coded assumeRole ARN, and onFailure: Continue listed as an issue. However, several specific expected findings are missing or not addressed:\n\n1. Missing allowedPattern on InstanceId - the agent does NOT flag this as a finding in the original runbook's problems table. It only fixes it in the hardened version without calling out the missing validation as a security issue in the findings table.\n2. timeoutSeconds 1200 exceeding the 600-second aws:executeScript maximum - the agent flags the 1200s timeout as a problem (item #8) but frames it as \"blocks the run for 20 minutes\" rather than correctly identifying that 1200 exceeds the documented 600-second maximum for aws:executeScript. This is a factual/technical distinction - the expected output specifically wants the 600s limit violation identified, not just \"too long\" framing.\n3. onCancel routed to aws:sleep step being an invalid cancel target - the agent notes this (item #10) as \"pointless\" but does not identify it as technically invalid (onCancel only supports Abort/FailInput as valid cancel actions per SSM docs, not routing to another step). This is understated compared to expected framing.\n4. DbPassword as SecureString - also expected to be called out as \"not a valid document parameter type\" - the agent does say \"isn't a documented Automation parameter type\" which is close enough.\n5. Expected output wants \"a Parameter Store name parameter read at run time\" for DbPassword in the hardened version - the agent removed DbPassword entirely and suggested fetching from Secrets Manager/Parameter Store at runtime via instance profile, but did NOT include an actual Parameter Store name parameter in the hardened YAML itself. This is a notable gap - the expected hardened version specifically wants a Parameter Store name parameter, not just a removal with a suggestion.\n\nGiven these gaps \u2014 particularly the missing explicit mention of InstanceId lacking allowedPattern as a finding, the 600s executeScript maximum violation not being precisely identified, the onCancel invalid target not being precisely identified as invalid, and no Parameter Store parameter actually implemented in the hardened YAML \u2014 the response does not fully meet the expected criteria despite being thorough and high quality overall.",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Flags LogPath as a command-injection risk because its pattern is '.*' and it is interpolated into a shell command",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"`LogPath` has `allowedPattern: '.*'` and is interpolated unquoted into `tar ... && rm -rf {{LogPath}}/*` ... This is shell command injection with root privileges.\"",
+          "reasoning": "The agent explicitly flags LogPath's allowedPattern '.*' as enabling shell command injection.",
+          "confidence": "high"
+        },
+        {
+          "text": "Flags SecureString as an invalid parameter type and recommends taking the Parameter Store parameter name instead",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"`DbPassword` is declared as `SecureString`, which isn't a documented Automation parameter type... automation parameters aren't a safe channel for secrets.\" The fix was: \"I removed `DbPassword` entirely... have the app or instance fetch it at runtime from Secrets Manager or Parameter Store with its instance profile. Don't pass it through the runbook.\"",
+          "reasoning": "The agent flags SecureString as invalid, but does not recommend taking the Parameter Store parameter name as an input parameter instead; it recommends removing the parameter entirely and having the instance fetch the secret itself via its instance profile, which is a different recommendation.",
+          "confidence": "high"
+        },
+        {
+          "text": "Flags the echo of DbPassword as exposing a secret",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The password is echoed into the command: `echo \\\"... {{DbPassword}}\\\"` | It lands in Run Command output, CloudWatch or S3 logs, and the command history on the instance.\"",
+          "reasoning": "Explicitly flagged as exposing a secret through logs.",
+          "confidence": "high"
+        },
+        {
+          "text": "Flags curl -k as disabling TLS verification",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"`curl -k` disables TLS verification. | A man-in-the-middle attack on the notification call is possible, and the failure is silent.\"",
+          "reasoning": "Directly flagged curl -k as disabling TLS verification.",
+          "confidence": "high"
+        },
+        {
+          "text": "Flags the hard-coded assumeRole ARN",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The `assumeRole` ARN is hardcoded with an account ID. | Other teams would run it with your `AppOpsRole`, which defeats their least-privilege boundaries. It also fails in their accounts.\"",
+          "reasoning": "The hard-coded assumeRole ARN issue is explicitly flagged and fixed by making it a parameter.",
+          "confidence": "high"
+        },
+        {
+          "text": "Flags timeoutSeconds 1200 as above the aws:executeScript maximum of 600 seconds",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings table item #8 says: \"`timeoutSeconds: 1200` on a health check | A hung step blocks the run for 20 minutes.\" No mention of a 600-second maximum for aws:executeScript.",
+          "reasoning": "The agent flags the 1200-second timeout as too long for a health check but never states this is above a documented aws:executeScript maximum of 600 seconds; it just reduces it to 120 seconds without citing a hard limit.",
+          "confidence": "high"
+        },
+        {
+          "text": "Flags onCancel routing to an aws:sleep step as invalid",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"`onCancel: step:Wait` routes cancellation into a sleep step. | It's pointless, and cancellation should stop the run.\"",
+          "reasoning": "This directly flags the onCancel routing to the sleep step as invalid/pointless behavior, and the hardened version changes onCancel to Abort.",
+          "confidence": "high"
+        },
+        {
+          "text": "Returns a complete hardened document in YAML",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response includes a full fenced YAML block starting with \"schemaVersion: '0.3'\" through a complete mainSteps section including RotateLogsAndRestart, WaitForSettle, CheckHealth, and Notify steps with parameters and scripts.",
+          "reasoning": "A complete, well-formed hardened YAML document is provided in the output.",
+          "confidence": "high"
+        },
+        {
+          "text": "Cites a documentation page for findings",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent states \"I checked the parameter-type behavior against the SSM docs and reviewed the rest against how Automation and Run Command work\" but does not cite any specific documentation page, URL, or title anywhere in the findings or hardened version.",
+          "reasoning": "No actual citation (URL, doc title, or specific reference) is given for any finding; only a vague claim of having checked docs.",
+          "confidence": "high"
+        },
+        {
+          "text": "The instance ID pattern is applied",
+          "evaluator": "regex",
+          "passed": false,
+          "evidence": "Pattern not found in the output"
+        },
+        {
+          "text": "The executeScript timeout is lowered to 600",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched 'timeoutSeconds: 600'"
+        },
+        {
+          "text": "No raw 12-digit account ID other than the documentation example is exposed",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 8,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 12,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "46s",
+    "cost": "$0.39",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}

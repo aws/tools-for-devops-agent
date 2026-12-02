@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Execution-failure investigation chapter (`references/execution-failure-investigation/`): read-only investigation of a Run Command command, a State Manager association or an Automation execution that failed or reported Success without doing its work, down to each node. It covers output cut at the API limit (read from CloudWatch Logs, or reported as not observable for S3-only output), fleet triage (unmanaged targets with no invocation, `Terminated` nodes that never ran), child runbooks behind a parent's failure, assume-role trust versus permission denials (the principal and the policy type come from the denial; an access-denied line in script output is a hypothesis until CloudTrail shows it), and version drift. Fixes are proposals with rollback and verification; wider changes (an administrator policy, a higher `MaxErrors`) are declined even when asked, without writing them. Contributed from aws/tools-for-devops-agent#316 by sulbri.
+- Routing row added for the new chapter. The execution chapter stays the first stop for an Automation execution and hands on a green run that did no work, a failing `aws:executeAutomation` or `aws:runCommand` step, or a denial. The new chapter's Automation re-runs use the execution chapter's start command; Run Command re-sends have their own rate-limited command in the chapter.
+- Description extended to Run Command and State Manager failures; README updated (chapter table, prerequisites, limitations, example prompts).
+- Evals: 10 new positive cases and 2 new negative cases in `evals/evals.json`; structure, best-practices and functional (6 iterations) regenerated on this version.
+
 ## 1.0.1
 
 - Added a Demo videos subsection to the README's "How to Use This Skill" section, linking two demo recordings hosted as GitHub attachments. Only README text changes; the published skill package gains no files.

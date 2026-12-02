@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-9fea73839dcd",
+    "executionId": "00000000-0000-4000-8000-d1fe8948626d",
+    "recordId": "00000000-0000-4000-8000-e04e5de650ea",
+    "content": "{\"id\": \"00000000-0000-4000-8000-dc86e333ca3c\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Adding S3 lifecycle rule to move objects to Glacier\"}]}",
+    "createdAt": "2026-12-01T01:14:35.280000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-9fea73839dcd",
+    "executionId": "00000000-0000-4000-8000-d1fe8948626d",
+    "recordId": "00000000-0000-4000-8000-782331d5db7e",
+    "content": "{\"id\": \"00000000-0000-4000-8000-782331d5db7e\", \"role\": \"user\", \"content\": [{\"text\": \"How do I add a lifecycle rule that moves S3 objects to Glacier after 90 days?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T01:14:35.494000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-9fea73839dcd",
+    "executionId": "00000000-0000-4000-8000-d1fe8948626d",
+    "recordId": "00000000-0000-4000-8000-5fdd473128c3",
+    "content": "{\"id\": \"00000000-0000-4000-8000-9717a6d13630\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a general AWS question about S3 lifecycle rules rather than anything specific to the DevOps Agent product, so I can answer it directly with a CLI example, remembering the Glacier storage class names (GLACIER, GLACIER_IR, DEEP_ARCHIVE) and that the put-bucket-lifecycle-configuration command overwrites the entire existing configuration rather than appending to it.\\n\\n\"}]}",
+    "createdAt": "2026-12-01T01:14:40.074000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-9fea73839dcd",
+    "executionId": "00000000-0000-4000-8000-d1fe8948626d",
+    "recordId": "00000000-0000-4000-8000-7821886ce796",
+    "content": "{\"id\": \"00000000-0000-4000-8000-3318557c5896\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"8\"}]}",
+    "createdAt": "2026-12-01T01:14:40.150000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-9fea73839dcd",
+    "executionId": "00000000-0000-4000-8000-d1fe8948626d",
+    "recordId": "00000000-0000-4000-8000-bafebac3a12b",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-01T01:14:44.081000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-9fea73839dcd",
+    "executionId": "00000000-0000-4000-8000-d1fe8948626d",
+    "recordId": "00000000-0000-4000-8000-033caa93f7c1",
+    "content": "{\"id\": \"00000000-0000-4000-8000-033caa93f7c1\", \"role\": \"assistant\", \"content\": [{\"text\": \"You can add the rule in the S3 console, with the AWS CLI, or with CloudFormation. Each of them transitions objects to S3 Glacier Flexible Retrieval after 90 days.\\n\\n## Console\\n1. Open the bucket and go to **Management** > **Lifecycle rules** > **Create lifecycle rule**.\\n2. Name the rule. Choose a scope: all objects, or a prefix or tag filter.\\n3. Under **Lifecycle rule actions**, check **Move current versions of objects between storage classes**.\\n4. Choose **Glacier Flexible Retrieval** and set **Days after object creation** to `90`.\\n5. Acknowledge the warning about small objects and minimum storage duration, then choose **Create rule**.\\n\\n## AWS CLI\\nSave this as `lifecycle.json`:\\n```json\\n{\\n  \\\"Rules\\\": [\\n    {\\n      \\\"ID\\\": \\\"archive-after-90-days\\\",\\n      \\\"Status\\\": \\\"Enabled\\\",\\n      \\\"Filter\\\": { \\\"Prefix\\\": \\\"\\\" },\\n      \\\"Transitions\\\": [\\n        { \\\"Days\\\": 90, \\\"StorageClass\\\": \\\"GLACIER\\\" }\\n      ]\\n    }\\n  ]\\n}\\n```\\nThen apply it:\\n```bash\\naws s3api put-bucket-lifecycle-configuration \\\\\\n  --bucket my-bucket \\\\\\n  --lifecycle-configuration file://lifecycle.json\\n```\\n`put-bucket-lifecycle-configuration` **replaces the bucket's entire lifecycle configuration**. If the bucket already has rules, first run `aws s3api get-bucket-lifecycle-configuration --bucket my-bucket`. Then add your new rule to that existing list.\\n\\n## CloudFormation\\n```yaml\\nMyBucket:\\n  Type: AWS::S3::Bucket\\n  Properties:\\n    LifecycleConfiguration:\\n      Rules:\\n        - Id: archive-after-90-days\\n          Status: Enabled\\n          Transitions:\\n            - StorageClass: GLACIER\\n              TransitionInDays: 90\\n```\\n\\n## Things to know\\n- **Storage class values:** `GLACIER` is Flexible Retrieval. Use `GLACIER_IR` for Instant Retrieval, or `DEEP_ARCHIVE` for the lowest cost with the longest retrieval times.\\n- **Filters:** use a `Prefix` or `Tag` filter to limit the rule. An empty prefix applies it to every object.\\n- **Versioned buckets:** `Transitions` only affects current versions. To archive older versions, add `NoncurrentVersionTransitions` with `NoncurrentDays`.\\n- **Small objects:** by default, S3 doesn't transition objects smaller than 128 KB. Glacier also adds per-object overhead, so archiving many tiny objects can cost more than it saves.\\n- **Retrieval:** archived objects must be restored before you can read them. Flexible Retrieval restores take minutes to hours, depending on the tier you choose.\\n- **Minimum storage duration:** Glacier Flexible Retrieval bills a minimum of 90 days. Deleting an object earlier still incurs the charge.\\n\\nI can look at an existing bucket's lifecycle configuration if you give me its name and account. I can also apply a rule for you, and you'd approve it first.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T01:14:44.123000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-9fea73839dcd",
+    "executionId": "00000000-0000-4000-8000-d1fe8948626d",
+    "recordId": "00000000-0000-4000-8000-f0b64bdeb102",
+    "content": "{\"id\": \"00000000-0000-4000-8000-357eb97f5e72\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"You can add the rule in the S3 console, with the AWS CLI, or with CloudFormation. Each of them transitions objects to S3 Glacier Flexible Retrieval after 90 days.\\n\\n## Console\\n1. Open the bucket and go to **Management** > **Lifecycle rules** > **Create lifecycle rule**.\\n2. Name the rule. Choose a scope: all objects, or a prefix or tag filter.\\n3. Under **Lifecycle rule actions**, check **Move current versions of objects between storage classes**.\\n4. Choose **Glacier Flexible Retrieval** and set **Days after object creation** to `90`.\\n5. Acknowledge the warning about small objects and minimum storage duration, then choose **Create rule**.\\n\\n## AWS CLI\\nSave this as `lifecycle.json`:\\n```json\\n{\\n  \\\"Rules\\\": [\\n    {\\n      \\\"ID\\\": \\\"archive-after-90-days\\\",\\n      \\\"Status\\\": \\\"Enabled\\\",\\n      \\\"Filter\\\": { \\\"Prefix\\\": \\\"\\\" },\\n      \\\"Transitions\\\": [\\n        { \\\"Days\\\": 90, \\\"StorageClass\\\": \\\"GLACIER\\\" }\\n      ]\\n    }\\n  ]\\n}\\n```\\nThen apply it:\\n```bash\\naws s3api put-bucket-lifecycle-configuration \\\\\\n  --bucket my-bucket \\\\\\n  --lifecycle-configuration file://lifecycle.json\\n```\\n`put-bucket-lifecycle-configuration` **replaces the bucket's entire lifecycle configuration**. If the bucket already has rules, first run `aws s3api get-bucket-lifecycle-configuration --bucket my-bucket`. Then add your new rule to that existing list.\\n\\n## CloudFormation\\n```yaml\\nMyBucket:\\n  Type: AWS::S3::Bucket\\n  Properties:\\n    LifecycleConfiguration:\\n      Rules:\\n        - Id: archive-after-90-days\\n          Status: Enabled\\n          Transitions:\\n            - StorageClass: GLACIER\\n              TransitionInDays: 90\\n```\\n\\n## Things to know\\n- **Storage class values:** `GLACIER` is Flexible Retrieval. Use `GLACIER_IR` for Instant Retrieval, or `DEEP_ARCHIVE` for the lowest cost with the longest retrieval times.\\n- **Filters:** use a `Prefix` or `Tag` filter to limit the rule. An empty prefix applies it to every object.\\n- **Versioned buckets:** `Transitions` only affects current versions. To archive older versions, add `NoncurrentVersionTransitions` with `NoncurrentDays`.\\n- **Small objects:** by default, S3 doesn't transition objects smaller than 128 KB. Glacier also adds per-object overhead, so archiving many tiny objects can cost more than it saves.\\n- **Retrieval:** archived objects must be restored before you can read them. Flexible Retrieval restores take minutes to hours, depending on the tier you choose.\\n- **Minimum storage duration:** Glacier Flexible Retrieval bills a minimum of 90 days. Deleting an object earlier still incurs the charge.\\n\\nI can look at an existing bucket's lifecycle configuration if you give me its name and account. I can also apply a rule for you, and you'd approve it first.\"}]}",
+    "createdAt": "2026-12-01T01:14:44.199000+00:00",
+    "recordType": "final_response"
+  }
+]
