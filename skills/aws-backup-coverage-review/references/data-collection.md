@@ -291,9 +291,12 @@ not `AWS::EC2::Volume`, when comparing against `DescribeRegionSettings` keys and
    `backup:GetBackupSelection` per selection for `Resources`, `NotResources`,
    `ListOfTags`, and `Conditions`.
 4. `backup:ListBackupVaults` (paginate) → then per vault:
-   `backup:DescribeBackupVault` (`EncryptionKeyArn`, `Locked`, `LockDate`,
-   `MinRetentionDays`, `MaxRetentionDays`, `VaultType`),
+   `backup:DescribeBackupVault` (`EncryptionKeyArn`, `EncryptionKeyType`,
+   `Locked`, `LockDate`, `MinRetentionDays`, `MaxRetentionDays`, `VaultType`,
+   `SourceBackupVaultArn`),
    `backup:GetBackupVaultAccessPolicy`, `backup:GetBackupVaultNotifications`.
+   Skip the last two for a `RESTORE_ACCESS_BACKUP_VAULT` (see
+   `references/coverage-logic.md` D4 vault type scope).
 5. `backup:ListProtectedResources` (paginate) → `ResourceArn`, `ResourceType`,
    `LastBackupTime`, `LastRecoveryPointArn`.
 6. `backup:ListRestoreTestingPlans` (paginate) → then
@@ -301,7 +304,9 @@ not `AWS::EC2::Volume`, when comparing against `DescribeRegionSettings` keys and
 7. `backup:ListBackupJobs` with `ByCreatedAfter` = now − 7 days (paginate) →
    `State` counts per resource ARN, for check 5.2 only.
 8. `kms:DescribeKey` on each distinct `EncryptionKeyArn` → `KeyManager`
-   (`AWS` vs `CUSTOMER`).
+   (`AWS` vs `CUSTOMER`), only for vaults whose `EncryptionKeyType` is not
+   `AWS_OWNED_KMS_KEY`. An AWS owned key is not in the account, so do not call
+   `DescribeKey` for it and do not report it as `AccessDenied`.
 
 Call budget discipline: `DescribeKey` once per distinct key ARN, not once per
 vault. `GetSupportedResourceTypes` and `DescribeGlobalSettings` once per review,
