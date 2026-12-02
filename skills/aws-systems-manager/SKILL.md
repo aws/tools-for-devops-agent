@@ -35,9 +35,24 @@ Copy this checklist and work through it in order:
 | The request is about | Chapter |
 |---|---|
 | Whether a runbook exists for a symptom, resource type or finding; which runbook to use; the account's own runbooks | [references/automation/runbook-discovery.md](references/automation/runbook-discovery.md) |
-| Starting a known runbook, on one resource or many; rate control, alarms, multi-account runs; the status of an execution; why it failed at a step, timed out, was cancelled or is waiting; stopping or approving one | [references/automation/execution.md](references/automation/execution.md) |
-| A Run Command command or State Manager association that failed, timed out, reached only part of its targets, or reported Success without doing its work; an Automation execution the execution chapter hands on (one that reported Success without doing its work, a failing `aws:executeAutomation` or `aws:runCommand` step, or an assume-role or permission denial) | [references/execution-failure-investigation/investigation.md](references/execution-failure-investigation/investigation.md) |
+| Starting a known runbook, on one resource or many; rate control, alarms, multi-account runs; the status of an execution; an execution that timed out, was cancelled or is waiting, or a step failure (other than a denial) that its `FailureDetails` explains, when the failing step is not `aws:executeAutomation` or `aws:runCommand`; stopping or approving one | [references/automation/execution.md](references/automation/execution.md) |
+| A Run Command command or State Manager association that failed, timed out, reached only part of its targets, or reported Success without doing its work; an Automation execution that reported Success without doing its work, whose failure message only names a child execution, whose failing step is `aws:executeAutomation` or `aws:runCommand`, or that failed on an assume-role or permission denial | [references/execution-failure-investigation/investigation.md](references/execution-failure-investigation/investigation.md) |
 | Reviewing, scanning or hardening a runbook's content (schemaVersion 0.3) before it is published or shared | [references/automation/hardening.md](references/automation/hardening.md) |
+
+**Why an Automation execution failed or did nothing.** For every such question, read the
+execution and its steps first (`ssm:DescribeAutomationExecutions`, then
+`ssm:DescribeAutomationStepExecutions`). The failing step's action decides first. Load
+[references/execution-failure-investigation/investigation.md](references/execution-failure-investigation/investigation.md)
+before you answer when any of these holds:
+- the failing step is `aws:executeAutomation` or `aws:runCommand`;
+- the failure message only names a child execution;
+- a step shows `Failed` while the run reports `Success` (`OnFailure: Continue` or
+  `IsCritical: false`), or the user says the run's work didn't happen;
+- a step of the execution failed on an assume-role or permission denial;
+- the execution can't be found, or your own read of it is denied. The chapter reports that as
+  not observable and asks for the ID and Region; never propose a grant for your own role.
+
+Otherwise use the execution chapter.
 
 Each request has one primary chapter. When a task moves on (for example, a runbook has been
 found and the user now wants to run it), load the next chapter then; don't load chapters in

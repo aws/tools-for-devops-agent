@@ -7,7 +7,11 @@ executions. This chapter gives them the exact command and reads the result.
 
 - A runbook has been chosen and the user wants to run it, on one resource or many.
 - An execution is in progress, waiting for approval, or has ended, and the user wants to know its
-  state or why it failed.
+  state, or why it timed out, was cancelled or failed at a step whose `FailureDetails` explain
+  it. For the other failures (a failing `aws:executeAutomation` or `aws:runCommand` step, a
+  failure message that only names a child, a green run that did nothing, a denial, or an
+  execution that can't be found), SKILL.md routes to the execution-failure investigation
+  chapter.
 - A user asks how rate control, alarm-based stopping or multi-account execution works.
 
 If the runbook isn't chosen yet, find it first with the runbook discovery chapter
