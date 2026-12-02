@@ -59,6 +59,26 @@ Notes:
   plus 300 seconds.
 - Keep the `Comment` format exactly; operators and CloudTrail use it to trace runs back to the SOP.
 
+## On failure rules
+
+Apply the step's **On failure** rule:
+
+- `abort` (with or without a reason): stop. Don't run later steps or re-run the patch. Run the
+  SOP's **Restore After Patching** steps now, as directed actions, so the temporary changes made
+  so far are undone (they do nothing for changes that weren't made). Report what failed. If the
+  SOP has a **Rollback** section, suggest it to the operator and run it only if they ask; if it
+  has none, say so.
+- `abort and escalate`, `escalate`, or a rule that says to escalate: as `abort`, and also
+  recommend escalating to the owner the rule names (or the team that owns the instance).
+- `continue` (with or without a reason): record the failure and go on to the next step.
+- `go to Step N` or `continue to Step N`: record the failure and run Step N next, skipping the
+  steps in between. Never run a step a second time because of this rule.
+- A conditional rule (for example "if the output was a TIMEOUT, do NOT run Step 3"): follow it
+  exactly as written, using the step's output to decide which branch applies.
+- No rule given, or a rule you can't map to one of these: treat it as `abort`.
+
+On any abort, also run the SOP's **Restore After Patching** steps straight away (see below).
+
 ## Checking the result (read-only)
 
 ```json
@@ -165,7 +185,8 @@ Remove every parameter the failed run didn't have; don't send placeholder values
 
 Poll `get_command_invocation` for the Install command every 60 seconds until its status is
 `Success`, `Failed`, `TimedOut` or `Cancelled`. Allow the failed run's `StepTimeoutSeconds` if it
-had one, otherwise up to 2 hours. During a reboot the instance's SSM `PingStatus` goes offline for
+had one, otherwise up to 2 hours. If a restore step's note says a reboot is needed, tell the
+operator; don't reboot. During a reboot the instance's SSM `PingStatus` goes offline for
 a few minutes; keep polling.
 
 Then run each **Restore After Patching** step of the SOP the same way as a remediation step (one

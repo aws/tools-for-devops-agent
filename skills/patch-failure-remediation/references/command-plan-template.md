@@ -33,8 +33,13 @@ account and region. Build it from this template.
    doesn't match, leave the re-patch blocks out and write `Re-patch: not included - <parameter>
    value from the failed run is not in the documented format` instead.
 7. **Unverified plan.** If the instance couldn't be found, still write the plan for the instance
-   ID, Region and OS the user gave, starting with the `# UNVERIFIED: ...` line from SKILL.md, with
-   `RebootOption` `RebootIfNeeded` and the other re-patch values `""`.
+   ID, Region and OS the user gave, so the customer can run it in their own account. Put this
+   line first: `# UNVERIFIED: the instance wasn't found from this Agent Space, so the maintenance
+   window and the Install retry count weren't checked. Confirm the window is open with enough
+   time left and that there were fewer than 3 Install runs in the last 12 hours before running
+   this.` Use `RebootOption` `RebootIfNeeded` and leave the other re-patch values `""`, saying so
+   in a comment. If the Region or the OS isn't known, write `Command plan: none - <what's
+   missing>` instead.
 8. **No SOP, no command plan.** If no SOP matched, or a gate blocked remediation, write
    `Command plan: none - <reason>` and nothing else.
 
