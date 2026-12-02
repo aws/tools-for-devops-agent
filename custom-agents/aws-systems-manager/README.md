@@ -20,20 +20,20 @@ The agent currently reviews **Automation**: it finds executions that failed, tim
 
 ## Prerequisites
 
-- An AWS DevOps Agent space
+- An AWS Ops Agent (formerly AWS DevOps Agent) space
 - The [aws-systems-manager](../../skills/aws-systems-manager/) skill uploaded to the Agent Space
 - The agent calls `ssm:DescribeAutomationExecutions`, `ssm:DescribeAutomationStepExecutions`, `ssm:ListDocuments`, `ssm:GetDocument` and `ssm:DescribeDocument`, which the [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html) managed policy grants.
 - Optional: `ssm:GetAutomationExecution` (read-only; not in the managed policy). The agent uses it only to read the per-location rate-control and alarm settings (`TargetLocations`) of multi-account executions, which `DescribeAutomationExecutions` doesn't return. Grant it with the `EnableSsmAutomationExecutionRead` parameter of the [skill-policies CloudFormation template](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml). Without it, the agent still detects multi-account runs and reports their per-location checks as Not checked.
 
 ## Creating the Agent
 
-1. In the DevOps Agent web app, go to the "Agents" menu (on the bottom left pane)
+1. In the Ops Agent web app, go to the "Agents" menu (on the bottom left pane)
 2. Click "Create agent" (on the right side), then on the new menu that popped up, click "Form" (the left-most option)
 3. In the "Name" field, use "aws-systems-manager"
 4. Copy the content of the "SYSTEM_PROMPT.md" file from this directory, and paste it into the "System prompt" field in the custom agent creation form
 5. In the "Skills" drop-down list, select the "aws-systems-manager" skill, and click "Create agent"
 6. Now add the `use_aws` tool — in the new custom agent's window, click "Edit"
-7. In the new popped up window, select "Chat". A new chat will start on the left side. Wait for DevOps Agent to finish thinking, and it'll ask you what would you like to change
+7. In the new popped up window, select "Chat". A new chat will start on the left side. Wait for Ops Agent to finish thinking, and it'll ask you what would you like to change
 8. Type "Add the use_aws tool to this custom agent". Once the chat is finished, verify in the custom agent's page that `use_aws` is shown under "Tools" for this custom agent
 
 ## Executing the Agent
@@ -63,4 +63,4 @@ Add a subsection under "Capability reviews" in `SYSTEM_PROMPT.md` that names the
 ## Related
 
 - [AWS Systems Manager Automation](https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-automation.html)
-- [AWS DevOps Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html)
+- [AWS Ops Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html)
