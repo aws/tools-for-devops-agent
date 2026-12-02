@@ -3,6 +3,11 @@
 ## 1.0.2
 
 - Tier correction for `AWSSupport-EmptyS3Bucket` (destructive): it suspends bucket versioning and expires every object through a lifecycle rule, which cannot be undone. The lifecycle write is in a script attachment the catalog's step analysis cannot inspect, so only the `s3:PutBucketVersioning` call was visible and the runbook was tiered `mutating-reversible`. Regenerated the catalog counts and the by-resource-type index. Fixes #307.
+- Four further tier corrections, from auditing the 120 `mutating-reversible` runbooks whose effect step analysis could not fully see, against each runbook's AWS documentation:
+  - `AWSSupport-ContainS3Resource` (destructive): blocks all access to the bucket and does not guarantee restoring the previous state.
+  - `AWSSupport-ModifyRDSSnapshotPermission` (destructive): its `remove` and make-private paths revoke snapshot access the runbook did not grant.
+  - `AWSEC2-SQLServerDBRestore` (destructive): resets the SQL Server SA password on every run, and the restore can overwrite an existing database.
+  - `AWSResilienceHub-IncreaseVolumeSizeEbsSOP_2020-05-26` (destructive): grows an EBS volume, and a volume's size cannot be decreased again.
 
 ## 1.0.1
 
