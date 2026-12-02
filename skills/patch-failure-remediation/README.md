@@ -84,7 +84,14 @@ Safety rules the skill enforces:
      The role itself doesn't enforce it.
 
    Only tag instances you're willing to have remediated this way, and keep their instance
-   profiles narrow. Every action still needs operator approval.
+   profiles narrow.
+
+   **Approve every step single-use.** A directed-action approval with a reuse window covers the
+   operation and the instance, not the script: in testing, a different SOP step on the same
+   instance ran within the window without a new approval prompt. The skill therefore asks you to
+   confirm each step in chat (reply `yes`, after seeing the exact command) before it sends it, but
+   that is the agent following its instructions, not a platform control. Don't set a reuse window
+   for this skill.
 
 To run a Command plan yourself you need AWS CloudShell (or a shell with AWS CLI v2 and `python3`)
 in the instance's account and Region, with permission to call `ssm:SendCommand` and
