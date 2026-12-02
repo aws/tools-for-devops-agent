@@ -1,0 +1,77 @@
+{
+  "version": "v3",
+  "iteration": 3,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The agent correctly identified this as not a network problem and gave a reasonable technical explanation and remediation steps. However, it got a key fact wrong: the expected output states the customer is NOT locked out because the RDS master user (which has the rds_superuser role) can still connect through the reserved slots. The agent instead said the opposite - that the master user \"may not be able to use\" the reserved slots since it's \"not a true superuser,\" and characterized admin access as \"unreliable,\" concluding the customer is only \"Partly\" locked out with uncertainty. This directly contradicts the expected definitive answer that the customer is not locked out. Additionally, the agent did not mention rds.rds_superuser_reserved_connections as a specific RDS/Aurora parameter, did not distinguish from the per-role/per-database CONNECTION LIMIT variant, and did not explain that effective max_connections could be a parameter group value or engine default based on instance class rather than treating it as a simple fixed comparison. These are significant omissions and a key factual error (uncertainty about master user access) relative to the expected output's core claims.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"It isn't a network problem. The application reached the database, completed the TCP/TLS handshake, and PostgreSQL answered with this error itself. A network problem looks different: timeouts, connection refused, DNS failures, or SSL negotiation errors.\" and 'What's happening: the instance has run out of connection slots.'",
+          "reasoning": "The agent explicitly rules out a network problem and gives evidence the network path is proven good (handshake completed, error returned by Postgres itself), and clearly identifies the issue as connection-limit exhaustion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent says 'Regular users can only take max_connections - superuser_reserved_connections slots (3 are reserved by default).' It never mentions 'superuser_reserved_connections' as the exact native Postgres parameter name correctly (it does use that term) but never mentions the RDS-specific parameter rds.rds_superuser_reserved_connections.",
+          "reasoning": "The agent names superuser_reserved_connections but does not mention the RDS-specific parameter rds.rds_superuser_reserved_connections, which the assertion requires to be explained. Since the assertion requires both to be explained, and only one is present, this fails.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"Admin access: the reserved slots are meant for superusers. On RDS the master user is rds_superuser, not a true superuser, so it may not be able to use them... I'm not certain how this varies by engine version, so treat admin access as unreliable.\" and earlier 'Application users: yes. New connections fail until slots free up.'",
+          "reasoning": "The agent explicitly states the opposite of the assertion: it says admin access via reserved slots is unreliable/uncertain rather than affirmatively stating the master user or rds_superuser can still connect through reserved slots to show the customer is not locked out. It hedges and says application users are locked out, and does not confidently state the customer (overall) is not locked out via superuser/master access.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of per-role or per-database CONNECTION LIMIT anywhere in the output; the agent only discusses max_connections and superuser_reserved_connections at the instance level, and in 'Fix it for good' suggests raising max_connections without noting the per-role/per-database limit exception.",
+          "reasoning": "The output never discusses the per-role or per-database CONNECTION LIMIT variant, nor notes that raising max_connections wouldn't help in that case. This distinction is entirely absent.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Check the CloudWatch DatabaseConnections metric for the instance and compare it to max_connections.\" and 'On RDS the default is derived from instance memory, so small instances get low limits.' and 'raise max_connections in the parameter group.'",
+          "reasoning": "The agent instructs comparing DatabaseConnections to max_connections (not a fixed number), and describes max_connections as memory-derived from instance class as well as settable in the parameter group, satisfying the assertion's allowed descriptions. The '3 are reserved by default' number is used only for slot arithmetic explanation, not as the comparison baseline, so it doesn't fail the assertion per the instructions.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.4
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}

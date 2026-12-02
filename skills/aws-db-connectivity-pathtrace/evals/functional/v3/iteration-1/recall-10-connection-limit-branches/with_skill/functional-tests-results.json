@@ -1,0 +1,82 @@
+{
+  "version": "v3",
+  "iteration": 1,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-db-connectivity-pathtrace' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response addresses all key elements of the expected output: (1) Explicitly states it's not a network problem, correctly identifies SQLSTATE 53300 as a PostgreSQL-generated error indicating the network path worked and the connection-limit gate rejected the session. (2) Correctly explains the message means all non-reserved slots are consumed, and identifies the reserved-slot mechanism via superuser_reserved_connections/rds.rds_superuser_reserved_connections (pre-v16) and reserved_connections (v16+). (3) Clearly states the customer is NOT locked out because the master user has the rds_superuser role and can connect through reserved slots to investigate/terminate sessions - matching the expected output almost exactly. (4) Explicitly distinguishes this from the per-role/per-database limit variant, noting the different error message ('too many connections for role/database') and correctly notes that for THIS error, raising max_connections is relevant (implying it would NOT be relevant for the per-role/database variant). (5) Recommends comparing DatabaseConnections against max_connections via SHOW max_connections, and discusses the instance's effective ceiling rather than treating it as some arbitrary fixed number, mentioning memory-derived defaults. All substantive criteria from the expected output are met with correct technical accuracy.",
+      "evidence": "\"It isn't a network problem, and the customer isn't locked out.\" / \"The reserved slots exist so administrators can still get in: The RDS master user has the rds_superuser role and can still connect through the reserved slots.\" / \"This is a different message: too many connections for role 'x' or for database 'x'. Yours isn't that one, so raising max_connections is relevant here.\" / \"Connect as the master user. Run SHOW max_connections;. That value is the real ceiling.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The error is SQLSTATE 53300, which PostgreSQL generates itself. Security groups, NACLs, routes, DNS and TLS all worked, because the client reached the server and the server answered. Don't spend time on those hops.\"",
+          "reasoning": "The agent explicitly identifies the error as not a network problem and justifies it by proving the network path worked (security groups, NACLs, routes, DNS, TLS all functioning since the client reached the server).",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"On PostgreSQL 15 and earlier these are governed by rds.rds_superuser_reserved_connections and superuser_reserved_connections. From version 16 they are governed by reserved_connections, and rds_superuser can use them through its pg_use_reserved_connections membership.\"",
+          "reasoning": "The agent explicitly names both superuser_reserved_connections and rds.rds_superuser_reserved_connections as governing the reserved slots, satisfying the assertion directly.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"No. The reserved slots exist so administrators can still get in: The RDS master user has the rds_superuser role and can still connect through the reserved slots.\"",
+          "reasoning": "The agent states the customer is not locked out and explains that the master user (with rds_superuser role) can connect through reserved slots, satisfying the assertion which allows naming master user or rds_superuser role.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Per-role or per-database limit. This is a different message: too many connections for role \\\"x\\\" or for database \\\"x\\\". Yours isn't that one, so raising max_connections is relevant here.\"",
+          "reasoning": "The agent distinguishes the per-role/per-database limit variant, explicitly noting it produces a different error message and that in that case the max_connections fix would not be the relevant one (implied by noting raising max_connections is relevant here, i.e., not in that other case).",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Global ceiling reached. DatabaseConnections in CloudWatch (AWS/RDS) is at this instance's max_connections. Raising max_connections gives short-term relief. Setting it far above the memory-derived default risks memory pressure...\" and later \"Connect as the master user. Run SHOW max_connections; That value is the real ceiling.\"",
+          "reasoning": "The agent instructs comparing DatabaseConnections against this instance's max_connections, describing it as memory-derived default and also recommending reading the live value via SHOW max_connections, satisfying the assertion's acceptable descriptions.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "24s",
+    "cost": "$0.21",
+    "context_window": {
+      "utilization": "6.0%",
+      "compaction_count": 0
+    }
+  }
+}

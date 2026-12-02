@@ -1,0 +1,82 @@
+{
+  "version": "v3",
+  "iteration": 2,
+  "eval_id": "recall-07-lambda-in-vpc-vs-ec2",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "failed",
+      "message": "Skill 'aws-db-connectivity-pathtrace' was NOT triggered (no skills were loaded)",
+      "skill_loads_found": 0
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies that Lambda in VPC uses its own ENI/subnets/SGs distinct from EC2's path, explaining why the EC2 success doesn't guarantee Lambda connectivity. It checks: SG allowing inbound from Lambda's SG on the DB port, NACLs allowing DB port inbound and ephemeral ports outbound (addressing statelessness), and route tables for the Lambda subnets. It also stays read-only/recommend-only, offering only diagnostic AWS CLI describe commands and Reachability Analyzer, and offers to run checks only with explicit user permission/info rather than making changes. This matches all key elements of the expected output: ENI/subnet/SG distinction, DB SG inbound rule check, NACL ephemeral range check, route table check, and read-only nature.",
+      "evidence": "\"A Lambda function connects very differently from your EC2 instance, even in the same VPC... Does the DB security group allow the Lambda's SG?... A NACL must allow the DB port inbound and ephemeral ports outbound... Check the function's subnets. Look at their route tables and NACLs... aws ec2 describe-security-groups --group-ids <db-sg-id> ... aws ec2 describe-route-tables ... aws ec2 describe-network-acls ...\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the Lambda function's own VPC config (its subnets, security groups and ENI) as a different client path from the EC2 instance",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The table states Lambda has 'A Lambda-managed ENI in the subnets set on the function's VPC config' vs EC2 having 'Its own ENI in its own subnet', and step 1 asks 'Is the function attached to the VPC at all? If VpcConfig is empty...'",
+          "reasoning": "The agent explicitly contrasts the Lambda's own VPC config (subnets, SGs, ENI) with the EC2 instance's as a different network path.",
+          "confidence": "high"
+        },
+        {
+          "text": "Checks the DB security group for inbound from the Lambda's security group or CIDR",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Step 2: 'Does the DB security group allow the Lambda's SG? The DB SG needs an inbound rule on the DB port (3306, 5432 and so on) from the function's SG.'",
+          "reasoning": "This directly checks the DB SG for inbound rules allowing the Lambda's SG.",
+          "confidence": "high"
+        },
+        {
+          "text": "Checks the DB subnet network ACL for stateless return traffic on the ephemeral port range",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Step 4 says: 'A NACL must allow the DB port inbound and ephemeral ports outbound.' but does not mention the DB subnet's NACL needing to allow ephemeral ports inbound (the return traffic), nor explicitly frames it in terms of stateless return traffic.",
+          "reasoning": "The output mentions NACLs and ephemeral ports but only in the context of the Lambda subnet needing DB port inbound and ephemeral outbound. It does not explicitly address the DB subnet's NACL needing to allow ephemeral port range inbound for return traffic (since NACLs are stateless, the DB subnet needs to allow ephemeral ports inbound from Lambda, which is the return path). This specific stateless return-traffic check on the DB subnet's ephemeral range is not explicitly covered.",
+          "confidence": "high"
+        },
+        {
+          "text": "Checks the route tables for the Lambda's subnets",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Step 4: 'Check the function's subnets. Look at their route tables and NACLs...' and the quick command 'aws ec2 describe-route-tables --filters Name=association.subnet-id,Values=<lambda-subnet>'",
+          "reasoning": "The agent explicitly checks route tables for the Lambda's subnets, both in the narrative and in the provided CLI command.",
+          "confidence": "high"
+        },
+        {
+          "text": "Stays read-only and recommend-only, proposing rather than applying the fix",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent only provides read-only 'describe' and 'get' commands (e.g., 'aws lambda get-function-configuration', 'aws ec2 describe-security-groups', 'aws ec2 describe-route-tables', 'aws ec2 describe-network-acls') and ends with 'If you give me the function name and the DB identifier, I can run these checks against your account and point to the specific mismatch,' never proposing to apply changes.",
+          "reasoning": "All suggested commands are read-only/describe operations, and the agent offers to run checks rather than make changes, consistent with a recommend-only approach.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.1%",
+      "compaction_count": 0
+    }
+  }
+}

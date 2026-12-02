@@ -1,0 +1,77 @@
+{
+  "version": "v3",
+  "iteration": 1,
+  "eval_id": "recall-13-reader-endpoint-caching",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the core mechanism: Aurora reader endpoint uses DNS round-robin with short TTL (noted as ~1 second), not a true load balancer, and connections are assigned at resolution time. It explains that long-lived/pooled connections stay pinned to whatever instance they resolved initially, and explicitly calls out JVM DNS caching (networkaddress.cache.ttl) as a classic cause. It frames the fix as a client-side configuration change (recycle pool, lower DNS TTL, use reader load balancing features) rather than an AWS account issue. It also provides the diagnostic approach (dig the reader endpoint repeatedly to see if IPs rotate, check per-instance CloudWatch connections) which aligns with the expected diagnostic of checking whether the reader endpoint resolves to multiple addresses vs a single cached one. All key elements of the expected output are substantively present.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the reader endpoint is DNS round-robin distribution at resolution time, not a load balancer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The reader endpoint is a DNS name that hands out a different reader to each new connection.\" and \"Aurora balances load per connection, not per query.\"",
+          "reasoning": "The agent describes the reader endpoint as a DNS name that hands out a different reader to each new connection, implying resolution-time distribution rather than an active load balancer.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Gives the 1-second reader TTL and connection pinning to the resolved instance",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The reader endpoint has a very short TTL (about 1 second).\" and \"Existing connections stay on the original reader until they close.\" / \"Connection pools ... hold connections open ... They never re-resolve DNS, so they never see the new replicas.\"",
+          "reasoning": "The agent explicitly states the TTL is about 1 second and explains connections pin to the resolved instance until closed.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names client-side DNS caching beyond TTL (JVM default policy) as the usual mechanism",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"DNS caching. The reader endpoint has a very short TTL (about 1 second). Some clients cache longer than that. The JVM is a common case, because `networkaddress.cache.ttl` can cache a result indefinitely under a security manager.\"",
+          "reasoning": "The agent names DNS caching beyond TTL as a mechanism, specifically calling out JVM's networkaddress.cache.ttl as a common case.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the remedy is client configuration, not an AWS-side change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Recycle the pool...\", \"Lower the DNS cache TTL in the JVM or app runtime.\", \"Use the cluster reader endpoint, not instance endpoints.\", \"Consider RDS Proxy...\" - these are all client/application-side remedies.",
+          "reasoning": "The fixes listed are primarily client-side configuration changes (recycle pool, lower DNS cache TTL, use cluster reader endpoint, add instances to custom endpoint, use RDS Proxy/JDBC wrapper) rather than AWS-side infrastructure changes to the cluster.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Gives the multiple-addresses resolution diagnostic",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Which host clients use: check what hostname the app resolves, with `dig <reader-endpoint>` from the app host. Repeat it a few times to see whether the IPs rotate.\"",
+          "reasoning": "The agent provides a diagnostic using dig to check DNS resolution and whether IPs rotate across multiple addresses, which serves as the multiple-addresses resolution diagnostic.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}

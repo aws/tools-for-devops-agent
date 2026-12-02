@@ -1,0 +1,73 @@
+{
+  "version": "v3",
+  "iteration": 2,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The agent correctly addressed that this is not a network problem, and provided good general troubleshooting guidance. However, it got a key factual point wrong and missed required technical details:\n\n1. Master user access: The expected output states the master user (which has the rds_superuser role on RDS) CAN still connect through reserved slots to investigate/terminate sessions - the customer is NOT locked out in a meaningful sense for admin access. The agent's response instead claims \"The reserved slots don't help the master user... so it often can't use the reserved slots\" and even speculates \"If the master user is also rejected, you can't get in to clean up from the inside.\" This directly contradicts the expected output's key point and could mislead the customer into thinking they have no way to connect, when in fact RDS grants the master user the rds_superuser role specifically so it can use the reserved connection slots.\n\n2. Missing specific mention of rds.rds_superuser_reserved_connections parameter - the agent only mentions the standard superuser_reserved_connections parameter, not the RDS-specific one that is key to this scenario on RDS/Aurora.\n\n3. Missing distinction between this global connection-limit error and the per-role/per-database CONNECTION LIMIT variant where raising max_connections would not help - this distinction is explicitly called out in the expected output and is absent from the response.\n\n4. The response does mention comparing DatabaseConnections against max_connections and getting the actual effective value, which partially aligns, but the core \"not locked out\" reasoning is inverted/wrong, which is a substantive factual error on the central question the user asked (\"is the customer locked out?\").",
+      "evidence": "\"The reserved slots don't help the master user. On RDS the master user is rds_superuser, not a true superuser, so it often can't use the reserved slots... If the master user is also rejected, you can't get in to clean up from the inside.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'Almost certainly not. The client reached the server, completed the TCP and TLS handshake, and PostgreSQL answered with a FATAL error. A network problem would look like timeouts, connection refused, or DNS and security group failures.' This clearly identifies it as a connection-limit issue, not network, and proves the network path is good via the completed handshake.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent mentions 'superuser_reserved_connections (default 3)' but never mentions 'rds.rds_superuser_reserved_connections', the RDS-specific parameter. It only vaguely alludes to 'Some newer engine versions have an RDS-specific reserved-connections parameter, which I'd verify for your version' without naming it.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent actually states the opposite: 'The reserved slots don't help the master user. On RDS the master user is rds_superuser, not a true superuser, so it often can't use the reserved slots... If the master user is also rejected, you can't get in to clean up from the inside.' This contradicts the assertion that a superuser/master user can still connect through reserved slots.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output never discusses per-role or per-database CONNECTION LIMIT (e.g., ALTER ROLE ... CONNECTION LIMIT or ALTER DATABASE ... CONNECTION LIMIT) as a distinct variant where raising max_connections would not help. It only discusses the global max_connections and superuser_reserved_connections.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent says: 'In CloudWatch, check DatabaseConnections against the instance's max_connections. Run SHOW max_connections; once you can connect.' It also explains 'On RDS, max_connections defaults to LEAST({DBInstanceClassMemory/9531392}, 5000).' This satisfies comparing DatabaseConnections against the instance's effective max_connections, describing it as memory-derived and verifiable live via SHOW max_connections.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.4
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}
