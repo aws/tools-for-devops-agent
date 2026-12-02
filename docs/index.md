@@ -6,10 +6,10 @@ hide:
 
 <div class="hero">
   <div class="hero-image">
-    <img src="assets/devops-agent-icon.svg" alt="AWS DevOps Agent">
+    <img src="assets/devops-agent-icon.svg" alt="AWS Ops Agent">
   </div>
-  <h1>AWS DevOps Agent Tools</h1>
-  <p class="hero-subtitle">Open-source skills, custom agents, MCP servers, and infrastructure templates that extend AWS DevOps Agent for incident response, root cause analysis, and operational reviews.</p>
+  <h1>Tools for AWS Ops Agent</h1>
+  <p class="hero-subtitle">Open-source skills, custom agents, MCP servers, and infrastructure templates that extend AWS Ops Agent (formerly AWS DevOps Agent) for incident response, root cause analysis, and operational reviews.</p>
   <div class="hero-buttons">
     <a href="getting-started/" class="md-button md-button--primary">Get Started</a>
     <a href="skills/" class="md-button">Browse Skills</a>
@@ -38,17 +38,17 @@ hide:
 
 ## What's in This Repository?
 
-This repository provides open-source tools that extend [AWS DevOps Agent](https://aws.amazon.com/devops-agent/) beyond its built-in capabilities:
+This repository provides open-source tools that extend [AWS Ops Agent](https://aws.amazon.com/devops-agent/) beyond its built-in capabilities:
 
-- **Skills** — Structured instruction sets that teach the agent how to investigate specific operational scenarios. Skills follow the open [Agent Skills specification](https://agentskills.io/home) and the [DevOps Agent skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) guidance, and can be uploaded to your Agent Space.
-- **Custom Agents** — Pre-built agent configurations with system prompts and tool assignments for specific operational workflows (e.g., generating periodic health reports). Custom agents follow the [AGENTS.md specification](https://agents.md/) and the [DevOps Agent custom agents guidance](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html).
-- **MCP Servers** — Deployable [Model Context Protocol](https://modelcontextprotocol.io) servers that extend DevOps Agent with custom tools for infrastructure diagnostics, database health checks, and more. Each server is deployed to your AWS account and registered with your Agent Space.
-- **Connectors** — Definitions of MCP servers that partners host, which you add to DevOps Agent from the console with nothing to deploy. Each connector lists its setup steps and the skills that come with it.
-- **CloudFormation Templates** — Infrastructure-as-code for provisioning IAM permissions and resources that skills require, and for forwarding CloudWatch alarms to DevOps Agent investigations.
+- **Skills** — Structured instruction sets that teach the agent how to investigate specific operational scenarios. Skills follow the open [Agent Skills specification](https://agentskills.io/home) and the [Ops Agent skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) guidance, and can be uploaded to your Agent Space.
+- **Custom Agents** — Pre-built agent configurations with system prompts and tool assignments for specific operational workflows (e.g., generating periodic health reports). Custom agents follow the [AGENTS.md specification](https://agents.md/) and the [Ops Agent custom agents guidance](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html).
+- **MCP Servers** — Deployable [Model Context Protocol](https://modelcontextprotocol.io) servers that extend Ops Agent with custom tools for infrastructure diagnostics, database health checks, and more. Each server is deployed to your AWS account and registered with your Agent Space.
+- **Connectors** — Definitions of MCP servers that partners host, which you add to Ops Agent from the console with nothing to deploy. Each connector lists its setup steps and the skills that come with it.
+- **CloudFormation Templates** — Infrastructure-as-code for provisioning IAM permissions and resources that skills require, and for forwarding CloudWatch alarms to Ops Agent investigations.
 
 ### What Can Skills Do?
 
-Skills enable DevOps Agent to:
+Skills enable Ops Agent to:
 
 - **Specialize** with investigation procedures, best practices, and organizational knowledge specific to your infrastructure
 - **Automatically load** relevant instructions during investigations, eliminating repetitive guidance
@@ -67,11 +67,11 @@ Custom agents are user-defined AI agents that automate operational tasks specifi
 
 ### What Can MCP Servers Do?
 
-MCP ([Model Context Protocol](https://modelcontextprotocol.io)) is an open standard for connecting AI applications to external systems. MCP servers give DevOps Agent the ability to interact with your infrastructure through custom tools. Use cases include:
+MCP ([Model Context Protocol](https://modelcontextprotocol.io)) is an open standard for connecting AI applications to external systems. MCP servers give Ops Agent the ability to interact with your infrastructure through custom tools. Use cases include:
 
 - **Deep infrastructure diagnostics** — Collect and analyze node-level logs, DNS resolution behavior, or database internals that aren't accessible through standard AWS APIs
 - **Safe, scoped access** — Each server enforces its own security model with IAM scoping, allowlists, and read-only constraints so the agent operates within well-defined boundaries
-- **Standardized integration** — Build once using the MCP specification and register with DevOps Agent via a secure endpoint — no custom client code needed
+- **Standardized integration** — Build once using the MCP specification and register with Ops Agent via a secure endpoint — no custom client code needed
 - **Composable with skills** — Pair MCP servers with skills that guide the agent on when and how to use the tools effectively
 
 ## Learn More

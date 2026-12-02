@@ -1,6 +1,6 @@
-# DevOps Agent skill IAM policies
+# Ops Agent skill IAM policies
 
-Adds the extra IAM permissions individual skills need to a DevOps Agent role, on top
+Adds the extra IAM permissions individual skills need to an AWS Ops Agent (formerly AWS DevOps Agent) role, on top
 of the AWS managed policy
 [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html).
 

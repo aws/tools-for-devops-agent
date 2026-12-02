@@ -2,7 +2,7 @@
 
 This custom agent runs the [`devops-agent-cost-insights` skill](../../skills/devops-agent-cost-insights/) on a schedule, scoped to one IAM role, and emits a fixed dashboard plus a text summary. Where the skill is the method, this agent is the persona that runs it: it pins the configuration, fixes the reporting window, executes silently, and produces the same report layout on each run.
 
-Use it when you want a recurring, charted cost report for a single DevOps Agent role rather than an ad-hoc chat answer.
+Use it when you want a recurring, charted cost report for a single AWS Ops Agent (formerly AWS DevOps Agent) role rather than an ad-hoc chat answer.
 
 > **Figures are estimates, not billing data.** They are reconstructed from CloudWatch metrics, CloudTrail events, and query execution history, priced at published list rates. AWS Billing and AWS Cost Explorer remain the authoritative record of what you were charged. This output must not be used as the basis for invoicing, chargeback, or contractual commitments.
 
@@ -114,7 +114,7 @@ The prompt opens with a Config table. This is the only place these values appear
 | `REGION` | The Agent Space deployment Region | `get_agent_space` / `list_associations` |
 | `SPACE_NAME` | Display name for the report header | Your Agent Space |
 | `SPACE_ID` | The `AgentSpaceUUID` | `get_agent_space` |
-| `ROLE_NAME` | The role to measure, short name | The DevOps Agent role for this space |
+| `ROLE_NAME` | The role to measure, short name | The Ops Agent role for this space |
 | `ROLE_ARN` | The full ARN of that role | `list_associations` |
 | `WINDOW_DAYS` | Reporting window length in days | Your choice; defaults to `15` |
 | `SUPPORT_PLAN` | Your AWS Support plan, e.g. `Enterprise Support`. Leave blank to omit credits. | Billing console, Support plans |
