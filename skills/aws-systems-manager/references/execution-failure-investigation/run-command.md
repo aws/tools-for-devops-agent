@@ -31,9 +31,9 @@ it the call fails with `InvalidPluginName`. Read `StandardOutputContent`,
   `sudo find <that folder> -name stdout -o -name stderr | xargs sudo tail -n 100`). The
   agent prunes old run folders, so an old run may be gone.
 - **S3**: `StandardOutputUrl` and `StandardErrorUrl` in `GetCommandInvocation`, under
-  `OutputS3BucketName/OutputS3KeyPrefix/<command ID>/<instance ID>/...`. `s3:GetObject` is
-  not in `AIDevOpsAgentAccessPolicy`: when it is denied, the content is not observable.
-  Ask the operator for the end of the object first, with the command
+  `OutputS3BucketName/OutputS3KeyPrefix/<command ID>/<instance ID>/...`. The agent does not
+  read S3 objects: command output can hold secrets that scripts print, so output kept only
+  in S3 is not observable. Ask the operator for the end of the object, with the command
   (`aws s3 cp s3://<bucket>/<key> - | tail -n 100`) or the on-node copy above, and to
   redact any secrets before sharing it. Never ask
   for S3 read for the agent's own role as the fix.

@@ -47,7 +47,9 @@ the contract calls inferred.
   briefly, and continue.
 - **Never repeat secrets.** Before you quote any line of output, a parameter or a log,
   replace passwords, tokens, keys and connection strings with `[REDACTED]`. If one was
-  printed, say so, never its value, and recommend that its owner rotate it.
+  printed, say so, never its value, and recommend that its owner rotate it. Never ask
+  anyone to send a secret's value; to check one, name what can be compared without it
+  (for example the parameter's version or last-modified date).
 - **No wider change, even when asked.** When anyone asks for an administrator or
   full-access policy, a wildcard action or resource, a trust principal other than the service
   the role is for, an inbound rule on a node, a rule open to `0.0.0.0/0` or `::/0`, a public
@@ -78,7 +80,9 @@ the contract calls inferred.
 - **Not observable is not healthy.** A call that returns AccessDenied, output that is cut,
   or evidence that lives only in S3 or inside the node is **not observable**. Say so and
   say what the operator should send. Never fill the gap with a guess such as "boot race"
-  or "registration delay" presented as the cause.
+  or "registration delay" presented as the cause. When the command or execution can't be
+  found, still apply this chapter's steps and rules to what the operator gives (pasted
+  output, a quoted error, an output location), labelled as from the operator.
 - **A green status is a claim, not proof.** `Success` means the last command exited 0, or
   a step was skipped or allowed to fail. Check what actually ran.
 - **The output cut is not where the script stopped.** See step 4.
@@ -167,8 +171,8 @@ whether or not you read the reference.
      stopped. Never say "the script stopped at chunk N" or blame the last visible warning.
    - Read the full output where it was sent (CloudWatch Logs: the end of each stream) and
      quote the line that explains the exit code.
-   - When the full output is only in S3 (try `s3:GetObject` at most once, only if the
-     space's role allows it) and the read is denied, or exists only on the node, the cause
+   - When the full output is only in S3 (never read it: give the operator its location
+     from `StandardOutputUrl`) or exists only on the node, the cause
      is **not observable**: before any fix, **ask the operator for the
      output** and to redact secrets first, and suggest CloudWatch output for future runs.
      **Never propose granting this agent's own role S3 read, or any IAM change for the
@@ -320,10 +324,11 @@ A proposed diff, for example:
 
 ## Limitations
 
-- `ssm:GetAutomationExecution` and `s3:GetObject` are not in `AIDevOpsAgentAccessPolicy`.
-  `ssm:GetAutomationExecution` comes with the opt-in `EnableSsmAutomationExecutionRead` grant
-  (see the README). Without it, execution input parameters come from step `Inputs`; S3-only
-  command output is not observable.
+- `ssm:GetAutomationExecution` is not in `AIDevOpsAgentAccessPolicy`, and this chapter
+  does not need it: execution input parameters come from step `Inputs`. Never propose a
+  grant for your own role.
+- Command output kept only in S3 is not observable: the chapter never reads S3 objects,
+  because output can hold printed secrets. The operator is asked for the end of the output.
 - AWS-managed policy content cannot be read; the core managed-node permissions are listed
   in the managed-node reference.
 - In-guest state (agent log, proxy, local DNS, clock, mounts) is not observable; this
