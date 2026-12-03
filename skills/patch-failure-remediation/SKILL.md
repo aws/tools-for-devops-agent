@@ -255,7 +255,8 @@ Follow `references/execution-guide.md`. For each step you selected in Step 7 (no
      or removed, no combining of steps, no substituted values.
    - `Comment`: `<SOP-ID> step <N>` (for example `SOP-002 step 3`), so the run is traceable.
 2. **Confirm in chat before every command, even within an approval window.** Show the SOP, the
-   step number and title, the exact code block, the Risk Level and whether it reboots, and ask the
+   step number and title, the exact code block, the Risk Level, whether it reboots, and any
+   `Not restorable:` note under the step (a change Restore can't undo), and ask the
    operator to reply `yes` for that step. Send the command only after that reply. An earlier
    approval, or a reuse window that means the platform doesn't prompt, never covers another step,
    another script, or a re-run of the same step. When the platform asks for approval, ask the
@@ -352,7 +353,8 @@ contain these lines, in this order:
 `Root cause:`, `SOP:` (ID and file), `Ruled out:` (similar SOPs you rejected, and why),
 `Applies to:`, `Gates:`, `Steps to run:` (each step with its document, `AWS-RunShellScript` or
 `AWS-RunPowerShellScript`), `Skipped:`, `Re-patch:`, `Restore:` (the SOP's Restore After Patching
-steps, or `none - this SOP makes no temporary changes`) and `Status:`.
+steps, or `none - this SOP makes no temporary changes`, plus every `Not restorable:` note of the
+selected steps) and `Status:`.
 
 Use the format in [references/remediation-plan-template.md](references/remediation-plan-template.md),
 then the **Command plan** from [references/command-plan-template.md](references/command-plan-template.md):

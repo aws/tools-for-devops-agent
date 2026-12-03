@@ -20,7 +20,7 @@
 - "Module <name>:<stream> profiles: <profiles> are not available"
 - "Cannot install package X because it conflicts with module stream"
 - "Problem: module stream is enabled but packages are not installed"
-- "Modular dependency problem: nothing provides module(platform:elX)" 
+- "Modular dependency problem: nothing provides module(platform:elX)"
 - Security patches for modular packages cannot be applied due to stream pinning
 
 ## Root Cause
@@ -113,8 +113,8 @@ Expected: "MODULE STREAMS OK" and "DNF STATE OK"
 
 ```bash
 echo "Module reset is generally safe - modules can be re-enabled with:"
-echo "  dnf module enable <module>:<stream>"
-echo "  dnf module install <module>:<stream>/<profile>"
+echo "  dnf module enable MODULE:STREAM"
+echo "  dnf module install MODULE:STREAM/PROFILE"
 dnf module list --enabled 2>&1
 ```
 

@@ -14,7 +14,7 @@
 
 ## Symptoms
 
-- "Cannot retrieve metalink for repository: ol8_baseos_latest" 
+- "Cannot retrieve metalink for repository: ol8_baseos_latest"
 - "Error: Failed to download metadata for repo 'ol8_UEK'"
 - "Repository 'ol8_appstream' is invalid" or "repomd.xml not found"
 - Connection timeout to yum.oracle.com or public-yum.oracle.com

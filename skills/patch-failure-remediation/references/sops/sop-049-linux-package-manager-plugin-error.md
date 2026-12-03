@@ -16,9 +16,9 @@
 
 - "Plugin error: Could not load plugin" at yum/dnf startup
 - "subscription-manager plugin threw exception" blocking transactions
-- "Error: Loading plugins: product-id, subscription-manager" 
+- "Error: Loading plugins: product-id, subscription-manager"
 - "ImportError: No module named 'dnf_plugin_*'"
-- "Could not import Python module 'subscription_manager'" 
+- "Could not import Python module 'subscription_manager'"
 - APT hook errors: "E: Problem executing scripts APT::Update::Post-Invoke-Success"
 - "Error: Failed to initialize RHSM plugin" preventing any dnf operation
 - "zypper: plugin 'zypp-plugin-spacewalk' failed" on SUSE
@@ -164,6 +164,6 @@ Run the steps in Restore After Patching.
 If plugin errors persist:
 - Remove and reinstall the plugin package: `dnf remove <plugin-package> && dnf install <plugin-package>`
 - For subscription-manager on non-RHSM systems: permanently disable with `enabled=0` in the conf
-- For Amazon Linux extras plugin: `dnf reinstall amazon-linux-extras` 
+- For Amazon Linux extras plugin: `dnf reinstall amazon-linux-extras`
 - Check Python path: `python3 -c "import dnf"` to verify Python/DNF integration
 - For APT: `apt-get -o APT::Update::Post-Invoke-Success="" update` to bypass hooks temporarily

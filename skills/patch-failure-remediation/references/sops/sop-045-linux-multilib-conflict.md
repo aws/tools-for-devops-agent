@@ -112,7 +112,7 @@ Expected: "MULTILIB CONFLICTS RESOLVED"
 echo "Distro-sync and package removal can be reversed with:"
 echo "  dnf history undo last"
 echo "If 32-bit packages were removed and are needed, reinstall with:"
-echo "  dnf install <package>.i686"
+echo "  dnf install PACKAGE.i686"
 ```
 
 ## Escalation

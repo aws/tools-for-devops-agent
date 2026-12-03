@@ -69,16 +69,25 @@ On failure: continue
 ### Step 2: Stop conflicting scheduled tasks
 
 ```powershell
-$tasks = Get-ScheduledTask | Where-Object { $_.TaskPath -match 'WindowsUpdate|UpdateOrchestrator' -and $_.State -eq 'Running' }
+# Record which task runs this step stops (a stopped run can't be resumed; see the note below).
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$trackFile = Join-Path $trackDir 'sop072-tasks.json'
+$tasks = @(Get-ScheduledTask | Where-Object { $_.TaskPath -match 'WindowsUpdate|UpdateOrchestrator' -and $_.State -eq 'Running' })
+$stopped = @()
 foreach ($t in $tasks) {
     Stop-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -ErrorAction SilentlyContinue
-    Write-Output "Stopped: $($t.TaskName)"
+    $stopped += [pscustomobject]@{ TaskPath = $t.TaskPath; TaskName = $t.TaskName; StoppedAt = (Get-Date).ToString('o') }
+    Write-Output "Stopped: $($t.TaskPath)$($t.TaskName)"
 }
+if ($stopped.Count -gt 0) { @{ Entries = $stopped } | ConvertTo-Json -Depth 4 | Set-Content -Path $trackFile -Encoding UTF8 }
 if ($tasks.Count -eq 0) { Write-Output "No conflicting tasks running" }
 ```
 
 Expected output: Tasks stopped or none found
 On failure: continue
+
+Not restorable: a scheduled-task run that this step stops can't be resumed. The tasks themselves are not disabled and their triggers are unchanged, so each one runs again at its next scheduled time; Restore After Patching reports which runs were stopped.
 
 ### Step 3: Disable Automatic Maintenance during patch window
 
@@ -123,9 +132,17 @@ On failure: continue
 # mid-servicing corrupts the component store (the failure SOP-065 repairs). A legitimate
 # cumulative update can run TiWorker well past 60 min, so it is deliberately excluded here.
 # Prefer restarting the servicing scheduler services over killing processes.
-Restart-Service usosvc -Force -ErrorAction SilentlyContinue
-Restart-Service wuauserv -Force -ErrorAction SilentlyContinue
-Write-Output "Restarted usosvc and wuauserv"
+# Restart only services that are already running, so a stopped service is never started and
+# each service ends this step in the state it started in.
+foreach ($name in @('usosvc','wuauserv')) {
+    $svc = Get-Service -Name $name -ErrorAction SilentlyContinue
+    if ($svc -and $svc.Status -eq 'Running') {
+        Restart-Service -Name $name -Force -ErrorAction SilentlyContinue
+        Write-Output "Restarted $name (was running)"
+    } else {
+        Write-Output "Left $name as it was ($(if ($svc) { $svc.Status } else { 'not present' }))"
+    }
+}
 # Only the stuck scheduler/scan clients (never TiWorker) may be terminated, and only if very old.
 $orphaned = Get-Process wuauclt,UsoClient -ErrorAction SilentlyContinue | Where-Object { ((Get-Date) - $_.StartTime).TotalMinutes -gt 120 }
 if ($orphaned) {
@@ -209,6 +226,26 @@ else { Write-Output "SOP-072 RESTORE INCOMPLETE: tracking file kept" }
 ```
 
 Expected output: "SOP-072 AUTOMATIC MAINTENANCE SETTING RESTORED"
+On failure: continue
+
+### Restore Step 2: Report the scheduled-task runs Step 2 stopped
+
+```powershell
+# These runs can't be resumed (see the note under Step 2). Their tasks are still enabled and
+# run again at their next trigger; this step only reports them and clears the record.
+$trackFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop072-tasks.json'
+if (-not (Test-Path $trackFile)) { Write-Output "NOTHING TO REPORT: Step 2 stopped no task runs" }
+else {
+    foreach ($e in @((Get-Content -Raw $trackFile | ConvertFrom-Json).Entries)) {
+        $t = Get-ScheduledTask -TaskName $e.TaskName -TaskPath $e.TaskPath -ErrorAction SilentlyContinue
+        Write-Output ("Stopped run (not resumable): {0}{1}; task state now: {2}" -f $e.TaskPath, $e.TaskName, $(if ($t) { $t.State } else { 'not found' }))
+    }
+    Remove-Item -Path $trackFile -Force -ErrorAction SilentlyContinue
+    Write-Output "SOP-072 STOPPED TASK RUNS REPORTED"
+}
+```
+
+Expected output: "SOP-072 STOPPED TASK RUNS REPORTED" or "NOTHING TO REPORT: Step 2 stopped no task runs"
 On failure: continue
 
 ## Rollback

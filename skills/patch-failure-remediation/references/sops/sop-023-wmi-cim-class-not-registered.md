@@ -92,8 +92,15 @@ On failure / still `CIM_FAIL`: Step 3 (requires approval).
 
 ```powershell
 # Only with change approval; impacts other WMI-dependent agents until rebuilt
+# Record the backup's real name BEFORE renaming, so Rollback can find it.
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+$backupName = "Repository.bak_$(Get-Date -Format yyyyMMddHHmmss)"
+$backupPath = Join-Path "$env:WINDIR\System32\wbem" $backupName
+@{ Backup = $backupPath } | ConvertTo-Json | Set-Content -Path (Join-Path $trackDir 'sop023-wmi-backup.json') -Encoding UTF8
 Stop-Service Winmgmt -Force
-Rename-Item "$env:WINDIR\System32\wbem\Repository" "Repository.bak_$(Get-Date -Format yyyyMMddHHmmss)"
+Rename-Item "$env:WINDIR\System32\wbem\Repository" $backupName -ErrorAction Stop
+Write-Output "Repository backed up to $backupPath"
 Start-Service Winmgmt   # WMI rebuilds the repository on next start
 Start-Sleep 10
 winmgmt /verifyrepository
@@ -123,13 +130,24 @@ Expected: "WMI repository is consistent" followed by "WMI REMEDIATION OK"
 ## Rollback
 
 - Steps 1–2 are non-destructive (service start, provider re-registration).
-- If Step 3 was performed and WMI is unhealthy after rebuild, the renamed `Repository.bak_*` can be restored:
+- If Step 3 was performed and WMI is unhealthy after rebuild, the backup Step 3 recorded can be
+  restored. This fails closed: if the recorded backup isn't there, nothing is touched.
 
 ```powershell
+$wbem = "$env:WINDIR\System32\wbem"
+$trackFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop023-wmi-backup.json'
+$backup = if (Test-Path $trackFile) { (Get-Content -Raw $trackFile | ConvertFrom-Json).Backup } else { $null }
+if (-not $backup -or -not (Test-Path $backup)) {
+    Write-Output "ROLLBACK REFUSED: no recorded repository backup found; nothing was changed"
+    exit 1
+}
 Stop-Service Winmgmt -Force
-Remove-Item "$env:WINDIR\System32\wbem\Repository" -Recurse -Force
-Rename-Item "$env:WINDIR\System32\wbem\Repository.bak_<timestamp>" "Repository"
+# Keep the rebuilt repository aside instead of deleting it, then put the backup back.
+Rename-Item (Join-Path $wbem 'Repository') "Repository.rebuilt_$(Get-Date -Format yyyyMMddHHmmss)" -ErrorAction Stop
+Rename-Item $backup 'Repository' -ErrorAction Stop
 Start-Service Winmgmt
+Remove-Item $trackFile -Force -ErrorAction SilentlyContinue
+Write-Output "WMI repository restored from $backup"
 ```
 
 ## Prevention

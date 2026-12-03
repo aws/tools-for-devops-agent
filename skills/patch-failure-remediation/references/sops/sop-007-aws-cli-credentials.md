@@ -58,6 +58,8 @@ date -u; curl -sI --connect-timeout 5 --max-time 10 https://s3.amazonaws.com 2>/
 
 ## Remediation Steps
 
+Steps 5 and 6 and the Validation run `aws sts get-caller-identity` and `aws s3 ls` on the instance on purpose. They are read-only checks that the instance profile's credentials work from the instance itself, which is what the SSM Agent needs to download patches. They aren't `aws-cli` operator commands: run them on the instance, not in CloudShell.
+
 ### Step 1: Verify IMDS accessibility
 
 ```bash

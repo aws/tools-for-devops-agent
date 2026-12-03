@@ -121,7 +121,7 @@ Expected: "SERVICES OK"
 
 ```bash
 echo "Service restart issues typically require specific investigation per service."
-echo "Check: journalctl -u <service> for details"
+echo "Check: journalctl -u SERVICE for details"
 echo "For config conflicts: restore .rpmsave or .rpmnew as appropriate"
 ```
 

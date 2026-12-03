@@ -122,7 +122,7 @@ Expected: "FILE CONFLICTS RESOLVED"
 
 ```bash
 echo "File conflict resolution (reinstall/remove-duplicates) is generally safe"
-echo "If a needed package was removed, reinstall with: dnf install <package> or apt-get install <package>"
+echo "If a needed package was removed, reinstall with: dnf install PACKAGE or apt-get install PACKAGE"
 ```
 
 ## Escalation

@@ -122,7 +122,7 @@ Expected: "SUSE PATCHING OK"
 
 ```bash
 echo "Patches can be reverted with:"
-echo "  zypper rollback <snapshot-number>"
+echo "  zypper rollback SNAPSHOT_NUMBER"
 echo "Check available snapshots:"
 snapper list 2>/dev/null | tail -10
 ```

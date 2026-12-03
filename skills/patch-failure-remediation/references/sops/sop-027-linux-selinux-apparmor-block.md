@@ -100,7 +100,7 @@ On failure: abort
 ### Step 6: Restore AppArmor enforce mode for modified profile
 
 ```bash
-if command -v aa-enforce &>/dev/null; then PROFILE=$(journalctl -u apparmor --no-pager -n 50 2>/dev/null | grep -oP 'apparmor="DENIED".*profile="\K[^"]+' | sort -u | head -1); if [ -n "$PROFILE" ]; then aa-enforce "$PROFILE" 2>/dev/null; echo "Restored enforce: $PROFILE"; else echo "No specific denied profile identified - NOT running 'aa-enforce /etc/apparmor.d/*' (that would re-enforce every profile, including ones deliberately left in complain mode). Re-enforce only the profile that was set to complain in Step 4, e.g. aa-enforce <profile>"; fi; fi
+if command -v aa-enforce &>/dev/null; then PROFILE=$(journalctl -u apparmor --no-pager -n 50 2>/dev/null | grep -oP 'apparmor="DENIED".*profile="\K[^"]+' | sort -u | head -1); if [ -n "$PROFILE" ]; then aa-enforce "$PROFILE" 2>/dev/null; echo "Restored enforce: $PROFILE"; else echo "No specific denied profile identified - NOT running 'aa-enforce /etc/apparmor.d/*' (that would re-enforce every profile, including ones deliberately left in complain mode). Re-enforce only the profile that was set to complain in Step 4, e.g. aa-enforce PROFILE"; fi; fi
 ```
 
 Expected output: "Restored enforce: ..." or the note to re-enforce only the specific profile

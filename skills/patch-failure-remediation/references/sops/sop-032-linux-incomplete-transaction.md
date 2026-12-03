@@ -125,7 +125,7 @@ Expected: "TRANSACTION STATE OK"
 ## Rollback
 
 ```bash
-if command -v dnf &>/dev/null; then echo "To undo last transaction:"; dnf history list --last 3; echo "Run: dnf history undo <id>"; elif command -v yum &>/dev/null; then echo "To undo last transaction:"; yum history list all | head -5; echo "Run: yum history undo <id>"; fi
+if command -v dnf &>/dev/null; then echo "To undo last transaction:"; dnf history list --last 3; echo "Run: dnf history undo ID"; elif command -v yum &>/dev/null; then echo "To undo last transaction:"; yum history list all | head -5; echo "Run: yum history undo ID"; fi
 ```
 
 ## Escalation
