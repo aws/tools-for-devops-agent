@@ -1,6 +1,6 @@
-# DevOps Agent skill IAM policies
+# Ops Agent skill IAM policies
 
-Adds the extra IAM permissions individual skills need to a DevOps Agent role, on top
+Adds the extra IAM permissions individual skills need to an AWS Ops Agent (formerly AWS DevOps Agent) role, on top
 of the AWS managed policy
 [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html).
 
@@ -57,6 +57,8 @@ Each parameter is `'true'` / `'false'` and defaults to `'true'`. Set a skill to
 | `EnableSageMakerAIOpsReview` | `sagemaker-ai-ops-review` | `savingsplans:DescribeSavingsPlans` |
 | `EnableLiveStreamingEventReadinessReview` | `live-streaming-event-readiness-review` | `mediatailor:ListPlaybackConfigurations`, `mediatailor:GetPlaybackConfiguration`, `mediatailor:ListPrefetchSchedules`, `route53-recovery-cluster:ListRoutingControls` |
 | `EnableEosCostAnalysis` | `eos-cost-analysis` | `pricing:GetProducts`, `pricing:GetAttributeValues`, `pricing:DescribeServices`. Resource discovery is already covered by the managed policy |
+| `EnableOpsaiCapacityCost` | `opsai-capacity-cost` | `pricing:GetProducts` (published prices, a metadata read); `bedrock-agentcore:ListAgentRuntimes`, `GetAgentRuntime`, `ListGateways`, `GetGateway` for the AgentCore status hand-off. Bedrock, Cost Explorer, CloudWatch, Logs Insights, Service Quotas and `s3:GetLifecycleConfiguration` reads are already covered by the managed policy. Without it the skill prices tokens from the Bedrock pricing page or reports "unpriced: pricing:GetProducts denied"; billed, Provisioned Throughput and quota checks run unchanged |
+| `EnableOpsaiIncidentTriage` | `opsai-incident-triage` | `bedrock:GetFoundationModelAvailability`, `bedrock:GetIngestionJob`; `bedrock-agentcore:ListAgentRuntimes`, `GetAgentRuntime`, `ListGateways`, `GetGateway` for the AgentCore status hand-off. Without it the skill judges model access from the error text, model lifecycle and CloudTrail, and reads ingestion state from the job list |
 | `EnableStorageEbsOperations` | `storage-ebs-operations` | `ec2:GetEbsEncryptionByDefault`, `ec2:GetEbsDefaultKmsKeyId`, `dlm:GetLifecyclePolicies`, `dlm:GetLifecyclePolicy`, `rbin:ListRules`, `rbin:GetRule`, `fis:GetExperiment`, `compute-optimizer:GetEBSVolumeRecommendations` |
 | `EnableEksOperationReview` | `aws-eks-operations-review` | None — already covered by the managed policy |
 | `EnableEnrichWithSecurityAgent` | `enrich-with-aws-security-agent` | None — already covered by the managed policy |
