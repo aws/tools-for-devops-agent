@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.2
+
+- Tier correction for `AWSSupport-EmptyS3Bucket` (destructive): it suspends bucket versioning and expires every object through a lifecycle rule, which cannot be undone. The lifecycle write is in a script attachment the catalog's step analysis cannot inspect, so only the `s3:PutBucketVersioning` call was visible and the runbook was tiered `mutating-reversible`. Regenerated the catalog counts and the by-resource-type index. Fixes #307.
+- Four further tier corrections, from auditing the 120 `mutating-reversible` runbooks whose effect step analysis could not fully see, against each runbook's AWS documentation:
+  - `AWSSupport-ContainS3Resource` (destructive): blocks all access to the bucket and does not guarantee restoring the previous state.
+  - `AWSSupport-ModifyRDSSnapshotPermission` (destructive): its `remove` and make-private paths revoke snapshot access the runbook did not grant.
+  - `AWSEC2-SQLServerDBRestore` (destructive): resets the SQL Server SA password on every run, and the restore can overwrite an existing database.
+  - `AWSResilienceHub-IncreaseVolumeSizeEbsSOP_2020-05-26` (destructive): grows an EBS volume, and a volume's size cannot be decreased again.
+- Two tier corrections from reading the document bodies of runbooks that have no published reference page:
+  - `AWSSQLServer-Restore` (destructive): its restore path overwrites the named live database with the backup state; the logic lives in a script the document downloads from S3 at run time, invisible to step analysis.
+  - `AWSEC2-RestoreSqlServerDatabaseWithVss` (destructive): when the optional `TargetDatabaseName` is left empty, it re-points the live source database to snapshot files, rolling it back in place with no documented undo.
+- Tier correction for `AWS-RunPacker` (destructive), decided by the Systems Manager service team: its `Force` option is Packer's `-force`, which removes same-name artifacts of previous builds, deregistering AMIs the run did not create; a parameter-selected destructive path sets the tier, as it does for `AWSSupport-ModifyRDSSnapshotPermission`. Also recorded, as service-team decisions: `AWSSupport-ContainEC2Instance` stays `mutating-reversible` (its documented Release action restores the recorded security groups), and the instance-store-loss warnings on `AWSSupport-StartEC2RescueWorkflow` and `AWSSupport-UpgradeWindowsAWSDrivers` do not change their tiers (that loss is inherent to stopping any instance, which the catalog tiers as reversible).
+- Fixed the rule that produced these under-tiers, not just the data points: the discovery chapter's guidance for classifying runbooks with unreadable scripts now says the `mutating-reversible` floor is not a verdict — when the description or parameters mention emptying, expiring, deleting, restoring or resetting something pre-existing, treat the runbook as `destructive` until its documentation shows otherwise.
+
 ## 1.0.1
 
 - Added a Demo videos subsection to the README's "How to Use This Skill" section, linking two demo recordings hosted as GitHub attachments. Only README text changes; the published skill package gains no files.
