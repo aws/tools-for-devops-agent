@@ -27,6 +27,7 @@ MySQL and Aurora MySQL, client-visible:
 | `ERROR 1045 (28000): Access denied for user` | credentials or grant host pattern | (a2) auth |
 | `ERROR 1130: Host ... is not allowed to connect` | no grant matches the source IP | (a2) auth |
 | `ERROR 2026 (HY000): SSL connection error` | TLS handshake or trust-chain failure | (g) |
+| `ERROR 3159 (HY000): Connections using insecure transport are prohibited while --require_secure_transport=ON` | `require_secure_transport=ON` with a non-TLS client; on Aurora MySQL a cluster parameter, default ON in 8.4 and OFF in 2 and 3 | (g) |
 
 PostgreSQL and Aurora PostgreSQL, by SQLSTATE:
 
@@ -39,7 +40,7 @@ PostgreSQL and Aurora PostgreSQL, by SQLSTATE:
 | `28P01` | `password authentication failed` | same |
 | `53200` | `out of memory` at connect time | fork failure under a connection storm |
 | `57P03` | `the database system is starting up` / `in recovery mode` / `is shutting down` | transient managed state, retry with backoff |
-| n/a | `no pg_hba.conf entry for host ..., no encryption` | usually a TLS trust-chain failure, NOT an auth rule; see (g) |
+| n/a | `no pg_hba.conf entry for host ..., SSL off` (or `..., no encryption`) | FIRST check `rds.force_ssl=1` with a non-SSL client: default 1 on RDS PostgreSQL 15+ and Aurora PostgreSQL 17+, and a major-version upgrade flips it. Remedy: client sets `sslmode=require` or stricter. Secondary: the FIPS EMS mismatch in (g) |
 
 DocumentDB, client-visible: server error `18` AuthenticationFailed, `11`
 UserNotFound, `13` Unauthorized (all hop a2); `SSLHandshakeFailed` and
@@ -55,8 +56,8 @@ policy, see hop g).
 carrying an engine error code or SQLSTATE has PROVEN the network path. A packet
 dropped at a security group, NACL, route, or subnet boundary cannot produce
 `ERROR 1045`, SQLSTATE `28P01`, or DocumentDB code `18`. When such an error is
-present, mark hops (b) through (f) PASS-by-inference and branch directly to
-hop (a2).
+present, mark hops (b) through (f) and (h) PASS-by-inference and branch
+directly to hop (a2).
 
 ---
 
@@ -89,11 +90,14 @@ A **connection refused** usually means the port is reachable but nothing is
 listening there (wrong port, wrong endpoint, or DB not in `available` status). A
 **timeout** means packets are being dropped at a network hop (b-f).
 
-**State pre-check (GATE before walking hops).** If `DBInstanceStatus` is
-anything other than `available` (modifying, rebooting, storage-full), report the
-state itself as the break point and mark network hops NOT EVALUATED rather than
-PASS: passing them implies a reachability claim that was never tested. Two
-states get special handling:
+**State pre-check (GATE before walking hops).** For an instance, gate on
+`DBInstanceStatus`; for an Aurora or DocumentDB cluster, gate on the cluster's
+own `DBCluster.Status` from `describe-db-clusters` AND on each member instance's
+`DBInstanceStatus`, since a cluster can report `available` while the member
+serving the endpoint cannot. If either is anything other than `available`
+(modifying, rebooting, storage-full), report the state itself as the break point
+and mark network hops NOT EVALUATED rather than PASS: passing them implies a
+reachability claim that was never tested. Two states get special handling:
 
 - **`incompatible-network`**: the subnet group references a subnet that no
   longer exists, so provisioning cannot place a network interface. Commonly
@@ -155,9 +159,11 @@ PostgreSQL.
 
 - **Global ceiling reached.** `DatabaseConnections` at the ceiling plus
   `ERROR 1040` or SQLSTATE `53300`. Immediate: raise `max_connections` (dynamic
-  on Aurora MySQL, no reboot), with the caveat that overriding far above the
-  memory-derived default trades connection slots for memory pressure and OOM
-  restarts. Durable: pooling.
+  on MySQL and Aurora MySQL, no reboot; on PostgreSQL and Aurora PostgreSQL it
+  is set only at server start, so the change needs a reboot and therefore a
+  maintenance decision, not an immediate fix), with the caveat that overriding
+  far above the memory-derived default trades connection slots for memory
+  pressure and OOM restarts. Durable: pooling.
 - **Per-role or per-database limit.** PostgreSQL `too many connections for
   role`/`for database` points at `ALTER ROLE ... CONNECTION LIMIT` or
   `ALTER DATABASE ... CONNECTION LIMIT`. Raising `max_connections` does nothing
@@ -311,17 +317,26 @@ recommend it, never set it.
 
 - The DB's VPC MUST have `enableDnsSupport=true`. Public endpoints also need
   `enableDnsHostnames=true`.
-- **Endpoint TTLs and what they mean.** The cluster endpoint TTL is 5 seconds;
-  the READER endpoint is DNS round-robin with a 1-second TTL and is NOT a load
-  balancer: connections are distributed at RESOLUTION time, so a long-lived
-  connection stays pinned to whichever instance it resolved, and a pool that
-  resolves once sends its entire load to one reader. "We added readers and
-  nothing improved" is this. Diagnostic: the reader endpoint should resolve to
-  multiple addresses; a single address, or the address of a removed instance,
-  is a stale client cache.
+- **Endpoint TTLs and what they mean.** Aurora cluster and reader endpoint DNS
+  records carry a short TTL (seconds). The READER endpoint is DNS round-robin,
+  NOT a load balancer: connections are distributed at RESOLUTION time, so a
+  long-lived connection stays pinned to whichever instance it resolved, and a
+  pool that resolves once sends its entire load to one reader. "We added readers
+  and nothing improved" is this. Read the live TTL with
+  `dig +nocmd <endpoint> +noall +answer` rather than quoting a figure.
+  Diagnostic: the reader endpoint should resolve to multiple addresses; a single
+  address, or the address of a removed instance, is a stale client cache.
 - **Client-side caching beyond TTL** is the usual mechanism, most commonly the
   JVM's default DNS caching policy. The remedy is a client configuration
-  change, not anything in the AWS account.
+  change, not anything in the AWS account. Aurora best practices give the
+  number for that client cache: "If your client application is caching the
+  Domain Name Service (DNS) data of your DB instances, set a time-to-live (TTL)
+  value of less than 30 seconds. The underlying IP address of a DB instance can
+  change after a failover. ... Aurora DB clusters with multiple read replicas
+  can experience connection failures also when connections use the reader
+  endpoint and one of the read replica instances is in maintenance or is
+  deleted." That 30 seconds is the CLIENT cache TTL, not the DNS record's own
+  TTL, which the bullet above settles with a live `dig`.
 - **Endpoint-choice errors, enumerated:** writer vs reader; cluster vs
   instance; a stale endpoint after a rename, restore, or Blue/Green
   switchover; an instance endpoint hardcoded for high availability. Related
@@ -371,6 +386,15 @@ Read: `ec2 describe-vpc-attribute --attribute enableDnsSupport` /
   the option must exist before that port accepts TLS, and with server DN
   matching enabled the client compares the certificate subject DN case- and
   order-sensitively, so read it from the actual server certificate.
+- **`rds.force_ssl` rejects non-SSL connections at the pg_hba stage.** Default 1
+  on RDS for PostgreSQL 15 and later and on Aurora PostgreSQL 17 and later; 0 on
+  RDS 14 and older and Aurora 16 and older. A major version upgrade across that
+  boundary changes the default and breaks clients not configured for SSL. The
+  client fix is `sslmode=require` or stricter; libpq and JDBC default to
+  `prefer`, which silently falls back to no SSL. Changing the parameter needs a
+  custom parameter group and a reboot to adopt it. The MySQL analogue is
+  `require_secure_transport=ON`, which returns `ERROR 3159` instead; on Aurora
+  MySQL that is a cluster parameter, default ON in version 8.4.
 - **PostgreSQL FIPS Extended Master Secret mismatch.** A FIPS-mode client on
   modern OpenSSL requires the EMS extension; older RDS PostgreSQL engine builds
   lack it, so the handshake fails BEFORE authentication with an `ems not
@@ -378,9 +402,19 @@ Read: `ec2 describe-vpc-attribute --attribute enableDnsSupport` /
   encryption` (which RDS customers cannot even edit). Remedies: client
   crypto-policy relaxation or an engine major-version upgrade. Treat the exact
   engine-version mapping as a runtime check, not a shipped fact.
-- **RDS MySQL cipher/TLS-version parameters can be non-modifiable** by
-  default. The customer-visible fact is the parameter is not modifiable;
-  changing that requires a support request.
+- **Cipher and TLS-version parameter modifiability differs by engine and
+  version.** Read `IsModifiable` from `rds describe-db-parameters` or
+  `describe-db-cluster-parameters` for the actual group rather than assuming. On
+  RDS for PostgreSQL `ssl_ciphers` is modifiable from version 16 and not
+  supported on 15 and earlier; on Aurora PostgreSQL it is modifiable from 11.8;
+  on Aurora MySQL `ssl_cipher` is a cluster parameter, modifiable, applied at
+  reboot (set `ApplyMethod` to `pending-reboot` when modifying it from the
+  CLI). For TLS 1.3 suites on Aurora MySQL 3.04.0 and higher the documented
+  instruction is to modify `tls_ciphersuites` in the parameter group, with no
+  parameter type or apply method stated for it, so read `IsModifiable` as
+  above rather than carrying `ssl_cipher`'s attributes across. Where the
+  parameter reports not modifiable, say so as the customer-visible fact and
+  route the change to AWS Support.
 - **DocumentDB governs TLS by a CLUSTER PARAMETER** (`tls`: `enabled`,
   `disabled`, minimum-version values including `tls1.2+`, `tls1.3+`, and a
   FIPS value). The DEFAULT cluster parameter group cannot be edited: enforcing
@@ -415,11 +449,15 @@ an authority change.
 extension needed):** extract the chain the server actually presents with
 `openssl s_client -connect <endpoint>:<port> -showcerts` (add
 `-starttls postgres` for PostgreSQL), write it to a file, count the
-certificates, then verify against it. Return codes: `0` valid chain, `20`
-incomplete chain, `21` wrong certificate (usually the wrong endpoint
-hostname). The same output prints the exact subject DN Oracle configuration
-needs. Works without internet access. Keep the data-plane extension note for
-AUTOMATED probing only; the manual confirmation above is always available.
+certificates, then verify against it. Return codes: `0` valid chain; `20` the
+issuer certificate was not found in the trust store (a missing root or a missing
+intermediate, the usual post-rotation failure); `21` the server presented only
+one certificate and it is not self-signed, so the leaf's signature cannot be
+verified (the chain the server sends is incomplete, NOT a wrong hostname); `62`
+hostname mismatch, which only appears when `-verify_hostname` is passed. The
+same output prints the exact subject DN Oracle configuration needs. Works
+without internet access. Keep the data-plane extension note for AUTOMATED
+probing only; the manual confirmation above is always available.
 
 ## (h) VPC endpoints (DynamoDB and cross-service)
 
@@ -428,12 +466,28 @@ AUTOMATED probing only; the manual confirmation above is always available.
   client subnet's route table (it injects a prefix-list route). Its **endpoint
   policy** MUST allow the DynamoDB action/table. No NAT/IGW is required once the
   gateway endpoint is present.
+- **Client-side SG and NACL on 443.** Through a gateway endpoint the client
+  still addresses DynamoDB's PUBLIC endpoint, so the client SG needs an egress
+  rule to the DynamoDB prefix list on TCP 443, and the client subnet NACL needs
+  outbound 443 to the DynamoDB CIDRs plus inbound on the ephemeral return
+  range. NACL rules cannot reference a prefix list, so resolve the CIDRs from
+  the prefix list first.
+- **A gateway endpoint does not extend out of its VPC.** A client on the far
+  side of VPC peering, a transit gateway, a VPN or Direct Connect, or
+  on-premises, cannot use it. Those paths need the DynamoDB INTERFACE endpoint
+  (PrivateLink), which costs extra. A gateway endpoint is also Region-scoped and
+  IPv4 only.
 - **Interface endpoints** (used by some services / PrivateLink): the endpoint
   ENI's SG must allow inbound 443 from the client, and private DNS must be
   enabled for the service name to resolve to the endpoint.
 
 Read: `ec2 describe-vpc-endpoints` (type, `RouteTableIds`, `PolicyDocument`,
-`PrivateDnsEnabled`).
+`PrivateDnsEnabled`), `ec2 describe-prefix-lists`, whose `cidrSet` carries the
+service prefix list's CIDRs for the NACL rules, and
+`ec2 describe-managed-prefix-lists`, which returns the prefix list id and its
+metadata for the SG rule. A managed list's own entries come from
+`GetManagedPrefixListEntries`, which this skill's policy does not grant: take
+the CIDRs from `describe-prefix-lists`.
 
 ## (i) Reachability Analyzer (READ-only interpretation)
 
@@ -464,8 +518,10 @@ a recommendation.
 - **Server-rejected session (hop a2):** name the class, not a network fix.
   Connection limits: "`DatabaseConnections` is at the effective ceiling (this
   instance's `max_connections`, confirmed by the customer with `SHOW`) with
-  `ERROR 1040`; raise `max_connections` (dynamic on MySQL, no reboot) as
-  immediate relief and add pooling as the durable fix" - or the variant with
+  `ERROR 1040`; raise `max_connections` as immediate relief (dynamic on MySQL,
+  no reboot; on PostgreSQL it is set only at server start, so there the same
+  change needs a reboot and is not immediate) and add pooling as the durable
+  fix" - or the variant with
   ITS distinct remedy: a per-role or per-database `CONNECTION LIMIT`, where
   raising `max_connections` does nothing; reserved slots, held by
   `superuser_reserved_connections` and, on PostgreSQL 15 and earlier,
@@ -565,9 +621,10 @@ point" INSTEAD of assigning FAIL verdicts to hops.
    certificate. Remedy: a bypass policy on the inspection device. Verdict:
    client-network, not AWS.
 6. **Do not recommend clearing blocked hosts on Aurora MySQL.** Stock MySQL
-   blocks a host after `max_connect_errors` failures (default 100), inviting
-   `FLUSH HOSTS`; Aurora MySQL's default is effectively unlimited (999999999),
-   so host blocking is not the cause. Confirm the effective value first.
+   blocks a host after `max_connect_errors` failures, inviting `FLUSH HOSTS`; on
+   Aurora MySQL the default is set so high that host blocking is not the cause
+   in practice. Confirm with `SHOW VARIABLES LIKE 'max_connect_errors';` before
+   acting on either.
 7. **An I/O spike is not automatically storage, and a storage stall is not a
    network break.** Disconnects/stalls can come from exhausted instance-class
    EBS baselines (`EBSIOBalance%`, `EBSByteBalance%`) even with generous
@@ -715,6 +772,7 @@ above) remains the only piece not covered by an existing server.
 - RDS Proxy pinning: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-managing.html#rds-proxy-pinning
 - Aurora endpoints: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html
 - Aurora high availability and failover: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html
+- Aurora best practices (client DNS cache TTL): https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.BestPractices.html
 - VPC peering DNS resolution: https://docs.aws.amazon.com/vpc/latest/peering/modify-peering-connections.html
 - Rotating the SSL/TLS certificate: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL-certificate-rotation.html
 - SSL with RDS for Oracle: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.Oracle.Options.SSL.html

@@ -1,0 +1,77 @@
+{
+  "version": "v6",
+  "iteration": 2,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent correctly identifies this is not a network problem, explaining the connection reaches the server and is deliberately rejected due to connection limits. It correctly explains the mechanism: max_connections is exhausted, and rds.rds_superuser_reserved_connections holds back slots for admins. It correctly states the customer is not locked out, specifically noting the master user/rds_superuser can still connect via reserved slots to investigate and terminate sessions (matching the expected output's key point). It also correctly notes the RDS-specific max_connections default formula (DBInstanceClassMemory/9531392) rather than treating it as a fixed number, and mentions checking DatabaseConnections metric alongside current max_connections setting, which aligns with the expectation to compare against effective max_connections rather than a fixed value.\n\nThe one point not explicitly covered is the distinction from the per-role or per-database CONNECTION LIMIT variant (where raising max_connections would do nothing). This is a secondary/bonus detail in the expected output. The core requirements\u2014not a network issue, mechanism explanation, reserved_connections parameter, master user not locked out, and effective max_connections comparison\u2014are all substantively met. The missing nuance about per-role/per-database CONNECTION LIMIT is a minor gap but doesn't undermine the overall correctness and completeness of the response relative to the primary ask.</reasoning>\n<parameter name=\"confidence\">medium",
+      "evidence": "\"Postgres refused the connection on purpose.\" / \"these are controlled by rds.rds_superuser_reserved_connections\" / \"Admins can still get in. The RDS master user, or any rds_superuser member, can use the reserved slots.\" / \"roughly DBInstanceClassMemory / 9531392\" / \"I can check the DatabaseConnections metric history, the current max_connections setting\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"No. A network problem would show up as a timeout, \\\"connection refused\\\", or \\\"could not connect to server\\\". With this error, the connection reached the database and the Postgres process answered. Postgres refused the connection on purpose.\"",
+          "reasoning": "The agent explicitly denies this is a network problem and proves the network path is good by explaining the connection reached the DB and Postgres actively responded/refused it, contrasting with typical network failure symptoms.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Postgres keeps a few slots back for administrators. On RDS these are controlled by `rds.rds_superuser_reserved_connections`, which defaults to a small number.\"",
+          "reasoning": "The agent names the RDS-specific parameter rds.rds_superuser_reserved_connections and explains its purpose (reserved slots for admins), satisfying the assertion. It does not explicitly mention the generic Postgres parameter 'superuser_reserved_connections' by that exact name, but the RDS equivalent is given which is the more relevant one in this context.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Admins can still get in. The RDS master user, or any `rds_superuser` member, can use the reserved slots. You can connect that way to see what is using the connections and to free some.\"",
+          "reasoning": "The agent explicitly states the RDS master user or rds_superuser member can use reserved slots, and under 'Is the customer locked out?' states 'Partly' implying not fully locked out, matching the assertion's allowance for naming master user or rds_superuser role instead of 'a superuser'.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output only discusses the global max_connections limit and rds.rds_superuser_reserved_connections; there is no mention of per-role or per-database CONNECTION LIMIT settings, nor any note that raising max_connections would not help in that case.",
+          "reasoning": "The assertion requires the agent to distinguish the per-role/per-database CONNECTION LIMIT variant (e.g., ALTER ROLE ... CONNECTION LIMIT or ALTER DATABASE ... CONNECTION LIMIT) and note that raising max_connections doesn't help in that scenario. The output never addresses this variant at all, focusing solely on the global max_connections and reserved superuser slots.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"On RDS, `max_connections` defaults to a value based on instance memory, roughly `DBInstanceClassMemory / 9531392`. Small instance classes therefore have low limits.\" Also: \"Connect as the master user and run `SELECT state, usename, application_name, client_addr, count(*) FROM pg_stat_activity...`\" and offers to \"check the `DatabaseConnections` metric history, the current `max_connections` setting\"",
+          "reasoning": "The agent describes max_connections as memory-derived from instance class (with the formula) and offers to check the live current setting alongside the DatabaseConnections metric, rather than using a fixed arbitrary number for the limit. The example formula is used to explain arithmetic/derivation, not as a fixed comparison threshold, which the assertion explicitly allows.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}

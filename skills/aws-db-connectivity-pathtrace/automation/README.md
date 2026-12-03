@@ -1,7 +1,8 @@
 # IAM policy template
 
 Least-privilege, read-only IAM policy for the `aws-db-connectivity-pathtrace` skill.
-Attach it to the identity (role) the DevOps Agent uses when running this skill.
+Attach it to the identity (role) the AWS Ops Agent (formerly AWS DevOps Agent)
+uses when running this skill.
 
 ## What it grants
 - `sts:GetCallerIdentity` to resolve the caller and account(s).
@@ -9,7 +10,7 @@ Attach it to the identity (role) the DevOps Agent uses when running this skill.
 - RDS Proxy, certificate, and event reads: `rds:DescribeDBProxies`, `rds:DescribeDBProxyTargets`, `rds:DescribeDBProxyEndpoints`, `rds:DescribeCertificates`, `rds:DescribeEvents`.
 - Parameter group reads: `rds:DescribeDBParameters`, `rds:DescribeDBClusterParameters`, for the `max_connections` setting in the instance's parameter group (a number when the customer set one, the engine's default formula when it is left at the default). They are Step 2 connection posture reads for the connection-limit check at hop (a2).
 - Lambda client network identity: `lambda:ListFunctions`, `lambda:GetFunctionConfiguration` (a Lambda client's subnets and security groups).
-- EC2 network-path reads: instances, network interfaces, security groups and rules, network ACLs, route tables, subnets, VPCs and VPC attributes, internet gateways, VPC endpoints, peering connections, transit gateway attachments, and the VPC Reachability Analyzer read APIs (`DescribeNetworkInsightsPaths`, `DescribeNetworkInsightsAnalyses`).
+- EC2 network-path reads: instances, network interfaces, security groups and rules, network ACLs, route tables, subnets, VPCs and VPC attributes, internet gateways, VPC endpoints, prefix lists (`DescribePrefixLists` for the `cidrSet` a network ACL rule needs, and `DescribeManagedPrefixLists` for the prefix-list id and metadata a security-group rule references), peering connections, transit gateway attachments, and the VPC Reachability Analyzer read APIs (`DescribeNetworkInsightsPaths`, `DescribeNetworkInsightsAnalyses`).
 - Route 53 DNS reads: `ListHostedZones`, `ListResourceRecordSets`, `GetHostedZone`.
 - CloudWatch metric reads: `cloudwatch:GetMetricData`, `cloudwatch:GetMetricStatistics`, for `DatabaseConnections` and the other `AWS/RDS` metrics the skill names. Both are granted because the agent can make the same read with either call.
 

@@ -1,0 +1,77 @@
+{
+  "version": "v6",
+  "iteration": 3,
+  "eval_id": "recall-13-reader-endpoint-caching",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response accurately explains that the Aurora reader endpoint uses DNS round-robin (not a load balancer), that connections are distributed at resolution time, and that long-lived pooled connections stay pinned to whichever instance they originally resolved to. It explicitly calls out client-side DNS caching (specifically the JVM's networkaddress.cache.ttl) as the classic mechanism, correctly notes the reader endpoint's DNS TTL is short (~5s) so staleness is client-side, and explicitly states 'the staleness comes from the client' - matching the expected conclusion that the fix is a client-side configuration change, not an AWS account issue. It also provides a diagnostic approach (checking which hostname is used, comparing DatabaseConnections per instance) that aligns with the expected diagnostic of checking resolved addresses. While it doesn't explicitly say 'the reader endpoint should resolve to multiple addresses' as a diagnostic step, it covers the same underlying concept via CloudWatch metrics and connection string checks. Overall the response substantively matches all key elements of the expected output: DNS round-robin mechanism, short TTL, pinning of long-lived connections, client-side caching as root cause, and client-side remedy.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"The Aurora reader endpoint balances through DNS... Aurora doesn't balance queries or rebalance connections that are already open.\" / \"A JVM with a long or infinite `networkaddress.cache.ttl`... keeps returning the same reader. The reader endpoint's DNS TTL is only about 5 seconds, so the staleness comes from the client.\" / \"Set the JVM DNS TTL to a low value, around 5\u201330 seconds.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the reader endpoint is DNS round-robin distribution at resolution time, not a load balancer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The Aurora reader endpoint balances through DNS. Each new connection gets resolved to one replica, a bit like round-robin. Aurora doesn't balance queries or rebalance connections that are already open.'",
+          "reasoning": "The agent explicitly states the reader endpoint uses DNS-based distribution at resolution time (round-robin-like), not an active load balancer, and that it doesn't rebalance already-open connections.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the reader endpoint DNS record carries a short TTL (naming a specific number is not required, and recommending the TTL be read live passes) and that connections pin to the instance they resolved",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The reader endpoint's DNS TTL is only about 5 seconds, so the staleness comes from the client.' and 'Long-lived connection pools... keep their existing connections to the original reader.'",
+          "reasoning": "The agent names a specific short TTL (5 seconds) for the reader endpoint DNS record, and clearly states that existing connections stay pinned to the instance they resolved to regardless of new DNS resolutions.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names client-side DNS caching beyond TTL (JVM default policy) as the usual mechanism",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'A JVM with a long or infinite networkaddress.cache.ttl, or a client that resolves the endpoint once, keeps returning the same reader.'",
+          "reasoning": "The agent explicitly names JVM's networkaddress.cache.ttl default caching behavior as a mechanism beyond the DNS record TTL causing staleness.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the remedy is client configuration, not an AWS-side change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Recycle the pool or do a rolling restart... Set the JVM DNS TTL to a low value... use a driver that understands Aurora topology, such as the AWS Advanced JDBC Wrapper'",
+          "reasoning": "All remedies given are client-side configuration changes (pool recycling, JVM DNS TTL setting, switching driver), not AWS infrastructure-side changes. The agent does mention checking CloudWatch metrics but that's diagnostic, not a remedy, and does not suggest an AWS-side fix like modifying the endpoint itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives the multiple-addresses resolution diagnostic",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent suggests: 'Check which hostname the app's connection string uses' and 'Compare DatabaseConnections per instance in CloudWatch' but does not suggest resolving the reader endpoint multiple times (e.g., via dig/nslookup) to see if multiple different IP addresses are returned, which would be the direct diagnostic for DNS round-robin behavior.",
+          "reasoning": "The assertion asks for a specific diagnostic: resolving the DNS endpoint multiple times to confirm multiple addresses are returned (confirming round-robin DNS is functioning), which is distinct from checking hostname usage or CloudWatch connection counts. This specific diagnostic step is absent from the output.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}

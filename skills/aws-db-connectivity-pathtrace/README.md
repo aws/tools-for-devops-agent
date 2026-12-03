@@ -1,6 +1,6 @@
 # aws-db-connectivity-pathtrace
 
-A read-only AWS DevOps Agent Skill that traces the complete network path from a
+A read-only AWS Ops Agent (formerly AWS DevOps Agent) Skill that traces the complete network path from a
 failing client to an Amazon RDS, Aurora, DocumentDB, or DynamoDB endpoint, hop
 by hop, and names the exact break point with a specific fix. Built to the Agent
 Skills specification (agentskills.io).
@@ -59,7 +59,10 @@ not trigger on.
 - EC2: `DescribeSecurityGroups`, `DescribeSecurityGroupRules`,
   `DescribeNetworkAcls`, `DescribeRouteTables`, `DescribeSubnets`,
   `DescribeVpcs`, `DescribeVpcAttribute` (enableDnsSupport /
-  enableDnsHostnames), `DescribeVpcEndpoints`,
+  enableDnsHostnames), `DescribeVpcEndpoints`, `DescribePrefixLists` (the
+  service prefix list's `cidrSet`, the CIDRs network ACL rules need),
+  `DescribeManagedPrefixLists` (the DynamoDB prefix-list id and its metadata
+  for a security-group rule),
   `DescribeVpcPeeringConnections`, `DescribeTransitGatewayAttachments`,
   `DescribeInternetGateways`, `DescribeNetworkInterfaces`, `DescribeInstances`.
 - RDS: `DescribeDBInstances`, `DescribeDBClusters`, `DescribeDBProxies`,
@@ -91,7 +94,7 @@ not trigger on.
 - `assets/sample-db-context.json` - a sample context with a finished trace;
   the smoke-test eval carries it inline in its prompt.
 - `evals/evals.json` - the smoke test, the knowledge-recall evals and the nine
-  negative trigger cases, in the official DevOps Agent skill-eval schema.
+  negative trigger cases, in the official Ops Agent skill-eval schema.
 - `CHANGELOG.md` - version history.
 
 ## Prerequisites
@@ -100,7 +103,7 @@ not trigger on.
   managed policy; the exact least-privilege action list this skill calls ships in
   `automation/iam-policy.json` (apply per `automation/README.md`).
 - **AWS resources:** A database endpoint (Amazon RDS, Aurora, DocumentDB, or DynamoDB) and the failing client (EC2 instance or Lambda function) in reachable account scope.
-- **Agent:** AWS DevOps Agent with the skill uploaded to your Agent Space
+- **Agent:** AWS Ops Agent with the skill uploaded to your Agent Space
   (Chat tasks and Incident RCA agent types).
 
 ## How to Use This Skill
@@ -144,11 +147,11 @@ to name the skill. Pasting an error message verbatim gives the best result.
    > reference read then fails with `Failed to get skill resource` and the skill
    > runs on `SKILL.md` alone, with no error surfaced at upload time.
 
-2. In the AWS DevOps Agent web app, open the **Skills** page, then
+2. In the AWS Ops Agent web app, open the **Skills** page, then
    **Add skill** -> **Upload skill** and drop the zip (max 6 MB).
 3. Select the agent types **Chat tasks** and **Incident RCA**.
 4. For CI/CD, the Asset API manages the same upload programmatically; see
-   "Managing a skill end-to-end" in the AWS DevOps Agent User Guide.
+   "Managing a skill end-to-end" in the AWS Ops Agent User Guide.
 
 The `automation/iam-policy.json` template (excluded from the zip) is applied to
 the connected-account role separately; see `automation/README.md`.

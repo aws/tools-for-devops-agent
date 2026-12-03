@@ -26,7 +26,7 @@ Repeat a Fix: line under every other FAIL or UNKNOWN hop.
 ## 4. Recommended verification
 
 - VPC Reachability Analyzer between the client ENI and the DB ENI: opt-in, a human creates and runs it; this skill reads the result with `DescribeNetworkInsightsPaths` and `DescribeNetworkInsightsAnalyses`.
-- When TLS is implicated, the customer-run chain check: `openssl s_client -connect <endpoint>:<port> -showcerts` (add `-starttls postgres` for PostgreSQL); return code 0 valid chain, 20 incomplete chain, 21 wrong certificate.
+- When TLS is implicated, the customer-run chain check: `openssl s_client -connect <endpoint>:<port> -showcerts` (add `-starttls postgres` for PostgreSQL); return code 0 valid chain, 20 issuer not in the trust store, 21 server sent only the leaf certificate, 62 hostname mismatch (needs -verify_hostname).
 - For automated probing, the live TLS test of the separate data-plane MCP extension.
 
 ## 5. Escalation-readiness packet (what AWS Support will ask for if you open a case)
@@ -35,7 +35,7 @@ Fill every field listed in SKILL.md Step 5, or write "not available" with the re
 
 ## 6. Footer
 
-Recommendations only. The DevOps Agent does not create Reachability Analyzer analyses or execute any fix.
+Recommendations only. The AWS Ops Agent (formerly AWS DevOps Agent) does not create Reachability Analyzer analyses or execute any fix.
 
 ## Review mode (replaces sections 2 to 4 in `review` mode)
 

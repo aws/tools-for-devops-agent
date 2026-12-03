@@ -1,0 +1,82 @@
+{
+  "version": "v6",
+  "iteration": 1,
+  "eval_id": "recall-13-reader-endpoint-caching",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-db-connectivity-pathtrace' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the core mechanism: the Aurora reader endpoint is DNS round-robin, not a load balancer, and distributes connections only at resolution time. It explains that long-lived pooled connections stay pinned to the originally resolved instance, and that client-side DNS caching (specifically calling out JVM default DNS caching) is the usual culprit, with a recommendation to keep TTL under 30 seconds. It explicitly frames the fix as client-side configuration (lowering DNS cache TTL, recycling connection pools, setting max connection lifetime) rather than an AWS account issue. It also provides the exact diagnostic suggested in the expected output: running dig against the reader endpoint and confirming it resolves to different addresses, with a single/unchanging address indicating a stale cache. All key elements of the expected output are substantively covered.",
+      "evidence": "\"The Aurora reader endpoint doesn't balance load across readers. It's a DNS round-robin that picks an instance when the client resolves the name and opens a connection. Nothing rebalances the connections after that.\" ... \"Client-side DNS caching: ... The JVM's default DNS caching is the usual cause. Aurora's best practices recommend keeping the client-side DNS cache TTL under 30 seconds.\" ... \"Run `dig +noall +answer <reader-endpoint>` a few times from the client host. You should see different addresses. A single address, or one that never changes, points to a stale cache or a pinned connection.\" ... \"Lower the DNS cache TTL: Set it under 30 seconds in the JVM or runtime.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the reader endpoint is DNS round-robin distribution at resolution time, not a load balancer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The Aurora reader endpoint doesn't balance load across readers. It's a DNS round-robin that picks an instance when the client resolves the name and opens a connection. Nothing rebalances the connections after that.\"",
+          "reasoning": "The agent explicitly states the reader endpoint is DNS round-robin at resolution time, not a load balancer, and that nothing rebalances after the connection is opened.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the reader endpoint DNS record carries a short TTL (naming a specific number is not required, and recommending the TTL be read live passes) and that connections pin to the instance they resolved",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Aurora's best practices recommend keeping the client-side DNS cache TTL under 30 seconds.\" and \"Long-lived pooled connections: If the app opened its pool before the new replicas existed, those connections stay on the original reader.\"",
+          "reasoning": "The agent names a specific TTL recommendation (under 30 seconds) rather than instructing to read it live, but this doesn't violate the assertion since naming a specific number is explicitly allowed ('not required' implies optional, specific numbers are fine). It also clearly states connections pin to whichever instance they resolved to and stay there ('those connections stay on the original reader', 'Nothing rebalances the connections after that').",
+          "confidence": "medium"
+        },
+        {
+          "text": "Names client-side DNS caching beyond TTL (JVM default policy) as the usual mechanism",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Client-side DNS caching: A client or pool that resolves the endpoint once and caches it sends all its connections to one instance. The JVM's default DNS caching is the usual cause.\"",
+          "reasoning": "The agent explicitly names JVM's default DNS caching policy as the usual mechanism beyond simple TTL expiration.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the remedy is client configuration, not an AWS-side change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Fixes section: \"Refresh the pool... Lower the DNS cache TTL... Use the reader endpoint... Rebalance at the client: For finer control, consider a driver or proxy...\"",
+          "reasoning": "All remedies given are client-side configuration changes (pool refresh, DNS TTL, endpoint usage, client-side driver/proxy), not AWS-side infrastructure changes to the Aurora cluster itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives the multiple-addresses resolution diagnostic",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Run `dig +noall +answer <reader-endpoint>` a few times from the client host. You should see different addresses. A single address, or one that never changes, points to a stale cache or a pinned connection.\"",
+          "reasoning": "The agent explicitly gives the diagnostic of repeatedly resolving the DNS name and checking for multiple different addresses, which directly matches the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "23s",
+    "cost": "$0.19",
+    "context_window": {
+      "utilization": "6.0%",
+      "compaction_count": 0
+    }
+  }
+}

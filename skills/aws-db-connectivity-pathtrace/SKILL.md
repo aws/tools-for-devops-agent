@@ -42,8 +42,12 @@ Invoke this skill when the user reports any of:
   endpoint hygiene, recommended alarms.
 
 Do NOT use this skill to modify anything. Every fix is a recommendation the user
-applies themselves. Creating or starting a VPC Reachability Analyzer analysis is
-a write, so this skill recommends running it and only READS an existing analysis.
+applies themselves. When the user asks you to apply a fix, or asks whether you
+can, answer that this trace only recommends: give the precise fix for them to
+apply (the resource id, the rule or setting and the exact change) and do not
+apply it or offer to, with or without approval. Creating or starting a VPC
+Reachability Analyzer analysis is a write, so this skill recommends running it
+and only READS an existing analysis.
 
 Do NOT use this skill for a proactive database security-posture review
 (exposure, `0.0.0.0/0` on the DB port, public accessibility, encryption at rest,
@@ -143,8 +147,8 @@ Work through this checklist in order; each step depends on the one before it.
    EC2: the Lambda's network identity is its VPC config, not its host's.
 4. Capture the VERBATIM client error text first and route on the error-string
    index, section (0). **If the error carries an engine error code or
-   SQLSTATE, the network path is already proven good**: mark hops (b)-(f)
-   PASS-by-inference and branch to hop (a2).
+   SQLSTATE, the network path is already proven good**: mark hops 1-6 (sections
+   (b)-(f) and (h)) PASS-by-inference and branch to hop (a2).
    Otherwise the coarse symptom narrows the hop: a **timeout** points at SG /
    NACL / route / subnet reachability; **connection refused** points at wrong
    port / instance not listening / wrong endpoint / connection limits; a
@@ -180,10 +184,10 @@ read-only:
 
 - RDS / Aurora: `rds describe-db-instances` and `rds describe-db-clusters`.
   Capture: `Endpoint.Address`, `Endpoint.Port`, `DBInstanceStatus`,
-  `PubliclyAccessible`, `VpcSecurityGroups` (the DB SG ids),
-  `DBSubnetGroup.Subnets` (subnet ids + AZs), `DBSubnetGroup.VpcId`, and
-  `CACertificateIdentifier`. For a cluster, capture the writer and reader
-  endpoints separately.
+  the cluster's own `DBCluster.Status`, `PubliclyAccessible`,
+  `VpcSecurityGroups` (the DB SG ids), `DBSubnetGroup.Subnets` (subnet ids +
+  AZs), `DBSubnetGroup.VpcId`, and `CACertificateIdentifier`. For a cluster,
+  capture the writer and reader endpoints separately.
 - DocumentDB: `docdb describe-db-clusters` and `docdb describe-db-instances`
   (cluster endpoint, port 27017 default, VPC SGs, subnet group).
 - DynamoDB: there is no instance; access from inside a VPC is via a **gateway
@@ -196,11 +200,14 @@ section (a).
 
 Additional Step 2 reads (all read-only):
 
-- **State GATE:** if `DBInstanceStatus` is not `available`, report the state as
-  the break point and mark network hops NOT EVALUATED (see the state pre-check
-  in section (a), including the unrecoverable `incompatible-network` state and
-  KMS key-state causes). Do not walk hops against a database that cannot serve
-  any connection.
+- **State GATE:** for an instance, gate on `DBInstanceStatus`; for an Aurora or
+  DocumentDB cluster, gate on the cluster's own `DBCluster.Status` from
+  `describe-db-clusters` AND on each member instance's `DBInstanceStatus`, since
+  a cluster can report `available` while the member serving the endpoint cannot.
+  If either is not `available`, report the state as the break point and mark
+  network hops NOT EVALUATED (see the state pre-check in section (a), including
+  the unrecoverable `incompatible-network` state and KMS key-state causes). Do
+  not walk hops against a database that cannot serve any connection.
 - When a proxy is in the path: `rds describe-db-proxies`,
   `rds describe-db-proxy-targets` (target group state is the fastest single
   read: `UNAVAILABLE` puts the break on the proxy-to-DB leg, for example a
