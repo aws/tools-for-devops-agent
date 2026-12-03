@@ -94,6 +94,10 @@ class StringRuleTests(unittest.TestCase):
             ],
         )
 
+    def test_a_connector_lists_1_to_20_maintainers(self):
+        maintainers = CONNECTOR["properties"]["maintainers"]
+        self.assertEqual((maintainers["minItems"], maintainers["maxItems"]), (1, 20))
+
     def test_a_contact_email_is_one_address(self):
         self.check(
             CONNECTOR["properties"]["contact_email"],
