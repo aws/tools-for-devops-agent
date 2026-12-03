@@ -45,6 +45,11 @@ Keep the code search scoped. Start from files the user referenced or the service
   `_sourceCategory`, `_collector`, `_index`, or `_view` filter is rejected outright (400).
 - **`listPartitions` is how you find `_sourceCategory` values** — read each partition's
   `routingExpression`. Don't invent category names and don't probe them one at a time.
+- **Write tools change the customer's org.** Call `updateInsightAssignee`, `updateInsightStatus`,
+  `createTemplatedMatchRule`, `createThresholdRule`, `createDashboard` or `updateDashboard` only
+  when the user asks for that change. Show the exact change first and wait for the user to confirm;
+  a disabled rule is still a change. Never call one on your own during an investigation, including
+  unattended runs: describe the change you'd suggest in your findings instead.
 - **Create detection rules with `enabled: false`** and have the user review before enabling.
 - **Dates in this skill and its references are placeholders.** Always compute the real ISO
   8601 range from the current date in context — never copy a literal date out of an example.

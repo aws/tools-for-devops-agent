@@ -11,7 +11,8 @@ rules, or threat investigation.
    coverage is itself an answer.
 3. **Correlate with logs** — use the 3-step log search workflow in SKILL.md for supporting
    evidence, scoped to the entities the insight names.
-4. **Act** — update insight status/assignee, or propose a new detection rule.
+4. **Offer next steps** — suggest an insight status or assignee change, or a new detection
+   rule, and leave the change to the user (see Gotchas in SKILL.md).
 
 ## Insight query DSL
 
@@ -36,8 +37,8 @@ is `field:contains("...")`; set membership is `field:in("a", "b")`.
 
 ## Creating detection rules
 
-Rule creation mutates the customer's tenant and will prompt for permission. Before calling
-`createTemplatedMatchRule` or `createThresholdRule`:
+Rule creation changes the customer's tenant, so create a rule only when the user asks for one
+(see Gotchas in SKILL.md). Before calling `createTemplatedMatchRule` or `createThresholdRule`:
 
 - **Always set `enabled: false`** and tell the user to review it in the UI before enabling.
   A live rule that misfires pages someone.
