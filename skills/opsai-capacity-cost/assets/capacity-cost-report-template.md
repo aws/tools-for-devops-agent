@@ -58,7 +58,7 @@ do, say why in **Scope not covered**. Never leave a placeholder unresolved in a 
   `<count / not separable — rejected requests not in logs / no datapoints>`
 - **Quota headroom** (one line per model): peak `EstimatedTPMQuotaUsage` `<tokens/min / no datapoints>` ÷
   `<on-demand / cross-region / global>` TPM quota `<code, name, value; "matched by name" if so>` =
-  utilization `<% used>`, remaining headroom `<quota − peak>` tokens/min (approximation), or `not computed — <no row in that form (forms it has) / no TPM row for
+  utilization `<% used>`, remaining headroom `<quota − peak>` tokens/min (`<1 − utilization>`) (approximation), or `not computed — <no row in that form (forms it has) / no TPM row for
   the model (closest rows, other quota kinds)>`
 
   | Quota name | Code | Applied value | Adjustable |
