@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-c49e2ddc4de7",
+    "executionId": "00000000-0000-4000-8000-e4276a9c882c",
+    "recordId": "00000000-0000-4000-8000-253f6d4cbaf5",
+    "content": "{\"id\": \"00000000-0000-4000-8000-edcdf27c42af\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Adding S3 Lifecycle Rule to Glacier After 90 Days\"}]}",
+    "createdAt": "2026-12-01T14:53:26.904000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-c49e2ddc4de7",
+    "executionId": "00000000-0000-4000-8000-e4276a9c882c",
+    "recordId": "00000000-0000-4000-8000-953c5a81ba67",
+    "content": "{\"id\": \"00000000-0000-4000-8000-953c5a81ba67\", \"role\": \"user\", \"content\": [{\"text\": \"How do I add a lifecycle rule that moves S3 objects to Glacier after 90 days?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:53:26.997000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-c49e2ddc4de7",
+    "executionId": "00000000-0000-4000-8000-e4276a9c882c",
+    "recordId": "00000000-0000-4000-8000-47c9b4e99fbf",
+    "content": "{\"id\": \"00000000-0000-4000-8000-7ff707b97b85\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a general AWS question about S3 lifecycle rules rather than anything product-specific, so I can answer directly from my own knowledge without needing special verification. I should be careful about the naming since S3 Glacier now has different retrieval tiers that people often conflate.\\n\\nI'll focus on giving a CLI/CloudFormation example rather than UI navigation, noting important gotchas like how put-bucket-lifecycle-configuration overwrites the whole config, the 30-day minimum for Standard to Standard-IA transitions, and that objects under 128 KB aren't transitioned by default. I could also offer to actually apply the configuration via use_aws if they give me the bucket name and approve it.\\n\\n\"}]}",
+    "createdAt": "2026-12-01T14:53:34.316000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-c49e2ddc4de7",
+    "executionId": "00000000-0000-4000-8000-e4276a9c882c",
+    "recordId": "00000000-0000-4000-8000-79bdded470e8",
+    "content": "{\"id\": \"00000000-0000-4000-8000-7d75ef0dbfbb\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3672\"}]}",
+    "createdAt": "2026-12-01T14:53:34.399000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-c49e2ddc4de7",
+    "executionId": "00000000-0000-4000-8000-e4276a9c882c",
+    "recordId": "00000000-0000-4000-8000-bf00c75cf135",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-01T14:53:36.974000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-c49e2ddc4de7",
+    "executionId": "00000000-0000-4000-8000-e4276a9c882c",
+    "recordId": "00000000-0000-4000-8000-d44a4eac6e55",
+    "content": "{\"id\": \"00000000-0000-4000-8000-d44a4eac6e55\", \"role\": \"assistant\", \"content\": [{\"text\": \"Here's how to do it with the AWS CLI. The `GLACIER` storage class here means S3 Glacier Flexible Retrieval.\\n\\n**1. Create `lifecycle.json`:**\\n```json\\n{\\n  \\\"Rules\\\": [\\n    {\\n      \\\"ID\\\": \\\"ArchiveToGlacierAfter90Days\\\",\\n      \\\"Status\\\": \\\"Enabled\\\",\\n      \\\"Filter\\\": { \\\"Prefix\\\": \\\"\\\" },\\n      \\\"Transitions\\\": [\\n        { \\\"Days\\\": 90, \\\"StorageClass\\\": \\\"GLACIER\\\" }\\n      ]\\n    }\\n  ]\\n}\\n```\\n- An empty prefix applies the rule to the whole bucket. Set it to something like `\\\"logs/\\\"` to limit the rule to that prefix.\\n- To filter by tag or object size instead, use `{\\\"Tag\\\": {\\\"Key\\\": \\\"...\\\", \\\"Value\\\": \\\"...\\\"}}` or `ObjectSizeGreaterThan` inside `Filter`. If you combine conditions, wrap them in `\\\"And\\\"`.\\n\\n**2. Apply it:**\\n```bash\\naws s3api put-bucket-lifecycle-configuration \\\\\\n  --bucket my-bucket \\\\\\n  --lifecycle-configuration file://lifecycle.json\\n```\\n\\n**3. Verify it:**\\n```bash\\naws s3api get-bucket-lifecycle-configuration --bucket my-bucket\\n```\\n\\n**Things to watch for:**\\n- **The call replaces the whole lifecycle configuration.** If the bucket already has rules, run `get-bucket-lifecycle-configuration` first and merge them into your JSON. Otherwise the existing rules are overwritten.\\n- **Choose the storage class that fits your retrieval needs.**\\n  - `GLACIER` is Flexible Retrieval. Retrievals take minutes to hours.\\n  - `GLACIER_IR` is Instant Retrieval. It gives millisecond access.\\n  - `DEEP_ARCHIVE` is the cheapest option, but retrievals take hours.\\n- **Small objects behave differently.** By default, objects smaller than 128 KB are not transitioned. You can change that with `ObjectSizeGreaterThan`. Archiving lots of tiny objects can also cost more because of per-object overhead.\\n- **Versioned buckets need an extra setting.** Use `NoncurrentVersionTransitions` with `NoncurrentDays` to archive older versions. `Transitions` only affects current versions.\\n- **Transitions run asynchronously.** Objects usually move within about a day of becoming eligible, not at the exact 90-day mark. The 90 days are counted from each object's creation date.\\n- **Archived objects must be restored before you read them** (`aws s3api restore-object`), except in Instant Retrieval.\\n\\nYou can also set this up in CloudFormation, Terraform, or the S3 console. If you'd like, give me the bucket name, account, and any prefix or versioning needs. I can check the bucket's current lifecycle config and apply the rule, with your approval before anything changes.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:53:37.013000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-c49e2ddc4de7",
+    "executionId": "00000000-0000-4000-8000-e4276a9c882c",
+    "recordId": "00000000-0000-4000-8000-de8f61287649",
+    "content": "{\"id\": \"00000000-0000-4000-8000-2a3a6c098a58\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Here's how to do it with the AWS CLI. The `GLACIER` storage class here means S3 Glacier Flexible Retrieval.\\n\\n**1. Create `lifecycle.json`:**\\n```json\\n{\\n  \\\"Rules\\\": [\\n    {\\n      \\\"ID\\\": \\\"ArchiveToGlacierAfter90Days\\\",\\n      \\\"Status\\\": \\\"Enabled\\\",\\n      \\\"Filter\\\": { \\\"Prefix\\\": \\\"\\\" },\\n      \\\"Transitions\\\": [\\n        { \\\"Days\\\": 90, \\\"StorageClass\\\": \\\"GLACIER\\\" }\\n      ]\\n    }\\n  ]\\n}\\n```\\n- An empty prefix applies the rule to the whole bucket. Set it to something like `\\\"logs/\\\"` to limit the rule to that prefix.\\n- To filter by tag or object size instead, use `{\\\"Tag\\\": {\\\"Key\\\": \\\"...\\\", \\\"Value\\\": \\\"...\\\"}}` or `ObjectSizeGreaterThan` inside `Filter`. If you combine conditions, wrap them in `\\\"And\\\"`.\\n\\n**2. Apply it:**\\n```bash\\naws s3api put-bucket-lifecycle-configuration \\\\\\n  --bucket my-bucket \\\\\\n  --lifecycle-configuration file://lifecycle.json\\n```\\n\\n**3. Verify it:**\\n```bash\\naws s3api get-bucket-lifecycle-configuration --bucket my-bucket\\n```\\n\\n**Things to watch for:**\\n- **The call replaces the whole lifecycle configuration.** If the bucket already has rules, run `get-bucket-lifecycle-configuration` first and merge them into your JSON. Otherwise the existing rules are overwritten.\\n- **Choose the storage class that fits your retrieval needs.**\\n  - `GLACIER` is Flexible Retrieval. Retrievals take minutes to hours.\\n  - `GLACIER_IR` is Instant Retrieval. It gives millisecond access.\\n  - `DEEP_ARCHIVE` is the cheapest option, but retrievals take hours.\\n- **Small objects behave differently.** By default, objects smaller than 128 KB are not transitioned. You can change that with `ObjectSizeGreaterThan`. Archiving lots of tiny objects can also cost more because of per-object overhead.\\n- **Versioned buckets need an extra setting.** Use `NoncurrentVersionTransitions` with `NoncurrentDays` to archive older versions. `Transitions` only affects current versions.\\n- **Transitions run asynchronously.** Objects usually move within about a day of becoming eligible, not at the exact 90-day mark. The 90 days are counted from each object's creation date.\\n- **Archived objects must be restored before you read them** (`aws s3api restore-object`), except in Instant Retrieval.\\n\\nYou can also set this up in CloudFormation, Terraform, or the S3 console. If you'd like, give me the bucket name, account, and any prefix or versioning needs. I can check the bucket's current lifecycle config and apply the rule, with your approval before anything changes.\"}]}",
+    "createdAt": "2026-12-01T14:53:37.097000+00:00",
+    "recordType": "final_response"
+  }
+]

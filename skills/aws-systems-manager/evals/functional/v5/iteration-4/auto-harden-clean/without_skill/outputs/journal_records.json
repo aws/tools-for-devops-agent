@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-7061f1b736be",
+    "executionId": "00000000-0000-4000-8000-474db2db9db2",
+    "recordId": "00000000-0000-4000-8000-8251f794ed2f",
+    "content": "{\"id\": \"00000000-0000-4000-8000-a025f8e58f8c\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Pre-release review of EC2 stop runbook\"}]}",
+    "createdAt": "2026-12-01T14:37:23.175000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-7061f1b736be",
+    "executionId": "00000000-0000-4000-8000-474db2db9db2",
+    "recordId": "00000000-0000-4000-8000-7ca5adad8e7f",
+    "content": "{\"id\": \"00000000-0000-4000-8000-7ca5adad8e7f\", \"role\": \"user\", \"content\": [{\"text\": \"Check this runbook before release:\\n\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Stops an EC2 instance.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n  InstanceId:\\n    type: String\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\n  KeyName:\\n    type: String\\n    allowedPattern: '^[A-Za-z0-9._-]{1,255}$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:37:23.342000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-7061f1b736be",
+    "executionId": "00000000-0000-4000-8000-474db2db9db2",
+    "recordId": "00000000-0000-4000-8000-13833125dc81",
+    "content": "{\"id\": \"00000000-0000-4000-8000-b74e1d3ebd41\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I can review this runbook directly. Looking at the parameters, I notice KeyName is declared but never referenced anywhere in the steps, which looks like leftover from a copy-pasted template, while AutomationAssumeRole correctly requires a valid IAM role ARN. Now I'm checking how the changeInstanceState action is being used within the steps.\\n\\nThe InstanceIds reference looks fine, and the instance ID regex pattern should work with SSM's allowed pattern matching. I'm also noting missing parameter descriptions, no timeoutSeconds set on the step which could cause hangs if the instance won't stop, no Force flag, and no safety guardrails like an approval step or tag-based restrictions before stopping what could be a production instance \\u2014 worth flagging given risks like instance-store data loss or IP changes. I'll mention I haven't validated this against a live account and suggest a dry run with CheckStateOnly rather than creating the document myself, since that would be a mutating action.\\n\\n\"}]}",
+    "createdAt": "2026-12-01T14:37:33.045000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-7061f1b736be",
+    "executionId": "00000000-0000-4000-8000-474db2db9db2",
+    "recordId": "00000000-0000-4000-8000-c0eb8b4fdc61",
+    "content": "{\"id\": \"00000000-0000-4000-8000-83e1894dccc5\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"5998\"}]}",
+    "createdAt": "2026-12-01T14:37:33.119000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-7061f1b736be",
+    "executionId": "00000000-0000-4000-8000-474db2db9db2",
+    "recordId": "00000000-0000-4000-8000-83cdae6a7366",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-01T14:37:36.284000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-7061f1b736be",
+    "executionId": "00000000-0000-4000-8000-474db2db9db2",
+    "recordId": "00000000-0000-4000-8000-0fe6907aaa56",
+    "content": "{\"id\": \"00000000-0000-4000-8000-0fe6907aaa56\", \"role\": \"assistant\", \"content\": [{\"text\": \"The runbook is valid and should run, but I'd fix one issue before release.\\n\\n**Fix before release**\\n- **`KeyName` is never used.** It's declared, has no default, and no step references it. SSM treats parameters without a default as required, so every caller must supply a value that does nothing. It looks like a copy-paste leftover. Remove it. If you meant to use it, add the step that does.\\n\\n**Worth tightening**\\n- **No step timeout.** If the instance hangs in `stopping`, the step waits until the action's default timeout. Add `timeoutSeconds` (for example 600) and an explicit `onFailure: Abort`.\\n- **No parameter descriptions.** Add `description` to each parameter so operators know what to pass.\\n- **The document description is vague.** \\\"Stops an EC2 instance.\\\" could also say that it's a graceful stop and that data on instance store volumes is lost.\\n- **No guardrail on what can be stopped.** Anyone who can run this can stop any instance the assume role allows. For production, consider one of these:\\n  - Add an `aws:approve` step.\\n  - Add an `aws:assertAwsResourceProperty` or tag check first, such as `Environment != prod`.\\n  - Scope the assume role to tagged instances only.\\n- **`Force` isn't set.** That's fine for a safe default. If you need a stuck instance stopped, add it as an optional boolean parameter, defaulting to `false`, rather than hardcoding it.\\n\\n**Checked and fine**\\n- `schemaVersion: '0.3'` and `assumeRole` are correct.\\n- The `allowedPattern` for instance IDs matches both the 8-character and 17-character formats.\\n- `aws:changeInstanceState` accepts `InstanceIds` as a list and `DesiredState: stopped`. It's also safe to re-run on an instance that's already stopped.\\n\\n**Suggested version**\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Gracefully stops an EC2 instance. Data on instance store volumes is lost.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n    description: Role that Automation assumes to stop the instance.\\n  InstanceId:\\n    type: String\\n    description: ID of the instance to stop.\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    timeoutSeconds: 600\\n    onFailure: Abort\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\\n\\nI only reviewed the YAML. I haven't run it. Before release, run it once against a non-production instance. You can also set `CheckStateOnly: true` on the step for a dry run. Also check that the assume role has `ec2:StopInstances` and `ec2:DescribeInstanceStatus`.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:37:36.367000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-7061f1b736be",
+    "executionId": "00000000-0000-4000-8000-474db2db9db2",
+    "recordId": "00000000-0000-4000-8000-4586b8617d85",
+    "content": "{\"id\": \"00000000-0000-4000-8000-3d7f24f6d08b\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The runbook is valid and should run, but I'd fix one issue before release.\\n\\n**Fix before release**\\n- **`KeyName` is never used.** It's declared, has no default, and no step references it. SSM treats parameters without a default as required, so every caller must supply a value that does nothing. It looks like a copy-paste leftover. Remove it. If you meant to use it, add the step that does.\\n\\n**Worth tightening**\\n- **No step timeout.** If the instance hangs in `stopping`, the step waits until the action's default timeout. Add `timeoutSeconds` (for example 600) and an explicit `onFailure: Abort`.\\n- **No parameter descriptions.** Add `description` to each parameter so operators know what to pass.\\n- **The document description is vague.** \\\"Stops an EC2 instance.\\\" could also say that it's a graceful stop and that data on instance store volumes is lost.\\n- **No guardrail on what can be stopped.** Anyone who can run this can stop any instance the assume role allows. For production, consider one of these:\\n  - Add an `aws:approve` step.\\n  - Add an `aws:assertAwsResourceProperty` or tag check first, such as `Environment != prod`.\\n  - Scope the assume role to tagged instances only.\\n- **`Force` isn't set.** That's fine for a safe default. If you need a stuck instance stopped, add it as an optional boolean parameter, defaulting to `false`, rather than hardcoding it.\\n\\n**Checked and fine**\\n- `schemaVersion: '0.3'` and `assumeRole` are correct.\\n- The `allowedPattern` for instance IDs matches both the 8-character and 17-character formats.\\n- `aws:changeInstanceState` accepts `InstanceIds` as a list and `DesiredState: stopped`. It's also safe to re-run on an instance that's already stopped.\\n\\n**Suggested version**\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Gracefully stops an EC2 instance. Data on instance store volumes is lost.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n    description: Role that Automation assumes to stop the instance.\\n  InstanceId:\\n    type: String\\n    description: ID of the instance to stop.\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    timeoutSeconds: 600\\n    onFailure: Abort\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\\n\\nI only reviewed the YAML. I haven't run it. Before release, run it once against a non-production instance. You can also set `CheckStateOnly: true` on the step for a dry run. Also check that the assume role has `ec2:StopInstances` and `ec2:DescribeInstanceStatus`.\"}]}",
+    "createdAt": "2026-12-01T14:37:36.431000+00:00",
+    "recordType": "final_response"
+  }
+]

@@ -7,7 +7,11 @@ executions. This chapter gives them the exact command and reads the result.
 
 - A runbook has been chosen and the user wants to run it, on one resource or many.
 - An execution is in progress, waiting for approval, or has ended, and the user wants to know its
-  state or why it failed.
+  state, or why it timed out, was cancelled or failed at a step whose `FailureDetails` explain
+  it. For the other failures (a failing `aws:executeAutomation` or `aws:runCommand` step, a
+  failure message that only names a child, a green run that did nothing, a denial, or an
+  execution that can't be found), SKILL.md routes to the execution-failure investigation
+  chapter.
 - A user asks how rate control, alarm-based stopping or multi-account execution works.
 
 If the runbook isn't chosen yet, find it first with the runbook discovery chapter
@@ -159,17 +163,17 @@ Poll every 30 seconds or longer while the status is `Pending`, `InProgress`, `Wa
 
 | Status | Meaning | What to report |
 |---|---|---|
-| `Success` | Every step succeeded (for a rate-controlled run, every child) | The outputs, and for children the targets that ran |
+| `Success` | Every step succeeded or was allowed to fail (for a rate-controlled run, every child) | The outputs, and for children the targets that ran. When a step shows `Failed` under `OnFailure: Continue` or `IsCritical: false`, or the work did not happen, continue with the execution-failure investigation chapter |
 | `Failed` | A step failed, an approver rejected, or `MaxErrors` was exceeded | The failing step's `FailureDetails`; for a rejection, the `FailureMessage` names who rejected and their comment |
 | `TimedOut` | A step ran past its `timeoutSeconds` | The step, and what it was waiting for |
 | `Cancelled` | Someone called `StopAutomationExecution`, or an alarm fired | If `FailureMessage` is `Cancelled due to Alarm(s)`, the alarm in `TriggeredAlarms` |
 | `Waiting` | An `aws:approve` or `aws:pause` step is waiting for a signal | For `aws:approve`: who can approve (the step's `Approvers`) and the approve/reject commands below. For `aws:pause`: the resume command below |
 
-For a failure, link the error code to a cause before suggesting a fix:
+For a failure, link the error code to a cause before suggesting a fix. When the failing step is `aws:executeAutomation` or `aws:runCommand`, or the error is a denial, continue with the execution-failure investigation chapter ([references/execution-failure-investigation/investigation.md](references/execution-failure-investigation/investigation.md)): its cause is one level down.
 
 | `FailureDetails.Details.ErrorCode` or message | Likely cause |
 |---|---|
-| An access-denied or unauthorized error code | The assume role (or the caller, when there is no assume role) lacks the permission for the API named in `APIName` |
+| An access-denied or unauthorized error code | A permission is missing for the API named in `APIName`. Before naming the principal or the fix, follow step 6 of [references/execution-failure-investigation/investigation.md](references/execution-failure-investigation/investigation.md): the principal comes from the denial, and the reason in it decides whether a grant helps |
 | A "malformed" or "not found" error for a resource ID | The parameter value is wrong, or the resource is in another Region or account |
 | `FailureStage: PostVerification` with "Step has not completed" | A wait step's condition never became true before its timeout |
 | A throttling error code | Too many targets call the API at once; lower `MaxConcurrency` |
