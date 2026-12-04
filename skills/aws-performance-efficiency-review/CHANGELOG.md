@@ -10,7 +10,7 @@
 
 ### Added
 
-- Initial release: a cross-service performance review for AWS workloads, aligned with the Performance Efficiency pillar of the AWS Well-Architected Framework, for DevOps Agent Chat tasks and Incident RCA.
+- Initial release: a cross-service performance review for AWS workloads, aligned with the Performance Efficiency pillar of the AWS Well-Architected Framework, for Ops Agent Chat tasks and Incident RCA.
 - Chat intake: at most three questions (performance target, expected peak or growth, constraints) before investigating, never asked during an investigation; answers are used to size recommendations with explicit arithmetic.
 - Request-path mapping from the Agent Space topology, CloudWatch Application Signals and AWS X-Ray, with configuration inference as a fallback, including asynchronous paths (queues, streams, schedules, batch).
 - RED measurement per hop and USE saturation checks, with percentiles, matched baselines and re-baselining when rate or configuration changed inside the window.

@@ -1,6 +1,6 @@
 # AWS Performance Efficiency Review
 
-A skill for AWS DevOps Agent that finds where an application spends its time, which resource limits it, and what to change. It follows the request path across dependencies, uses the RED and USE methods to locate the bottleneck, tests each candidate cause by timing, scope, history and magnitude before naming it, ranks the fix that removes the cause above the one that adds capacity, and maps every finding to the Performance Efficiency pillar of the AWS Well-Architected Framework.
+A skill for AWS Ops Agent (formerly DevOps Agent) that finds where an application spends its time, which resource limits it, and what to change. It follows the request path across dependencies, uses the RED and USE methods to locate the bottleneck, tests each candidate cause by timing, scope, history and magnitude before naming it, ranks the fix that removes the cause above the one that adds capacity, and maps every finding to the Performance Efficiency pillar of the AWS Well-Architected Framework.
 
 > **Disclaimer:** This skill is sample code, not intended for production use without additional review and testing. Users should validate in a non-production environment first.
 
@@ -70,7 +70,7 @@ Set the template's other `Enable*` parameters to `false` unless you also want th
 
 The review is most complete with CloudWatch Application Signals or AWS X-Ray on the services in the path, Database Insights on RDS and Aurora, the CloudWatch agent publishing memory on EC2, Container Insights on ECS and EKS, Lambda Insights on CPU-bound functions, Compute Optimizer opted in, and for AI hops Bedrock model invocation logging, SageMaker AI detailed observability, Accelerated Compute Insights on GPU clusters and AgentCore observability. Without them the skill still runs and lists each missing source in the report's Telemetry gaps table with the cost direction and the change needed.
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 > Reference: [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#uploading-a-skill)
 
