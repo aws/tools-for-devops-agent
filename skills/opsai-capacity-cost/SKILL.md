@@ -287,9 +287,9 @@ A confidently wrong cost number is worse than a slow one. If an item can't be me
 - [ ] No single SERVICE filter; the token model priced all four token types with tier and routing.
 - [ ] Modelled vs billed per model and in total, or "not computed" and why; divergence itemised;
   partly billed days marked; each total equals the sum of its lines.
-- [ ] Utilization = peak `EstimatedTPMQuotaUsage` ÷ the TPM quota; remaining headroom = quota − peak;
-  code and name cited, quota rejections
-  counted as pressure; every "not computed" has its reason; no code, no sweep: the code asked for.
+- [ ] Utilization = peak `EstimatedTPMQuotaUsage` ÷ the TPM quota; remaining headroom = quota − peak
+  (percentage = 1 − utilization); code and name cited, quota rejections counted as pressure; every
+  "not computed" has its reason; no code, no sweep: the code asked for.
 - [ ] No cause and no "should have cost" figure for a $0 or gap day without a `RECORD_TYPE` line.
 - [ ] Each check-id matches what was observed; a PT finding separates `InService` from in use.
 - [ ] A full report follows [capacity-cost-report-template.md](assets/capacity-cost-report-template.md).
