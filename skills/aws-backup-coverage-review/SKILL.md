@@ -15,7 +15,8 @@ description: AWS Backup coverage and data protection posture review. Determines
   automated backups and snapshots taken outside AWS Backup.
 metadata:
   author: vediyappan-kk
-  version: "1.0.3"
+  version: "1.0.4"
+  summary: "Find which resources AWS Backup protects in every Region, and review plans, copies, vault encryption and Vault Lock."
   aws-devops-agent-skills.agent-types: "CHAT"
   aws-devops-agent-skills.aws-services: "AWS Backup"
   aws-devops-agent-skills.technical-domains: "Storage, Operations"
