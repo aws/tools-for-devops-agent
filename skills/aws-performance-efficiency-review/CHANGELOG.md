@@ -6,6 +6,7 @@
 
 - Well-Architected PERF best-practice IDs now follow the current Framework pages (PERF01 validate requirements, PERF05 monitor, test and improve, PERF02 renumbered); the retired pillar whitepaper numbering is gone from the mapping and every citation.
 - EBS volume deep dives are handed off to the `storage-ebs-operations` skill, the same way AI and ML hops are handed off.
+- Mapping corrections from maintainer review: PERF01-BP01 keeps only findings about missing, unmeasurable or unowned performance targets; a self-managed hot-path component maps to PERF02-BP01 or PERF03-BP01 by resource kind, inconsistent configuration across like resources to PERF02-BP03 or PERF03-BP02; decoupling a synchronous chain or a retry chain with a queue is a Reliability practice and is recommended without a PERF ID; a missing incident investigation workflow maps to PERF05-BP03, not PERF05-BP02.
 
 ### Added
 
