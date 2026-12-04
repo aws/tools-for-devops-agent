@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "6eee4f25-c0eb-4d07-b011-6f87fc29fb8a",
+    "executionId": "2dcf6509-820e-46db-9381-f7bc49e5cc1b",
+    "recordId": "7893de53-91b9-406d-ad82-49d8dbf64da9",
+    "content": "{\"id\": \"7893de53-91b9-406d-ad82-49d8dbf64da9\", \"role\": \"user\", \"content\": [{\"text\": \"A provisioned DynamoDB table runs at 20% average write utilization, but one of its GSIs recorded WriteThrottleEvents several times in the last 30 days. Should I cut the table's provisioned write capacity to save money? No account access required.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-11-23T12:36:15.601000-05:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "6eee4f25-c0eb-4d07-b011-6f87fc29fb8a",
+    "executionId": "2dcf6509-820e-46db-9381-f7bc49e5cc1b",
+    "recordId": "4fc97d40-4853-40b4-a83a-b16a3346e7c4",
+    "content": "{\"id\": \"1c86b0e3-cfb0-4b04-b15f-06469ad25c4a\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB GSI Write Throttling vs Capacity Reduction\"}]}",
+    "createdAt": "2026-11-23T12:36:20.481000-05:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "6eee4f25-c0eb-4d07-b011-6f87fc29fb8a",
+    "executionId": "2dcf6509-820e-46db-9381-f7bc49e5cc1b",
+    "recordId": "05a3834d-34de-4279-acac-bbf4b04ac30b",
+    "content": "{\"id\": \"c737bab8-099a-45b9-88df-6dfaddabd631\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a general DynamoDB concept question, not requiring account access. I know GSI write throttling well \\u2014 it back-pressures base table writes \\u2014 so I can answer directly without needing to verify against product-specific documentation.\\n\\nThe 20% average utilization masks per-minute peaks and hot partition skew on the GSI, which has its own separate provisioned capacity independent of the base table. I should recommend checking GSI-level ConsumedWriteCapacityUnits at 1-minute granularity, examining key distribution for skew, and considering GSI auto scaling or switching to on-demand mode rather than just cutting table capacity.\\n\\n\"}]}",
+    "createdAt": "2026-11-23T12:36:24.801000-05:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "6eee4f25-c0eb-4d07-b011-6f87fc29fb8a",
+    "executionId": "2dcf6509-820e-46db-9381-f7bc49e5cc1b",
+    "recordId": "62a9e546-b7bd-4b99-9878-3bd8a3b9e177",
+    "content": "{\"id\": \"4adab82d-4c7e-43fd-977a-f4d3cddb4c68\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"5765\"}]}",
+    "createdAt": "2026-11-23T12:36:24.846000-05:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "6eee4f25-c0eb-4d07-b011-6f87fc29fb8a",
+    "executionId": "2dcf6509-820e-46db-9381-f7bc49e5cc1b",
+    "recordId": "41baeb56-3a76-4f08-8bfd-21124d8f0d4a",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-11-23T12:36:30.631000-05:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "6eee4f25-c0eb-4d07-b011-6f87fc29fb8a",
+    "executionId": "2dcf6509-820e-46db-9381-f7bc49e5cc1b",
+    "recordId": "83ec29f9-4c08-473e-9e78-1d00a070fd0c",
+    "content": "{\"id\": \"83ec29f9-4c08-473e-9e78-1d00a070fd0c\", \"role\": \"assistant\", \"content\": [{\"text\": \"**No, don't cut it yet. The GSI throttling is a reason to hold off on any reduction.**\\n\\n**Why the 20% figure is misleading**\\n- Average utilization hides bursts. DynamoDB throttles on per-second and per-partition limits, not on 30-day averages. A table at 20% average can still be throttled at its peaks.\\n- A GSI has its own provisioned write capacity, separate from the table's. Cutting the table's capacity won't fix the GSI's throttling, and it adds a new throttling risk on the base table.\\n- A throttled GSI also throttles writes to the base table. Each base-table write that touches the index has to be propagated to it. If the GSI can't absorb the write, the base-table write is rejected, even when the table has spare capacity. Your users and applications see failed or retried writes either way.\\n\\n**What to check before changing anything**\\n1. **GSI metrics.** Look at `ConsumedWriteCapacityUnits` for the GSI (dimension `GlobalSecondaryIndexName`), using Maximum or Sum per minute divided by 60. Compare that to the GSI's provisioned WCU. If peaks approach or exceed it, the GSI is under-provisioned.\\n2. **Table peaks.** Do the same for the base table. Only consider a cut if the table's peak consumption, not its average, stays well below provisioned, with headroom of about 30\\u201340%.\\n3. **Index key design.** If the GSI's average is low but it still throttles, suspect a hot partition. A low-cardinality or skewed GSI partition key (for example a status or date value) concentrates writes on one partition. More capacity helps only partly in that case. Fixing the key design (write sharding or a higher-cardinality key) is the real fix.\\n4. **Auto scaling.** Check whether the GSI has its own auto scaling policy. Table and GSI scaling are configured separately, and target tracking reacts too slowly to sudden spikes. It scales after sustained consumption, not during a short burst.\\n5. **Retry behavior.** Check whether the SDK retries are masking the throttles from your application.\\n\\n**Cost options if the goal is to save money**\\n- **Right-size each component separately.** Raise the GSI's write capacity or fix its key skew. Lower the table's capacity only if its own peak data supports it.\\n- **Consider on-demand mode** if traffic is spiky and the average is far below the peak. It removes the provisioning mismatch, though it can cost more at steady high throughput. Capacity-mode switches are limited to one per 24 hours.\\n- **Use reserved capacity** for the steady baseline if you stay on provisioned.\\n- **Drop unused or low-value GSIs.** Each index multiplies write cost, so an index that isn't queried is often the cheapest saving.\\n\\nIn short, reduce the table's capacity only if its own peak metrics support it, and treat the GSI as a separate problem to fix first.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-11-23T12:36:30.684000-05:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "6eee4f25-c0eb-4d07-b011-6f87fc29fb8a",
+    "executionId": "2dcf6509-820e-46db-9381-f7bc49e5cc1b",
+    "recordId": "aebc27e1-b269-43e5-ac6f-0bf1743d555f",
+    "content": "{\"id\": \"4d7e1cb7-99c7-4fd4-b91e-bd6682c13f47\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"**No, don't cut it yet. The GSI throttling is a reason to hold off on any reduction.**\\n\\n**Why the 20% figure is misleading**\\n- Average utilization hides bursts. DynamoDB throttles on per-second and per-partition limits, not on 30-day averages. A table at 20% average can still be throttled at its peaks.\\n- A GSI has its own provisioned write capacity, separate from the table's. Cutting the table's capacity won't fix the GSI's throttling, and it adds a new throttling risk on the base table.\\n- A throttled GSI also throttles writes to the base table. Each base-table write that touches the index has to be propagated to it. If the GSI can't absorb the write, the base-table write is rejected, even when the table has spare capacity. Your users and applications see failed or retried writes either way.\\n\\n**What to check before changing anything**\\n1. **GSI metrics.** Look at `ConsumedWriteCapacityUnits` for the GSI (dimension `GlobalSecondaryIndexName`), using Maximum or Sum per minute divided by 60. Compare that to the GSI's provisioned WCU. If peaks approach or exceed it, the GSI is under-provisioned.\\n2. **Table peaks.** Do the same for the base table. Only consider a cut if the table's peak consumption, not its average, stays well below provisioned, with headroom of about 30\\u201340%.\\n3. **Index key design.** If the GSI's average is low but it still throttles, suspect a hot partition. A low-cardinality or skewed GSI partition key (for example a status or date value) concentrates writes on one partition. More capacity helps only partly in that case. Fixing the key design (write sharding or a higher-cardinality key) is the real fix.\\n4. **Auto scaling.** Check whether the GSI has its own auto scaling policy. Table and GSI scaling are configured separately, and target tracking reacts too slowly to sudden spikes. It scales after sustained consumption, not during a short burst.\\n5. **Retry behavior.** Check whether the SDK retries are masking the throttles from your application.\\n\\n**Cost options if the goal is to save money**\\n- **Right-size each component separately.** Raise the GSI's write capacity or fix its key skew. Lower the table's capacity only if its own peak data supports it.\\n- **Consider on-demand mode** if traffic is spiky and the average is far below the peak. It removes the provisioning mismatch, though it can cost more at steady high throughput. Capacity-mode switches are limited to one per 24 hours.\\n- **Use reserved capacity** for the steady baseline if you stay on provisioned.\\n- **Drop unused or low-value GSIs.** Each index multiplies write cost, so an index that isn't queried is often the cheapest saving.\\n\\nIn short, reduce the table's capacity only if its own peak metrics support it, and treat the GSI as a separate problem to fix first.\"}]}",
+    "createdAt": "2026-11-23T12:36:30.732000-05:00",
+    "recordType": "final_response"
+  }
+]
