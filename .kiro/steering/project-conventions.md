@@ -1,15 +1,15 @@
 # Project Conventions
 
-This repository consolidates open-source tools for AWS DevOps Agent — skills, custom agents, and MCP servers, plus supporting infrastructure templates. Follow these conventions when contributing. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the full contribution workflow.
+This repository consolidates open-source tools for AWS Ops Agent (formerly AWS DevOps Agent) — skills, custom agents, and MCP servers, plus supporting infrastructure templates. Follow these conventions when contributing. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the full contribution workflow.
 
 ## Key References
 
 - [Agent Skills spec](https://agentskills.io/home) — the open standard this project follows for skill structure
-- [AWS DevOps Agent Skills documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) — official AWS docs on creating and uploading skills
-- [AWS DevOps Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html) — official AWS docs on custom agents
+- [AWS Ops Agent Skills documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) — official AWS docs on creating and uploading skills
+- [AWS Ops Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html) — official AWS docs on custom agents
 - [AGENTS.md specification](https://agents.md/) — the open standard for custom agent definitions
 - [Model Context Protocol](https://modelcontextprotocol.io) — the open standard for MCP servers
-- [Connecting MCP servers to DevOps Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html) — official AWS docs on registering MCP servers
+- [Connecting MCP servers to Ops Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html) — official AWS docs on registering MCP servers
 
 ## Repository Structure
 
@@ -49,16 +49,16 @@ tools-for-devops-agent/
 
 ## Scope: Self-Contained Tools
 
-This repository holds DevOps Agent tools only: skills, custom agents, and lightweight MCP servers that support them. It isn't a home for broader solutions.
+This repository holds Ops Agent tools only: skills, custom agents, and lightweight MCP servers that support them. It isn't a home for broader solutions.
 
-- A tool may rely on AWS services and APIs, DevOps Agent's built-in capabilities and integrations (including the third-party products that `connectors/` covers), and the skills, custom agents and MCP servers in this repository, including pinned upstream MCP server packages deployed from an `mcp/` directory.
-- A skill or custom agent that depends on a solution maintained outside this repository (an application, framework, dashboard or data pipeline its author builds and publishes elsewhere) is not accepted. This repository can't test, version or support that dependency, and because the solution serves a wider purpose than DevOps Agent, the tool belongs in the solution's own repository, where both are released together.
-- Don't suggest moving the external solution into this repository instead. An MCP server is accepted only when it's a lightweight server whose purpose is to support a DevOps Agent skill or custom agent, not a general-purpose application or a port of one.
+- A tool may rely on AWS services and APIs, Ops Agent's built-in capabilities and integrations (including the third-party products that `connectors/` covers), and the skills, custom agents and MCP servers in this repository, including pinned upstream MCP server packages deployed from an `mcp/` directory.
+- A skill or custom agent that depends on a solution maintained outside this repository (an application, framework, dashboard or data pipeline its author builds and publishes elsewhere) is not accepted. This repository can't test, version or support that dependency, and because the solution serves a wider purpose than Ops Agent, the tool belongs in the solution's own repository, where both are released together.
+- Don't suggest moving the external solution into this repository instead. An MCP server is accepted only when it's a lightweight server whose purpose is to support an Ops Agent skill or custom agent, not a general-purpose application or a port of one.
 - When reviewing such a pull request, comment with the reason and close it: thank the author, name the external dependency, and explain that tools here must be self-contained and that this one fits best next to the solution in the author's own repository.
 
 ## Writing Skills
 
-Skills live under `skills/` and should follow both the [Agent Skills spec](https://agentskills.io/home) best practices and [AWS DevOps Agent best practices](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html). Skills are the most common contribution type; the guidance below is the most detailed for that reason.
+Skills live under `skills/` and should follow both the [Agent Skills spec](https://agentskills.io/home) best practices and [AWS Ops Agent best practices](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html). Skills are the most common contribution type; the guidance below is the most detailed for that reason.
 
 ### SKILL.md Requirements
 
@@ -122,9 +122,9 @@ Each skill must have a README.md following this structure (see `skills/support-c
 3. **Key Capabilities** — bullet list of what the skill enables
 4. **Prerequisites** — what's needed before using the skill (IAM permissions, service plans, etc.)
 5. **Limitations** — known constraints or boundaries
-6. **Agent Types** — which DevOps Agent types use this skill
-7. **Uploading to AWS DevOps Agent** — zip command and upload steps
-8. **How to Use This Skill** — sample prompts organized by agent type/use-case
+6. **Agent Types** — which Ops Agent types use this skill
+7. **Uploading to AWS Ops Agent** — zip command and upload steps
+8. **How to Use This Skill** — sample prompts organized by agent type/use-case. Demo videos go in a `### Demo videos` subsection at the top; see [Images and Videos in a README](../../CONTRIBUTING.md#images-and-videos-in-a-readme).
 
 ### Changelog
 
@@ -176,7 +176,7 @@ skills/<name>/evals/
                 └── without_skill/                    # same shape, skill disabled
 ```
 
-- `skills/.gitignore` excludes `cli_debug/` and `sdk_debug/` wholesale (debug traces from the eval tool and its SDK), plus `outputs/classified_output.json` and `outputs/metadata.json` (intermediate per-iteration artifacts). Don't add them back. `outputs/journal_records.json` is intentionally kept — it's the DevOps Agent journal for the run and serves as evidence of what the evaluation produced
+- `skills/.gitignore` excludes `cli_debug/` and `sdk_debug/` wholesale (debug traces from the eval tool and its SDK), plus `outputs/classified_output.json` and `outputs/metadata.json` (intermediate per-iteration artifacts). Don't add them back. `outputs/journal_records.json` is intentionally kept — it's the Ops Agent journal for the run and serves as evidence of what the evaluation produced
 - Only the last version of each test type belongs in git. The tool retains every run locally, which can reach tens of thousands of files and over a GB for a single skill
 - `.github/workflows/validate-skill-evals.yml` (via `.github/scripts/validate_skill_evals.py`) checks, for each skill a PR touches: `evals/evals.json`; at least one `evals/structure/structure-tests-results-v<N>.json`; at least one complete `evals/best-practices/v<N>/` (`benchmark.json` + an `iteration-<n>/best-practices-tests-results.json`); and at least one complete `evals/functional/v<N>/` (`benchmark.json`, `evals.json`, and one `iteration-<n>/<scenario>/` holding both `with_skill/` and `without_skill/functional-tests-results.json`). Iteration numbers and scenario names are wildcards; the with/without pair must come from the same scenario directory
 - Validation stops at that depth on purpose. `outputs/*`, `_metadata.json`, iteration counts, and scenario names vary by run and tool version and are deliberately unchecked — don't tighten them without re-checking recent runs of the eval tool first. `validate_skills.py` separately rejects a committed functional `_metadata.json` and any `cli_debug/` or `sdk_debug/` folder (see Skill Publishing Check)
@@ -189,23 +189,23 @@ skills/<name>/evals/
 - Two per-PR overrides sit in front of that, in order: the `enforce-evals` label forces enforcement on every skill the PR touches and withdraws their exemptions (a maintainer-only, per-PR `--strict` that also outranks `exemptions.json`; only triage/write can label, and automation never touches it), then `PRS_PREDATING_CHECK` — PRs already open when the check landed — makes every skill they touch legacy. A listed PR is still held to `was_migrated` and `now_migrated`: predating the check waives *producing* results, not deleting existing ones or landing half a migration. Don't reuse `needs-evals` as the enforce label; the labeler clears it on success, which would drop the decision
 - `--strict` additionally enforces on unmigrated skills, making every PR that touches one a blocker, and overrides `PRS_PREDATING_CHECK`. It's a lever for *forcing* migration, not a cleanup step for afterwards — once all skills are migrated it does nothing. It does not withdraw exemptions
 - Skills should achieve a passing score before being merged
-- Run evaluations locally and test with DevOps Agent before submitting changes
+- Run evaluations locally and test with Ops Agent before submitting changes
 
 ## Writing Custom Agents
 
-Custom agents live under `custom-agents/<agent-name>/` and pair a system prompt with the tools and skills the agent uses. See the [DevOps Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html) and the [AGENTS.md specification](https://agents.md/).
+Custom agents live under `custom-agents/<agent-name>/` and pair a system prompt with the tools and skills the agent uses. See the [Ops Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html) and the [AGENTS.md specification](https://agents.md/).
 
 Each custom agent directory must contain:
 
 - `SYSTEM_PROMPT.md` — the agent's system prompt. Structure it with clear sections (e.g., Goal, Approach, Constraints, Output). Reference any skills the agent relies on by name so it loads them at runtime.
-- `README.md` — documents the agent's purpose, key capabilities, prerequisites (IAM permissions, support plans, required skills), step-by-step instructions for creating the agent in the DevOps Agent web app, how to execute it, and related links.
+- `README.md` — documents the agent's purpose, key capabilities, prerequisites (IAM permissions, support plans, required skills), step-by-step instructions for creating the agent in the Ops Agent web app, how to execute it, and related links.
 - `CHANGELOG.md` — version history using semantic versioning (same format as skills).
 
-Test the agent by running relevant scenarios with and without it, multiple times, and compare output quality and consistency against asking DevOps Agent the same question via chat.
+Test the agent by running relevant scenarios with and without it, multiple times, and compare output quality and consistency against asking Ops Agent the same question via chat.
 
 ## Writing MCP Servers
 
-MCP servers live under `mcp/<server-name>/` and connect the agent to external systems and data sources over the [Model Context Protocol](https://modelcontextprotocol.io). Review the [process for connecting MCP servers to DevOps Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html) before you build.
+MCP servers live under `mcp/<server-name>/` and connect the agent to external systems and data sources over the [Model Context Protocol](https://modelcontextprotocol.io). Review the [process for connecting MCP servers to Ops Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html) before you build.
 
 Server implementations vary (SAM applications, Lambda deployments, source packages, deploy scripts), so this directory is not held to a fixed file layout. At minimum, each MCP server directory must contain:
 
@@ -216,13 +216,13 @@ Keep each server lightweight and scoped to the skills or custom agents it suppor
 
 ## Allowed File Extensions
 
-Only these extensions are permitted inside **skill** directories (enforced by `skills/.gitignore` and the DevOps Agent upload validator). This constraint applies to skills because they are uploaded to DevOps Agent as zips; `custom-agents/` and `mcp/` are not subject to it:
+Only these extensions are permitted inside **skill** directories (enforced by `skills/.gitignore` and the Ops Agent upload validator). This constraint applies to skills because they are uploaded to Ops Agent as zips; `custom-agents/` and `mcp/` are not subject to it:
 
 .md, .txt, .json, .yaml, .yml, .xml, .csv, .tsv, .html, .htm, .png, .jpg, .jpeg, .gif, .svg, .webp, .pdf
 
 ## Disallowed Content
 
-- `scripts/` directories are not supported by DevOps Agent.
+- `scripts/` directories are not supported by Ops Agent.
 - `.claude/` directories should not be committed (except CLAUDE.md).
 - `.kiro/` directories should not be committed (except `.kiro/steering/`).
 - `.DS_Store` and other OS files should not be committed.
@@ -240,7 +240,7 @@ Neither piece of tooling is sufficient on its own:
 A pull request check (`.github/workflows/scan-aws-identifiers.yml`, running `.github/scripts/scan_aws_identifiers.py`) reports unredacted AWS identifiers and applies to every file in the repository, not only to skills. See the "Scanning for AWS Identifiers" section of [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 - An account ID is reported only when something proves it is one; twelve digits on their own are not evidence. Measured across the open pull requests, 54% of the twelve-digit runs on their added lines named no account — a `YYYYMMDDHHMM` datestamp in a resource name, the fractional or integer part of a decimal, a zero-padded counter. The scan therefore runs in two passes.
-- **Pass one gathers evidence and reports nothing**, from exactly three sources: the account field of an [ARN](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html) (the fifth colon-separated field); an object key inside the `text` field of a `tool_summary` block's tool result, in a `journal_records.json` file, where `text` holds JSON as a string and DevOps Agent keys a per-account API result by account ID, so the key itself is the account; and the value of an `aws_account_id` field, in a `journal_records.json` file. The last two are fields of the DevOps Agent journal schema, which is why they are read only in that file name. Other spellings such as `AccountId` and `accountId` are deliberately not read. Pass one reads every changed file whole, so an ARN in an untouched part of a file still proves an account ID an added line names bare.
+- **Pass one gathers evidence and reports nothing**, from exactly three sources: the account field of an [ARN](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html) (the fifth colon-separated field); an object key inside the `text` field of a `tool_summary` block's tool result, in a `journal_records.json` file, where `text` holds JSON as a string and Ops Agent keys a per-account API result by account ID, so the key itself is the account; and the value of an `aws_account_id` field, in a `journal_records.json` file. The last two are fields of the Ops Agent journal schema, which is why they are read only in that file name. Other spellings such as `AccountId` and `accountId` are deliberately not read. Pass one reads every changed file whole, so an ARN in an untouched part of a file still proves an account ID an added line names bare.
 - **Pass two reports, on added lines only:** an ARN whose account field holds a non-allowlisted twelve-digit value, reported as the **whole ARN** rather than the account segment (blanking one field would leave the rest of the ARN in place, and a surviving copy of the account ID elsewhere in the file would rebuild it); every occurrence of an account ID pass one proved, in any file type; and an EC2 instance ID as `i-` plus either eight or seventeen hexadecimal characters, which needs no evidence.
 - An ARN with no account field is not reported — `arn:aws:s3:::my-internal-bucket`, `arn:aws:iam::aws:policy/...`. There is no reliable way to tell a real bucket from an example one, since anybody may own `arn:aws:s3:::example-bucket`, so reporting them would be noise; redacting a real one is the author's job and catching it is a human reviewer's. Write example ARNs with `123456789012` or `111122223333`, both allowlisted.
 - Two known gaps. An account ID appearing only as prose in a file that is not a journal is proved by none of the three sources and is not reported. And an ARN is read only where its fields can be lined up, which works for a `*` wildcard and for a CloudFormation `${...}` expression but not for another placeholder syntax in a field before the resource — `{Region}`, `<region>`, `%REGION%` — where the whole ARN fails to parse and a literal account standing beside one goes unreported. Both passes and the lookalikes that must stay silent are pinned by cases in the scanner's `--self-check`, which the check runs on every pull request.
@@ -267,6 +267,7 @@ The docs site renders each skill's and custom agent's `README.md` as a page one 
 - In a custom agent README, link required skills in the Prerequisites section as `../../skills/<skill-name>/`. `docs/hooks/agents_catalog.py` reads skill tags for the agent card from that relative form only, so an absolute URL drops the tag.
 - The agent card lists only tools named `use_*` in backticks in the "Creating the Agent" section. Other tools (for example `verify_aws_claim`) don't appear on the card.
 - A skill's display name comes from its folder name: each hyphenated word is capitalized unless it is in `acronyms` in `docs/hooks/skills_catalog.py`, so `eos-cost-analysis` shows as "Eos Cost Analysis" until `eos` is added. Add a new acronym there in the same PR if the name needs one. A custom agent's display name is its README title, minus any " — Custom Agent" suffix.
+- Images and videos: link a video hosted as a GitHub attachment with a Markdown link, not a bare URL (plain text on the site) or a `<video>` tag (GitHub removes it), and give every image an absolute URL, because a relative image path breaks `mkdocs build --strict`. Don't commit videos. See [Images and Videos in a README](../../CONTRIBUTING.md#images-and-videos-in-a-readme).
 
 ### IAM permissions
 
@@ -314,7 +315,7 @@ To review a connector pull request, or to prepare one, follow [.kiro/steering/co
 3. Add a `README.md` following the structure described above.
 4. Add a `CHANGELOG.md` starting at version 1.0.0. The version stays 1.0.0 until the skill merges (see Common Review Findings).
 5. Add evaluation tests (`evals/` directory).
-6. Test the skill with DevOps Agent before submitting, and run the checks under "Before opening or updating a PR".
+6. Test the skill with Ops Agent before submitting, and run the checks under "Before opening or updating a PR".
 7. No root `README.md` change is needed: the docs-site catalog and the skill's page are generated from `SKILL.md` and `README.md` at build time. Check how they render with `mkdocs build --strict` (see Common Review Findings).
 7. Update the `llms.txt` file at the repo root — add the new skill to the "Available Skills" section following the existing format: `- [Skill Name](skills/<name>/SKILL.md): One-line description`.
 8. If the skill requires IAM permissions beyond the `AIDevOpsAgentAccessPolicy` managed policy, add a new parameter, condition, and inline policy resource to `cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`, and update the `SkillPolicySummary` output.
@@ -328,7 +329,7 @@ The `llms.txt` file at the repo root provides AI tools with a structured overvie
 
 ## Zipping for Upload
 
-Only skills are uploaded to DevOps Agent as zips (custom agents are created via the web app; MCP servers are deployed and registered as endpoints). When zipping a skill for upload, include only allowed extensions and exclude non-skill files:
+Only skills are uploaded to Ops Agent as zips (custom agents are created via the web app; MCP servers are deployed and registered as endpoints). When zipping a skill for upload, include only allowed extensions and exclude non-skill files:
 
 ```bash
 cd skills
