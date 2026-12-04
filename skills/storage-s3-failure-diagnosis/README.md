@@ -161,24 +161,7 @@ to name the skill. Pasting an error message verbatim gives the best result.
 
 Three ways to deploy this skill to your Agent Space.
 
-**Option A: Import from GitHub (recommended)**
-
-If you have a [GitHub connection
-configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html)
-in your Agent Space, you can import this skill directly from the repository. In
-the Ops Agent web app, open the **Knowledge** page, choose the **Skills** tab,
-then **Add skill** -> **Import from repository**, and point to the
-`skills/storage-s3-failure-diagnosis` directory. See [Importing a skill from a
-repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills)
-for full instructions.
-
-> You cannot connect the `aws` GitHub organization directly, because the GitHub
-> connection setup requires admin rights on the organization. Connect your
-> personal GitHub account and select any repository from it during the connection
-> setup. Once a connection exists you can import skills from any public
-> repository, including this one, even if it was not selected during setup.
-
-**Option B: Upload as a zip file**
+**Option A: Upload as a zip file (recommended)**
 
 1. Create the archive from inside the skill directory so `SKILL.md` sits at the
    top level of the zip:
@@ -206,9 +189,34 @@ for full instructions.
    tab, then **Add skill** -> **Upload skill** and drop the zip (max 6 MB).
 3. Select the agent types **Chat tasks** and **Incident RCA**.
 
+**Option B: Import from a repository**
+
+An import takes every file under the directory you point it at, and an imported
+directory can hold at most 100 files and 6 MB ([Importing a skill from a
+repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#importing-a-skill-from-a-repository),
+Constraints). This directory holds 280 files, 272 of them under `evals/`, and
+about 7 MB, so pointing the import at `skills/storage-s3-failure-diagnosis` is
+refused ("Repository scope contains 280 files, exceeds the import limit", tested
+2026-12-04). To import, copy the zip file set above (`SKILL.md`, `references/`,
+`assets/` and `automation/iam-policy.json`) into a directory of a repository the
+connected GitHub account can read. Then open the **Knowledge** page in the Ops
+Agent web app, choose the **Skills** tab, then **Add skill** -> **Import from
+repository**, enter that directory's GitHub URL (for example
+`https://github.com/<owner>/<repo>/tree/<branch>/<path>`), select the agent types
+**Chat tasks** and **Incident RCA**, set the status to **Active**, and choose
+**Import skill**. The import needs a [GitHub
+connection](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html)
+in your Agent Space.
+
+> You cannot connect the `aws` GitHub organization directly, because the GitHub
+> connection setup requires admin rights on the organization. Connect your
+> personal GitHub account and select any repository from it during the connection
+> setup. Once a connection exists you can import skills from any public
+> repository, even if it was not selected during setup.
+
 **Option C: Upload via the Asset API**
 
-For CI/CD, the Asset API manages the same upload programmatically; see
+For CI/CD, the Asset API manages the same zip upload programmatically; see
 "Managing a skill end-to-end" in the Ops Agent User Guide.
 
 The `automation/iam-policy.json` template rides in the zip for reference.
