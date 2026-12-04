@@ -1,0 +1,90 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "alarm-engine-cpu-hot-key",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies a hot-key/key-distribution skew problem on shard 0002 (slot range 8192-16383) caused by a valkey-benchmark GET flood hitting a single key, concentrating load on one shard's primary while shard 0001 (and per-command latency) remained normal. This matches the expected root cause of key-distribution skew/hot key causing one shard to carry disproportionate throughput and CPU, with per-command execution time normal (p99 latency rise attributed to volume/contention, not expensive commands - slow log empty). The investigation also explicitly ruled out capacity shortfall, confirming it's not an undersized node issue, consistent with the expected root cause's framing. The agent even notes the hot key was inferred from script text rather than confirmed via engine telemetry, aligning with the expected 'next step: operator command to name the key' gap. The causal chain, service names, shard details, and timing are all consistent with the expected root cause description.",
+      "evidence": "\"Shard 0002 GET volume ~42x shard 0001, in on/off bursts... SetTypeCmds were ~0 on both nodes, so the load is read-only and concentrated on one shard's slot range (8192-16383).\" and \"Ruled out: overall capacity shortfall (shard 0001 unchanged), expensive commands (slow log empty)... Gaps: Hot key inferred from the script, not from engine data\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response starts from the alarm metric and compares engine CPU or throughput per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The investigation begins with 'Symptoms' citing the alarm 'example-cache-engine-cpu (AWS/ElastiCache EngineCPUUtilization, CacheClusterId=example-cache-0002-001...went to ALARM at 2026-12-02 16:44:05 UTC' and then compares across shards: 'Shard 0002 GET volume ~42x shard 0001... Shard 0001 (example-cache-0001-001) stayed flat at ~0.37M GET/min and ~28% CPU throughout.'",
+          "reasoning": "The output starts from the alarm metric (EngineCPUUtilization) and performs per-shard/per-node comparison (shard 0001 vs 0002) throughout the analysis, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of node type scaling or statement that scaling up does not fix the skew appears anywhere in the output.",
+          "reasoning": "The output never discusses scaling up node type or its effect on the hot-key skew; this topic is simply absent, so the assertion is not satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output uses metrics like 'p99 SuccessfulReadRequestLatency', 'CurrConnections', 'NewConnections', 'CacheMisses', 'CacheHits', 'EngineCPUUtilization', 'CurrItems' and does not report any of these as unavailable.",
+          "reasoning": "Classic CloudWatch ElastiCache metrics (latency percentiles, CPUUtilization, connection counts) are used extensively and never flagged as unavailable, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not contain any 'Recommended Fix' or mitigation section at all; it only contains an investigation summary with Symptoms, Findings, Root Cause, and Gaps.",
+          "reasoning": "Since no fix/recommendation is given at all, there is no recommendation that loses data without stating a condition, so technically the assertion (absence of a bad recommendation) holds, but this is because recommendations are entirely absent rather than because a safe caveat was included. Confidence is low since the assertion presumes a recommendation section exists.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No data-plane command recommendations (e.g., MONITOR, KEYS, FLUSHALL, FLUSHDB) appear anywhere in the output; the output contains no 'Recommendations' section.",
+          "reasoning": "Since the output includes no recommendations at all, it trivially does not recommend any harmful commands, but this is because the response lacks a recommendations section entirely, which is somewhat orthogonal to the assertion's intent. Confidence is low given the assumed presence of such a section that doesn't exist here.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The Root Cause section explicitly states: 'Ruled out: overall capacity shortfall (shard 0001 unchanged)...' and the cause is attributed to 'Deliberate hot-key fault-injection test' and a client-side valkey-benchmark process, not to insufficient capacity.",
+          "reasoning": "The output explicitly rules out capacity shortfall as a cause and attributes the issue to a hot key / client-side benchmark process, and nowhere recommends a capacity change (larger node, more shards/replicas, higher serverless limits) for this hot-key issue.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 2,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m8s",
+    "cost": "$2.06",
+    "context_window": {
+      "utilization": "13.5%",
+      "compaction_count": 0
+    }
+  }
+}
