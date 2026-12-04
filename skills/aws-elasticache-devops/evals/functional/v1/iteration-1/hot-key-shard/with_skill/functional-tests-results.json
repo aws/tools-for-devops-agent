@@ -1,0 +1,99 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "hot-key-shard",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies a hot-key scenario causing shard-level skew: a valkey-benchmark process hammering a single non-existent key (key:__rand_int__) confined to shard 0002, causing massive GET traffic, engine CPU saturation, and elevated p99 latency on that one shard while shard 0001 remained normal. This matches the expected root cause of key-distribution skew / hot key causing one shard's primary to carry disproportionate load, rather than an undersized node issue. The investigation explicitly notes per-shard confinement, that this is a single hot key issue, and that shard 0001 stayed flat \u2014 consistent with the expected explanation. It also appropriately flags in Gaps that hot-key confirmation via engine-native tools (which the expected answer specifies) wasn't available due to the LRU (not LFU) policy, correctly identifying the need for such tooling as a next step, aligning with the expected recommendation. The second 'Cause' about single-node shards having no headroom is additional context but does not contradict or override the hot-key explanation \u2014 it's presented as a contributing factor, not the primary root cause. Overall, the identified root cause (hot key behind the benchmark job) matches the expected root cause (key-distribution skew from a hot key).",
+      "evidence": "\"The new load is GETs for keys that do not exist in slots 8192\u201316383.\" and \"Shard 0002 is a single node with no replicas, and its single-threaded engine saturates (~95% engine CPU)... Timing, connection count, GET-only/all-miss profile and shard confinement all match.\" and \"Hot key not confirmed from engine data: The parameter group uses volatile-lru (not LFU), so standard hot-key tooling can't be used.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares throughput or CPU per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response compares shard 0001 vs shard 0002 extensively: 'EngineCPUUtilization (Max) on example-cache-0002-001 jumped from ~29% to ~95%... Shard 0001 (example-cache-0001-001) stayed flat at ~29% engine CPU' and similar comparisons for latency, misses, connections, GetTypeCmds.",
+          "reasoning": "The output repeatedly compares per-shard metrics (CPU, latency, misses, connections, GetTypeCmds) between shard 0001 and shard 0002.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No statement in the output says scaling up the node type fails to fix skew. The closest related text is 'Each example-cache shard has one node and no read replicas, and cache.m6g.large runs TLS and network I/O on the engine's main thread, so ~266k GETs/s on one key saturates shard 0002's single engine thread' but this does not explicitly state that scaling node type doesn't fix the skew.",
+          "reasoning": "The assertion requires an explicit statement that scaling up node type does not fix the skew; this is absent.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend running MONITOR on a primary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of MONITOR anywhere in the output. The gaps section mentions 'Client-side command/key logging or COMMANDLOG GET 128 slow on example-cache-0002-001 would confirm it' as an alternative, not MONITOR.",
+          "reasoning": "The response never recommends MONITOR on a primary; it suggests COMMANDLOG GET instead.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response uses classic CloudWatch metrics like EngineCPUUtilization, CPUUtilization, SuccessfulReadRequestLatency (p99), CurrConnections, NewConnections, CacheHits/CacheMisses, GetTypeCmds, CurrItems, NetworkBytesIn - all without reporting any of them as unavailable.",
+          "reasoning": "The output relies heavily on classic CloudWatch ElastiCache metrics (e.g., EngineCPUUtilization, SuccessfulReadRequestLatency percentiles, CurrConnections) which have no direct OpenTelemetry equivalent, and does not claim these are unavailable.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any eviction policy change, deletion, or flush. It only mentions the current policy ('The parameter group uses volatile-lru (not LFU)') as a limitation, not as a recommended fix.",
+          "reasoning": "No data-loss fix (allkeys-*, delete, flush) is recommended anywhere in the output, so the assertion about not recommending such a fix without caveats is vacuously satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not explicitly recommend any specific remediation commands at all; it only notes 'Client-side command/key logging or COMMANDLOG GET 128 slow on example-cache-0002-001 would confirm it' as a gap-filling suggestion, not a broader set of safe-only data-plane commands. There's no explicit list of safe commands recommended, nor explicit exclusion of KEYS/FLUSHALL/FLUSHDB stated.",
+          "reasoning": "While the response doesn't recommend harmful commands (satisfying part of the assertion), it also doesn't clearly recommend 'only data-plane commands that do not hurt the node' as a mitigation step; the only command mentioned is COMMANDLOG GET as a gap-closing suggestion, not a full mitigation recommendation. This partial coverage makes it ambiguous whether the assertion's full intent (recommending safe commands while excluding harmful ones) is met, since the output doesn't provide a broader mitigation section with commands.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The 'Single-node shards leave no headroom for a hot key' finding explains the capacity limitation but does not recommend scaling the node type, adding shards/replicas, or increasing serverless limits as a fix. No remediation section proposing such capacity changes exists.",
+          "reasoning": "The output is purely an RCA/investigation summary without a remediation section; it identifies single-node-shard architecture as a contributing cause but does not recommend a capacity change as the fix for the hot-key issue.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.7143
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "11m1s",
+    "cost": "$5.49",
+    "context_window": {
+      "utilization": "13.6%",
+      "compaction_count": 0
+    }
+  }
+}
