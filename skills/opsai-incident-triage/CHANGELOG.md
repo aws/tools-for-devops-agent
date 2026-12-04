@@ -1,9 +1,8 @@
 # Changelog
 ## 1.0.3
-- `metadata.summary` now says the skill finds the likely cause and the next step, instead of claiming it finds the root cause and the fix.
-- README introduction, disclaimer and "What It Does" now match `SKILL.md`: the skill covers the model-path layer of the investigation and ends with the most likely cause and a next step, without confirming a root cause beyond the evidence it can read. No change to what the skill tells the agent.
-- README has an "Example output" section: an excerpt of a real answer from a functional evaluation run.
-- README names the product AWS Ops Agent (formerly AWS DevOps Agent). Identifiers, CLI names, URLs and template paths are unchanged.
+- `metadata.summary` says the skill finds the likely cause and the next step, not the root cause and the fix.
+- "Answer in this chat" says to make every read in chat, CloudTrail included, without a sub-agent. The old wording led an agent to skip CloudTrail.
+- README: wording matches `SKILL.md`, a "What the output contains" section with an illustrative example, and the AWS Ops Agent (formerly AWS DevOps Agent) name.
 ## 1.0.2
 - Added the `title` "Incident Triage for AI Workloads"; the README heading matches.
 - New `description` and `metadata.summary`.
