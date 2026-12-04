@@ -386,6 +386,7 @@ finding:
 | `references/collection-reference.md` | the API calls and fields to collect per resource family |
 | `references/metrics-and-logs.md` | the metric set per resource type and the log pattern table |
 | `references/lambda-runtime-deprecations.md` | runtime end-of-support dates |
+| `references/lambda-troubleshooting-runbooks.md` | the user reports a symptom on one Lambda function: errors, throttling, timeouts, VPC errors, cold starts, stream lag |
 | `references/delegation-and-output-shape.md` | finding table, delegation prompt, three result states, outage reply |
 
 Each catalog row carries a check id, pillar, severity, detection rule, remediation, and its AWS

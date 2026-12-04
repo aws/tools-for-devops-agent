@@ -68,6 +68,7 @@ Sources referenced throughout:
 | SLS-LMB-037 | PERF | LOW | `PostRuntimeExtensionsDuration` is a material share of `Duration` | An extension or layer is adding billed time after the handler returns. Audit the extensions in use | Lambda extensions |
 | SLS-LMB-038 | PERF | LOW | Java function with no `SnapStart` and a high `Init Duration` | SnapStart materially reduces Java cold start | Lambda SnapStart |
 | SLS-LMB-039 | PERF | LOW | Log scan shows repeated `connect ETIMEDOUT` / `SocketTimeout` on a function that reuses connections | Apply the runtime's keep-alive directive; Lambda purges idle connections and reusing a dead one errors | Lambda best practices: "Use a keep-alive directive to maintain persistent connections" |
+| SLS-LMB-040 | PERF | MEDIUM | Log scan matches `No space left on device` or `ENOSPC` | The function exhausted `/tmp`. Raise `EphemeralStorage.Size` (512 MB default, up to 10,240 MB) or stop writing large temporary files. Report the configured size | Lambda ephemeral storage |
 
 ## Security
 
