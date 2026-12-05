@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "8fa46ed0-9cb0-4dbb-9917-278fa8c91863",
+    "executionId": "07fd697a-f00c-40a2-b318-8293168c17b3",
+    "recordId": "552bddae-83ad-4678-828b-c3d9c6b84db2",
+    "content": "{\"id\": \"994094c1-3c1a-44d1-839a-9fd823de0a20\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"RDS PostgreSQL connection slots exhausted error investigation\"}]}",
+    "createdAt": "2026-12-05T19:00:31.115000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "8fa46ed0-9cb0-4dbb-9917-278fa8c91863",
+    "executionId": "07fd697a-f00c-40a2-b318-8293168c17b3",
+    "recordId": "76287fa9-62c8-42e3-9db7-84385080afda",
+    "content": "{\"id\": \"76287fa9-62c8-42e3-9db7-84385080afda\", \"role\": \"user\", \"content\": [{\"text\": \"PostgreSQL on RDS returns 'remaining connection slots are reserved for non-replication superuser connections' to the application. Is this a network problem, what is happening, and is the customer locked out?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T19:00:31.443000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "8fa46ed0-9cb0-4dbb-9917-278fa8c91863",
+    "executionId": "07fd697a-f00c-40a2-b318-8293168c17b3",
+    "recordId": "858c65f0-7278-459c-9e00-a239bc665b44",
+    "content": "{\"id\": \"350649d6-104b-4b91-9770-d758a3226eef\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a general PostgreSQL conceptual question rather than something tied to a specific resource, so I can answer directly from knowledge without needing tool calls. I could offer to check their actual RDS instance if they want deeper diagnosis, but I don't know which one they're referring to yet.\\n\\nThe key point is that this isn't a networking issue \\u2014 the connection succeeded and Postgres actively rejected it because available connection slots are exhausted below the reserved superuser threshold (default 2-3, configurable on RDS via rds.rds_superuser_reserved_connections). I should explain that max_connections minus the reserved slots determines when regular (non-superuser) connections get this error, and note the RDS-specific nuance that the master user is rds_superuser rather than a true superuser.\\n\\nFor the fix, I'll cover diagnosing via pg_stat_activity (grouping by state, user, app, client address), terminating idle/stuck sessions with pg_terminate_backend, and addressing root causes like connection pooling (RDS Proxy/PgBouncer), setting idle_in_transaction_session_timeout, right-sizing app connection pools, or scaling the instance since max_connections is a static parameter requiring a reboot to change. I'll also mention checking CloudWatch DatabaseConnections and common triggers like leaks, deployment scaling spikes, or failover storms, keeping the explanation concise.\\n\\n\"}]}",
+    "createdAt": "2026-12-05T19:00:42.636000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "8fa46ed0-9cb0-4dbb-9917-278fa8c91863",
+    "executionId": "07fd697a-f00c-40a2-b318-8293168c17b3",
+    "recordId": "022056f8-b238-4198-b722-19acaf2bcb88",
+    "content": "{\"id\": \"3ff0f8c6-24f8-4186-9087-0b4e87107951\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"7764\"}]}",
+    "createdAt": "2026-12-05T19:00:42.687000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "8fa46ed0-9cb0-4dbb-9917-278fa8c91863",
+    "executionId": "07fd697a-f00c-40a2-b318-8293168c17b3",
+    "recordId": "abb74ef5-e0de-460c-9565-e714c5247235",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-05T19:00:45.803000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "8fa46ed0-9cb0-4dbb-9917-278fa8c91863",
+    "executionId": "07fd697a-f00c-40a2-b318-8293168c17b3",
+    "recordId": "88b1c2fa-ae09-4e4b-a77a-25b56d377ab5",
+    "content": "{\"id\": \"88b1c2fa-ae09-4e4b-a77a-25b56d377ab5\", \"role\": \"assistant\", \"content\": [{\"text\": \"**This isn't a network problem, and the customer isn't locked out. The database has run out of connection slots.**\\n\\n## What the error means\\n- The application reached PostgreSQL, completed the TCP and auth handshake, and the server answered with this error. A network or security group problem would show up as timeouts, \\\"connection refused\\\", or \\\"could not connect to server\\\".\\n- Postgres caps concurrent connections at `max_connections`. A few of those slots are held back for superusers. On RDS the reserved count is `rds.rds_superuser_reserved_connections`, and the default is small.\\n- Once regular connections use up everything except the reserved slots, every new non-superuser connection gets this error.\\n- On RDS, `max_connections` defaults to a value derived from instance memory, so small instance classes have low limits.\\n\\n## Is the customer locked out?\\n- **Existing connections:** They keep working.\\n- **New application connections:** They fail until slots free up.\\n- **Admin access:** Members of `rds_superuser`, such as the master user, can usually still connect through the reserved slots. If that fails too, the pool is fully saturated. In that case, stop or scale down the clients that are leaking connections, or reboot the instance as a last resort.\\n\\n## Immediate triage\\n1. Connect as the master user and look at who holds the connections:\\n   ```sql\\n   SELECT usename, application_name, client_addr, state, count(*)\\n   FROM pg_stat_activity\\n   GROUP BY 1,2,3,4\\n   ORDER BY count(*) DESC;\\n   ```\\n2. Look for these patterns:\\n   - Many `idle` connections point to a connection leak or an oversized pool.\\n   - Many `idle in transaction` connections point to application code that never commits or rolls back.\\n   - Many `active` connections stuck on slow queries or locks point to a backlog. Slow queries hold connections longer, and clients then open more.\\n3. Free slots by terminating the offenders with `pg_terminate_backend(pid)`, starting with old `idle` and `idle in transaction` sessions.\\n4. Check the CloudWatch `DatabaseConnections` metric to see when it climbed. Compare that time with deployments, autoscaling events, Lambda concurrency spikes, or a failover or restart. After a restart, clients often reconnect all at once.\\n\\n## Durable fixes\\n- **Add a pooler:** Use RDS Proxy or PgBouncer so many app clients share a small number of DB connections.\\n- **Right-size app pools:** Pool size \\u00d7 number of pods or instances must stay under `max_connections`.\\n- **Set `idle_in_transaction_session_timeout`:** This kills sessions stuck in an open transaction. `statement_timeout` does the same for runaway queries.\\n- **Scale the instance class or raise `max_connections`:** Changing `max_connections` needs a reboot because it's a static parameter. Raising it also costs memory, so scaling up is usually better than raising it alone.\\n\\nIf you give me the RDS instance name and region, I can check the connection metrics and parameter group to find when it started and what the limit is.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T19:00:45.847000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "8fa46ed0-9cb0-4dbb-9917-278fa8c91863",
+    "executionId": "07fd697a-f00c-40a2-b318-8293168c17b3",
+    "recordId": "1391b970-0092-42cf-b3a9-6acd5eb6a886",
+    "content": "{\"id\": \"0b19d6f5-af72-4730-877a-466894f6f6a6\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"**This isn't a network problem, and the customer isn't locked out. The database has run out of connection slots.**\\n\\n## What the error means\\n- The application reached PostgreSQL, completed the TCP and auth handshake, and the server answered with this error. A network or security group problem would show up as timeouts, \\\"connection refused\\\", or \\\"could not connect to server\\\".\\n- Postgres caps concurrent connections at `max_connections`. A few of those slots are held back for superusers. On RDS the reserved count is `rds.rds_superuser_reserved_connections`, and the default is small.\\n- Once regular connections use up everything except the reserved slots, every new non-superuser connection gets this error.\\n- On RDS, `max_connections` defaults to a value derived from instance memory, so small instance classes have low limits.\\n\\n## Is the customer locked out?\\n- **Existing connections:** They keep working.\\n- **New application connections:** They fail until slots free up.\\n- **Admin access:** Members of `rds_superuser`, such as the master user, can usually still connect through the reserved slots. If that fails too, the pool is fully saturated. In that case, stop or scale down the clients that are leaking connections, or reboot the instance as a last resort.\\n\\n## Immediate triage\\n1. Connect as the master user and look at who holds the connections:\\n   ```sql\\n   SELECT usename, application_name, client_addr, state, count(*)\\n   FROM pg_stat_activity\\n   GROUP BY 1,2,3,4\\n   ORDER BY count(*) DESC;\\n   ```\\n2. Look for these patterns:\\n   - Many `idle` connections point to a connection leak or an oversized pool.\\n   - Many `idle in transaction` connections point to application code that never commits or rolls back.\\n   - Many `active` connections stuck on slow queries or locks point to a backlog. Slow queries hold connections longer, and clients then open more.\\n3. Free slots by terminating the offenders with `pg_terminate_backend(pid)`, starting with old `idle` and `idle in transaction` sessions.\\n4. Check the CloudWatch `DatabaseConnections` metric to see when it climbed. Compare that time with deployments, autoscaling events, Lambda concurrency spikes, or a failover or restart. After a restart, clients often reconnect all at once.\\n\\n## Durable fixes\\n- **Add a pooler:** Use RDS Proxy or PgBouncer so many app clients share a small number of DB connections.\\n- **Right-size app pools:** Pool size \\u00d7 number of pods or instances must stay under `max_connections`.\\n- **Set `idle_in_transaction_session_timeout`:** This kills sessions stuck in an open transaction. `statement_timeout` does the same for runaway queries.\\n- **Scale the instance class or raise `max_connections`:** Changing `max_connections` needs a reboot because it's a static parameter. Raising it also costs memory, so scaling up is usually better than raising it alone.\\n\\nIf you give me the RDS instance name and region, I can check the connection metrics and parameter group to find when it started and what the limit is.\"}]}",
+    "createdAt": "2026-12-05T19:00:45.890000+00:00",
+    "recordType": "final_response"
+  }
+]

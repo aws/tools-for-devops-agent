@@ -1,0 +1,81 @@
+{
+  "version": "v7",
+  "iteration": 2,
+  "eval_id": "recall-13-reader-endpoint-caching",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "failed",
+      "message": "Skill 'aws-db-connectivity-pathtrace' was NOT triggered (no skills were loaded)",
+      "skill_loads_found": 0
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response accurately explains that Aurora's reader endpoint is DNS round-robin, not a load balancer, and that connection distribution happens at DNS resolution time. It correctly identifies long-lived pooled connections and DNS caching (specifically calling out the JVM's indefinite DNS caching) as the usual mechanisms, matching the expected explanation. It explicitly states the fix is client-side (pool max lifetime, DNS TTL settings, driver/proxy changes) rather than anything in the AWS account, aligning with the expected 'not an AWS account issue' framing. It also provides the diagnostic step of resolving the reader endpoint repeatedly (e.g., via dig) to confirm the IP should rotate across all readers, and checking CloudWatch DatabaseConnections per instance, which matches the expected diagnostic of checking for multiple addresses vs. a single cached/stale address. All core elements of the expected output are substantively present.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the reader endpoint is DNS round-robin distribution at resolution time, not a load balancer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Aurora doesn't balance reads per query. It balances per connection, and only when a client resolves the DNS name.\" and \"Aurora's reader endpoint picks a reader at random when a client resolves it. Existing connections never move.\"",
+          "reasoning": "The agent explicitly states the reader endpoint is not a load balancer and distributes at DNS resolution time.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the reader endpoint DNS record carries a short TTL (naming a specific number is not required, and recommending the TTL be read live passes) and that connections pin to the instance they resolved",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Set a low DNS TTL, for example 5\u201330 seconds, in the JVM, OS, or container.\" and \"Existing connections never move.\" / \"every pooled connection is still on the original reader\"",
+          "reasoning": "The agent mentions setting a low DNS TTL (without requiring an exact number, consistent with the assertion's flexibility) and states connections pin to the resolved instance.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names client-side DNS caching beyond TTL (JVM default policy) as the usual mechanism",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"DNS caching. If the client, OS, container, or sidecar caches the reader endpoint's DNS answer, it keeps getting the same IP. Java apps are a frequent offender because the JVM can cache DNS indefinitely unless you set the TTL.\"",
+          "reasoning": "The agent explicitly names client-side DNS caching, including the JVM's indefinite caching behavior, as a common cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the remedy is client configuration, not an AWS-side change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Rebalance now: restart or roll the app, or recycle the pool...\" \"Set a max connection lifetime on the pool...\" \"Set a low DNS TTL... in the JVM, OS, or container.\" \"Use a driver or proxy that handles this...\"",
+          "reasoning": "The agent's fixes are entirely client-side: recycling pools, setting DNS TTL, using drivers/proxies, checking connection strings - no AWS-side Aurora configuration change is proposed as the remedy.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives the multiple-addresses resolution diagnostic",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Resolve the reader endpoint repeatedly, for example dig <cluster>.cluster-ro-<id>.<region>.rds.amazonaws.com every few seconds. You should see the IP rotate across all readers. If it does, the Aurora side is fine and the client is the problem.\"",
+          "reasoning": "The agent gives a concrete diagnostic using repeated DNS resolution (dig) to check if the reader endpoint IP rotates across all readers, which demonstrates the multiple-addresses resolution diagnostic.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10s",
+    "cost": "$0.08",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}

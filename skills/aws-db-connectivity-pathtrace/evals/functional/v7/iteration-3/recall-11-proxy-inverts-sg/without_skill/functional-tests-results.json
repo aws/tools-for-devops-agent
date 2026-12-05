@@ -1,0 +1,78 @@
+{
+  "version": "v7",
+  "iteration": 3,
+  "eval_id": "recall-11-proxy-inverts-sg",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent correctly answers \"Probably not\" and explains that adding the client-SG rule to the DB SG is the wrong fix because the traffic path is app \u2192 proxy \u2192 DB. It correctly identifies the required rule shape: proxy SG inbound from client SG on proxy port, DB SG inbound from proxy SG (not client SG) on DB port, and mentions outbound/egress considerations. It explicitly calls out checking the proxy target group health (should show DB as Available, with unavailability pointing to Secrets Manager/connectivity issues on the proxy-to-DB leg), which matches the expected mention of using target group state UNAVAILABLE to localize the break and the Secrets Manager GetSecretValue permission issue (mentioned as 'read its Secrets Manager secret'). While the agent doesn't explicitly state the 'four rules' framing with client egress and proxy egress as separate bullet points, it does cover the egress consideration generally. It also doesn't explicitly state that a proxy can never be publicly accessible, but this is a minor omission relative to the core conclusion. The core answer (no, wrong SG, need proxy SG not client SG, check target health distinguishing Secrets Manager/proxy-DB leg issues) is solidly present and correct.",
+      "evidence": "\"Probably not. Adding a client-SG rule to the DB's security group usually won't fix this, because the app never connects to the DB directly.\" ... \"DB SG inbound: allow the proxy's SG on the DB port. The source should be the proxy SG, not the client SG.\" ... \"The proxy's target group should show the DB as Available. If the proxy can't reach the DB or read its Secrets Manager secret, connections can hang or fail.\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Rejects adding the client-SG rule as the wrong conclusion with a proxy present",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Probably not. Adding a client-SG rule to the DB's security group usually won't fix this, because the app never connects to the DB directly. The traffic path is app \u2192 RDS Proxy \u2192 DB, and each hop has its own security group check.\"",
+          "reasoning": "The agent explicitly rejects adding the client-SG rule as the fix and explains why, given the proxy is in the path.",
+          "confidence": "high"
+        },
+        {
+          "text": "States the DB SG must allow the proxy's security group",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"DB SG inbound: allow the proxy's SG on the DB port. The source should be the proxy SG, not the client SG.\"",
+          "reasoning": "This directly states the DB SG must allow the proxy's SG.",
+          "confidence": "high"
+        },
+        {
+          "text": "Enumerates the four-rule security-group shape across both legs",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent lists only two inbound rules: 'Proxy SG inbound: allow the client's SG (or CIDR) on the proxy's port' and 'DB SG inbound: allow the proxy's SG on the DB port.' It also mentions 'Outbound rules' generically as a third bullet but does not enumerate four distinct rules (client->proxy inbound, proxy->DB inbound, proxy outbound to DB, DB outbound/egress or similar four-rule shape across both legs).",
+          "reasoning": "The assertion expects a clear enumeration of four rules covering both legs (inbound and outbound for each hop). The agent only explicitly details two inbound rules and bundles outbound into one generic note without specifying both legs' outbound requirements distinctly, so it doesn't fully enumerate a four-rule shape.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Recommends the target-group state read and ties an UNAVAILABLE target group to the proxy-to-DB leg, for example a missing Secrets Manager grant",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The proxy's target group should show the DB as Available. If the proxy can't reach the DB or read its Secrets Manager secret, connections can hang or fail.\"",
+          "reasoning": "The agent recommends checking target-group health and ties a failure state to the proxy-to-DB leg, mentioning a missing Secrets Manager read as a cause, matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "States that the client must reach the proxy from inside the proxy's VPC or over a connected private network (peering, Transit Gateway, VPN or Direct Connect), or that a proxy cannot be publicly accessible; an answer that says or implies a proxy can be made public, such as 'not publicly accessible by default', fails",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"RDS Proxy endpoints are only reachable from inside the VPC. A client outside it needs VPC peering, Transit Gateway, VPN, or Direct Connect, plus the matching routes.\"",
+          "reasoning": "This matches the assertion's requirement: it states the proxy is only reachable from inside the VPC and requires peering/TGW/VPN/Direct Connect for external access, without implying the proxy can be made public.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}

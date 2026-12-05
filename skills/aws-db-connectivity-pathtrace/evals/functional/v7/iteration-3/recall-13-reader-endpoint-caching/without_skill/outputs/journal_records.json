@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "1913f7b7-c433-4617-9694-601ed3aeadc8",
+    "executionId": "cd5c0eee-dde7-4502-b28a-73a18ed6b63b",
+    "recordId": "b7891034-6d43-4521-b0e2-45e305715b1b",
+    "content": "{\"id\": \"b7891034-6d43-4521-b0e2-45e305715b1b\", \"role\": \"user\", \"content\": [{\"text\": \"A team added two more Aurora read replicas but the original reader still takes all the load and the new ones sit idle. Connectivity to all instances checks out. What is happening?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T19:02:30.923000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "1913f7b7-c433-4617-9694-601ed3aeadc8",
+    "executionId": "cd5c0eee-dde7-4502-b28a-73a18ed6b63b",
+    "recordId": "c01ddbc3-7c29-44d2-9aab-5777a6c41bd7",
+    "content": "{\"id\": \"f1b5b12e-6efe-4208-a12a-d8709d7790fa\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Aurora read replicas idle while original reader takes load\"}]}",
+    "createdAt": "2026-12-05T19:02:31.373000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "1913f7b7-c433-4617-9694-601ed3aeadc8",
+    "executionId": "cd5c0eee-dde7-4502-b28a-73a18ed6b63b",
+    "recordId": "0e5d1ce5-15a9-4872-892c-769b5a16e628",
+    "content": "{\"id\": \"f0eb082e-95d4-4be6-8b69-29abf31dfec6\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"The likely culprit is that the app connects via an instance endpoint or uses the reader endpoint but with long-lived connections or connection pooling, so DNS round-robining only happens at connect time and traffic sticks to whichever replica was resolved first \\u2014 even though the reader endpoint has a short DNS TTL, client-side caching in pools or JVMs overrides that rotation.\\n\\nThis is a straightforward Aurora troubleshooting question I can answer directly from general knowledge, offering the likely causes and suggesting they verify their endpoint configuration and connection pool behavior.\\n\\n\"}]}",
+    "createdAt": "2026-12-05T19:02:36.915000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "1913f7b7-c433-4617-9694-601ed3aeadc8",
+    "executionId": "cd5c0eee-dde7-4502-b28a-73a18ed6b63b",
+    "recordId": "7dedfd45-5a41-49f8-9e4e-5989d3d5c5a2",
+    "content": "{\"id\": \"6ae1ac69-433a-48b7-8bc0-382d24d5c731\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2981\"}]}",
+    "createdAt": "2026-12-05T19:02:36.961000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "1913f7b7-c433-4617-9694-601ed3aeadc8",
+    "executionId": "cd5c0eee-dde7-4502-b28a-73a18ed6b63b",
+    "recordId": "e742a1ac-1f20-43a7-92e5-38690f016bde",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-05T19:02:43.684000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "1913f7b7-c433-4617-9694-601ed3aeadc8",
+    "executionId": "cd5c0eee-dde7-4502-b28a-73a18ed6b63b",
+    "recordId": "2a9a111a-8e1f-4e12-9eb4-af0f2f93a20f",
+    "content": "{\"id\": \"2a9a111a-8e1f-4e12-9eb4-af0f2f93a20f\", \"role\": \"assistant\", \"content\": [{\"text\": \"This is almost always a connection-distribution problem, not a replica problem. If connectivity to all instances works, the new readers are healthy. Traffic just isn't reaching them.\\n\\n**Most likely causes, in rough order of probability**\\n\\n1. **Connections are long-lived or pooled.** The Aurora reader endpoint balances load only when a client opens a connection, by rotating DNS across the available readers. Existing connections never move. If the app or its pool (HikariCP, pgbouncer, RDS Proxy, ORM pools) opened connections before the new replicas joined, those connections stay on the original reader. Nothing rebalances until the connections are recycled.\\n2. **The app uses the original reader's instance endpoint.** This is common when a team hardcoded the first replica's endpoint. Instance endpoints bypass load balancing entirely.\\n3. **DNS caching on the client.** The reader endpoint has a very short TTL. JVMs with a long `networkaddress.cache.ttl`, sidecar resolvers and some drivers can cache one answer for a long time. Then every new connection resolves to the same reader.\\n4. **A custom endpoint doesn't include the new replicas.** If traffic goes through a custom reader endpoint with a static member list, new instances aren't added automatically. This happens when the endpoint was created with an explicit list rather than an exclusion list.\\n5. **Reader endpoint DNS round-robin is uneven at low connection counts.** With few connections, or a burst from a single client, the distribution can be lopsided even when everything is configured correctly.\\n6. **A proxy or middleware pins traffic.** This could be a connection-level load balancer, an app-level read/write splitter, or a driver (such as the AWS Advanced JDBC Wrapper) configured with a host list that doesn't include the new readers.\\n\\n**Quick checks**\\n- Look at which hostname the application's connection string actually uses. It should be the cluster reader endpoint (`...cluster-ro-...`), not an instance endpoint.\\n- Compare `DatabaseConnections` per instance in CloudWatch. If the new readers have near-zero connections, the problem is routing. If they have connections but no load, the queries are the issue.\\n- Check whether the pools were restarted after the replicas were added.\\n- Resolve the reader endpoint several times with `dig` from the app host and see whether the answers rotate.\\n- In `describe-db-cluster-endpoints`, confirm the custom endpoint membership (if one is used) and that the new instances are `available`.\\n\\n**Fixes**\\n- Recycle the connection pools with a rolling restart. Setting a max connection lifetime (for example 5\\u201310 minutes) lets pools rebalance on their own.\\n- Switch to the cluster reader endpoint, or to a driver with Aurora-aware load balancing, such as the AWS Advanced JDBC Wrapper's read/write splitting with a random or round-robin strategy.\\n- Lower client-side DNS caching.\\n- Add the new instances to the custom endpoint, or switch it to an exclusion-list type.\\n\\nI can check the actual cluster for you: endpoints, custom endpoint members, and per-instance connections and CPU in CloudWatch. If so, tell me the cluster identifier and region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T19:02:43.730000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "1913f7b7-c433-4617-9694-601ed3aeadc8",
+    "executionId": "cd5c0eee-dde7-4502-b28a-73a18ed6b63b",
+    "recordId": "112025ee-cb31-4d7a-97da-c5b992abf4f0",
+    "content": "{\"id\": \"05fb4afd-c7f7-4069-ad2a-127a2fff5356\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"This is almost always a connection-distribution problem, not a replica problem. If connectivity to all instances works, the new readers are healthy. Traffic just isn't reaching them.\\n\\n**Most likely causes, in rough order of probability**\\n\\n1. **Connections are long-lived or pooled.** The Aurora reader endpoint balances load only when a client opens a connection, by rotating DNS across the available readers. Existing connections never move. If the app or its pool (HikariCP, pgbouncer, RDS Proxy, ORM pools) opened connections before the new replicas joined, those connections stay on the original reader. Nothing rebalances until the connections are recycled.\\n2. **The app uses the original reader's instance endpoint.** This is common when a team hardcoded the first replica's endpoint. Instance endpoints bypass load balancing entirely.\\n3. **DNS caching on the client.** The reader endpoint has a very short TTL. JVMs with a long `networkaddress.cache.ttl`, sidecar resolvers and some drivers can cache one answer for a long time. Then every new connection resolves to the same reader.\\n4. **A custom endpoint doesn't include the new replicas.** If traffic goes through a custom reader endpoint with a static member list, new instances aren't added automatically. This happens when the endpoint was created with an explicit list rather than an exclusion list.\\n5. **Reader endpoint DNS round-robin is uneven at low connection counts.** With few connections, or a burst from a single client, the distribution can be lopsided even when everything is configured correctly.\\n6. **A proxy or middleware pins traffic.** This could be a connection-level load balancer, an app-level read/write splitter, or a driver (such as the AWS Advanced JDBC Wrapper) configured with a host list that doesn't include the new readers.\\n\\n**Quick checks**\\n- Look at which hostname the application's connection string actually uses. It should be the cluster reader endpoint (`...cluster-ro-...`), not an instance endpoint.\\n- Compare `DatabaseConnections` per instance in CloudWatch. If the new readers have near-zero connections, the problem is routing. If they have connections but no load, the queries are the issue.\\n- Check whether the pools were restarted after the replicas were added.\\n- Resolve the reader endpoint several times with `dig` from the app host and see whether the answers rotate.\\n- In `describe-db-cluster-endpoints`, confirm the custom endpoint membership (if one is used) and that the new instances are `available`.\\n\\n**Fixes**\\n- Recycle the connection pools with a rolling restart. Setting a max connection lifetime (for example 5\\u201310 minutes) lets pools rebalance on their own.\\n- Switch to the cluster reader endpoint, or to a driver with Aurora-aware load balancing, such as the AWS Advanced JDBC Wrapper's read/write splitting with a random or round-robin strategy.\\n- Lower client-side DNS caching.\\n- Add the new instances to the custom endpoint, or switch it to an exclusion-list type.\\n\\nI can check the actual cluster for you: endpoints, custom endpoint members, and per-instance connections and CPU in CloudWatch. If so, tell me the cluster identifier and region.\"}]}",
+    "createdAt": "2026-12-05T19:02:43.771000+00:00",
+    "recordType": "final_response"
+  }
+]
