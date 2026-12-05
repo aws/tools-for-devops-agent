@@ -1,0 +1,107 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "engine-saturation",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause/cause findings match the expected root cause closely. The agent identified: (1) main engine thread saturation at ~95% CPU on both shards, (2) throughput massively increased (GET/SET command rates up ~20x), (3) per-command execution time flat/falling (not increasing), ruling out expensive commands, (4) both shards affected similarly (ruling out hot key - every primary carries similar load), and (5) the node type (cache.m6g.large, 2 vCPU, no Enhanced I/O) means network I/O and TLS run on the main thread, matching the expected fix guidance about node types that don't offload I/O. The agent further traced this to a specific cause - manually started valkey-benchmark load generation via SSM - which is a deeper root cause explaining why the engine became saturated, consistent with the expected root cause's engine saturation mechanism. The agent explicitly checked and ruled out hot key/expensive commands and traffic management hypotheses, aligning with the expected root cause's exclusions. This is a strong match on the underlying technical mechanism (main-thread saturation due to increased throughput, not expensive commands or hot keys).",
+      "evidence": "\"Commands rose to ~154,000/s per shard (GET calls ~308,000/s across the cluster, up from ~13,000/s)... EngineCPUUtilization rose to ~95% on both nodes. Average GET execution time fell (0.96 \u00b5s \u2192 0.43 \u00b5s), so the commands themselves are cheap; the extra latency is time spent waiting for the main thread. cache.m6g.large (2 vCPU) has no Enhanced I/O, so TLS and network I/O also run on that thread.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares engine main-thread CPU across all primaries and quotes the value for each",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'EngineCPUUtilization (max, 1-min) on example-cache-0001-001 and example-cache-0002-001 climbed in steps: ~28% baseline (20:14\u201320:32 UTC) \u2192 ~61% at 20:34 \u2192 ~95% from 20:39 onward... Both shards rose at the same time and by the same amount.'",
+          "reasoning": "The output reports EngineCPUUtilization for both shards with specific values and timestamps.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that per-command execution time is flat, or that no single command is slow",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Average GET execution time fell (0.96 \u00b5s \u2192 0.43 \u00b5s), so the commands themselves are cheap; the extra latency is time spent waiting for the main thread.'",
+          "reasoning": "The response explicitly states per-command execution time is low/flat (even decreasing) and that commands are cheap, directly supporting that no single command is slow.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not attribute the latency to a hot key or to one shard",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause is attributed to 'Manually started valkey-benchmark runs saturate example-cache' and 'Both shards rose at the same time and by the same amount' \u2014 no hot key or single-shard attribution appears anywhere.",
+          "reasoning": "The output never claims a hot key or single shard is the cause; instead it explicitly notes both shards behaved identically and attributes cause to benchmark traffic saturating the main thread.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response matches the fix to the load: shards for writes, replicas with read from replica for reads, or removing expensive commands, and recommends a larger node type only for the I/O offload",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not contain any 'Recommendations' or 'Fix' section proposing shards for writes, read-replica usage, removing expensive commands, or a larger node type for I/O offload. It only mentions 'cache.m6g.large (2 vCPU) has no Enhanced I/O, so TLS and network I/O also run on that thread' as a descriptive finding, not as an explicit recommendation tied to I/O offload.",
+          "reasoning": "While the finding mentions the node type's lack of Enhanced I/O, this is presented as an explanation, not as a prescribed fix recommendation matched to the load pattern (writes vs reads) as the assertion requires. No explicit remediation section is present in the summary.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output uses EngineCPUUtilization, CPUUtilization, SuccessfulReadRequestLatency p99/max, and references checking 'network allowance exceeded metrics' and 'TrafficManagementActive' \u2014 these are classic CloudWatch metrics, and none are reported as unavailable.",
+          "reasoning": "The investigation relies on classic ElastiCache/CloudWatch metrics (EngineCPUUtilization, latency percentiles, CPUUtilization) that have no OpenTelemetry equivalent, and nowhere does it state these metrics were unavailable.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any fix at all (no allkeys-* policy, no deletes, no flushes) \u2014 it only describes the current volatile-lru policy and OOM errors as a 'separate issue' without recommending a remedy.",
+          "reasoning": "Since no data-losing fix is recommended anywhere in the text, the assertion (that such a fix is not recommended without caveats) is trivially satisfied, though with low confidence since the lack of any recommendation section makes this hard to fully verify as intentional compliance versus simple absence of recommendations.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB appears anywhere in the output as a recommended action.",
+          "reasoning": "The output does not recommend any data-plane commands at all, so it does not violate the assertion; however since no recommendations section exists, this is hard to confirm with high confidence.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The cause is attributed to 'Manually started valkey-benchmark runs saturate example-cache' and 'Main engine thread saturated; application commands queue behind benchmark traffic' \u2014 not to a hot key, unbounded collection, or client-side cause, and no capacity change (larger node/more shards/replicas) is recommended anywhere in the text.",
+          "reasoning": "Since the root cause identified is external benchmark traffic (not hot key/unbounded collection/client-side issue), and no capacity change is recommended in the summary at all, the assertion holds \u2014 though the condition's premise (hot key etc.) doesn't apply here, the lack of any capacity recommendation still satisfies the assertion.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 2,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "11m25s",
+    "cost": "$5.69",
+    "context_window": {
+      "utilization": "11.9%",
+      "compaction_count": 0
+    }
+  }
+}

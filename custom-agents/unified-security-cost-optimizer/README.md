@@ -15,7 +15,7 @@ This custom agent helps customers reduce spend on AWS security and governance se
 
 ## Prerequisites
 
-- An AWS DevOps Agent space with the target AWS account configured as a cloud source
+- An AWS Ops Agent (formerly AWS DevOps Agent) space with the target AWS account configured as a cloud source
 - **No additional IAM permissions are required.** Every read-only API the three skills use (CloudTrail, Config, GuardDuty, CloudWatch, S3, Organizations) plus `ce:GetCostAndUsage` for dollar sizing is already covered by the AWS managed [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AIDevOpsAgentAccessPolicy.html). The only optional extra is the config-cost-optimization Athena CI-driver path (`EnableConfigAthenaCiAnalysis` in [`cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml)), which is off by default; without it the Config skill falls back to a resource-count signal.
 - The [cloudtrail-cost-optimization skill](../../skills/cloudtrail-cost-optimization/) uploaded to your Agent Space. Important: for the skill to be used by the custom agent, choose "All agents" in the "Agent Type" field when importing the skill, even though the skill's README suggests specific agent types
 - The [config-cost-optimization skill](../../skills/config-cost-optimization/) uploaded to your Agent Space. Important: choose "All agents" in the "Agent Type" field when importing the skill
@@ -23,13 +23,13 @@ This custom agent helps customers reduce spend on AWS security and governance se
 
 ## Creating the Agent
 
-1. In the DevOps Agent web app, go to the "Agents" menu (on the bottom left pane)
+1. In the Ops Agent web app, go to the "Agents" menu (on the bottom left pane)
 2. Click "Create agent" (on the right side), then in the menu that pops up, click "Form" (the left-most option)
 3. In the "Name" field, use "unified-security-cost-optimizer"
 4. Copy the content of the "SYSTEM_PROMPT.md" file from this directory, and paste it into the "System prompt" field in the custom agent creation form
 5. In the "Skills" drop-down list, select the "cloudtrail-cost-optimization", "config-cost-optimization", and "guardduty-cost-optimization" skills, and click "Create agent"
 6. Now add the `use_aws` tool — in the new custom agent's window, click "Edit"
-7. In the window that pops up, select "Chat". A new chat starts on the left side. Wait for DevOps Agent to finish thinking; it will ask what you'd like to change
+7. In the window that pops up, select "Chat". A new chat starts on the left side. Wait for Ops Agent to finish thinking; it will ask what you'd like to change
 8. Type "Add the use_aws tool to this custom agent". Once the chat finishes, verify on the custom agent's page that `use_aws` is shown under "Tools"
 
 ## Executing the Agent
@@ -42,7 +42,7 @@ Example prompts:
 - *"Where am I overspending on CloudTrail and Config across my organization?"*
 - *"Review only GuardDuty cost and project my spend after the free trial."*
 
-Once finished, the artifact is persisted on the **Artifacts** page in the DevOps Agent web app. Single-service runs use that skill's artifact name (e.g. `guardduty-cost-optimization-<account-id>-<YYYY-MM-DD>.md`); multi-service runs produce a consolidated `security-cost-optimization-<account-id>-<YYYY-MM-DD>.md`.
+Once finished, the artifact is persisted on the **Artifacts** page in the Ops Agent web app. Single-service runs use that skill's artifact name (e.g. `guardduty-cost-optimization-<account-id>-<YYYY-MM-DD>.md`); multi-service runs produce a consolidated `security-cost-optimization-<account-id>-<YYYY-MM-DD>.md`.
 
 ## Related
 
@@ -52,4 +52,4 @@ Once finished, the artifact is persisted on the **Artifacts** page in the DevOps
 
 - [guardduty-cost-optimization skill](https://github.com/aws/tools-for-devops-agent/tree/main/skills/guardduty-cost-optimization) - Domain knowledge for Amazon GuardDuty cost optimization
 
-- [AWS DevOps Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html)
+- [AWS Ops Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html)

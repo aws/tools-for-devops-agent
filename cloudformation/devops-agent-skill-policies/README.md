@@ -1,6 +1,6 @@
-# DevOps Agent skill IAM policies
+# Ops Agent skill IAM policies
 
-Adds the extra IAM permissions individual skills need to a DevOps Agent role, on top
+Adds the extra IAM permissions individual skills need to an AWS Ops Agent (formerly AWS DevOps Agent) role, on top
 of the AWS managed policy
 [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html).
 
@@ -61,6 +61,7 @@ Each parameter is `'true'` / `'false'` and defaults to `'true'`. Set a skill to
 | `EnableOpsaiIncidentTriage` | `opsai-incident-triage` | `bedrock:GetFoundationModelAvailability`, `bedrock:GetIngestionJob`; `bedrock-agentcore:ListAgentRuntimes`, `GetAgentRuntime`, `ListGateways`, `GetGateway` for the AgentCore status hand-off. Without it the skill judges model access from the error text, model lifecycle and CloudTrail, and reads ingestion state from the job list |
 | `EnableStorageEbsOperations` | `storage-ebs-operations` | `ec2:GetEbsEncryptionByDefault`, `ec2:GetEbsDefaultKmsKeyId`, `dlm:GetLifecyclePolicies`, `dlm:GetLifecyclePolicy`, `rbin:ListRules`, `rbin:GetRule`, `fis:GetExperiment`, `compute-optimizer:GetEBSVolumeRecommendations` |
 | `EnableResilienceReview` | `resilience-review` | `drs:DescribeSourceServers`, `lambda:GetFunction` |
+| `EnableAwsPerformanceEfficiencyReview` | `aws-performance-efficiency-review` | `compute-optimizer:GetEnrollmentStatus`, `compute-optimizer:GetEC2InstanceRecommendations`, `compute-optimizer:GetAutoScalingGroupRecommendations`, `compute-optimizer:GetEBSVolumeRecommendations`, `compute-optimizer:GetLambdaFunctionRecommendations`, `compute-optimizer:GetECSServiceRecommendations`, `compute-optimizer:GetRDSDatabaseRecommendations`, `lambda:GetFunctionConcurrency`, `trustedadvisor:ListChecks`, `trustedadvisor:ListRecommendations`, `trustedadvisor:GetRecommendation`, `trustedadvisor:ListRecommendationResources` (Trusted Advisor needs a Business or higher Support plan) |
 | `EnableEksOperationReview` | `aws-eks-operations-review` | None — already covered by the managed policy |
 | `EnableEnrichWithSecurityAgent` | `enrich-with-aws-security-agent` | None — already covered by the managed policy |
 | `EnableCrmInvestigationGuidelines` | `crm-production-investigation-guidelines` | None — already covered by the managed policy |
@@ -69,8 +70,9 @@ Each parameter is `'true'` / `'false'` and defaults to `'true'`. Set a skill to
 The last four parameters exist so the skill list stays complete and self-documenting;
 toggling them changes nothing in the stack.
 
-`EnableAwsHealthEvents` and `EnableSupportCases` need an AWS Business or Enterprise
-Support plan for the underlying APIs to return data.
+`EnableAwsHealthEvents`, `EnableSupportCases` and the Trusted Advisor actions of
+`EnableAwsPerformanceEfficiencyReview` need a Business Support+, Enterprise Support or Unified Operations
+plan for the underlying APIs to return data (existing Business Support and Enterprise On-Ramp plans keep access until they end on 2027-01-01).
 
 ### Optional add-on permissions
 

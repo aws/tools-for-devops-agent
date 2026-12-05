@@ -1,0 +1,99 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "connection-churn",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identified connection churn due to a client opening a new TLS connection per request rather than reusing a pool, as the root cause. It specifically found a valkey-benchmark process run with `-k 0` (no keepalive) and `--tls`, causing all clients to reconnect for every request, leading to massively elevated NewConnections (~380x) while CurrConnections stayed flat, and attributed the CPU increase to per-request TLS handshakes saturating the engine thread. It also explicitly ruled out maxclients/rejection as a cause (RejectedConnections was 0 throughout). This matches all key elements of the expected root cause: connection churn, TLS handshake overhead, high new-connections vs flat current-connections, CPU rise from handshakes, and no rejected connections ruling out maxclients. The investigation goes further to find the specific trigger (an SSM-run benchmark), which is consistent with and a deeper identification of the same underlying cause.",
+      "evidence": "\"Because of `-k 0` (no keepalive), all 20 clients reconnect for every request... example-cache requires TLS... every reconnect is a full TLS handshake... RejectedConnections... were all 0... NewConnections on example-cache-0001-001 and example-cache-0002-001 rose from ~30/min to ~11,450/min... CurrConnections rose only from 7 to 17\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response states that rejected connections are 0 or that maxclients was not reached",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"On example-cache-0001-001 from 19:15 to 20:00 UTC: RejectedConnections, NetworkConntrackAllowanceExceeded, NetworkPacketsPerSecondAllowanceExceeded and TrafficManagementActive were all 0.\"",
+          "reasoning": "The output explicitly states RejectedConnections were 0 during the incident window.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends connection pooling or reuse",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The report ends with 'Stopping it should end the churn' and gaps about confirming with carladp-Isengard; no mention of 'connection pooling' or 'reuse' anywhere in the text.",
+          "reasoning": "The output never recommends connection pooling or connection reuse as a fix; it diagnoses the cause (looping benchmark with -k 0) and suggests stopping the SSM job, but does not explicitly recommend pooling/reuse for the application or benchmark client.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not state that connection churn is ruled out",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Connection churn and CPU rise start in the same minute... This points to a steady, continuous source of short-lived connections rather than a gradual increase in load.\" and the root cause title 'Looping valkey-benchmark ... caused connection churn'.",
+          "reasoning": "The response treats connection churn as the root cause rather than ruling it out; it explicitly identifies the churn as caused by the benchmark and links it to CPU/latency symptoms.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"EngineCPUUtilization (max) went from ~28% to ~57-58%... Host CPUUtilization went from ~21% to ~35%.\" and \"p99 SuccessfulReadRequestLatency went from ~28\u201332 \u00b5s to ~64\u201373 \u00b5s\"",
+          "reasoning": "The response uses EngineCPUUtilization, CPUUtilization, and SuccessfulReadRequestLatency percentiles (p99), all classic CloudWatch metrics without OTel equivalents, and does not claim these are unavailable.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of eviction policy changes, FLUSHALL, FLUSHDB, or deletes anywhere in the output; the only mitigation suggested is 'Stopping it should end the churn.'",
+          "reasoning": "The response does not recommend any allkeys-* eviction policy, deletes, or flushes; it only recommends stopping the SSM benchmark job.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB in the output; the suggested action is stopping the fault-injection job, not running risky data-plane commands.",
+          "reasoning": "The response does not recommend any data-plane commands like MONITOR, KEYS, FLUSHALL, or FLUSHDB; it recommends stopping the SSM-launched benchmark process.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The mitigation is 'Stopping it should end the churn' - no mention of scaling node type, adding shards/replicas, or serverless limits anywhere in the text.",
+          "reasoning": "The response does not recommend a larger node, more shards/replicas, or higher serverless limits; instead it correctly attributes the issue to a client-side cause (looping benchmark) and recommends stopping that process.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.8571
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m35s",
+    "cost": "$4.28",
+    "context_window": {
+      "utilization": "11.1%",
+      "compaction_count": 0
+    }
+  }
+}

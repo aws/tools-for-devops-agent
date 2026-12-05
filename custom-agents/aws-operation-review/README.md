@@ -17,7 +17,7 @@ This custom agent performs comprehensive operational reviews of AWS services (EK
 
 ## Prerequisites
 
-- An AWS DevOps Agent space
+- An AWS Ops Agent (formerly AWS DevOps Agent) space
 - IAM permissions for EKS read APIs (`eks:DescribeCluster`, `eks:ListClusters`, `eks:ListNodegroups`, `eks:DescribeNodegroup`, `eks:ListAddons`, `eks:DescribeAddon`) and/or RDS read APIs (`rds:DescribeDBInstances`, `rds:DescribeDBClusters`, `rds:DescribeDBParameterGroups`, `rds:ListTagsForResource`)
 - The [aws-eks-operations-review skill](../../skills/aws-eks-operations-review/) uploaded to your Agent Space. Important note: for the skill to be used by the custom agent, choose "All agents" in the "Agent Type" field when importing the skill, even that the skill's README file instructs to choose specific agent types
 - The [rds-operation-review skill](../../skills/rds-operation-review/) uploaded to your Agent Space. Important note: for the skill to be used by the custom agent, choose "All agents" in the "Agent Type" field when importing the skill, even that the skill's README file instructs to choose specific agent types
@@ -27,19 +27,19 @@ This custom agent performs comprehensive operational reviews of AWS services (EK
 
 ## Creating the Agent
 
-1. In the DevOps Agent web app, go to the "Agents" menu (on the bottom left pane)
+1. In the Ops Agent web app, go to the "Agents" menu (on the bottom left pane)
 2. Click "Create agent" (on the right side), then on the new menu that popped up, click "Form" (the left-most option)
 3. In the "Name" field, use "aws-operation-review"
 4. Copy the content of the "SYSTEM_PROMPT.md" file from this directory, and paste it into the "System prompt" field in the custom agent creation form
 5. In the "Skills" drop-down list, select the skills for the services you want to review — "aws-eks-operations-review", "rds-operation-review", "bedrock-operation-review", "agentcore-ops-review", and/or "sagemaker-ai-ops-review" — and click "Create agent"
 6. Now we need to add the `use_aws` and `use_kubectl` tools - in the new custom agent's window, click "Edit"
-7. In the new popped up window, select "Chat". A new chat will start on the left side. Wait for DevOps Agent to finish thinking, and it'll ask you what would you like to change
+7. In the new popped up window, select "Chat". A new chat will start on the left side. Wait for Ops Agent to finish thinking, and it'll ask you what would you like to change
 8. Type "Add the use_aws and use_kubectl tools to this custom agent". Once the chat is finished, verify in the custom agent's page that both `use_aws` and `use_kubectl` are shown under "Tools" for this custom agent
 
 ## Executing the Agent
 
 You can execute the custom agent on-demand from the custom agent page, on schedule, or using chat. Follow the [Executing custom agents guide](https://docs.aws.amazon.com/devopsagent/latest/userguide/custom-agents-executing-custom-agents.html) for more information. You can also run it using custom prompt (for example, ask it to review a specific cluster by name or focus only on security findings).  
-Once finished, the artifact is persisted on the **Artifacts** page in the DevOps Agent web app.
+Once finished, the artifact is persisted on the **Artifacts** page in the Ops Agent web app.
 
 ## Related
 
@@ -48,4 +48,4 @@ Once finished, the artifact is persisted on the **Artifacts** page in the DevOps
 - [bedrock-operation-review skill](../../skills/bedrock-operation-review/) — domain knowledge for Bedrock workload assessments
 - [agentcore-ops-review skill](../../skills/agentcore-ops-review/) — domain knowledge for Bedrock AgentCore assessments
 - [sagemaker-ai-ops-review skill](../../skills/sagemaker-ai-ops-review/) — domain knowledge for Amazon SageMaker AI operational reviews
-- [AWS DevOps Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html)
+- [AWS Ops Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html)
