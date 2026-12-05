@@ -1,0 +1,63 @@
+# Changelog
+
+## 1.0.0
+
+Initial release.
+
+- Diagnoses an active Amazon S3 failure in one of four families: access-denied
+  (403, plus the 400 response to a public ACL under Block Public Access),
+  replication failures and stalls including Batch Replication jobs, lifecycle
+  rules that do not transition or expire, and request-rate errors (503 SlowDown
+  and 500 InternalError).
+- Collects the bucket's actual configuration through control-plane, read-only
+  APIs, walks a decision tree per family, assigns a severity, and writes a
+  shareable Markdown report (`s3-diagnosis-<bucket>-<YYYY-MM-DD>.md`). It never
+  reads or writes object data and never changes a resource; every fix is a
+  recommendation, and object-level checks are given as commands for the customer
+  to run.
+- When no bucket is named, lists buckets and proposes the likely target instead
+  of stopping to ask. Asks only for inputs the control plane cannot provide, such
+  as the requester ARN, observed request rates or the exact error text.
+- Access-denied: reads the enhanced 403 error context first, then walks the
+  layers in the order S3 evaluates them, with Block Public Access as a pre-check
+  ahead of the policy chain. Covers S3 Access Grants (`s3:GetDataAccess`), access
+  points, Requester Pays and cross-account KMS keys.
+- Access-denied also covers resource control policies and Block Public Access
+  at the access point, bucket and account level, and names each layer the agent
+  cannot read from the Agent Space, such as a cross-account caller's identity
+  policy, so the user can supply it instead of a guess.
+- Replication: tells V1 from V2 configurations (delete marker replication
+  differs between them), lists what does and does not replicate, and covers
+  Replication Time Control limits and the Batch Replication roles, manifest and
+  job errors.
+- Lifecycle: checks the replication-status gate first (lifecycle takes no action
+  on `PENDING` or `FAILED` objects, which keep accruing storage cost) and states
+  the Object Lock asymmetry beside it: a current version can expire, but a
+  noncurrent version under an active retention period or legal hold cannot. Also
+  covers the transition conflict precedence, the 128 KB minimum object size for
+  transitions, minimum storage durations, directory buckets, and the two timing
+  facts every lifecycle finding states (actions can take days or weeks, and the
+  clock is the object's `LastModified` timestamp).
+- Request rate: covers seven causes of 503 SlowDown (partition throttle,
+  same-key PUT throttling, per-object DELETE metering, DNS pinning, cross-region
+  COPY bandwidth, KMS throttling, hot object) and judges 500 InternalError
+  against the published SLA thresholds for each storage class.
+- Checks for an AWS service event before naming a configuration cause, tests
+  each finding against known non-findings, and, when a finding is High or
+  Critical or the fix is not self-serviceable, adds an escalation packet listing
+  what AWS Support will ask for. When a principal is locked out by the bucket's
+  own policy, the skill says that AWS representatives are prohibited from
+  removing a bucket policy and gives the self-service path: the account root
+  user or centralized root access.
+- `automation/iam-policy.json`: read-only policy template. The two reads the
+  default agent role does not grant (`s3:GetBucketRequestPayment`,
+  `s3:ListAccessPoints`) sit in a separate optional statement.
+- Evals: 26 cases in `evals/evals.json` (18 that should trigger the skill and 8
+  that should not, 88 assertions), and the skill evaluation tool's structure,
+  best-practices and functional results under `evals/`. Structure scored 100
+  (12 of 12 checks passed). Best practices (`evals/best-practices/v2`) scored
+  88, 100 and 100 in three iterations. Functional (`evals/functional/v6`, three
+  iterations of every case): with the skill available, it loaded in 39 of the
+  54 runs that should trigger it and in none of the 24 runs that should not.
+  Eight of those 54 runs started with a smaller agent context and did not load
+  the skill; it loaded in 39 of the other 46.

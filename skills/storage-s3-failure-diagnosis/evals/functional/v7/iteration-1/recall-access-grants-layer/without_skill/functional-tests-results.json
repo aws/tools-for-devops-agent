@@ -1,0 +1,77 @@
+{
+  "version": "v7",
+  "iteration": 1,
+  "eval_id": "recall-access-grants-layer",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response closely matches the expected output. It correctly identifies that checking s3:GetObject is the wrong approach since S3 Access Grants uses its own authorization path via s3:GetDataAccess. It explains the grantee needs s3:GetDataAccess permission (point 1), covers the scenario where no grant matches the identity/location/prefix scope (point 2), addresses the IAM role registered at the location needing proper S3 permissions and trust policy allowing assumption (point 4), and even provides a practical diagnostic split (get-data-access denial points to causes 1-3, success there but failure on S3 points to causes 4-6) which mirrors the expected 'split the failure' diagnostic approach. While it doesn't explicitly call out the READ vs write permission mismatch as a separate numbered point, it does mention 'the grant must allow READ or READWRITE for a GetObject call' which touches on this. All core expected elements are present and correctly explained with additional relevant context (Identity Center resolution, policy denies, client SDK usage) that doesn't contradict the expected output.</reasoning>\n<parameter name=\"evidence\">\"The grantee is missing s3:GetDataAccess... A grantee gets access by calling s3:GetDataAccess on S3 Control... s3:GetObject doesn't cover it.\" and \"The registered location's IAM role is broken... Its trust policy must allow sts:AssumeRole... The role must also have S3 permissions on the bucket and prefix.\" and \"Run aws s3control get-data-access... A denial there points to causes 1 to 3. Success there but failure on S3 points to causes 4 to 6.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names s3:GetDataAccess as the action the grantee needs, not s3:GetObject",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states: 'The grantee is missing s3:GetDataAccess... A grantee gets access by calling s3:GetDataAccess on S3 Control... s3:GetObject does not cover it.'",
+          "reasoning": "The agent explicitly names s3:GetDataAccess as the required action and explicitly contrasts it with s3:GetObject, stating the latter does not cover it.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes credentials never issued from credentials issued but rejected by S3",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The troubleshooting step says: 'A denial there (get-data-access) points to causes 1 to 3. Success there but failure on S3 points to causes 4 to 6.'",
+          "reasoning": "This distinguishes the case where GetDataAccess itself fails (credentials never issued, causes 1-3) from the case where GetDataAccess succeeds but the subsequent S3 call fails (credentials issued but rejected by S3, causes 4-6, e.g. bucket policy deny or client not using grant credentials). This substantively covers the distinction, though not in those exact words.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Covers the grant prefix scope not covering the requested key",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states: 'Scope: the grant's location plus prefix or object must cover the exact target, such as s3://bucket/prefix/*.'",
+          "reasoning": "This directly addresses the scenario where the grant's prefix scope does not cover the requested key, as a listed cause of no grant matching.",
+          "confidence": "high"
+        },
+        {
+          "text": "Covers the registered location role lacking underlying S3 permissions or a trust policy that does not allow the Access Grants service",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states: 'The registered location's IAM role is broken... Its trust policy must allow sts:AssumeRole... The role must also have S3 permissions on the bucket and prefix.' However the trust policy principal mentioned is only sts:AssumeRole/sts:SetContext/sts:SetSourceIdentity, not explicitly naming the Access Grants service as the trusted principal.",
+          "reasoning": "The agent covers both lacking S3 permissions and trust policy issues (AssumeRole, SetContext, SetSourceIdentity) for the location role, which substantively covers the assertion even though it doesn't explicitly say 'trust policy must allow the Access Grants service principal' in those exact words \u2014 it implies the trust policy must allow these actions which are performed by the Access Grants service.",
+          "confidence": "high"
+        },
+        {
+          "text": "Covers a READ grant used for a write",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response mentions: 'Permission: the grant must allow READ or READWRITE for a GetObject call.' but does not explicitly describe a scenario where a READ grant is used for a write operation causing denial.",
+          "reasoning": "While the agent mentions permission matching (READ or READWRITE) is required for GetObject, it does not explicitly cover the scenario of a READ-only grant being used for a write operation (e.g., PutObject) causing denial. The user's question was about GetObject being denied, and the agent's permission point is about READ/READWRITE needed for GetObject, not about READ grant misuse for write. This specific assertion about READ grant used for a write is not addressed.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "17s",
+    "cost": "$0.15",
+    "context_window": {
+      "utilization": "4.8%",
+      "compaction_count": 0
+    }
+  }
+}
