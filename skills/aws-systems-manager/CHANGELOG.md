@@ -2,7 +2,7 @@
 
 ## 1.0.2
 
-- Catalog: `AWSSupport-EmptyS3Bucket` is now tiered `destructive` instead of `mutating-reversible`. Its own API calls are `Put*`, but the lifecycle rule it adds permanently deletes every object and version in the bucket, as its AWS reference page states, so the stricter approval and `--max-concurrency 1` defaults apply. Category counts in `runbook-catalog.md` are updated to match (#307).
+- Catalog: `AWSSupport-EmptyS3Bucket` is now tiered `destructive` instead of `mutating-reversible`. Its own API calls are `Put*`. Its AWS reference page states that the lifecycle rules it updates permanently delete the objects and versions in the bucket. Versions under S3 Object Lock are not deleted. The stricter approval and `--max-concurrency 1` defaults therefore apply. Category counts in `runbook-catalog.md` are updated to match (#307).
 
 ## 1.0.1
 
