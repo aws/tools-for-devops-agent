@@ -38,6 +38,16 @@ account", or "my app can't reach DynamoDB from inside the VPC". The nine
 negative cases in `evals/evals.json` (`neg-01` to `neg-09`) are prompts it must
 not trigger on.
 
+## Relationship to other skills
+
+- **aws-vpc-dns-investigation**: covers VPC DNS resolver rules, private hosted
+  zones, Route 53 Resolver forwarding, NXDOMAIN and SERVFAIL from an instance,
+  and endpoints that resolve to public addresses when a private address was
+  expected. This skill's hop (f) covers VPC DNS attributes (`enableDnsSupport`,
+  `enableDnsHostnames`), endpoint choice (cluster vs instance, reader vs writer),
+  and client-side DNS caching. Use `aws-vpc-dns-investigation` for DNS
+  control-plane issues; use this skill for database connectivity.
+
 ## Inputs
 
 - `db_endpoint` (required) - the endpoint DNS name or DB instance/cluster id.

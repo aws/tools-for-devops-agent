@@ -73,7 +73,7 @@ port to test.
   for a write, or a stale instance endpoint after failover, presents as a
   connect failure that is really an endpoint-choice problem.
 - DocumentDB: `docdb describe-db-clusters`, `docdb describe-db-instances`.
-- DynamoDB: no instance; in-VPC access is via a VPC endpoint (hop f).
+- DynamoDB: no instance; in-VPC access is via a VPC endpoint (hop h).
 
 Engine default ports (compare against the port the client actually uses):
 
@@ -88,26 +88,45 @@ Engine default ports (compare against the port the client actually uses):
 
 A **connection refused** usually means the port is reachable but nothing is
 listening there (wrong port, wrong endpoint, or DB not in `available` status). A
-**timeout** means packets are being dropped at a network hop (b-f).
+**timeout** means packets are being dropped at a network hop (b-h).
 
 **State pre-check (GATE before walking hops).** For an instance, gate on
 `DBInstanceStatus`; for an Aurora or DocumentDB cluster, gate on the cluster's
 own `DBCluster.Status` from `describe-db-clusters` AND on each member instance's
 `DBInstanceStatus`, since a cluster can report `available` while the member
-serving the endpoint cannot. If either is anything other than `available`
-(modifying, rebooting, storage-full), report the state itself as the break point
-and mark network hops NOT EVALUATED rather than PASS: passing them implies a
-reachability claim that was never tested. Two states get special handling:
+serving the endpoint cannot. Check the status against the status table for the
+resource: the RDS DB instance status table, the Aurora DB cluster status table, or
+the Amazon DocumentDB cluster and instance status tables ("Monitoring an Amazon
+DocumentDB cluster's status" and "Monitoring an Amazon DocumentDB instance's
+status"). If the table describes the resource as being created ("inaccessible
+while it is being created"), being deleted, failed, stopped, or unable to access
+its KMS key (inaccessible-encryption-credentials), report the state as the break
+point and mark network hops NOT EVALUATED. If the status is `storage-optimization`
+or `storage-initialization` (RDS and Aurora only; the DocumentDB tables list
+neither), the walk continues. For `backing-up`, `modifying`, or
+any other status the table does not describe either way, report the status as
+read and walk the hops with no claim about whether the database can serve
+connections. Never name a status the table calls available as the break point.
+Two states get special handling:
 
-- **`incompatible-network`**: the subnet group references a subnet that no
-  longer exists, so provisioning cannot place a network interface. Commonly
-  triggered by an unrelated modification such as enabling Multi-AZ. It is NOT
-  recoverable by fixing the subnet group afterward: once in this state the only
-  permitted action is deletion, so recovery is provisioning a replacement with a
-  corrected subnet group, moving the workload, and deleting the old instance.
-  Never recommend fix-and-retry here.
+- **`incompatible-network`**: the database might still be accessible at the
+  database level but you cannot modify or reboot it. Commonly triggered by
+  modifying the DB instance class, modifying the DB instance to use Multi-AZ DB
+  cluster deployment, replacing a host because of a maintenance event, launching a
+  replacement DB instance, restoring from a snapshot backup, or starting a DB
+  instance that was stopped. Resolution options: (1) run
+  `start-db-instance` command (may cause downtime; does not resolve for RDS for
+  SQL Server), (2) if `start-db-instance` is unsuccessful or the instance moves
+  back to the incompatible-network state, Recent events lists the failed check
+  (INTERNAL RESOURCE, DNS, ENI, GATEWAY, IP, SECURITY GROUP, SUBNET, VPC): fix
+  that cause, (3) if automated backups are enabled: stop write traffic and
+  restore using point-in-time recovery, (4) if automated backups are not enabled:
+  create a new instance and migrate data using AWS DMS or the engine's native
+  backup/restore tool, (5) if this does not resolve the issue, contact AWS
+  Support. This skill reports these options; it does not run them.
 - **KMS key disabled or pending deletion** fails all operations; the remedy is
-  enabling the key or cancelling deletion, not a network change. DocumentDB
+  enabling the key or cancelling deletion, not a network change. Check key state
+  with `kms describe-key`; if read is denied, ask the user. DocumentDB
   specifics: its KMS service principal is `rds.amazonaws.com`, not
   `docdb.amazonaws.com` (the `kms:ViaService` condition follows the same form),
   and `kms:CreateGrant` is the permission most often missing. A restrictive KMS
@@ -296,8 +315,11 @@ The path must be routable in both directions:
   Peering and TGW routes are not automatically symmetric.
 
 Read: `ec2 describe-route-tables`, `ec2 describe-vpc-peering-connections`
-(state `active`), `ec2 describe-transit-gateway-attachments`. Also confirm the
-peering/TGW itself is `available/active`, not just that a route references it.
+(state `active`), `ec2 describe-transit-gateway-attachments`,
+`ec2 describe-transit-gateway-route-tables`, `ec2 search-transit-gateway-routes`,
+`ec2 get-transit-gateway-route-table-associations`; if any are denied, ask the
+user. Also confirm the peering/TGW itself is `available/active`, not just that a
+route references it.
 
 ## (e) Subnet placement and PubliclyAccessible
 
@@ -503,6 +525,48 @@ an opt-in **write** a human performs. This skill only READS an existing result:
 
 Never call `create-network-insights-path` or `start-network-insights-analysis`.
 
+## IAM read-or-ask audit
+
+Every check requires an IAM action. Where the skill cannot read, it asks the user and marks the check not performed.
+
+| Check / Branch / Hop | API / CLI call | IAM action(s) | In AIDevOpsAgentAccessPolicy |
+|---|---|---|---|
+| Step 1: Caller identity | `sts get-caller-identity` | `sts:GetCallerIdentity` (¹) | ✓ |
+| Step 2: DB target | `rds describe-db-instances` | `rds:DescribeDBInstances` | ✓ |
+| Step 2: Aurora cluster | `rds describe-db-clusters` | `rds:DescribeDBClusters` | ✓ |
+| Step 2: Certificates | `rds describe-certificates` | `rds:DescribeCertificates` | ✓ |
+| Step 2: Events | `rds describe-events` | `rds:DescribeEvents` | ✓ |
+| Step 2: DB parameters | `rds describe-db-parameters` | `rds:DescribeDBParameters` | ✓ |
+| Step 2: Cluster parameters | `rds describe-db-cluster-parameters` | `rds:DescribeDBClusterParameters` | ✓ |
+| Step 2: Proxy | `rds describe-db-proxies` | `rds:DescribeDBProxies` | ✓ |
+| Step 2: Proxy targets | `rds describe-db-proxy-targets` | `rds:DescribeDBProxyTargets` | ✓ |
+| Step 2: Proxy endpoints | `rds describe-db-proxy-endpoints` | `rds:DescribeDBProxyEndpoints` | ✓ |
+| **KMS key state branch** | `kms describe-key` | `kms:DescribeKey` | ✓ |
+| Lambda VPC config | `lambda list-functions`, `lambda get-function-configuration` | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration` | ✓ |
+| **(b) Security groups** | `ec2 describe-security-groups`, `ec2 describe-security-group-rules` | `ec2:DescribeSecurityGroups`, `ec2:DescribeSecurityGroupRules` | ✓ (ec2:Describe*) |
+| **(c) Network ACLs** | `ec2 describe-network-acls` | `ec2:DescribeNetworkAcls` | ✓ (ec2:Describe*) |
+| **(d) Route tables** | `ec2 describe-route-tables` | `ec2:DescribeRouteTables` | ✓ (ec2:Describe*) |
+| **(d) VPC peering** | `ec2 describe-vpc-peering-connections` | `ec2:DescribeVpcPeeringConnections` | ✓ (ec2:Describe*) |
+| **(d) Transit Gateway attachments** | `ec2 describe-transit-gateway-attachments` | `ec2:DescribeTransitGatewayAttachments` | ✓ (ec2:Describe*) |
+| **(d) Transit Gateway route tables** | `ec2 describe-transit-gateway-route-tables` | `ec2:DescribeTransitGatewayRouteTables` | ✓ (ec2:Describe*) |
+| **(d) Transit Gateway routes** | `ec2 search-transit-gateway-routes` | `ec2:SearchTransitGatewayRoutes` | ✓ |
+| **(d) Transit Gateway associations** | `ec2 get-transit-gateway-route-table-associations` | `ec2:GetTransitGatewayRouteTableAssociations` | ✓ |
+| **(e) Subnets** | `ec2 describe-subnets` | `ec2:DescribeSubnets` | ✓ (ec2:Describe*) |
+| **(e) Internet gateway** | `ec2 describe-internet-gateways` | `ec2:DescribeInternetGateways` | ✓ (ec2:Describe*) |
+| **(f) DNS, VPC** | `ec2 describe-vpcs`, `ec2 describe-vpc-attribute` | `ec2:DescribeVpcs`, `ec2:DescribeVpcAttribute` | ✓ (ec2:Describe*) |
+| **(f) Route53 hosted zones** | `route53 list-hosted-zones`, `route53 get-hosted-zone` | `route53:ListHostedZones`, `route53:GetHostedZone` | ✓ |
+| **(f) Route53 records** | `route53 list-resource-record-sets` | `route53:ListResourceRecordSets` | ✓ |
+| **(h) VPC endpoints** | `ec2 describe-vpc-endpoints` | `ec2:DescribeVpcEndpoints` | ✓ (ec2:Describe*) |
+| **(h) Prefix lists** | `ec2 describe-prefix-lists`, `ec2 describe-managed-prefix-lists` | `ec2:DescribePrefixLists`, `ec2:DescribeManagedPrefixLists` | ✓ (ec2:Describe*) |
+| Client ENI | `ec2 describe-network-interfaces`, `ec2 describe-instances` | `ec2:DescribeNetworkInterfaces`, `ec2:DescribeInstances` | ✓ (ec2:Describe*) |
+| **(i) Reachability Analyzer paths** | `ec2 describe-network-insights-paths` | `ec2:DescribeNetworkInsightsPaths` | ✓ (ec2:Describe*) |
+| **(i) Reachability Analyzer analyses** | `ec2 describe-network-insights-analyses` | `ec2:DescribeNetworkInsightsAnalyses` | ✓ (ec2:Describe*) |
+| Metrics | `cloudwatch get-metric-data`, `cloudwatch get-metric-statistics` | `cloudwatch:GetMetricData`, `cloudwatch:GetMetricStatistics` | ✓ |
+
+**Total:** 38 actions. **AIDevOpsAgentAccessPolicy coverage:** 38 of 38.
+
+**(¹) sts:GetCallerIdentity:** No permissions are required to perform this operation ([STS API Reference](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html)).
+
 ## Fix templates (Step 4)
 
 One template per hop class. Fill the resource ids from the reads; every fix is
@@ -672,7 +736,7 @@ network resources. Checks:
 - Public-accessibility posture against intent, including the two-condition
   rule (flag + subnet with internet route).
 - Subnet group AZ coverage, and any subnet ID that no longer resolves (the
-  prevention for the unrecoverable `incompatible-network` state).
+  prevention for the `incompatible-network` state).
 - SG rule shape: SG-reference vs CIDR sources, over-broad sources as LOW
   hygiene, stale rules referencing a deleted peer.
 - NACL ephemeral-return coverage on both database and client subnets.

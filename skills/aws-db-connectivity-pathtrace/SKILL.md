@@ -65,6 +65,15 @@ starting from the driver error and the database endpoint, and hands off from
 the walk when a hop stays UNKNOWN and only traffic evidence can settle it
 (Step 4).
 
+**Relationship to aws-vpc-dns-investigation:** that skill covers VPC DNS
+resolver rules, private hosted zones, Route 53 Resolver forwarding,
+NXDOMAIN and SERVFAIL from an instance, and endpoints that resolve to public
+addresses when a private address was expected. This skill's hop (f) covers VPC
+DNS attributes (`enableDnsSupport`, `enableDnsHostnames`), endpoint choice
+(cluster vs instance, reader vs writer), and client-side DNS caching. Use
+`aws-vpc-dns-investigation` for DNS control-plane issues; use this skill for
+database connectivity.
+
 ## Inputs
 
 Gather these up front. Ask for any that are missing rather than guessing:
@@ -117,7 +126,7 @@ Work through this checklist in order; each step depends on the one before it.
 
 - [ ] Step 1: Identify the endpoint, engine, client, and mode. When: a user reports a database connection failure or asks for a connectivity review. Output: the endpoint and its kind, the engine, the client identity, the verbatim error, the mode and the intake answers.
 - [ ] Step 2: Resolve the DB target (describe APIs). When: the endpoint is known. Output: port, status, security groups, subnets, CA identifier, proxy state, connection posture and the events in the window.
-- [ ] Step 3: Walk the network path hop by hop. When: the target is resolved and, for RDS, Aurora or DocumentDB, its status is `available`. Output: a verdict per hop, the first blocking hop and its severity.
+- [ ] Step 3: Walk the network path hop by hop. When: the target is resolved and, for RDS, Aurora or DocumentDB, the state pre-check (REFERENCE.md section (a)) does not stop the walk. Output: a verdict per hop, the first blocking hop and its severity.
 - [ ] Step 4: Produce the specific fix for the break point. When: a hop is FAIL or UNKNOWN. Output: the exact recommend-only fix, or the check that resolves an UNKNOWN hop.
 - [ ] Step 5: Validate, then deliver the report. When: Steps 1 to 4 are done. Output: `db-connectivity-trace-<endpoint>-<YYYY-MM-DD>.md`, with no change applied.
 
@@ -204,10 +213,16 @@ Additional Step 2 reads (all read-only):
   DocumentDB cluster, gate on the cluster's own `DBCluster.Status` from
   `describe-db-clusters` AND on each member instance's `DBInstanceStatus`, since
   a cluster can report `available` while the member serving the endpoint cannot.
-  If either is not `available`, report the state as the break point and mark
-  network hops NOT EVALUATED (see the state pre-check in section (a), including
-  the unrecoverable `incompatible-network` state and KMS key-state causes). Do
-  not walk hops against a database that cannot serve any connection.
+  Check the status against the status table for the resource: the RDS DB instance
+  status table, the Aurora DB cluster status table, or the Amazon DocumentDB cluster
+  and instance status tables. If the table describes the resource as being created
+  ("inaccessible while it is being created"), being deleted, failed, stopped, or
+  unable to access its KMS key (`inaccessible-encryption-credentials`), report the
+  state as the break point and mark network hops NOT EVALUATED. If the status is
+  `storage-optimization` or `storage-initialization` (RDS and Aurora only), the walk
+  continues. For `backing-up`, `modifying`, or any other status the table does not
+  describe either way, report the status as read and walk the hops with no claim
+  about whether the database can serve connections.
 - When a proxy is in the path: `rds describe-db-proxies`,
   `rds describe-db-proxy-targets` (target group state is the fastest single
   read: `UNAVAILABLE` puts the break on the proxy-to-DB leg, for example a
