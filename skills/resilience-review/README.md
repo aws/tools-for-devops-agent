@@ -1,6 +1,6 @@
 # Resilience Review Skill
 
-A skill for AWS DevOps Agent that reviews the resilience of one workload, whatever
+A skill for AWS Ops Agent (formerly DevOps Agent) that reviews the resilience of one workload, whatever
 its architecture: high availability for a service or Availability Zone failure,
 and disaster recovery (DR) for a Region failure or bad data. It checks every layer
 of the workload read-only, says where it stands today for each failure scenario,
@@ -67,7 +67,7 @@ This skill adds the planning and the proving.
 
 ## Prerequisites
 
-The skill uses up to 89 read-only IAM actions. The DevOps Agent managed policy
+The skill uses up to 89 read-only IAM actions. The Ops Agent managed policy
 `AIDevOpsAgentAccessPolicy` already allows 85 of them; this was checked with
 `iam:SimulateCustomPolicy`. The four it does not allow are optional: without them
 the skill says what it could not read. Without `lambda:GetFunction` it uses
@@ -93,7 +93,7 @@ on the role of each Agent Space where the skill is installed.
 
 If your Agent Space shows different agent type names, choose **All agents**.
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 - **Import from GitHub:** in the Operator Web App, open **Knowledge**, then **Skills**,
   choose **Add skill**, then **Import from repository**, and point to the skill directory.
