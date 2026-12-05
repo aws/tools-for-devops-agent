@@ -53,8 +53,10 @@ that the check did not run rather than implying it passed. Deleting the
 - Matches the API set SKILL.md Steps 2 and 4b constrain themselves to.
 - The bucket statement uses `arn:aws:s3:::*`. Scope it to the specific target
   bucket ARN (for example `arn:aws:s3:::amzn-s3-demo-bucket`) for tighter
-  privilege. The access point, optional, CloudTrail and CloudWatch, Service Quotas
-  and AWS Health statements use `*` because those actions are not bucket-scoped.
+  privilege. For aws-cn or aws-us-gov, change `arn:aws:s3:::` to
+  `arn:aws-cn:s3:::` or `arn:aws-us-gov:s3:::`. The access point, optional,
+  CloudTrail and CloudWatch, Service Quotas and AWS Health statements use `*`
+  because those actions are not bucket-scoped.
 
 ## Use
 

@@ -75,15 +75,14 @@ Step 5 report which layer it named.
 S3 does not evaluate the layers in the order they are convenient to read. The
 actual order:
 
-0. **Block Public Access (BPA) runs first and can reject before anything else
-   matters.** Settings live on the access point, the bucket and the account, and
-   S3 applies the **most restrictive combination** of the three. Two of the four
-   settings surface as policy clauses rather than as their own:
-   `IgnorePublicAcls` denies implicitly and reports `no resource-based policy
-   allows ...`, and `RestrictPublicBuckets` denies explicitly and reports `with
-   an explicit deny in a resource-based policy`. So check BPA first, but do not
-   conclude from a resource-based-policy clause that the bucket policy is at
-   fault.
+0. **Block Public Access (BPA) settings override policies and ACLs that would
+   grant public access.** Check BPA settings first. Settings live on the access
+   point, the bucket and the account, and S3 applies the **most restrictive
+   combination** of the three. Two of the four settings surface as policy clauses
+   rather than as their own: `IgnorePublicAcls` denies implicitly and reports `no
+   resource-based policy allows ...`, and `RestrictPublicBuckets` denies explicitly
+   and reports `with an explicit deny in a resource-based policy`. So do not
+   conclude from a resource-based-policy clause that the bucket policy is at fault.
 1. **VPC endpoint policy** - if the request traverses a Gateway or Interface VPC
    endpoint, the endpoint policy is evaluated before the caller's own policies.
 2. **The caller's account policies, evaluated together in one step** - identity
@@ -454,22 +453,26 @@ a leading slash matches nothing.
 
 ### (c.4) Conflict resolution precedence
 
-When several rules match the same objects, S3 resolves in this order. Source:
+When several rules match the same objects, S3 follows these rules. Source:
 [How Amazon S3 handles conflicts in lifecycle
 configurations](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-conflicts.html).
-Rules 1 and 2 are its bulleted general rules; rules 3 and 4 are its
-Intelligent-Tiering exception paragraph.
+Rules 1, 2 and 3 are its three general bullets; rule 4 is its shorter-expiration
+sentence; rules 5 and 6 are its Intelligent-Tiering exception paragraph.
 
 1. **Permanent deletion beats transition** when both are eligible at the same
    time.
 2. **Transition beats delete-marker creation.**
-3. **Glacier Flexible Retrieval and Deep Archive beat Intelligent-Tiering.**
-4. **Intelligent-Tiering beats every other transition destination.** A bucket
+3. **Glacier Flexible Retrieval beats Standard-IA or One Zone-IA** when an
+   object is eligible for both on the same day.
+4. **When two expiration policies overlap, the shorter expiration policy is
+   honored.**
+5. **Glacier Flexible Retrieval and Deep Archive beat Intelligent-Tiering.**
+6. **Intelligent-Tiering beats every other transition destination.** A bucket
    with one rule to Standard-IA at 30 days and another to Intelligent-Tiering at
    30 days transitions to **Intelligent-Tiering**, which reliably surprises
    customers who expect the cheapest destination to win.
 
-Outside these four rules, S3 picks the **least expensive** destination, which
+Outside these six rules, S3 picks the **least expensive** destination, which
 is the page's stated criterion ("S3 Lifecycle transitions your objects to the
 lower-cost storage class"). The docs publish no ordered list of destinations,
 so do not assert one; name the two candidate destinations and the cost

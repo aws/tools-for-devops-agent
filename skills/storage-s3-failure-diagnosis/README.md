@@ -32,10 +32,11 @@ The four families:
    Replication** module (two IAM roles, the status filter, the four job errors,
    restore-before-replicate).
 3. **Lifecycle rule conflicts** - the replication-status gate that blocks
-   lifecycle entirely, the directory-bucket model, the four-step conflict
-   precedence where Intelligent-Tiering outranks every other destination, the
-   128 KB transition minimum with its override and its edit-any-rule regression
-   trigger, the non-linear transition waterfall and minimum durations, versioning
+   lifecycle entirely, the directory-bucket model, the six-rule conflict
+   precedence where Intelligent-Tiering is favored over other classes aside from
+   Glacier Flexible Retrieval and Glacier Deep Archive, the 128 KB transition
+   minimum with its override and its edit-any-rule regression trigger, the
+   non-linear transition waterfall and minimum durations, versioning
    interplay, and where the evidence actually lives (not CloudTrail).
 4. **Request-rate throttling (503 SlowDown) and 500 InternalError** - the seven
    distinct 503 causes with their own remedies (per-prefix limits, same-key
