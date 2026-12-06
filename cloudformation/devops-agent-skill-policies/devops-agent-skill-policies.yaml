@@ -37,6 +37,7 @@ Metadata:
           - EnableEosCostAnalysis
           - EnableOpsaiCapacityCost
           - EnableOpsaiIncidentTriage
+          - EnableStorageS3FailureDiagnosis
           - EnableStorageEbsOperations
       - Label:
           default: Optional Resource Scoping
@@ -235,6 +236,19 @@ Parameters:
       Metadata only.
     AllowedValues: ['true', 'false']
     Default: 'true'
+
+  EnableStorageS3FailureDiagnosis:
+    Type: String
+    Description: >
+      Amazon S3 Failure Diagnosis skill (adds read-only s3:GetBucketRequestPayment for the
+      Requester Pays check and s3:ListAccessPoints to enumerate access points). Without
+      them, on an access-denied diagnosis, the skill reports the Requester Pays check as not
+      performed when Requester Pays could explain the denial and names
+      request-payer=requester as a candidate fix, and asks for the access point name instead
+      of discovering it when access points matter and none is named.
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
   EnableStorageEbsOperations:
     Type: String
     Description: >
@@ -276,6 +290,7 @@ Conditions:
   SkillEosCostAnalysis: !Equals [!Ref EnableEosCostAnalysis, 'true']
   SkillOpsaiCapacityCost: !Equals [!Ref EnableOpsaiCapacityCost, 'true']
   SkillOpsaiIncidentTriage: !Equals [!Ref EnableOpsaiIncidentTriage, 'true']
+  SkillStorageS3FailureDiagnosis: !Equals [!Ref EnableStorageS3FailureDiagnosis, 'true']
   SkillStorageEbsOperations: !Equals [!Ref EnableStorageEbsOperations, 'true']
   ConfigAthenaCiAnalysis: !Equals [!Ref EnableConfigAthenaCiAnalysis, 'true']
   SsmAutomationExecutionRead: !Equals [!Ref EnableSsmAutomationExecutionRead, 'true']
@@ -878,6 +893,47 @@ Resources:
               - route53-recovery-cluster:ListRoutingControls
             Resource: '*'
 
+  # storage-s3-failure-diagnosis: adds only the two reads the skill uses that
+  # AIDevOpsAgentAccessPolicy does not grant (checked against default version v17), the
+  # BeyondAgentBaselineOptional statement of the skill's automation/iam-policy.json. Every
+  # other action in that file (the bucket configuration reads, s3:ListAllMyBuckets,
+  # s3:GetAccessPoint/GetAccessPointPolicy, cloudtrail:LookupEvents, CloudWatch metric
+  # reads, Service Quotas and AWS Health reads) is already covered by the managed policy.
+  # Strictly read-only: it grants only these two reads, no write action and no S3
+  # data-plane action such as s3:GetObject or s3:PutObject. With only
+  # AIDevOpsAgentAccessPolicy, on an access-denied diagnosis, the skill reports the
+  # Requester Pays check as not performed when Requester Pays could explain the denial and
+  # names request-payer=requester as a candidate remedy rather than a confirmed finding,
+  # and asks for the access point name instead of enumerating access points when access
+  # points matter and none is named; a named access point is still fully inspected.
+  PolicyStorageS3FailureDiagnosis:
+    Type: AWS::IAM::Policy
+    Condition: SkillStorageS3FailureDiagnosis
+    Properties:
+      PolicyName: DevOpsAgentSkill-StorageS3FailureDiagnosis
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # The Service Authorization Reference lists the bucket resource type for
+          # s3:GetBucketRequestPayment (Read access level), so it is scoped to bucket
+          # ARNs. A bucket ARN carries no Region or account ID, so this matches every bucket
+          # in the partition.
+          - Sid: StorageS3FailureDiagnosisRequestPaymentRead
+            Effect: Allow
+            Action:
+              - s3:GetBucketRequestPayment
+            Resource: !Sub 'arn:${AWS::Partition}:s3:::*'
+          # The Service Authorization Reference lists no resource type for
+          # s3:ListAccessPoints (List access level), so it does not support
+          # resource-level permissions and needs Resource '*'.
+          - Sid: StorageS3FailureDiagnosisListAccessPoints
+            Effect: Allow
+            Action:
+              - s3:ListAccessPoints
+            Resource: '*'
+
   # storage-ebs-operations: adds only the read actions the skill uses that
   # AIDevOpsAgentAccessPolicy does not grant: the account's EBS encryption-by-default
   # settings, Amazon Data Lifecycle Manager and Recycle Bin rules (snapshot management
@@ -968,6 +1024,7 @@ Outputs:
         - eos-cost-analysis: ${EnableEosCostAnalysis} (pricing:GetProducts/GetAttributeValues/DescribeServices — resource discovery is covered by the managed policy)
         - opsai-capacity-cost: ${EnableOpsaiCapacityCost} (pricing:GetProducts, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway — Bedrock, Cost Explorer, CloudWatch, Logs, Service Quotas and s3:GetLifecycleConfiguration reads are covered by the managed policy; without it prices fall back to the pricing page or "unpriced")
         - opsai-incident-triage: ${EnableOpsaiIncidentTriage} (bedrock:GetFoundationModelAvailability/GetIngestionJob, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway)
+        - storage-s3-failure-diagnosis: ${EnableStorageS3FailureDiagnosis} (s3:GetBucketRequestPayment on bucket ARNs, s3:ListAccessPoints)
         - storage-ebs-operations: ${EnableStorageEbsOperations} (ec2:GetEbsEncryptionByDefault/GetEbsDefaultKmsKeyId, dlm:GetLifecyclePolicies/GetLifecyclePolicy, rbin:ListRules/GetRule, fis:GetExperiment, compute-optimizer:GetEBSVolumeRecommendations)
         - aws-systems-manager custom agent add-on: ${EnableSsmAutomationExecutionRead} (ssm:GetAutomationExecution on this account's automation executions, for the per-location settings of multi-account runs; the aws-systems-manager skill itself needs no extra policy)
       Skills covered by AIDevOpsAgentAccessPolicy (no extra policy needed):
