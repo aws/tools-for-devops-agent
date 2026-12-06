@@ -233,7 +233,7 @@ mark the check **not performed** if they are not supplied.
   no header value rescues an unsigned request.
 - A Requester Pays bucket **cannot be a server access logging target**, in
   either direction.
-- For cost questions, quote the two pages. The 403 troubleshooting page: "For
+- For cost questions, quote the three pages. The 403 troubleshooting page: "For
   access denied (HTTP 403 Forbidden) errors, Amazon S3 doesn't charge the bucket
   owner when the request is initiated outside of the bucket owner's individual
   AWS account or the bucket owner's AWS organization"
@@ -243,6 +243,13 @@ mark the check **not performed** if they are not supplied.
   request is initiated inside the bucket owner's individual AWS account or AWS
   organization"
   ([RequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html)).
+  The page on downloading objects from Requester Pays buckets: "If
+  x-amz-request-payer is not in the request, Amazon S3 returns a 403 error and
+  charges the bucket owner for the request"
+  ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)).
+  That page names no account or organization condition. For a 403 on a missing
+  `x-amz-request-payer` header from outside the bucket owner's account or
+  organization, the pages differ: say so, and do not state who is charged.
 - **Reading the setting.** `GetBucketRequestPayment` returns `Payer`, either
   `Requester` or `BucketOwner`. `Payer: Requester` with a failing request that
   did not send `x-amz-request-payer` confirms Requester Pays as the cause: S3
