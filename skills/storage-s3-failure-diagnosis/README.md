@@ -89,7 +89,8 @@ trigger conditions.
   GetAccessPointPolicy. For five of these the IAM action name differs from the API
   name; `references/REFERENCE.md` section (i) carries the mapping.
   **Not available under the default agent role:** `GetBucketRequestPayment` and
-  `ListAccessPoints`. Requester Pays cannot be read, and access points cannot be
+  `ListAccessPoints`. The skill calls them when they apply; when a call is
+  refused, Requester Pays cannot be read, and access points cannot be
   *enumerated* (a named access point is still fully inspectable). See the
   runtime-permission table in `references/REFERENCE.md` section (i).
 - **CloudTrail:** LookupEvents filtered on errorCode=AccessDenied. Note that

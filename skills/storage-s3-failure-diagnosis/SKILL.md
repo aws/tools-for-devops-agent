@@ -130,14 +130,17 @@ doubt, collect the full access-denied set:
   `GetAccessPointPolicy`. Five of these have an IAM action name that differs from
   the API name; load section (i) for the mapping before writing or checking a
   policy.
-- **Reads the role does not have.** Two S3 reads are not granted under the
-  default agent role. `s3:GetBucketRequestPayment`: Requester Pays is
+- **Optional reads.** Two S3 reads are not granted under the default agent
+  role; a deployment can grant them (section (i)). On an access-denied diagnosis,
+  call `GetBucketRequestPayment` when Requester Pays could explain the denial,
+  and `ListAccessPoints` when access points matter and none is named. If a call
+  is refused: for `s3:GetBucketRequestPayment`, Requester Pays is
   undetermined, so name the `request-payer=requester` fix as a candidate, not a
-  confirmed finding. `s3:ListAccessPoints`: access points cannot be enumerated,
-  but a named access point is fully inspectable, so ask for its name. A further
-  set of layers is not readable at all from this Agent Space; the list and the
-  ask-or-mark rule are at the end of section (a.3). State that each unread check
-  was not performed instead of implying it passed.
+  confirmed finding; for `s3:ListAccessPoints`, access points cannot be
+  enumerated, but a named access point is fully inspectable, so ask for its
+  name. A further set of layers is not readable at all from this Agent Space;
+  the list and the ask-or-mark rule are at the end of section (a.3). State that
+  each unread or refused check was not performed instead of implying it passed.
 - **Replication schema version.** A rule with a top-level `Prefix` is **V1**; a
   rule with a `Filter` is **V2**. The two have opposite delete-marker defaults
   (b.1).
@@ -211,8 +214,8 @@ user can act on themselves:
   **customer-run command** rather than omitting the step.
 - If the root cause is ambiguous after the tree, list the top 2 candidates with
   the single next read-only check that disambiguates each, **and state which
-  reads could not be performed under the default agent role**
-  (`s3:GetBucketRequestPayment`, `s3:ListAccessPoints`).
+  of `s3:GetBucketRequestPayment` and `s3:ListAccessPoints` was refused, if
+  either was**.
 - If the case is a **hard stop**, notably a principal locked out by the bucket's
   own policy, say that AWS representatives are prohibited from removing a bucket
   policy, so a support case will **not** remove it, and give the self-service

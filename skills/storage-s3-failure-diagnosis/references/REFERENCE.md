@@ -225,8 +225,9 @@ Object actions append `/object/<key-or-prefix>` to the access point ARN.
   or same-organization requester, so this skill does not assert one.
 
 Note the permission boundary of this skill: `s3:GetBucketRequestPayment` is not
-granted under the default agent role, so Requester Pays is a **candidate**, not
-a confirmed finding, unless the user supplies the setting.
+granted under the default agent role (section (i)). When the call is refused,
+Requester Pays is a **candidate**, not a confirmed finding, unless the user
+supplies the setting.
 
 ### (a.6) S3 Access Grants is a separate access layer
 
@@ -739,9 +740,9 @@ answer.
 
 Also, when the tree is **ambiguous** after the walk: name the top two candidates
 with the single next read-only check that disambiguates each, **and state which
-reads could not be performed under the default agent role**
-(`s3:GetBucketRequestPayment` and `s3:ListAccessPoints`). Staying silent about
-an unperformed read implies coverage the diagnosis did not have.
+of `s3:GetBucketRequestPayment` and `s3:ListAccessPoints` was refused, if either
+was**. Staying silent about an unperformed read implies coverage the diagnosis
+did not have.
 
 ---
 
@@ -801,18 +802,19 @@ diagnoses. Use the right-hand column in policies:
 
 All twelve IAM actions above are granted by `AIDevOpsAgentAccessPolicy`.
 
-**Two reads are not available under the default agent role.** Verified against
-`AIDevOpsAgentAccessPolicy` (v10), the managed policy attached to
-`DevOpsAgentRole-AgentSpace`:
+**Two optional reads are not granted under the default agent role.** Checked
+against `AIDevOpsAgentAccessPolicy` (v17), the managed policy attached to
+`DevOpsAgentRole-AgentSpace`. A deployment can grant both from the
+`BeyondAgentBaselineOptional` statement of `automation/iam-policy.json`, so call
+each when it applies and use the fallback only when the call is refused:
 
-| Read | Status | How to proceed |
+| Read | Call it when | If the call is refused |
 |---|---|---|
-| `s3:GetBucketRequestPayment` | **Not granted** | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
-| `s3:ListAccessPoints` | **Not granted** | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named access point (from the user, or from the ARN in the error or CloudTrail event) is fully inspectable. Ask for the access point name rather than discovering it. |
+| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
+| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named access point (from the user, or from the ARN in the error or CloudTrail event) is fully inspectable. Ask for the access point name rather than discovering it. |
 
-Both are in `automation/iam-policy.json` under the `BeyondAgentBaselineOptional`
-statement for deployments that attach their own role. Under the default agent
-role, state that the check was not performed instead of implying it passed.
+When either call is refused, state that the check was not performed instead of
+implying it passed.
 
 ---
 
