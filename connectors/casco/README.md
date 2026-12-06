@@ -6,16 +6,11 @@ Connect AWS DevOps Agent to Casco to correlate operational incidents with securi
 
 - You need a Casco account with access to the organization and applications you intend to investigate.
 - Cloud Security tools require Cloud Security access in that organization. Application workflows can be used without those tools.
-- You need permission to register a capability provider and add it to an AWS DevOps Agent Agent Space.
 - The server is hosted by Casco at `https://mcp.casco.com`, using Streamable HTTP. No server deployment or API key is required.
 
-## Connect by signing in
+## Sign in
 
-1. In the AWS DevOps Agent console, open **Capability Providers**, find Casco, and register a connection.
-2. Complete the browser OAuth sign-in at `signin.app.casco.com`. Select the Casco organization whose data the Agent Space should access.
-3. Add the registered connection to your Agent Space.
-4. Allowlist only the read tools needed for the workflows below. Tool availability depends on your access; inspect the discovered tools before enabling them.
-5. Install the recommended skills. To check the connection, ask: “Use Casco to list the applications I can access.”
+When you connect, complete the browser sign-in at `signin.app.casco.com` and select the Casco organization whose data the Agent Space should access. Enable only the read tools listed below. To check the connection, ask: “Use Casco to list the applications I can access.”
 
 The connection uses dynamic client registration. Casco's protected-resource metadata identifies `https://signin.app.casco.com` as its authorization server. Use the identity provider's discovery flow; do not configure Casco internal capability names as OAuth scopes.
 
