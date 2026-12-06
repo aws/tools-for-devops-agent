@@ -113,7 +113,11 @@ using credentials from `AssumeRole` with a passed policy, or federation.
 Use `GetBucketPolicy`, `GetBucketAcl`, `GetBucketOwnershipControls`,
 `GetPublicAccessBlock`, `GetBucketEncryption`, `GetAccessPoint` /
 `GetAccessPointPolicy`, and CloudTrail `LookupEvents` (errorCode=AccessDenied)
-to source each check. Walk in the order of (a.1):
+to source each check. Two optional reads also source checks: on an
+access-denied diagnosis, `GetBucketRequestPayment` when Requester Pays could
+explain the denial (layer 11), and `ListAccessPoints` when access points matter
+and none is named (layer 10). If either call is refused, use the fallback in
+section (i). Walk in the order of (a.1):
 
 1. **Block Public Access (pre-check)** - `GetPublicAccessBlock`.
    `IgnorePublicAcls` causes public ACL grants to be ignored (breaks flows that
@@ -176,12 +180,17 @@ to source each check. Walk in the order of (a.1):
 the bucket policy, bucket ACL, Object Ownership, the **bucket's** Block Public
 Access, encryption configuration, versioning, replication configuration,
 lifecycle configuration, Object Lock, location, and a named access point and its
-policy. Ask the user for, and mark **not performed** if not supplied: the
-account-level Block Public Access settings, the KMS key policy, the caller's
-identity policy, permissions boundary and session policy, any SCP or RCP, the
-replication and Batch Operations role policies, the VPC endpoint policy, Batch
-Replication job status, Access Grants grants and locations, and any
-directory-bucket configuration. A cross-account caller's identity policy is never
+policy when the access point is in an account the agent can read (a.4). Also
+read, on an access-denied diagnosis: the Requester Pays setting
+(`GetBucketRequestPayment`) when Requester Pays could explain the denial, and
+the account's access points (`ListAccessPoints`) when access points matter and
+none is named; if either call is refused, use the fallback in section (i). Ask
+the user for, and mark **not performed** if not supplied: the account-level
+Block Public Access settings, the KMS key policy, the caller's identity policy,
+permissions boundary and session policy, any SCP or RCP, the replication and
+Batch Operations role policies, the VPC endpoint policy, Batch Replication job
+status, Access Grants grants and locations, the configuration and policy of an
+access point owned by another account, and any directory-bucket configuration. A cross-account caller's identity policy is never
 readable from this Agent Space: say so, and name both sides of the cross-account
 requirement as candidates.
 
@@ -209,6 +218,13 @@ written against the wrong shape matches nothing silently:
 
 Object actions append `/object/<key-or-prefix>` to the access point ARN.
 
+An access point can belong to a different account than its bucket (a
+cross-account access point). `GetAccessPoint` and `GetAccessPointPolicy` take
+the ID of the account that owns the access point, so an access point owned by
+another account is answered in its owner's account. When it is outside the
+accounts the agent can read, ask the user for its configuration and policy and
+mark the check **not performed** if they are not supplied.
+
 ### (a.5) Requester Pays: more than the header
 
 - The caller must send `x-amz-request-payer: requester` (CLI:
@@ -217,12 +233,23 @@ Object actions append `/object/<key-or-prefix>` to the access point ARN.
   no header value rescues an unsigned request.
 - A Requester Pays bucket **cannot be a server access logging target**, in
   either direction.
-- For cost questions: Amazon S3 does not charge the bucket owner for a 403 when
-  the request is initiated outside the owner's own AWS account or the owner's
-  AWS organization
+- For cost questions, quote the two pages. The 403 troubleshooting page: "For
+  access denied (HTTP 403 Forbidden) errors, Amazon S3 doesn't charge the bucket
+  owner when the request is initiated outside of the bucket owner's individual
+  AWS account or the bucket owner's AWS organization"
   ([troubleshoot-403-errors](https://docs.aws.amazon.com/AmazonS3/latest/userguide/troubleshoot-403-errors.html)).
-  That page states no rule that charges the owner for a 403 from a same-account
-  or same-organization requester, so this skill does not assert one.
+  The Requester Pays page: "the bucket owner is charged for the request" when
+  "The request returns an AccessDenied (HTTP 403 Forbidden) error and the
+  request is initiated inside the bucket owner's individual AWS account or AWS
+  organization"
+  ([RequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html)).
+- **Reading the setting.** `GetBucketRequestPayment` returns `Payer`, either
+  `Requester` or `BucketOwner`. `Payer: Requester` with a failing request that
+  did not send `x-amz-request-payer` confirms Requester Pays as the cause: S3
+  returns a 403 when that header is missing. Bucket owners do not need the
+  header, so this does not apply to a request from the bucket owner.
+  `Payer: BucketOwner` is the default, a bucket that is not Requester Pays, and
+  rules Requester Pays out.
 
 Note the permission boundary of this skill: `s3:GetBucketRequestPayment` is not
 granted under the default agent role (section (i)). When the call is refused,
@@ -810,8 +837,8 @@ each when it applies and use the fallback only when the call is refused:
 
 | Read | Call it when | If the call is refused |
 |---|---|---|
-| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
-| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named access point (from the user, or from the ARN in the error or CloudTrail event) is fully inspectable. Ask for the access point name rather than discovering it. |
+| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, read `Payer` as (a.5) states: `Requester` with a request that lacked the header confirms the cause; `BucketOwner` rules Requester Pays out. | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
+| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named access point (from the user, or from the ARN in the error or CloudTrail event) is fully inspectable when it is in an account the agent can read; an access point owned by another account is answered in its owner's account (a.4). Ask for the access point name rather than discovering it. |
 
 When either call is refused, state that the check was not performed instead of
 implying it passed.

@@ -51,7 +51,13 @@ Initial release.
   user or centralized root access.
 - `automation/iam-policy.json`: read-only policy template. The two reads the
   default agent role does not grant (`s3:GetBucketRequestPayment`,
-  `s3:ListAccessPoints`) sit in a separate optional statement.
+  `s3:ListAccessPoints`) sit in a separate optional statement. On an
+  access-denied diagnosis the skill calls `s3:GetBucketRequestPayment` when
+  Requester Pays could explain the denial, and `s3:ListAccessPoints` when access
+  points matter and none is named. When a call is refused, the skill states that
+  the check was not performed: for `s3:GetBucketRequestPayment` it treats
+  Requester Pays as undetermined and names `request-payer=requester` as a
+  candidate fix; for `s3:ListAccessPoints` it asks for the access point name.
 - Evals: 26 cases in `evals/evals.json` (18 that should trigger the skill and 8
   that should not, 88 assertions), and the skill evaluation tool's structure,
   best-practices and functional results under `evals/`. Structure scored 100

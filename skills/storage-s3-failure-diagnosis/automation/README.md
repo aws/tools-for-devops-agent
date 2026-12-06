@@ -11,7 +11,8 @@ uses when running this skill.
   replication, lifecycle, Object Lock, and location, plus `ListAllMyBuckets` for the
   Step 1 bucket discovery when the user names none.
 - **`S3AccessPointReadOnlyWithinAgentBaseline`** - `GetAccessPoint` and
-  `GetAccessPointPolicy`, which fully inspect a **named** access point.
+  `GetAccessPointPolicy`, which fully inspect a **named** access point in an
+  account the agent can read.
 - **`BeyondAgentBaselineOptional`** - see the next section.
 - **`CloudTrailAndCloudWatchReadOnly`** - `cloudtrail:LookupEvents` (to find the
   exact denying call) and CloudWatch reads for S3 request and replication metrics.
@@ -39,7 +40,7 @@ are isolated in their own statement rather than mixed in silently:
 | Action | Effect of it being absent |
 |---|---|
 | `s3:GetBucketRequestPayment` | Requester Pays cannot be read under the default agent role. The skill reports the check as not performed and names `request-payer=requester` as a candidate remedy rather than a confirmed finding. |
-| `s3:ListAccessPoints` | Access points cannot be *enumerated*. Inspecting a named access point still works, because `GetAccessPoint` and `GetAccessPointPolicy` are granted. The skill asks for the access point name instead of discovering it. |
+| `s3:ListAccessPoints` | Access points cannot be *enumerated*. Inspecting a named access point in an account the agent can read still works, because `GetAccessPoint` and `GetAccessPointPolicy` are granted. The skill asks for the access point name instead of discovering it. |
 
 Attach this template to a role you control and the skill calls both reads when
 they apply. When a call is refused, as under the default agent role, the check

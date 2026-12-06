@@ -133,12 +133,17 @@ doubt, collect the full access-denied set:
 - **Optional reads.** Two S3 reads are not granted under the default agent
   role; a deployment can grant them (section (i)). On an access-denied diagnosis,
   call `GetBucketRequestPayment` when Requester Pays could explain the denial,
-  and `ListAccessPoints` when access points matter and none is named. If a call
+  and `ListAccessPoints` when access points matter and none is named. When
+  `GetBucketRequestPayment` succeeds, `Payer: Requester` with a request from a
+  caller other than the bucket owner that lacked the `x-amz-request-payer`
+  header confirms the cause, and
+  `Payer: BucketOwner` rules Requester Pays out (section (a.5)). If a call
   is refused: for `s3:GetBucketRequestPayment`, Requester Pays is
   undetermined, so name the `request-payer=requester` fix as a candidate, not a
   confirmed finding; for `s3:ListAccessPoints`, access points cannot be
-  enumerated, but a named access point is fully inspectable, so ask for its
-  name. A further set of layers is not readable at all from this Agent Space;
+  enumerated, but a named access point in an account the agent can read is
+  fully inspectable, so ask for its name (an access point owned by another
+  account: section (a.4)). A further set of layers is not readable at all from this Agent Space;
   the list and the ask-or-mark rule are at the end of section (a.3). State that
   each unread or refused check was not performed instead of implying it passed.
 - **Replication schema version.** A rule with a top-level `Prefix` is **V1**; a
