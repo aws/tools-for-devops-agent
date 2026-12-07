@@ -245,10 +245,11 @@ and ListAccessPointsForObjectLambda returns an `ObjectLambdaAccessPointList`
 So a result, empty or not, lists only access points of the account named in the
 call and, by default, attached to buckets, and can miss the access point that
 applies.
-An access point the result lacks is not ruled out: a named one goes by the
-access point owner rule, and when none is named and no listed access point
-explains the denial, ask the user for the access point name, as when the call
-is refused.
+An access point the result lacks is not ruled out: a named standard access
+point goes by the access point owner rule, a named Multi-Region or Object
+Lambda Access Point goes by the next paragraph, and when none is named and no
+listed access point explains the denial, ask the user for the access point
+name, as when the call is refused.
 
 Multi-Region and Object Lambda Access Points have their own reads. The Service
 Authorization Reference lists `s3:GetMultiRegionAccessPoint` ("Grants
