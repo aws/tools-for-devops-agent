@@ -59,17 +59,31 @@ Initial release.
   `s3:ListAccessPoints`) sit in a separate optional statement. On an
   access-denied diagnosis the skill calls `s3:GetBucketRequestPayment` when
   Requester Pays could explain the denial, and `s3:ListAccessPoints` when access
-  points matter and none is named. When a call is refused, the skill states that
-  the check was not performed: for `s3:GetBucketRequestPayment` it treats
-  Requester Pays as undetermined and names the header rule fix in
-  `references/REFERENCE.md` section (a.5) for the failing request as a
-  candidate fix; for `s3:ListAccessPoints` it asks for the access point name.
+  points matter and none is named. It reads a `GetBucketRequestPayment` result
+  by the Payer reading in `references/REFERENCE.md` section (a.5), and a
+  `ListAccessPoints` result, empty or not, by the ListAccessPoints reading in
+  section (a.4). When a call is refused, the skill states that the check was not
+  performed. For `s3:GetBucketRequestPayment` it treats Requester Pays as
+  undetermined and names the header rule fix in section (a.5) for the failing
+  request as a candidate fix, not a confirmed finding: an authenticated request
+  from a requester other than the bucket owner sends `request-payer=requester`
+  in the header or in a signed URL, and an anonymous request is replaced by an
+  authenticated request, which must also send it unless it is from the bucket
+  owner. For `s3:ListAccessPoints` it asks for the
+  access point name; a named standard access point is then read or asked for by
+  the access point owner rule in section (a.4), and for a Multi-Region or Object
+  Lambda Access Point, whose reads the skill does not call, it asks for the
+  configuration and policy.
 - Evals: 26 cases in `evals/evals.json` (18 that should trigger the skill and 8
   that should not, 88 assertions), and the skill evaluation tool's structure,
-  best-practices and functional results under `evals/`. Structure scored 100
-  (12 of 12 checks passed). Best practices (`evals/best-practices/v2`) scored
-  88, 100 and 100 in three iterations. Functional (`evals/functional/v6`, three
-  iterations of every case): with the skill available, it loaded in 39 of the
+  best-practices and functional results under `evals/`. Structure
+  (`evals/structure/structure-tests-results-v4.json`) scored 100 (12 of 12
+  checks passed). Best practices (`evals/best-practices/v5`) scored 100, 100
+  and 100 in three iterations. Functional (`evals/functional/v9`, three
+  iterations of every case): with the skill available, it loaded in 45 of the
   54 runs that should trigger it and in none of the 24 runs that should not.
-  Eight of those 54 runs started with a smaller agent context and did not load
-  the skill; it loaded in 39 of the other 46.
+  Two of the 132 runs started with a reduced context window, one of them
+  among those 54; in the other 53 the skill loaded in 45. In the 54 runs with
+  the skill available the agent passed 231 of 264 assertion checks and met the
+  expected output in 48; without the skill it passed 141 of 264 and met it in
+  30 of 54.
