@@ -23,9 +23,9 @@ Initial release.
   ahead of the policy chain. Covers S3 Access Grants (`s3:GetDataAccess`), access
   points, Requester Pays and cross-account KMS keys.
 - Access-denied also covers resource control policies and Block Public Access
-  at the access point, bucket and account level, and names each layer the agent
-  cannot read from the Agent Space, such as a cross-account caller's identity
-  policy, so the user can supply it instead of a guess.
+  at the access point, bucket and account level, and names each layer the skill
+  does not read, such as a cross-account caller's identity policy, so the user
+  can supply it instead of a guess.
 - Replication: tells V1 from V2 configurations (delete marker replication
   differs between them), lists what does and does not replicate, and covers
   Replication Time Control limits and the Batch Replication roles, manifest and
@@ -47,7 +47,8 @@ Initial release.
   Critical or the fix is not self-serviceable, adds an escalation packet listing
   what AWS Support will ask for. When a principal is locked out by the bucket's
   own policy, the skill says that AWS Support can't access a bucket policy on the
-  customer's behalf and that administrative access isn't sufficient, and gives
+  customer's behalf and, when the request cannot meet the bucket policy's
+  conditions, that administrative access isn't sufficient, and gives
   the self-service paths in order: meet the bucket policy's conditions when the
   request can, centralized root access with Privileged root actions in member
   accounts enabled (from the management account or the delegated administrator

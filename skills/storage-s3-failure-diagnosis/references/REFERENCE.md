@@ -192,9 +192,9 @@ Batch Operations role policies, the VPC endpoint policy, Batch Replication job
 status, Access Grants grants and locations, the configuration and policy of an
 access point owned by another account, the configuration and policy of a
 Multi-Region or Object Lambda Access Point (a.4), and any directory-bucket
-configuration. A cross-account caller's identity policy is never readable from
-this Agent Space: say so, and name both sides of the cross-account requirement
-as candidates.
+configuration. This skill does not read a cross-account caller's identity
+policy: say so, and name both sides of the cross-account requirement as
+candidates.
 
 ### (a.4) Access points: three requirements and three ARN shapes
 
@@ -229,8 +229,17 @@ mark the check **not performed** if they are not supplied. `ListAccessPoints`
 takes "The AWS account ID for the account that owns the specified access
 points"
 ([ListAccessPoints](https://docs.aws.amazon.com/AmazonS3/latest/API/API_control_ListAccessPoints.html)),
-so an access point owned by another account does not appear in its result, and
-an empty result does not show that no access point applies.
+so an access point owned by another account does not appear in its result. It
+also "Returns only access points attached to S3 buckets by default"
+([ListAccessPoints](https://docs.aws.amazon.com/AmazonS3/latest/API/API_control_ListAccessPoints.html)),
+and Multi-Region and Object Lambda Access Points have list calls of their own:
+ListMultiRegionAccessPoints "Returns a list of the Multi-Region Access Points
+currently associated with the specified AWS account"
+([ListMultiRegionAccessPoints](https://docs.aws.amazon.com/AmazonS3/latest/API/API_control_ListMultiRegionAccessPoints.html)),
+and ListAccessPointsForObjectLambda returns an `ObjectLambdaAccessPointList`
+([ListAccessPointsForObjectLambda](https://docs.aws.amazon.com/AmazonS3/latest/API/API_control_ListAccessPointsForObjectLambda.html)).
+So an empty result does not show that no access point applies: ask the user for
+the access point name, as when the call is refused.
 
 Multi-Region and Object Lambda Access Points have their own reads. The Service
 Authorization Reference lists `s3:GetMultiRegionAccessPoint` ("Grants
@@ -243,8 +252,9 @@ on the resource type `objectlambdaaccesspoint*`,
 the second described as "Grants permission to return the access point policy
 associated with the specified object lambda enabled access point"
 ([list_amazons3](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html)).
-This skill does not call them and `automation/iam-policy.json` does not grant
-them, so ask the user for the configuration and policy of a Multi-Region or
+The default agent role's managed policy, [AIDevOpsAgentAccessPolicy](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AIDevOpsAgentAccessPolicy.html)
+(v17), grants all four, but this skill does not call them, so ask the user for
+the configuration and policy of a Multi-Region or
 Object Lambda Access Point and mark the check **not performed** if they are not
 supplied. For a Multi-Region Access Point, ask for its name: the ARN carries
 the alias, and "The name of the Multi-Region Access Point is different from the
@@ -253,8 +263,11 @@ alias"
 
 ### (a.5) Requester Pays: more than the header
 
-- The caller must send `x-amz-request-payer: requester` (CLI:
-  `--request-payer requester`). Absent that header the request is denied.
+- The caller must send `x-amz-request-payer: requester` in the header (CLI:
+  `--request-payer requester`). "For signed URLs, include
+  x-amz-request-payer=requester in the request" ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)),
+  so a presigned URL carries it as a parameter. Absent both, the request is
+  denied.
 - **Anonymous requests are not supported at all** on a Requester Pays bucket, so
   no header value rescues an unsigned request.
 - A Requester Pays bucket **cannot be a server access logging target**, in
@@ -277,14 +290,15 @@ alias"
   ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)).
   That page names no account or organization condition. Where the pages differ
   for the request at hand, say so and do not state who is charged. They differ,
-  for example, for a 403 on a missing `x-amz-request-payer` header from outside
+  for example, for a 403 on a request without `x-amz-request-payer` from outside
   the bucket owner's account or organization, and for a 403 from another AWS
   account inside the bucket owner's organization.
 - **Reading the setting.** `GetBucketRequestPayment` returns `Payer`, either
   `Requester` or `BucketOwner`. `Payer: Requester` with a failing request that
-  did not send `x-amz-request-payer` confirms Requester Pays as the cause: S3
-  returns a 403 when that header is missing. Bucket owners do not need the
-  header, so this does not apply to a request from the bucket owner.
+  sent `x-amz-request-payer` neither as a header nor, for a presigned URL, as a
+  parameter confirms Requester Pays as the cause: S3 returns a 403 when it is
+  not in the request. Bucket owners do not need it, so this does not apply to a
+  request from the bucket owner.
   `Payer: BucketOwner` is the default, a bucket that is not Requester Pays, and
   rules Requester Pays out.
 
@@ -791,8 +805,9 @@ The recommend-only posture of this skill is a self-imposed limit. For at least
 one high-volume case it is also a **policy** limit, and saying so is the useful
 answer.
 
-- **Locked out of a bucket by its own bucket policy.** For a deny-all bucket
-  policy, administrative access isn't sufficient to delete the bucket policy
+- **Locked out of a bucket by its own bucket policy.** When the request cannot
+  meet the bucket policy's conditions, as with a deny-all bucket policy,
+  administrative access isn't sufficient to delete the bucket policy
   conditions that cause the lockout, and **AWS Support can't access a bucket
   policy on the customer's behalf**. The page states: "For security and privacy
   reasons, AWS Support doesn't have access to customer data and can't access a
@@ -894,8 +909,8 @@ each when it applies and use the fallback only when the call is refused:
 
 | Read | Call it when | If the call is refused |
 |---|---|---|
-| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, read `Payer` as (a.5) states: `Requester` with a request from a caller other than the bucket owner that lacked the header confirms the cause; `BucketOwner` rules Requester Pays out. | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
-| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. It lists the access points owned by the account named in the call, so an access point owned by another account does not appear, and an empty result does not show that no access point applies (a.4). | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named standard access point (from the user, or from the ARN in the error or CloudTrail event) is fully inspectable when it is in an account the agent can read; an access point owned by another account is answered in its owner's account, and a Multi-Region or Object Lambda Access Point needs reads that `automation/iam-policy.json` does not grant (a.4). Ask for the access point name rather than discovering it. |
+| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, read `Payer` as (a.5) states: `Requester` with a request from a caller other than the bucket owner that lacked the header (for a presigned URL, the `x-amz-request-payer=requester` parameter) confirms the cause; `BucketOwner` rules Requester Pays out. | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
+| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. It lists the access points owned by the account named in the call, so an access point owned by another account, or a Multi-Region or Object Lambda Access Point, does not appear, and an empty result does not show that no access point applies (a.4): ask for the access point name. | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named standard access point (from the user, or from the ARN in the error or CloudTrail event) is fully inspectable when it is in an account the agent can read; an access point owned by another account is answered in its owner's account, and for a Multi-Region or Object Lambda Access Point, whose reads the skill does not call, ask for its configuration and policy (a.4). Ask for the access point name rather than discovering it. |
 
 When either call is refused, state that the check was not performed instead of
 implying it passed.

@@ -87,7 +87,9 @@ trigger conditions.
   GetBucketReplication, GetBucketLifecycleConfiguration,
   GetObjectLockConfiguration, GetBucketLocation, GetAccessPoint,
   GetAccessPointPolicy. For five of these the IAM action name differs from the API
-  name; `references/REFERENCE.md` section (i) carries the mapping.
+  name; `references/REFERENCE.md` section (i) carries the mapping. The default
+  agent role also grants the Multi-Region and Object Lambda Access Point reads,
+  but the skill does not call them: it asks for their configuration and policy.
   **Not available under the default agent role:** `GetBucketRequestPayment` and
   `ListAccessPoints`. On an access-denied diagnosis the skill calls
   `GetBucketRequestPayment` when Requester Pays could explain the denial, and
@@ -96,10 +98,10 @@ trigger conditions.
   skill names `request-payer=requester` as a candidate fix. When
   `ListAccessPoints` is refused, access points cannot be *enumerated* and the
   skill asks for the access point name (a named standard access point in an
-  account the agent can read is still fully inspectable; a Multi-Region or
-  Object Lambda Access Point needs reads that `automation/iam-policy.json`
-  does not grant, so the skill asks for its configuration and policy). See the
-  runtime-permission table in `references/REFERENCE.md` section (i).
+  account the agent can read is still fully inspectable). An empty
+  `ListAccessPoints` result does not rule access points out, so the skill asks
+  for the name then too. See the runtime-permission table in
+  `references/REFERENCE.md` section (i).
 - **CloudTrail:** LookupEvents filtered on errorCode=AccessDenied. Note that
   **lifecycle actions never appear in CloudTrail** - use S3 event notifications or
   server access logs for lifecycle evidence.

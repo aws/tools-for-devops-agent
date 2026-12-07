@@ -136,16 +136,19 @@ doubt, collect the full access-denied set:
   and `ListAccessPoints` when access points matter and none is named. When
   `GetBucketRequestPayment` succeeds, `Payer: Requester` with a request from a
   caller other than the bucket owner that lacked the `x-amz-request-payer`
-  header confirms the cause, and
-  `Payer: BucketOwner` rules Requester Pays out (section (a.5)). If a call
+  header (for a presigned URL, the `x-amz-request-payer=requester` parameter)
+  confirms the cause, and
+  `Payer: BucketOwner` rules Requester Pays out (section (a.5)). An empty
+  `ListAccessPoints` result does not show that no access point applies
+  (section (a.4)), so ask for the access point name. If a call
   is refused: for `s3:GetBucketRequestPayment`, Requester Pays is
   undetermined, so name the `request-payer=requester` fix as a candidate, not a
   confirmed finding; for `s3:ListAccessPoints`, access points cannot be
   enumerated, but a named standard access point in an account the agent can
   read is fully inspectable, so ask for its name (an access point owned by
   another account, or a Multi-Region or Object Lambda Access Point: section
-  (a.4)). A further set of layers is not readable at all from this Agent
-  Space; the list and the ask-or-mark rule are at the end of section (a.3).
+  (a.4)). A further set of layers is not read by this skill; the list and
+  the ask-or-mark rule are at the end of section (a.3).
   State that each unread or refused check was not performed instead of
   implying it passed.
 - **Replication schema version.** A rule with a top-level `Prefix` is **V1**; a
@@ -226,8 +229,9 @@ user can act on themselves:
 - If the case is a **hard stop**, notably a principal locked out by the bucket's
   own policy, say that AWS Support doesn't have access to customer data and can't
   access a bucket policy on the customer's behalf, so a support case will **not**
-  remove it, and that administrative access isn't sufficient to delete the bucket
-  policy conditions that cause the lockout. Give the self-service paths in this
+  remove it, and, when the request cannot meet the bucket policy's conditions,
+  that administrative access isn't sufficient to delete the bucket policy
+  conditions that cause the lockout. Give the self-service paths in this
   order: when the request can meet the bucket policy's conditions, meet them and
   then fix the policy; otherwise, for a member account in AWS Organizations,
   use centralized root access with **Privileged root actions in member
