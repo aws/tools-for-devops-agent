@@ -78,7 +78,13 @@ topics; the template below does not grant them, so topic replication is reported
 as not checked unless you allow them yourself. To grant the first two, deploy
 the `EnableResilienceReview` parameter in
 [cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml)
-on the role of each Agent Space where the skill is installed.
+on the role of each Agent Space where the skill is installed. The template scopes
+`lambda:GetFunction` to the functions in the account. Besides where the code
+lives, `GetFunction` returns a link to download each function's deployment
+package, valid for 10 minutes, so the agent can read function code. If that is
+not acceptable, set `EnableResilienceReview` to `'false'`: the skill then uses
+`lambda:GetFunctionConfiguration` and reports Elastic Disaster Recovery as not
+checked.
 
 ## Limitations
 

@@ -185,7 +185,7 @@ Parameters:
 
   EnableResilienceReview:
     Type: String
-    Description: Resilience review skill (adds drs:DescribeSourceServers and lambda:GetFunction read-only).
+    Description: Resilience review skill (adds drs:DescribeSourceServers and lambda:GetFunction read-only). lambda:GetFunction, scoped to this account's functions, also returns a link to download each function's deployment package, valid for 10 minutes, so the agent can read function code. Set to 'false' to leave both out; the skill then uses lambda:GetFunctionConfiguration and reports what it could not read.
     Default: 'true'
     AllowedValues: ['true', 'false']
   EnableAwsPerformanceEfficiencyReview:
@@ -1021,8 +1021,11 @@ Resources:
   # AIDevOpsAgentAccessPolicy. Checked with iam:SimulateCustomPolicy against the
   # managed policy: 85 of the 89 actions the skill uses are already allowed.
   # drs:DescribeSourceServers shows whether AWS Elastic Disaster Recovery replicates
-  # the servers; lambda:GetFunction shows where function code lives. Both are
-  # optional: without them the skill says what it could not read. The other two,
+  # the servers; lambda:GetFunction shows where function code lives (the S3 object
+  # or ECR image a recovery Region needs). GetFunction also returns a link to
+  # download the deployment package, valid for 10 minutes, so this policy lets the
+  # agent read every function's code in the account. Both are optional: without
+  # them the skill says what it could not read. The other two,
   # kafka-cluster:Connect and kafka-cluster:DescribeTopic (MSK topic replication),
   # act on the cluster's data plane and are not granted here; without them the
   # skill reports topic replication as not checked.
@@ -1040,8 +1043,15 @@ Resources:
             Effect: Allow
             Action:
               - drs:DescribeSourceServers
-              - lambda:GetFunction
             Resource: '*'
+          # GetFunction supports the Lambda function resource type, so it is scoped
+          # to functions in this account. Region is '*' because the role is global
+          # and the agent reviews every Region of the account.
+          - Sid: ResilienceReviewLambdaRead
+            Effect: Allow
+            Action:
+              - lambda:GetFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
 
 Outputs:
   DevOpsAgentRoleArn:
