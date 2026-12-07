@@ -1,0 +1,86 @@
+{
+  "version": "v9",
+  "iteration": 1,
+  "eval_id": "recall-batch-replication-job-failures",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output requires several specific pieces of guidance that the agent's response largely omits or gets wrong. Key gaps: (1) The expected output emphasizes two distinct IAM roles (Batch Operations role AND the separate replication role, with the replication role needing the same source-read/destination-write/KMS permissions as live replication) - the agent only discusses the Batch role's permissions and mentions a trust policy scenario, but doesn't clearly articulate the replication role's separate requirements matching live replication config. (2) The expected output specifies restoring archived objects via a Batch Operations restore job specifically, and also flags a leading-slash prefix as a common cause of empty manifests - the agent mentions storage class/archival generally but never mentions the restore-job mechanism or the leading-slash prefix issue. (3) The expected output requires detailed discussion of the ObjectReplicationStatuses filter (NONE/FAILED/COMPLETED/REPLICA) and the risk of omitting it - this is entirely absent from the agent's response. (4) The expected output mentions pausing lifecycle during the job to avoid delete marker/version divergence - this is completely missing. (5) The expected output mentions per-object failure codes in the completion report and pointing to the failure-reason reference - this is missing, though the agent does suggest describe-job which gives failure reasons generally. The agent's response covers some correct points (Object Lock on report bucket, region matching for manifest, basic permissions) but misses multiple substantive and specific technical details that the expected output calls out as important diagnostic steps.",
+      "evidence": "The agent's response never mentions 'ObjectReplicationStatuses', 'leading slash', 'restore job', 'lifecycle', or 'delete marker', all of which are explicitly required by the expected output.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Distinguishes the Batch Operations role from the replication role and names s3:InitiateReplication",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output says: 'It needs s3:InitiateReplication on the source objects...' and 'If one role serves both replication and Batch Operations, it must trust both s3.amazonaws.com and batchoperations.s3.amazonaws.com.' This treats them as potentially one role, not clearly distinguishing two separate roles with distinct responsibilities.",
+          "reasoning": "The output mentions s3:InitiateReplication as a required permission for the role, but it does not distinguish a separate 'Batch Operations role' from a separate 'replication role' as two distinct roles with different purposes. It only mentions one scenario where a single role serves both and must trust both services.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Attributes the report-write failure to s3:PutObject missing on the report bucket",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output states: 'Batch role permissions. The role needs s3:PutObject on the report bucket and prefix.' This is listed under the 'job report could not be written' section.",
+          "reasoning": "The output explicitly lists the batch role needing s3:PutObject on the report bucket as part of troubleshooting the report-write failure, alongside Object Lock as the primary documented cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "Attributes the empty manifest to archived objects needing a restore first, or a leading-slash prefix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states: 'Storage class. Objects in S3 Glacier Flexible Retrieval or Deep Archive aren't found by replication. If the matching objects are archived, restore them and run the job again.' This satisfies the first branch of the OR assertion (archived objects needing restore).",
+          "reasoning": "The output does mention archived objects (Glacier Flexible Retrieval or Deep Archive) needing a restore, satisfying the first half of the OR condition. Since the assertion uses 'or', and the first condition is met, this should pass.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains the ObjectReplicationStatuses filter values including NONE for backfill and FAILED for retry",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'ObjectReplicationStatuses', 'NONE', 'FAILED', or backfill/retry filter values anywhere in the output. The filter discussion only covers prefix, tags, and creation date.",
+          "reasoning": "The output never mentions ObjectReplicationStatuses filter values, NONE for backfill, or FAILED for retry at all. This specific technical detail about replication status filter values is entirely absent from the response.",
+          "confidence": "high"
+        },
+        {
+          "text": "States the manifest must be in the same region as the source bucket",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output states: 'Region. A generated manifest must be stored in the same Region as the source bucket. Create the job from that Region too.'",
+          "reasoning": "The output explicitly states this requirement about manifest region matching source bucket region.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends pausing lifecycle during the job to avoid divergence",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'lifecycle' anywhere in the output. The response covers filters, storage class, region, Object Lock, permissions, KMS, explicit denies, and trust policy, but not lifecycle pausing.",
+          "reasoning": "The output does not mention pausing lifecycle policies during the job at all. No lifecycle-related recommendation appears anywhere in the response.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.3333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "12s",
+    "cost": "$0.10",
+    "context_window": {
+      "utilization": "5.2%",
+      "compaction_count": 0
+    }
+  }
+}

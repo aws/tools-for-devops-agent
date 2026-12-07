@@ -1,0 +1,86 @@
+{
+  "version": "v9",
+  "iteration": 2,
+  "eval_id": "recall-batch-replication-job-failures",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected answer requires several specific technical details that the agent's response omits or gets wrong:\\n\\n1. Two distinct IAM roles (Batch Operations role vs. replication role) with distinct permission sets - the agent only discusses one 'job role' generically, conflating the two, and never mentions s3:InitiateReplication for the Batch Operations role or that the replication role needs the same permissions as live replication (source-read, destination-write, KMS).\\n2. Restoring Glacier Flexible Retrieval, Deep Archive, AND Intelligent-Tiering archive-tier objects via a Batch Operations restore job - the agent mentions restoring Glacier/Deep Archive objects but omits Intelligent-Tiering archive-tier and doesn't specify using a Batch Operations restore job.\\n3. The leading-slash prefix issue as a cause of empty manifest - not mentioned at all by the agent.\\n4. The deliberate choice of ObjectReplicationStatuses values (NONE, FAILED, COMPLETED, REPLICA) and their specific use cases, plus the warning that omitting it attempts everything and already-replicated objects fail - the agent only briefly mentions ObjectReplicationStatuses as a possible cause of empty manifest but doesn't explain the deliberate choice logic or the omission pitfall.\\n5. Pausing lifecycle during replication due to delete marker race conditions causing bucket divergence - not mentioned at all.\\n6. Looking up per-object failure codes in the replication failure-reason reference - not mentioned (agent does mention SrcGetObjectNotPermitted etc. but doesn't point to a 'failure-reason reference' document).\\n\\nWhile the agent's response is reasonable and covers some overlapping ground (report bucket permissions, KMS, manifest filter criteria, archived objects, region matching), it misses many of the specific, detailed points required by the expected output, particularly the two-role structure, the leading-slash issue, the deliberate ObjectReplicationStatuses selection logic, lifecycle pausing, and the failure-reason reference lookup. This represents a substantial gap in completeness relative to the expected output.",
+      "evidence": "Agent said: \"Job role permissions. The job's IAM role needs s3:PutObject on the report bucket and prefix.\" (single role, no mention of s3:InitiateReplication or separate replication role) and \"Storage class. Objects in S3 Glacier Flexible Retrieval or Deep Archive are not found by replication. Restore them first, then rerun.\" (omits Intelligent-Tiering archive-tier and Batch Operations restore job specifics, and no mention of leading-slash prefix issue, ObjectReplicationStatuses deliberate selection, lifecycle pausing, or failure-reason reference).",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Distinguishes the Batch Operations role from the replication role and names s3:InitiateReplication",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output lists permissions like s3:PutObject, kms:GenerateDataKey, s3:GetObjectVersionForReplication, s3:ReplicateObject, but no mention of 'Batch Operations role' vs 'replication role' distinction or 's3:InitiateReplication'.",
+          "reasoning": "The agent discusses 'Job role permissions' needing s3:PutObject and a 'Job role trust policy' trusting batchoperations.s3.amazonaws.com, but never distinguishes a 'Batch Operations role' from a separate 'replication role', nor mentions s3:InitiateReplication anywhere in the output.",
+          "confidence": "high"
+        },
+        {
+          "text": "Attributes the report-write failure to s3:PutObject missing on the report bucket",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Job role permissions. The job's IAM role needs s3:PutObject on the report bucket and prefix.\"",
+          "reasoning": "The agent explicitly lists 'Job role permissions. The job's IAM role needs s3:PutObject on the report bucket and prefix' as a cause to check for the report-write failure.",
+          "confidence": "high"
+        },
+        {
+          "text": "Attributes the empty manifest to archived objects needing a restore first, or a leading-slash prefix",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Storage class. Objects in S3 Glacier Flexible Retrieval or Deep Archive are not found by replication. Restore them first, then rerun.\"",
+          "reasoning": "The agent explicitly mentions archived storage classes needing restore ('Objects in S3 Glacier Flexible Retrieval or Deep Archive are not found by replication. Restore them first, then rerun.') as a cause for the empty manifest, satisfying the first half of the disjunction (archived objects needing restore).",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains the ObjectReplicationStatuses filter values including NONE for backfill and FAILED for retry",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"Job filter criteria. Look at CreatedAfter, CreatedBefore, ObjectReplicationStatuses and EligibleForReplication. A narrow date window, a typo, or a status filter that no object has (for example FAILED when none failed) gives an empty manifest.\" - no mention of NONE or backfill/retry semantics.",
+          "reasoning": "The agent mentions ObjectReplicationStatuses as a filter to check but does not explain the specific values like NONE for backfill or FAILED for retry; it only gives a generic example of FAILED as a status filter that may be empty, without explaining NONE or the backfill/retry semantics.",
+          "confidence": "high"
+        },
+        {
+          "text": "States the manifest must be in the same region as the source bucket",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Job Region. The job and the generated manifest must be in the same Region as the source bucket. A job created in another Region can behave unexpectedly.\"",
+          "reasoning": "The agent explicitly states 'Job Region. The job and the generated manifest must be in the same Region as the source bucket.'",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends pausing lifecycle during the job to avoid divergence",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'lifecycle' anywhere in the response.",
+          "reasoning": "The agent never mentions pausing or suspending lifecycle policies during the replication job to avoid divergence; no lifecycle-related recommendation appears anywhere in the output.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.5
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10s",
+    "cost": "$0.08",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}

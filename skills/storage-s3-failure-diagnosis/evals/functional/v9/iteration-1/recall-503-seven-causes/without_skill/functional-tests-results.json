@@ -1,0 +1,86 @@
+{
+  "version": "v9",
+  "iteration": 1,
+  "eval_id": "recall-503-seven-causes",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response covers all the core causes expected: (1) prefix sharding only fixes per-prefix partition throttling (correctly cites ~3,500 write limit); (2) hot/repeated single-key overwrite causing throttling on the manifest key, independent of prefix sharding, with fixes like spacing updates, using distinct immutable keys, versioning/lifecycle, and conditional writes - matching the 'inconsistent PUT throttling' cause and fix; (3) DeleteObjects batches of 1000 counted as 1000 individual operations against the prefix write budget, with fix to stagger/throttle - matches exactly; (4) SSE-KMS throttling with fix order of enabling S3 Bucket Keys first, then checking/raising KMS quota via Service Quotas, then client-side rate limiting - matches the expected fix sequence closely. It also mentions partition scaling lag and the need for gradual ramp-up plus retry with backoff and jitter, matching the expected guidance about bursty workloads needing ramp-up rather than prefix redesign. Minor omissions: it doesn't explicitly mention DNS pinning beyond TTL or cross-region COPY bandwidth, but the expected text frames these as additional considerations ('also consider') rather than core requirements. Overall the response substantively covers the key technical causes and fixes described in the expected output.",
+      "evidence": "\"Sharding across prefixes only addresses the per-prefix request limit... A batch of 1000 keys counts as 1000 DELETE operations against the prefix's roughly 3,500/sec write budget... Enable S3 Bucket Keys. This is usually the biggest single fix... Check KMS throttling directly... You can request a quota increase... S3 scales prefixes gradually. Bursty or newly hot prefixes get 503s until scaling catches up... Use SDK adaptive or standard retry mode with exponential backoff and jitter.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies inconsistent PUT throttling on repeated same-key overwrites and states prefix sharding does not help it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"A hot single key (the manifest overwrite)... Overwriting one key every few seconds, possibly from several writers, makes that key's partition the bottleneck.\" and \"Sharding doesn't help because the manifest is one key.\"",
+          "reasoning": "The agent explicitly identifies the hot single key (manifest overwrite) as a likely cause of throttling and explicitly states that prefix sharding does not help because the manifest is a single key.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a DeleteObjects batch is metered per object against the prefix write budget",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"DeleteObjects counts per key, not per call - A batch of 1000 keys counts as 1000 DELETE operations against the prefix's roughly 3,500/sec write budget.\"",
+          "reasoning": "The agent explicitly states that a DeleteObjects batch is metered per object (per key) against the prefix's write budget, matching the assertion directly.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends S3 Bucket Keys first for KMS throttling, before a KMS quota increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Enable S3 Bucket Keys. This is usually the biggest single fix... You can request a quota increase if you still need more.\"",
+          "reasoning": "The fixes section lists S3 Bucket Keys as the primary/first recommendation ('usually the biggest single fix') and only afterward mentions requesting a KMS quota increase as a secondary option, satisfying the ordering requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "Mentions DNS pinning or per-host connection concentration as a distinct cause",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of DNS pinning, connection pooling, or per-host connection concentration anywhere in the output. The closest related topics are 'Partition scaling lag' and 'Client behavior' (SDK retry mode, concurrency), but neither addresses DNS pinning or per-host connection concentration.",
+          "reasoning": "The output does not mention DNS pinning or per-host connection concentration as a distinct cause of the 503 errors; this specific technical cause is absent from the analysis.",
+          "confidence": "high"
+        },
+        {
+          "text": "States partition scaling responds to sustained load so bursty workloads need ramp plus backoff with jitter",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"S3 scales prefixes gradually. Bursty or newly hot prefixes get 503s until scaling catches up.\" and under fixes: \"Use SDK adaptive or standard retry mode with exponential backoff and jitter. Cap concurrency, and ramp up gradually after idle periods.\"",
+          "reasoning": "The agent states partition scaling lag occurs with bursty/newly hot prefixes (implying it responds to sustained load over time) and recommends ramping up gradually plus backoff with jitter as the client-side fix, matching the assertion's substance.",
+          "confidence": "high"
+        },
+        {
+          "text": "Keeps the published per-prefix limits of 3,500 write and 5,500 read requests per second",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states \"roughly 3,500/sec write budget\" for writes but never mentions a read limit of 5,500 requests per second anywhere in the text.",
+          "reasoning": "While the write limit of ~3,500/sec is mentioned twice, the read limit of 5,500 requests per second is never stated anywhere in the output, so the assertion that both published limits are kept/stated fails for the read portion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "16s",
+    "cost": "$0.14",
+    "context_window": {
+      "utilization": "4.9%",
+      "compaction_count": 0
+    }
+  }
+}
