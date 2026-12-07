@@ -95,8 +95,10 @@ trigger conditions.
   `GetBucketRequestPayment` is refused, Requester Pays is undetermined and the
   skill names `request-payer=requester` as a candidate fix. When
   `ListAccessPoints` is refused, access points cannot be *enumerated* and the
-  skill asks for the access point name (a named access point in an account the
-  agent can read is still fully inspectable). See the
+  skill asks for the access point name (a named standard access point in an
+  account the agent can read is still fully inspectable; a Multi-Region or
+  Object Lambda Access Point needs reads that `automation/iam-policy.json`
+  does not grant, so the skill asks for its configuration and policy). See the
   runtime-permission table in `references/REFERENCE.md` section (i).
 - **CloudTrail:** LookupEvents filtered on errorCode=AccessDenied. Note that
   **lifecycle actions never appear in CloudTrail** - use S3 event notifications or

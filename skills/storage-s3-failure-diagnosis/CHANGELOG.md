@@ -49,8 +49,9 @@ Initial release.
   own policy, the skill says that AWS Support can't access a bucket policy on the
   customer's behalf and that administrative access isn't sufficient, and gives
   the self-service paths in order: meet the bucket policy's conditions when the
-  request can, an AWS Organizations management account with centralized root
-  access, or the account root user.
+  request can, centralized root access with Privileged root actions in member
+  accounts enabled (from the management account or the delegated administrator
+  for IAM), or the account root user.
 - `automation/iam-policy.json`: read-only policy template. The two reads the
   default agent role does not grant (`s3:GetBucketRequestPayment`,
   `s3:ListAccessPoints`) sit in a separate optional statement. On an

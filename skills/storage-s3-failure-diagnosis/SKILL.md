@@ -141,11 +141,13 @@ doubt, collect the full access-denied set:
   is refused: for `s3:GetBucketRequestPayment`, Requester Pays is
   undetermined, so name the `request-payer=requester` fix as a candidate, not a
   confirmed finding; for `s3:ListAccessPoints`, access points cannot be
-  enumerated, but a named access point in an account the agent can read is
-  fully inspectable, so ask for its name (an access point owned by another
-  account: section (a.4)). A further set of layers is not readable at all from this Agent Space;
-  the list and the ask-or-mark rule are at the end of section (a.3). State that
-  each unread or refused check was not performed instead of implying it passed.
+  enumerated, but a named standard access point in an account the agent can
+  read is fully inspectable, so ask for its name (an access point owned by
+  another account, or a Multi-Region or Object Lambda Access Point: section
+  (a.4)). A further set of layers is not readable at all from this Agent
+  Space; the list and the ask-or-mark rule are at the end of section (a.3).
+  State that each unread or refused check was not performed instead of
+  implying it passed.
 - **Replication schema version.** A rule with a top-level `Prefix` is **V1**; a
   rule with a `Filter` is **V2**. The two have opposite delete-marker defaults
   (b.1).
@@ -227,10 +229,11 @@ user can act on themselves:
   remove it, and that administrative access isn't sufficient to delete the bucket
   policy conditions that cause the lockout. Give the self-service paths in this
   order: when the request can meet the bucket policy's conditions, meet them and
-  then fix the policy; otherwise, from an AWS Organizations management account,
-  use the IAM console's centralized root-credentials management feature, which
-  exposes a privileged action for deleting an S3 bucket policy on a member
-  account; otherwise the account root user (section g).
+  then fix the policy; otherwise, for a member account in AWS Organizations,
+  use centralized root access with **Privileged root actions in member
+  accounts** enabled, from the management account or the delegated
+  administrator for IAM, whose privileged session can delete a misconfigured
+  S3 bucket policy; otherwise the account root user (section g).
 
 ### Step 4b: Service-event pre-check before asserting a configuration cause
 

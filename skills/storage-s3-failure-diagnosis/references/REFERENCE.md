@@ -179,9 +179,9 @@ section (i). Walk in the order of (a.1):
 **Which layers this skill reads, and which it must ask for.** Read with an API:
 the bucket policy, bucket ACL, Object Ownership, the **bucket's** Block Public
 Access, encryption configuration, versioning, replication configuration,
-lifecycle configuration, Object Lock, location, and a named access point and its
-policy when the access point is in an account the agent can read (a.4). Also
-read, on an access-denied diagnosis: the Requester Pays setting
+lifecycle configuration, Object Lock, location, and a named standard access
+point and its policy when the access point is in an account the agent can read
+(a.4). Also read, on an access-denied diagnosis: the Requester Pays setting
 (`GetBucketRequestPayment`) when Requester Pays could explain the denial, and
 the account's access points (`ListAccessPoints`) when access points matter and
 none is named; if either call is refused, use the fallback in section (i). Ask
@@ -190,9 +190,11 @@ Block Public Access settings, the KMS key policy, the caller's identity policy,
 permissions boundary and session policy, any SCP or RCP, the replication and
 Batch Operations role policies, the VPC endpoint policy, Batch Replication job
 status, Access Grants grants and locations, the configuration and policy of an
-access point owned by another account, and any directory-bucket configuration. A cross-account caller's identity policy is never
-readable from this Agent Space: say so, and name both sides of the cross-account
-requirement as candidates.
+access point owned by another account, the configuration and policy of a
+Multi-Region or Object Lambda Access Point (a.4), and any directory-bucket
+configuration. A cross-account caller's identity policy is never readable from
+this Agent Space: say so, and name both sides of the cross-account requirement
+as candidates.
 
 ### (a.4) Access points: three requirements and three ARN shapes
 
@@ -212,7 +214,7 @@ written against the wrong shape matches nothing silently:
 
 | Type | Resource ARN shape |
 |---|---|
-| Access point | `arn:aws:s3:<region>:<account>:accesspoint/<name>` |
+| Access point (standard) | `arn:aws:s3:<region>:<account>:accesspoint/<name>` |
 | Multi-Region Access Point | `arn:aws:s3::<account>:accesspoint/<alias>` (no region) |
 | Object Lambda Access Point | `arn:aws:s3-object-lambda:<region>:<account>:accesspoint/<name>` |
 
@@ -223,7 +225,31 @@ cross-account access point). `GetAccessPoint` and `GetAccessPointPolicy` take
 the ID of the account that owns the access point, so an access point owned by
 another account is answered in its owner's account. When it is outside the
 accounts the agent can read, ask the user for its configuration and policy and
-mark the check **not performed** if they are not supplied.
+mark the check **not performed** if they are not supplied. `ListAccessPoints`
+takes "The AWS account ID for the account that owns the specified access
+points"
+([ListAccessPoints](https://docs.aws.amazon.com/AmazonS3/latest/API/API_control_ListAccessPoints.html)),
+so an access point owned by another account does not appear in its result, and
+an empty result does not show that no access point applies.
+
+Multi-Region and Object Lambda Access Points have their own reads. The Service
+Authorization Reference lists `s3:GetMultiRegionAccessPoint` ("Grants
+permission to return configuration information about the specified
+Multi-Region Access Point") and `s3:GetMultiRegionAccessPointPolicy` ("Grants
+permission to return the access point policy associated with the specified
+Multi-Region Access Point") on the resource type `multiregionaccesspoint*`, and
+on the resource type `objectlambdaaccesspoint*`,
+`s3:GetAccessPointForObjectLambda` and `s3:GetAccessPointPolicyForObjectLambda`,
+the second described as "Grants permission to return the access point policy
+associated with the specified object lambda enabled access point"
+([list_amazons3](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html)).
+This skill does not call them and `automation/iam-policy.json` does not grant
+them, so ask the user for the configuration and policy of a Multi-Region or
+Object Lambda Access Point and mark the check **not performed** if they are not
+supplied. For a Multi-Region Access Point, ask for its name: the ARN carries
+the alias, and "The name of the Multi-Region Access Point is different from the
+alias"
+([GetMultiRegionAccessPoint](https://docs.aws.amazon.com/AmazonS3/latest/API/API_control_GetMultiRegionAccessPoint.html)).
 
 ### (a.5) Requester Pays: more than the header
 
@@ -236,7 +262,9 @@ mark the check **not performed** if they are not supplied.
 - For cost questions, quote the three pages. The 403 troubleshooting page: "For
   access denied (HTTP 403 Forbidden) errors, Amazon S3 doesn't charge the bucket
   owner when the request is initiated outside of the bucket owner's individual
-  AWS account or the bucket owner's AWS organization"
+  AWS account or the bucket owner's AWS organization", and, in its Requester
+  Pays section, "When Requester Pays is enabled for a bucket, the bucket owner
+  is not charged for requests made by other AWS accounts"
   ([troubleshoot-403-errors](https://docs.aws.amazon.com/AmazonS3/latest/userguide/troubleshoot-403-errors.html)).
   The Requester Pays page: "the bucket owner is charged for the request" when
   "The request returns an AccessDenied (HTTP 403 Forbidden) error and the
@@ -247,9 +275,11 @@ mark the check **not performed** if they are not supplied.
   x-amz-request-payer is not in the request, Amazon S3 returns a 403 error and
   charges the bucket owner for the request"
   ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)).
-  That page names no account or organization condition. For a 403 on a missing
-  `x-amz-request-payer` header from outside the bucket owner's account or
-  organization, the pages differ: say so, and do not state who is charged.
+  That page names no account or organization condition. Where the pages differ
+  for the request at hand, say so and do not state who is charged. They differ,
+  for example, for a 403 on a missing `x-amz-request-payer` header from outside
+  the bucket owner's account or organization, and for a 403 from another AWS
+  account inside the bucket owner's organization.
 - **Reading the setting.** `GetBucketRequestPayment` returns `Payer`, either
   `Requester` or `BucketOwner`. `Payer: Requester` with a failing request that
   did not send `x-amz-request-payer` confirms Requester Pays as the cause: S3
@@ -770,13 +800,24 @@ answer.
   delete bucket policy conditions"
   ([s3-accidentally-denied-access](https://repost.aws/knowledge-center/s3-accidentally-denied-access)).
   The customer-facing paths, in the page's order: when the request can meet the
-  bucket policy's conditions, meet them and then fix the policy; otherwise, from
-  an AWS Organizations management account, use **centralized root access**, which
-  exposes a privileged action in the IAM console specifically for deleting an S3
-  bucket policy on a member account; otherwise the **account root user**. For a
-  Deny statement with no condition block, the page's table reads "Condition
-  block in Deny statement is missing: Use root user access". Naming this turns a
-  case that would otherwise round-trip several times into one answer.
+  bucket policy's conditions, meet them and then fix the policy; otherwise, for
+  a member account in AWS Organizations, use **centralized root access** with
+  **Privileged root actions in member accounts** enabled, from the management
+  account or the delegated administrator for IAM; otherwise the **account root
+  user**. The IAM pages state: "Select **Privileged root actions in member
+  accounts** to allow the management account and the delegated administrator
+  for IAM to perform certain tasks that require root user credentials"
+  ([id_root-enable-root-access](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html))
+  and "Once you launch a privileged session, you can delete a misconfigured
+  Amazon S3 bucket policy"
+  ([id_root-user-privileged-task](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user-privileged-task.html)).
+  Name that capability, not **Root credentials management**, which the first
+  page describes as allowing "the management account and the delegated
+  administrator for IAM to delete root user credentials for member accounts".
+  For a Deny statement with no condition block, the page's table pairs the
+  condition type "Condition block in Deny statement is missing" with the action
+  "Use root user access." Naming this turns a case that would otherwise
+  round-trip several times into one answer.
 - **S3 Access Grants control-plane behavior** is owned separately from the S3
   data path. This matters only for setting expectations on response time, not
   for the referral text.
@@ -853,8 +894,8 @@ each when it applies and use the fallback only when the call is refused:
 
 | Read | Call it when | If the call is refused |
 |---|---|---|
-| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, read `Payer` as (a.5) states: `Requester` with a request that lacked the header confirms the cause; `BucketOwner` rules Requester Pays out. | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
-| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named access point (from the user, or from the ARN in the error or CloudTrail event) is fully inspectable when it is in an account the agent can read; an access point owned by another account is answered in its owner's account (a.4). Ask for the access point name rather than discovering it. |
+| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, read `Payer` as (a.5) states: `Requester` with a request from a caller other than the bucket owner that lacked the header confirms the cause; `BucketOwner` rules Requester Pays out. | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
+| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. It lists the access points owned by the account named in the call, so an access point owned by another account does not appear, and an empty result does not show that no access point applies (a.4). | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named standard access point (from the user, or from the ARN in the error or CloudTrail event) is fully inspectable when it is in an account the agent can read; an access point owned by another account is answered in its owner's account, and a Multi-Region or Object Lambda Access Point needs reads that `automation/iam-policy.json` does not grant (a.4). Ask for the access point name rather than discovering it. |
 
 When either call is refused, state that the check was not performed instead of
 implying it passed.
@@ -900,6 +941,10 @@ implying it passed.
   https://repost.aws/knowledge-center/s3-accidentally-denied-access
 - Centralized root access / root user management:
   https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user-access-management.html
+- Centralize root access for member accounts (capabilities to enable):
+  https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html
+- Perform a privileged task on a member account:
+  https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user-privileged-task.html
 - Replicating objects overview:
   https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html
 - Configuring replication (V1 and V2 configuration elements):
