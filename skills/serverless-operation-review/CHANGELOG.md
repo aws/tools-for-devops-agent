@@ -47,6 +47,14 @@
   subagent. Delegation now needs an inventory-count line (inline up to 40 functions or 25 of any other
   family), a wake-up rule (no text while subagents are pending), and a required reply shape that begins
   with `# Serverless health review: <region>`. Guardrail 6 shrank to a pointer.
+- `references/lambda-troubleshooting-runbooks.md` adds symptom-driven runbooks for one Lambda
+  function: elevated errors, throttling, timeouts, VPC and network errors, cold-start latency, and
+  stream consumer lag. Each step is read-only and cites catalog check ids instead of restating
+  thresholds. Step 1 routes a symptom question on one function to these runbooks after Steps 3 to 5.
+- `SLS-LMB-040` reports `/tmp` exhaustion (`No space left on device` / `ENOSPC`), and the log pattern
+  table in `references/metrics-and-logs.md` scans for it and for DNS resolution failures
+  (`ENOTFOUND`).
+
 ### Notes for maintainers
 
 - Runtime deprecation dates are forecasts and change. Re-verify

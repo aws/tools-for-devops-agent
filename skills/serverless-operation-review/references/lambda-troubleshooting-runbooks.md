@@ -77,8 +77,9 @@ Log source: `/aws/lambda/<function-name>`. Use `logs.FilterLogEvents` for a keyw
 
 1. From `Init Duration`, report the share of invocations that cold start and the p99 init time
    (SLS-LMB-035). This check is INFO unless the user gives a latency target.
-2. Likely causes: heavy initialization, a large package, VPC networking setup, and Java or .NET
-   runtime start.
+2. Likely causes: heavy initialization, a large package, and Java or .NET runtime start. VPC
+   attachment is not a cold-start cause: Lambda creates the network interfaces when the function is
+   created or its VPC configuration changes, not per invocation.
 3. Recommend, in this order: move SDK client and connection setup outside the handler, trim the
    package, SnapStart for Java (SLS-LMB-038), and provisioned concurrency for predictable latency.
    If provisioned concurrency is already set and `ProvisionedConcurrencySpilloverInvocations` is

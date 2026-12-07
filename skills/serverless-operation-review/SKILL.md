@@ -3,7 +3,7 @@ name: serverless-operation-review
 description: Operational review for AWS serverless workloads (Lambda, API Gateway, Step Functions, DynamoDB, and event sources SQS, SNS, EventBridge, Scheduler, DynamoDB Streams, Kinesis) against the Well-Architected Serverless Applications Lens. Use when the user asks to review, audit, assess or health-check serverless functions or applications, or raises Lambda timeouts, throttling, concurrency, cold starts, memory sizing, missing dead-letter queues, events failing silently or dropped, poison-pill records, growing IteratorAge, duplicate SQS processing, deprecated runtimes, unauthenticated function URLs, or serverless cost and log-retention waste. Triggers 'serverless review', 'how healthy is my serverless workload', 'audit the Lambda functions against best practices', 'review my Lambda functions', 'API Gateway review', 'Step Functions review', 'serverless ORR'. Load this skill before choosing subagent skills, and list it in preloaded_skills of every collection subagent.
 metadata:
   version: "1.0.0"
-  author: ankitsri-aws
+  author: "ankitsri-aws, awslokesh"
   summary: "Reviews AWS serverless workloads — Lambda, API Gateway, Step Functions, DynamoDB and Lambda event sources — against the Well-Architected Serverless Applications Lens."
   aws-devops-agent-skills.agent-types: "CHAT"
   aws-devops-agent-skills.aws-services: "AWS Lambda, Amazon API Gateway, AWS Step Functions, Amazon DynamoDB, Amazon SQS, Amazon SNS, Amazon EventBridge, Amazon Kinesis Data Streams, Amazon CloudWatch"
@@ -117,13 +117,16 @@ Ask the user what to review. Accept any of:
 If the user gives no scope, default to **all resource families in the caller's current Region** and
 say so explicitly in the opening lines of the final reply.
 
+**Symptom on one function.** If the user reports a symptom on one Lambda function (errors,
+throttling, timeouts, VPC errors, cold starts, stream lag) rather than asking for a review, scope to
+that function, run Steps 3 to 5, then follow the matching runbook in
+`references/lambda-troubleshooting-runbooks.md` and report its findings with their check ids.
+
 ### Budget guardrail
 
-A wide serverless account can hold thousands of functions. Before collecting, state the plan and the
-cap:
-
-Default caps and the selection rule for each scope (named resources, stack or tag boundary,
-named Regions, all Regions) are in `references/budget-and-cost-tables.md`. Read it before collecting.
+A wide serverless account can hold thousands of functions. Default caps and the selection rule for
+each scope (named resources, stack or tag boundary, named Regions, all Regions) are in
+`references/budget-and-cost-tables.md`. Read it before collecting.
 
 Put the budget in one line at the top of the final reply (not as a separate earlier message), for example:
 
@@ -271,8 +274,7 @@ Applications Lens names. A missing alarm is a `MEDIUM` finding, and every report
 gap must carry the recommended statistic, threshold, period, and datapoints-to-alarm so the gap list
 doubles as an implementation plan.
 
-The authoritative per-service list, with the recommended alarm settings, is in
-`references/cloudwatch-alarm-reference.md`. Per-service metric lists are in that file.
+The per-service alarm list and recommended alarm settings are in `references/cloudwatch-alarm-reference.md`.
 
 Also assess the wider observability posture: `TracingConfig.Mode` on functions, `tracingEnabled` on
 API stages and state machines, `LogFormat` (text logging is a `LOW` finding — the Lens asks for
@@ -328,8 +330,7 @@ the agent's content safety filter, which aborts the response mid-review and lose
   `APIKEY`, `PRIVATE_KEY`, `CREDENTIAL`, `CONNECTION_STRING`, `DSN`, `AUTH`
 - SQS queues and SNS topics without `KmsMasterKeyId` — MEDIUM
 - DynamoDB tables without a customer-managed key, where the workload handles regulated data — MEDIUM
-  (SLS-DDB-050)
-  (AWS-owned key encryption is on by default)
+  (SLS-DDB-050). AWS-owned key encryption is on by default
 - Functions with no `CodeSigningConfigArn` — LOW
 
 If a log-pattern scan surfaces what looks like a credential in a log line, report **that it happened
@@ -386,7 +387,6 @@ finding:
 | `references/collection-reference.md` | the API calls and fields to collect per resource family |
 | `references/metrics-and-logs.md` | the metric set per resource type and the log pattern table |
 | `references/lambda-runtime-deprecations.md` | runtime end-of-support dates |
-| `references/lambda-troubleshooting-runbooks.md` | the user reports a symptom on one Lambda function: errors, throttling, timeouts, VPC errors, cold starts, stream lag |
 | `references/delegation-and-output-shape.md` | finding table, delegation prompt, three result states, outage reply |
 
 Each catalog row carries a check id, pillar, severity, detection rule, remediation, and its AWS
@@ -495,7 +495,5 @@ that most often cause a false finding:
   (2 retries, 6-hour maximum event age, no destination), not that something is broken.
 - `lambda.GetFunctionConcurrency` returning empty means the function is **unreserved**. Reserved
   concurrency of `0` throttles the function completely.
-
----
 
 The authoritative links for every threshold are listed in `references/report-template.md`.

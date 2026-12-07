@@ -27,6 +27,7 @@ It produces a shareable markdown report with findings grouped by Well-Architecte
 - **Reviews the invocation path, not just the function.** API Gateway stage settings, Step Functions retry, catch and timeout coverage in the state machine definition, and DynamoDB backup and capacity posture.
 - **Quantifies cost waste.** Never-expire log retention, x86 functions on Graviton-eligible runtimes, over-provisioned memory, idle provisioned concurrency, and unused functions and indexes.
 - **Delivers the review in one reply.** Findings are table rows with check id, severity, observed value, source API and threshold source. Delegated collection carries the check catalog, and a tool outage is reported as "nothing checked".
+- **Troubleshoots one function from a symptom.** For "why is this function erroring, throttling or timing out", read-only runbooks walk errors, throttling, timeouts, VPC and network errors, cold starts and stream lag, and cite the same check ids as a full review.
 - **Read-only and evidence-based.** Every finding names the value it is based on and carries a check id. Environment variables are reported by key name only, never by value.
 
 ## Prerequisites

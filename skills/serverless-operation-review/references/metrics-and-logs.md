@@ -150,6 +150,8 @@ for **all** the listed variants rather than the one you expect:
 | `ProvisionedThroughputExceededException` | DynamoDB or Kinesis throttling from inside the function |
 | `AccessDenied` / `not authorized to perform` | execution-role permission gaps |
 | `connect ETIMEDOUT` / `SocketTimeout` / `Connection refused` | downstream dependency or NAT/keep-alive issue |
+| `ENOTFOUND` / `Temporary failure in name resolution` | DNS name resolution failure for a downstream host |
+| `No space left on device` / `ENOSPC` | the function exhausted its `/tmp` ephemeral storage (SLS-LMB-040) |
 
 Record occurrence counts per pattern over the 7-day window, and the first and last occurrence
 timestamp for anything above zero.
