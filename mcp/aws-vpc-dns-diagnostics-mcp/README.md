@@ -4,11 +4,11 @@
 > for production use without additional review and testing. Validate it in a
 > non-production account before using it with production workloads.
 
-> ⚠️ This MCP server is designed exclusively for integration with AWS DevOps
-> Agent via Streamable HTTP + SigV4. It is NOT compatible with local MCP clients
+> ⚠️ This MCP server is designed exclusively for integration with AWS Ops
+> Agent (formerly AWS DevOps Agent) via Streamable HTTP + SigV4. It is NOT compatible with local MCP clients
 > (Kiro, Cursor, VS Code) that use stdio transport.
 
-MCP server for AWS DevOps Agent that diagnoses VPC DNS resolution two ways no
+MCP server for AWS Ops Agent that diagnoses VPC DNS resolution two ways no
 describe API can: by observing what a name **actually** resolves to from inside a
 subnet, and by predicting what a proposed DNS change **would break** before it is
 applied.
@@ -146,7 +146,7 @@ The two stacks reference each other, so deploy the central stack first for its
 `FunctionRoleArn`. The `*RoleArnPattern` values use stable role **names**, so they
 can be set up front.
 
-### Step 3 — Register with DevOps Agent
+### Step 3 — Register with Ops Agent
 
 Register the MCP endpoint using **AWS SigV4** auth. The endpoint is the
 `MCPEndpointUrl` output with `/mcp` appended, because FastMCP serves the
@@ -165,9 +165,9 @@ then shared with individual Agent Spaces, which select which tools they need.
 | Service name | `lambda` |
 | IAM role | A role trusting `aidevops.amazonaws.com` with `lambda:InvokeFunctionUrl` and `lambda:InvokeFunctionWithResponseStream` on the function |
 
-#### Option A — DevOps Agent console
+#### Option A — Ops Agent console
 
-1. Open the DevOps Agent console and go to **Capability Providers**.
+1. Open the Ops Agent console and go to **Capability Providers**.
 2. Choose **Register MCP Server**.
 3. **MCP server details**: enter a name, and the `MCPEndpointUrl` output from
    step 1 with `/mcp` appended as the **Endpoint URL**.
@@ -178,7 +178,7 @@ then shared with individual Agent Spaces, which select which tools they need.
      `aidevops.amazonaws.com` (see the trust policy below).
    - **AWS Region**: the region the function is deployed in.
    - **Service Name**: `lambda`.
-6. **Review and submit.** DevOps Agent validates the connection by calling the
+6. **Review and submit.** Ops Agent validates the connection by calling the
    MCP `initialize` and `tools/list` methods against your endpoint.
 
 #### Option B — AWS CLI
@@ -203,7 +203,7 @@ Then associate the returned `serviceId` with your Agent Space.
 
 #### IAM role for SigV4 signing
 
-DevOps Agent assumes this role in your account to sign requests to the endpoint.
+Ops Agent assumes this role in your account to sign requests to the endpoint.
 The trust policy needs confused-deputy conditions:
 
 ```json
@@ -269,7 +269,7 @@ function's CloudWatch log group.
 After registering at the account level, choose which tools each Agent Space may
 use:
 
-1. In the DevOps Agent console, select your Agent Space.
+1. In the Ops Agent console, select your Agent Space.
 2. Go to the **Capabilities** tab.
 3. Select the registered `aws-vpc-dns-diagnostics` MCP server.
 4. Choose **Select specific tools**, **not** *Allow all tools*.
@@ -293,7 +293,7 @@ independent of this server's own allowlists.
 
 ### Deviations from the reference MCP pattern
 
-The common reference pattern for a DevOps Agent MCP server is a Lambda deployed
+The common reference pattern for an Ops Agent MCP server is a Lambda deployed
 **inside a VPC** that reads credentials from **Secrets Manager** to reach a data
 resource such as RDS, Redshift, or OpenSearch. This server deviates on both
 points, deliberately. Both deviations reduce the amount of sensitive material and
@@ -320,7 +320,7 @@ public path.
 Putting the Lambda in a VPC would add NAT or interface endpoints purely so it
 could keep reaching the same public AWS API endpoints, with no reduction in what
 it can touch. If your environment requires the MCP endpoint itself to be
-privately reachable, that is a separate concern addressed by DevOps Agent's
+privately reachable, that is a separate concern addressed by Ops Agent's
 private connection feature rather than by the function's own VPC attachment.
 
 ### Read-only by construction
@@ -411,7 +411,7 @@ channel is narrow, but it is real.
 
 `StageName=prod` refuses to start on a wildcard. That is not sufficient on its
 own: **set an explicit `ALLOWED_RESOLVERS` list in any deployment reachable by
-DevOps Agent, whatever the stage.** The server logs a warning at startup when the
+Ops Agent, whatever the stage.** The server logs a warning at startup when the
 wildcard is active.
 
 Hostnames are refused unless explicitly listed, in every stage. That is
@@ -657,6 +657,6 @@ sam delete                                                   # central stack
 aws cloudformation delete-stack --stack-name dns-diagnostics-scoped-roles   # per target account
 ```
 
-Deregister the MCP server from your DevOps Agent space as well.
+Deregister the MCP server from your Ops Agent space as well.
 
 ---
