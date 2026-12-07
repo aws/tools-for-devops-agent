@@ -273,11 +273,13 @@ alias"
 
 ### (a.5) Requester Pays: more than the header
 
-- The caller must send `x-amz-request-payer: requester` in the header (CLI:
-  `--request-payer requester`). "For signed URLs, include
-  x-amz-request-payer=requester in the request" ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)),
-  so a presigned URL carries it as a parameter. Absent both, the request is
-  denied.
+- **Header rule.** A requester other than the bucket owner must send
+  `x-amz-request-payer: requester` in the header (CLI:
+  `--request-payer requester`), and "For signed URLs, include
+  x-amz-request-payer=requester in the request" ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)).
+  "If x-amz-request-payer is not in the request, Amazon S3 returns a 403 error"
+  (same page). The bucket owner is exempt: "Bucket owners do not need to add
+  x-amz-request-payer to their requests" (same page).
 - **Anonymous requests are not supported at all** on a Requester Pays bucket, so
   no header value rescues an unsigned request.
 - A Requester Pays bucket **cannot be a server access logging target**, in
@@ -305,10 +307,9 @@ alias"
   account inside the bucket owner's organization.
 - **Payer reading.** `GetBucketRequestPayment` returns `Payer`, either
   `Requester` or `BucketOwner`. `Payer: Requester` with a failing request that
-  sent `x-amz-request-payer` neither as a header nor, for a presigned URL, as a
-  parameter confirms Requester Pays as the cause: S3 returns a 403 when it is
-  not in the request. Bucket owners do not need it, so this does not apply to a
-  request from the bucket owner.
+  broke the header rule (first bullet) confirms Requester Pays as the cause. A
+  request from the bucket owner, which the header rule exempts, is not
+  explained by it.
   `Payer: BucketOwner` is the default, a bucket that is not Requester Pays, and
   rules Requester Pays out.
 
@@ -929,8 +930,8 @@ each when it applies and use the fallback only when the call is refused:
 
 | Read | Call it when | If the call is refused |
 |---|---|---|
-| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, apply the Payer reading in (a.5). | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by the caller sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
-| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. Read the result, empty or not, by the ListAccessPoints reading in (a.4). | Access points cannot be *enumerated*. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named standard access point (from the user, or from the ARN in the error or CloudTrail event) is read or asked for by the access point owner rule in (a.4), and for a Multi-Region or Object Lambda Access Point, whose reads the skill does not call, ask for its configuration and policy (a.4). Ask for the access point name rather than discovering it. |
+| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, apply the Payer reading in (a.5). | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by meeting the header rule in (a.5), sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
+| `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. Read the result, empty or not, by the ListAccessPoints reading in (a.4). | Access points cannot be *enumerated*, so ask for the access point name rather than discovering it. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named standard access point (from the user, or from the ARN in the error or CloudTrail event) is then read or asked for by the access point owner rule in (a.4), and for a Multi-Region or Object Lambda Access Point, whose reads the skill does not call, ask for its configuration and policy (a.4). |
 
 When either call is refused, state that the check was not performed instead of
 implying it passed.

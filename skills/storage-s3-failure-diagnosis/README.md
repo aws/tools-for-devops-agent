@@ -88,8 +88,10 @@ trigger conditions.
   GetObjectLockConfiguration, GetBucketLocation, GetAccessPoint,
   GetAccessPointPolicy. For five of these the IAM action name differs from the API
   name; `references/REFERENCE.md` section (i) carries the mapping. The default
-  agent role also grants the Multi-Region and Object Lambda Access Point reads,
-  but the skill does not call them: it asks for their configuration and policy.
+  agent role also grants the Multi-Region and Object Lambda Access Point
+  configuration, policy and policy status reads (not their list calls,
+  `ListMultiRegionAccessPoints` and `ListAccessPointsForObjectLambda`), but the
+  skill does not call them: it asks for their configuration and policy.
   **Not available under the default agent role:** `GetBucketRequestPayment` and
   `ListAccessPoints`. On an access-denied diagnosis the skill calls
   `GetBucketRequestPayment` when Requester Pays could explain the denial, and

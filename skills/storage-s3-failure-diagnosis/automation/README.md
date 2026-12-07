@@ -13,8 +13,10 @@ uses when running this skill.
 - **`S3AccessPointReadOnlyWithinAgentBaseline`** - `GetAccessPoint` and
   `GetAccessPointPolicy`, which fully inspect a **named** standard access point
   in an account the agent can read. Multi-Region and Object Lambda Access
-  Points have their own reads. `AIDevOpsAgentAccessPolicy` grants them, but the
-  skill does not call them, so this template leaves them out and the skill asks
+  Points have their own reads. `AIDevOpsAgentAccessPolicy` grants their
+  configuration, policy and policy status reads, not their list calls
+  (`s3:ListMultiRegionAccessPoints`, `s3:ListAccessPointsForObjectLambda`). The
+  skill calls none of these, so this template leaves them out and the skill asks
   for their configuration and policy.
 - **`BeyondAgentBaselineOptional`** - see the next section.
 - **`CloudTrailAndCloudWatchReadOnly`** - `cloudtrail:LookupEvents` (to find the

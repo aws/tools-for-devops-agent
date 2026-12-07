@@ -138,11 +138,12 @@ doubt, collect the full access-denied set:
   (a.5). Read a `ListAccessPoints` result, empty or not, by the
   ListAccessPoints reading in section (a.4). If a call
   is refused: for `s3:GetBucketRequestPayment`, Requester Pays is
-  undetermined, so name the `request-payer=requester` fix as a candidate, not a
-  confirmed finding; for `s3:ListAccessPoints`, access points cannot be
-  enumerated, but a named standard access point is still read or asked for by
-  the access point owner rule in section (a.4), so ask for its name (a
-  Multi-Region or Object Lambda Access Point: section (a.4)). A further set of
+  undetermined, so name the `request-payer=requester` fix (the header rule in
+  section (a.5)) as a candidate, not a confirmed finding; for
+  `s3:ListAccessPoints`, access points cannot be enumerated, so ask for the
+  access point name; a named standard access point is then read or asked for by
+  the access point owner rule in section (a.4), and a Multi-Region or Object
+  Lambda Access Point as section (a.4) says. A further set of
   layers is not read by this skill; the list and the ask-or-mark rule are at
   the end of section (a.3).
   State that each unread or refused check was not performed instead of
