@@ -301,7 +301,9 @@ alias"
     - An anonymous (unsigned) request cannot meet the rule: no header value
       rescues it (next bullet).
   - **Header rule fix.** For an authenticated request that breaks the rule,
-    send `request-payer=requester` in either form. For an anonymous request,
+    send `x-amz-request-payer: requester` in the header of a DELETE, GET,
+    HEAD, POST or PUT request, or `x-amz-request-payer=requester` in a signed
+    URL. For an anonymous request,
     send an authenticated request instead, which must then meet the rule unless
     it is from the bucket owner: "You must authenticate all requests involving
     Requester Pays buckets"

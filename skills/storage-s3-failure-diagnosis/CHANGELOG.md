@@ -66,8 +66,10 @@ Initial release.
   performed. For `s3:GetBucketRequestPayment` it treats Requester Pays as
   undetermined and names the header rule fix in section (a.5) for the failing
   request as a candidate fix, not a confirmed finding: an authenticated request
-  from a requester other than the bucket owner sends `request-payer=requester`
-  in the header or in a signed URL, and an anonymous request is replaced by an
+  from a requester other than the bucket owner sends
+  `x-amz-request-payer: requester` in the header of a DELETE, GET, HEAD, POST
+  or PUT request, or `x-amz-request-payer=requester` in a signed URL, and an
+  anonymous request is replaced by an
   authenticated request, which must also send it unless it is from the bucket
   owner. For `s3:ListAccessPoints` it asks for the
   access point name; a named standard access point is then read or asked for by
