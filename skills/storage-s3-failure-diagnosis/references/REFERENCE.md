@@ -761,13 +761,22 @@ The recommend-only posture of this skill is a self-imposed limit. For at least
 one high-volume case it is also a **policy** limit, and saying so is the useful
 answer.
 
-- **Locked out of a bucket by its own bucket policy.** A deny-all bucket policy
-  cannot be removed with normal IAM credentials, and **AWS representatives are
-  prohibited from removing bucket policies**. The customer-facing path is the
-  **account root user**, or **centralized root access**, which exposes a
-  privileged action in the IAM console specifically for deleting an S3 bucket
-  policy. Naming this turns a case that would otherwise round-trip several times
-  into one answer.
+- **Locked out of a bucket by its own bucket policy.** For a deny-all bucket
+  policy, administrative access isn't sufficient to delete the bucket policy
+  conditions that cause the lockout, and **AWS Support can't access a bucket
+  policy on the customer's behalf**. The page states: "For security and privacy
+  reasons, AWS Support doesn't have access to customer data and can't access a
+  bucket policy on your behalf" and "Administrative access isn't sufficient to
+  delete bucket policy conditions"
+  ([s3-accidentally-denied-access](https://repost.aws/knowledge-center/s3-accidentally-denied-access)).
+  The customer-facing paths, in the page's order: when the request can meet the
+  bucket policy's conditions, meet them and then fix the policy; otherwise, from
+  an AWS Organizations management account, use **centralized root access**, which
+  exposes a privileged action in the IAM console specifically for deleting an S3
+  bucket policy on a member account; otherwise the **account root user**. For a
+  Deny statement with no condition block, the page's table reads "Condition
+  block in Deny statement is missing: Use root user access". Naming this turns a
+  case that would otherwise round-trip several times into one answer.
 - **S3 Access Grants control-plane behavior** is owned separately from the S3
   data path. This matters only for setting expectations on response time, not
   for the referral text.

@@ -222,11 +222,15 @@ user can act on themselves:
   of `s3:GetBucketRequestPayment` and `s3:ListAccessPoints` was refused, if
   either was**.
 - If the case is a **hard stop**, notably a principal locked out by the bucket's
-  own policy, say that AWS representatives are prohibited from removing a bucket
-  policy, so a support case will **not** remove it, and give the self-service
-  path: the account root user, or the IAM console's centralized root-credentials
-  management feature, which exposes a privileged action for deleting an S3 bucket
-  policy (section g).
+  own policy, say that AWS Support doesn't have access to customer data and can't
+  access a bucket policy on the customer's behalf, so a support case will **not**
+  remove it, and that administrative access isn't sufficient to delete the bucket
+  policy conditions that cause the lockout. Give the self-service paths in this
+  order: when the request can meet the bucket policy's conditions, meet them and
+  then fix the policy; otherwise, from an AWS Organizations management account,
+  use the IAM console's centralized root-credentials management feature, which
+  exposes a privileged action for deleting an S3 bucket policy on a member
+  account; otherwise the account root user (section g).
 
 ### Step 4b: Service-event pre-check before asserting a configuration cause
 

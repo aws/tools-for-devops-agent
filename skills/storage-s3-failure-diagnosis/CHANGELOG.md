@@ -46,9 +46,11 @@ Initial release.
   each finding against known non-findings, and, when a finding is High or
   Critical or the fix is not self-serviceable, adds an escalation packet listing
   what AWS Support will ask for. When a principal is locked out by the bucket's
-  own policy, the skill says that AWS representatives are prohibited from
-  removing a bucket policy and gives the self-service path: the account root
-  user or centralized root access.
+  own policy, the skill says that AWS Support can't access a bucket policy on the
+  customer's behalf and that administrative access isn't sufficient, and gives
+  the self-service paths in order: meet the bucket policy's conditions when the
+  request can, an AWS Organizations management account with centralized root
+  access, or the account root user.
 - `automation/iam-policy.json`: read-only policy template. The two reads the
   default agent role does not grant (`s3:GetBucketRequestPayment`,
   `s3:ListAccessPoints`) sit in a separate optional statement. On an
