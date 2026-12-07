@@ -98,9 +98,10 @@ trigger conditions.
   skill names `request-payer=requester` as a candidate fix. When
   `ListAccessPoints` is refused, access points cannot be *enumerated* and the
   skill asks for the access point name (a named standard access point in an
-  account the agent can read is still fully inspectable). An empty
-  `ListAccessPoints` result does not rule access points out, so the skill asks
-  for the name then too. See the runtime-permission table in
+  account the agent can read is still fully inspectable). A
+  `ListAccessPoints` result, empty or not, can miss the access point that
+  applies; the skill reads it by the ListAccessPoints reading in
+  `references/REFERENCE.md` section (a.4). See the runtime-permission table in
   `references/REFERENCE.md` section (i).
 - **CloudTrail:** LookupEvents filtered on errorCode=AccessDenied. Note that
   **lifecycle actions never appear in CloudTrail** - use S3 event notifications or
