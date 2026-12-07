@@ -61,7 +61,8 @@ Initial release.
   Requester Pays could explain the denial, and `s3:ListAccessPoints` when access
   points matter and none is named. When a call is refused, the skill states that
   the check was not performed: for `s3:GetBucketRequestPayment` it treats
-  Requester Pays as undetermined and names `request-payer=requester` as a
+  Requester Pays as undetermined and names the header rule fix in
+  `references/REFERENCE.md` section (a.5) for the failing request as a
   candidate fix; for `s3:ListAccessPoints` it asks for the access point name.
 - Evals: 26 cases in `evals/evals.json` (18 that should trigger the skill and 8
   that should not, 88 assertions), and the skill evaluation tool's structure,

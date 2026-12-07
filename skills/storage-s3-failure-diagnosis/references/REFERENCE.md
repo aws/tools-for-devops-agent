@@ -273,19 +273,44 @@ alias"
 
 ### (a.5) Requester Pays: more than the header
 
-- **Header rule.** A request from a requester other than the bucket owner must
-  carry `x-amz-request-payer` in one of two forms: "To access objects in
-  Requester Pays buckets, requests must include one of the following"
+- **Header rule.** An authenticated request from a requester other than the
+  bucket owner must carry `x-amz-request-payer` in one of two forms: "To access
+  objects in Requester Pays buckets, requests must include one of the following"
   ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)).
   Either form meets the rule: "For DELETE, GET, HEAD, POST, and PUT requests",
   `x-amz-request-payer: requester` in the header (CLI:
   `--request-payer requester`), or "For signed URLs, include
   x-amz-request-payer=requester in the request" (same page).
   "If x-amz-request-payer is not in the request, Amazon S3 returns a 403 error"
-  (same page). The bucket owner is exempt: "Bucket owners do not need to add
-  x-amz-request-payer to their requests" (same page).
-- **Anonymous requests are not supported at all** on a Requester Pays bucket, so
-  no header value rescues an unsigned request.
+  (same page).
+  - **Header rule scope.** The rule applies only to an authenticated request
+    from a requester other than the bucket owner.
+    - The bucket owner is exempt: "Bucket owners do not need to add
+      x-amz-request-payer to their requests" (same page).
+    - A request made with a presigned URL is a request from the principal who
+      signed the URL: "The credentials used by the presigned URL are those of
+      the AWS Identity and Access Management (IAM) principal who generated the
+      URL"
+      ([using-presigned-url](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)).
+      So a URL the bucket owner presigned is a bucket owner request, which the
+      exemption covers: "The bucket owner is charged each time the requester
+      uses a presigned URL that uses the bucket owner's credentials"
+      ([RequesterPaysExamples](https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysExamples.html)).
+      A URL another principal presigned is that principal's request and must
+      meet the rule.
+    - An anonymous (unsigned) request cannot meet the rule: no header value
+      rescues it (next bullet).
+  - **Header rule fix.** For an authenticated request that breaks the rule,
+    send `request-payer=requester` in either form. For an anonymous request,
+    send an authenticated request instead, which must then meet the rule unless
+    it is from the bucket owner: "You must authenticate all requests involving
+    Requester Pays buckets"
+    ([RequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html)).
+- **Anonymous requests are not supported at all** on a Requester Pays bucket:
+  "If you enable Requester Pays on a general purpose bucket, anonymous access to
+  that bucket is not allowed" (RequesterPaysBuckets). No header value rescues an
+  unsigned request; the header rule fix (first bullet) is an authenticated
+  request.
 - A Requester Pays bucket **cannot be a server access logging target**, in
   either direction.
 - For cost questions, quote the three pages. The 403 troubleshooting page: "For
@@ -311,11 +336,20 @@ alias"
   account inside the bucket owner's organization.
 - **Payer reading.** `GetBucketRequestPayment` returns `Payer`, either
   `Requester` or `BucketOwner`. `Payer: Requester` with a failing request that
-  broke the header rule (first bullet) confirms Requester Pays as the cause. A
-  request from the bucket owner, which the header rule exempts, is not
+  broke the header rule (first bullet), or with an anonymous failing request
+  (second bullet), confirms Requester Pays as the cause; name the header rule
+  fix. A request from the bucket owner, which the header rule exempts, is not
   explained by it.
   `Payer: BucketOwner` is the default, a bucket that is not Requester Pays, and
   rules Requester Pays out.
+  Both readings hold only for a failing request made after the setting that was
+  read took effect: "You can configure a bucket to be BucketOwner or Requester
+  at any time. However, there might be a few minutes before the new
+  configuration value takes effect"
+  ([RequesterPaysExamples](https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysExamples.html)).
+  When the setting changed within a few minutes of the failing request, the
+  read may not show the setting that request met: treat Requester Pays as a
+  candidate, as when the call is refused.
 
 Note the permission boundary of this skill: `s3:GetBucketRequestPayment` is not
 granted under the default agent role (section (i)). It is also a call only the
@@ -934,7 +968,7 @@ each when it applies and use the fallback only when the call is refused:
 
 | Read | Call it when | If the call is refused |
 |---|---|---|
-| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, apply the Payer reading in (a.5). | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: a Requester Pays denial is resolved by meeting the header rule in (a.5), sending `request-payer=requester`, so name that as a candidate rather than a confirmed finding. |
+| `s3:GetBucketRequestPayment` | Requester Pays could explain an access-denied failure. When the call succeeds, apply the Payer reading in (a.5). | Requester Pays cannot be read. Do not report it as checked. Treat it as undetermined and fall back to the error signal: name the header rule fix in (a.5) for the failing request as a candidate rather than a confirmed finding. |
 | `s3:ListAccessPoints` | Access points matter to an access-denied failure and none is named. Read the result, empty or not, by the ListAccessPoints reading in (a.4). | Access points cannot be *enumerated*, so ask for the access point name rather than discovering it. `s3:GetAccessPoint` and `s3:GetAccessPointPolicy` **are** granted, so a named standard access point (from the user, or from the ARN in the error or CloudTrail event) is then read or asked for by the access point owner rule in (a.4), and for a Multi-Region or Object Lambda Access Point, whose reads the skill does not call, ask for its configuration and policy (a.4). |
 
 When either call is refused, state that the check was not performed instead of

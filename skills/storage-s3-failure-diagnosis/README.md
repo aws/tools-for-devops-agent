@@ -97,7 +97,8 @@ trigger conditions.
   `GetBucketRequestPayment` when Requester Pays could explain the denial, and
   `ListAccessPoints` when access points matter and none is named. When
   `GetBucketRequestPayment` is refused, Requester Pays is undetermined and the
-  skill names `request-payer=requester` as a candidate fix. When
+  skill names the header rule fix in `references/REFERENCE.md` section (a.5)
+  for the failing request as a candidate fix. When
   `ListAccessPoints` is refused, access points cannot be *enumerated* and the
   skill asks for the access point name (a named standard access point in an
   account the agent can read is still fully inspectable). A
