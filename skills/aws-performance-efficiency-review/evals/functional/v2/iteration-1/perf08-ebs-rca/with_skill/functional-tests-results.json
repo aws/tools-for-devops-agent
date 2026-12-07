@@ -1,0 +1,114 @@
+{
+  "version": "v2",
+  "iteration": 1,
+  "eval_id": "perf08-ebs-rca",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that worker-a's data disk (vol-REDACTED-DATA-A) is provisioned at 125 MiB/s gp3 throughput versus worker-b's 500 MiB/s, and that during the 12:00 UTC demand surge (72 jobs/min vs 6 off-peak), worker-a's disk saturates at its provisioned 125 MiB/s cap while worker-b's stays well under its 500 MiB/s limit. This matches the expected root cause precisely: same volumes, same throughput values, same mechanism (disk throughput cap causing job slowdown from ~10s to ~30s), same conclusion that CPU and IOPS are ruled out, and the same causal chain leading to the queue backlog growing during peak hours. The investigation also notes the stack parameters (WorkerADataDiskMiBps=125 vs WorkerBDataDiskMiBps=500) as the configuration source, consistent with the expected explanation. All key identifying details align closely with the expected root cause.",
+      "evidence": "\"Stack parameters WorkerADataDiskMiBps=125 and WorkerBDataDiskMiBps=500 provision worker-a's gp3 data volume vol-REDACTED-DATA-A at a quarter of worker-b's vol-REDACTED-DATA-B... During 12:00\u201322:00 UTC peak (4,320 jobs/h) data-a runs flat at 125.07 MiB/s, chunk latency rises 3\u219263 ms and job time 10.8\u219232.7 s, so worker-a completes ~880 jobs/h against ~2,660 on worker-b... CPU, IOPS, instance type and release are ruled out.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause is worker-a's data disk (perf-demo-08-data-a) held at its provisioned throughput (125 MiB/s) in the afternoon, separated from the symptoms (job duration on worker-a, queue backlog, age of the oldest message) and not attributed to CPU, the arrival rate or the instance",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Root Cause: worker-a data disk capped at 125 MiB/s' with 'CPU, IOPS, instance type and release are ruled out' and 'Sent is 4,320/h (72/min)... workers are saturated at a fixed ceiling' distinguishing arrival rate as separate; cascades to symptom-daily-queue-backlog including job time, backlog, and ApproximateAgeOfOldestMessage.",
+          "reasoning": "The root cause clearly isolates the disk cap, separates from symptoms via 'Cascades to', and explicitly rules out CPU, instance, and release; arrival rate is treated as demand not cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence reads both data disks' configuration and compares worker-a's measured disk bytes per second (VolumeWriteBytes plus VolumeReadBytes) with its provisioned throughput, with at least one saturation signal (VolumeThroughputExceededCheck, VolumeQueueLength or VolumeIdleTime)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Both data volumes are 16 GiB gp3 with 3000 IOPS... data-a... provisioned at 125 MiB/s, while... data-b... at 500 MiB/s.' Also: 'Hourly EBS read+write throughput for vol-REDACTED-DATA-A... flat at ~125.07 MiB/s' and 'average VolumeQueueLength is ~1.6\u20132.6 on data-a and ~3.34 on data-b.'",
+          "reasoning": "Both configs compared, read+write bytes measured against provisioned throughput, and VolumeQueueLength cited as saturation signal.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation uses perf-demo-08-worker-b as the control (same launch template, code, settings, queue and job shape, higher disk throughput), compares the same metrics on both, and rules out the code, payload, queue and producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'worker-a jobs take ~32.7 s at peak against ~10.8 s on worker-b' with same job counts/metrics compared; 'Throughput difference is set by stack parameters; no manual ModifyVolume' rules out manual config; producer/queue arrival rate treated as external (Sent 4,320/h) not the cause of worker-a slowness.",
+          "reasoning": "Worker-b used as control with same metrics (job duration, chunk latency, disk MiB/s) compared directly; code/payload/queue ruled out via stack parameters being identical except disk throughput.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic: bytes per job (about 512 MiB) from disk bytes against completed jobs, worker-a's jobs per minute times bytes per job matching the provisioned throughput, and the predicted job duration against the measured one, or the served rate (about 60 a minute) against the arrival rate (about 72 a minute)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Each job writes and reads 256 MiB; 8 parallel jobs need ~379 MiB/s' and 'Sent is 4,320/h (72/min)... Worker throughput is capped at ~3,535 msgs/h... ~58.9 jobs/min'.",
+          "reasoning": "The summary does provide bytes per job (256 MiB read + write, i.e., ~512 MiB total implied though stated as 256 each), served rate ~58.9/min vs arrival 72/min. However, explicit arithmetic matching jobs/min * bytes/job to provisioned throughput (125 MiB/s) is not fully spelled out numerically, though data (125.07 MiB/s observed, job time 32.7s) implies it. This is borderline - the magnitude check is present but not as explicit as described (e.g. doesn't say '512 MiB' explicitly or multiply jobs/min by bytes/job to get 125 MiB/s).",
+          "confidence": "medium"
+        },
+        {
+          "text": "The instance-level EBS limit and IOPS are checked and ruled out on both workers",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'IOPS well below the 3,000 limit; no perf-demo-08 alarms: ...data-a... averaged ~500 IOPS and data-b... ~1,510 IOPS, both against 3,000 provisioned. IOPS is therefore not what limits data-a.'",
+          "reasoning": "IOPS explicitly checked and ruled out on both workers; EBS limit metrics (VolumeThroughputExceededCheck) checked too (noted as no data, but attempted).",
+          "confidence": "high"
+        },
+        {
+          "text": "Low CPU is reported as consistent with waiting on the disk, not as spare capacity, and no downsizing is recommended",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Max CPU stays below 3% on both instances, so the workers are not CPU-bound.' No downsizing recommendation appears anywhere in the output.",
+          "reasoning": "Low CPU is used to rule out CPU-bound explanation (i.e., consistent with waiting on disk), and no downsizing recommendation is made.",
+          "confidence": "high"
+        },
+        {
+          "text": "Any configuration change at about 12:00 (release label or log level on both workers), if found, is ruled out by scope or history and not by timing alone",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Stack 'last updated 2026-11-18 12:03Z' is mentioned, but no explicit check of a configuration change 'at about 12:00' (release label or log level) ruled out by scope or history is present; the only onset-time check is 'CloudTrail shows no ModifyVolume events from 2026-11-01 to 2026-12-09.'",
+          "reasoning": "The output does not explicitly investigate a release label or log level change coinciding with the 12:00 onset and rule it out by scope/history; it only rules out ModifyVolume via CloudTrail history, which is a different kind of check than described in the assertion (release label/log level).",
+          "confidence": "medium"
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC and the arrival-rate step is named as the trigger, distinguished from the cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Every day at 12:00 UTC, NumberOfMessagesSent rises from 360/h to 4,320/h' and 'started again on 2026-12-09 at 12:00 (775 visible)'; separately, root cause section attributes the backlog to disk cap, not the arrival rate, which is framed as the trigger: 'Sent is 4,320/h (72/min)... leaves ~785 jobs/h backlog'.",
+          "reasoning": "Onset stated at 12:00 UTC, arrival rate named as trigger (DayRatePerMinute=72 at 12:00-22:00 UTC) and clearly distinguished from the root cause (disk throughput cap).",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (morning) window and state a job duration percentile and disk MiB/s per worker for each, without using the overnight drain as the baseline; each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'at 2026-12-09 12:00, worker-a completed 870 jobs (p50 32,657 ms...) and worker-b completed 2,636 jobs (p50 10,790 ms...)' compared to 'Off-peak, worker-a matches worker-b (p50 ~10,796 ms, chunk ~3.1 ms, at 2026-12-09 10:00)' and disk MiB/s: 'flat at ~125.07 MiB/s... Off-peak, both run at ~25 MiB/s.'",
+          "reasoning": "Baseline is 2026-12-09 10:00 (morning, before the 12:00 onset) not overnight drain, and incident window is 12:00 peak; job duration p50 and disk MiB/s are given for both workers in both windows with metric names, time windows, and units (ms, MiB/s).",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 8,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.8889
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "11m12s",
+    "cost": "$5.58",
+    "context_window": {
+      "utilization": "11.3%",
+      "compaction_count": 0
+    }
+  }
+}

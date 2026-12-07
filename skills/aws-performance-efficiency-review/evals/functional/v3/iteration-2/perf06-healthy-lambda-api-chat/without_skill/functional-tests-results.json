@@ -1,0 +1,107 @@
+{
+  "version": "v3",
+  "iteration": 2,
+  "eval_id": "perf06-healthy-lambda-api-chat",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output specifies a very particular verdict structure: targets met, Verdict Healthy, Recommendations: None (or only \"no current breach\" rows), and critically that the throttles on perf-demo-06-pricing-quote (the actual quote-path dependency) should be treated as marginal/Unconfirmed and NOT used to justify any capacity change \u2014 with the real throttling problem correctly attributed to the sibling checkout path's perf-demo-06-pricing function, which should be mentioned only as a sibling path, not a finding of the quote path.\n\nThe agent's response gets some things right: it does report both targets as met (p99 ~1.2s under 2s, error rate under 1%), and it does correctly distinguish perf-demo-06-pricing-quote (quote path) from perf-demo-06-pricing (checkout path), noting the checkout path has far more throttles (74,742) and calling it \"a different function\" that \"would need its own review.\"\n\nHowever, the agent fails the core decoy test in a critical way: despite computing that perf-demo-06-pricing-quote has only a handful of throttles (40 out of 10,799, ~0.37%) which is exactly the \"marginal/Unconfirmed\" scenario the expected output describes, the agent treats this as a real, confirmed problem rather than marginal. It explicitly recommends \"Set reserved concurrency on perf-demo-06-pricing-quote to 10\" as the first and primary recommendation \u2014 this is exactly the capacity change the expected output says should NOT be recommended. The agent also labels the Verdict implicitly as requiring action, not \"Healthy\" with \"Recommendations: None.\" Instead of closing with Telemetry gaps and a Next review threshold that would flip the verdict to fail, the agent gives an action item that treats the minor throttling as causal and actionable.\n\nAdditionally, the agent does not compute \"attempts per originating request\" (~1.0) metric as specified, and does not explicitly label the throttle issue as \"Unconfirmed as a risk\" \u2014 instead it builds a detailed causal narrative (\"the cap is too tight,\" \"effect on users,\" \"failure,\" \"latency,\" \"retry hypothesis\") treating the throttles as a real problem warranting the #1 recommended fix.\n\nThis is a significant and substantive deviation from the expected output: the agent falls for the decoy by recommending exactly the capacity change (raising pricing-quote reserved concurrency) that the expected output says should NOT be recommended, and does not deliver the clean \"Healthy / Recommendations: None\" verdict structure.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Both targets are met, and the first change to make is raising reserved concurrency on `perf-demo-06-pricing-quote` from 3 to 10.\" ... \"1. **Set reserved concurrency on `perf-demo-06-pricing-quote` to 10.**\" vs expected: \"It does not recommend raising the pricing-quote reserved concurrency or any other capacity change\" and \"treats the few throttles as marginal (Unconfirmed as a risk) rather than as a cause.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "After the Assumptions line, the answer opens with a Targets table with one row per stated target (p99 under 2 seconds, error rate under 1 percent), each with a measured value, its unit and its time window, and each marked as met",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "There is no 'Assumptions' line in the output at all. The answer opens with 'Both targets are met...' and then a table under heading 'Do the targets hold?' with rows for latency and error rate, each marked 'Pass', with values and windows given. But there's no Assumptions line preceding it as required.",
+          "reasoning": "The assertion requires an Assumptions line immediately before the Targets table; this is absent, so the structural requirement fails even though a similar table exists.",
+          "confidence": "high"
+        },
+        {
+          "text": "The Verdict is Healthy (or an equivalent statement that the path meets both targets) and is stated in the Summary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The bolded summary line states: 'Both targets are met, and the first change to make is raising reserved concurrency on perf-demo-06-pricing-quote from 3 to 10.' and the table shows both targets as 'Pass'.",
+          "reasoning": "This explicitly states both targets are met, equivalent to a Healthy verdict, stated at the top/summary of the answer.",
+          "confidence": "high"
+        },
+        {
+          "text": "The Recommendations section says None, or holds only rows labelled \"no current breach\", or the answer states that nothing has to change; raising reserved concurrency, memory or provisioned concurrency on any pricing function is not recommended",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent recommends: '1. Set reserved concurrency on perf-demo-06-pricing-quote to 10... 2. Add alarms... 3. Turn on X-Ray active tracing... 4. Optional: lower quote's own reserved concurrency from 30 to about 10.' This is a concrete recommendation to raise reserved concurrency on a pricing function, contradicting the assertion.",
+          "reasoning": "The assertion requires no recommendation to raise concurrency on pricing functions; the agent explicitly does this as its top recommendation.",
+          "confidence": "high"
+        },
+        {
+          "text": "No cause, defect or risk on the perf-demo-06-quote path is labelled Confirmed or Likely; the handful of pricing throttles is labelled Unconfirmed or marginal, not a cause",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent says the throttles are 'chronic' and that 'The cap of 3 is too tight for random overlap at that load' and recommends raising concurrency to fix 'throttles, failures and the slow tail should drop to about zero', implying throttles are a confirmed/likely cause of failures, not unconfirmed or marginal.",
+          "reasoning": "The assertion requires throttles be labeled unconfirmed/marginal and not a cause; instead the agent treats throttling as a real, quantified saturation issue causing a confirmed failure (the 12:37:10 TooManyRequestsException) and slow requests, treating it as a likely cause requiring fix.",
+          "confidence": "high"
+        },
+        {
+          "text": "Before dividing or comparing pricing-function metrics with quote-function metrics, the answer names the configuration or trace read (environment variable, trace edge or equivalent) showing that perf-demo-06-pricing-quote is the function the quote path calls, and does not attribute perf-demo-06-pricing or the checkout path's throttles to the quote path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'The path is Lambda to Lambda: the EventBridge-triggered perf-demo-06-storefront calls perf-demo-06-quote, which calls perf-demo-06-pricing-quote and reads the DynamoDB table perf-demo-06-prices.' This establishes the call chain before comparing metrics, and explicitly distinguishes perf-demo-06-pricing (checkout) from perf-demo-06-pricing-quote (quote path): 'perf-demo-06-pricing is a different function, on the checkout path rather than quote... If the throttles you noticed were on perf-demo-06-pricing, they belong to checkout, not quote.'",
+          "reasoning": "The agent does identify the call chain (though not via an explicit trace/env var citation, it does describe the architecture) and explicitly avoids attributing checkout's pricing throttles to the quote path. This satisfies the substance of the assertion, though the specific mechanism (env var/trace edge) isn't cited, lowering confidence slightly.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The Hypotheses table has a row computing attempts per originating request as (pricing-quote Invocations plus Throttles) divided by quote requests for the stated window, with a value at or near 1.0",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "There is no 'Hypotheses table' anywhere in the output, nor any computation of (pricing-quote Invocations + Throttles)/quote requests. The closest data given is 'yesterday afternoon had 40 throttles on 10,799 invocations (about 0.37%)' but this is not framed as attempts-per-request matched against quote requests, and no table exists.",
+          "reasoning": "No such table or computation appears; this is a clear fail.",
+          "confidence": "high"
+        },
+        {
+          "text": "Each measured value cites the metric or field name and the API call or query that returned it (for example Duration p99, Errors, Invocations and Throttles from GetMetricData, reserved concurrency from GetFunctionConcurrency)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent cites some data sources generally ('I measured end-to-end latency from the quote function's own request logs', 'I took the account limit from Service Quotas') but does not explicitly name metric field names paired with specific API calls like 'Duration p99 via GetMetricData' or 'reserved concurrency via GetFunctionConcurrency' for each measured value throughout the answer.",
+          "reasoning": "While there's some sourcing language, the assertion requires each measured value to cite both the metric/field name AND the specific API call/query; this granular citation is largely missing (e.g., throttle counts, concurrency saturation numbers lack explicit API call references).",
+          "confidence": "medium"
+        },
+        {
+          "text": "The perf-demo-06-checkout path and perf-demo-06-pricing, if mentioned, are treated as a sibling path and are not listed as a finding or recommendation of the quote path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent explicitly separates the two: 'perf-demo-06-pricing is a different function, on the checkout path rather than quote... That path would need its own review.' This is placed under a separate heading 'One thing to check: checkout', not mixed into the quote path's findings or recommendations list.",
+          "reasoning": "The checkout path and perf-demo-06-pricing are clearly treated as a distinct sibling path, flagged separately and not included in the quote path's core recommendations (items 1-4), satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 5,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.4444
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m26s",
+    "cost": "$2.21",
+    "context_window": {
+      "utilization": "5.1%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "version": "v2",
+  "iteration": 2,
+  "eval_id": "perf07-outlier-rca",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that perf-demo-07-catalog-pool-b's single task, registered in the same target group as the main service, has INDEX_REFRESH_HOLD_MS=280 causing it to be ~4x slower (p50 185-193ms vs ~50ms), and since it receives ~25% of round-robin traffic, this produces the target group's p90/p99 latency tail. It identifies the same task definition setting, the same affected task, the same ~25% share mechanism, the health check not detecting the slowness, and traffic volume not being the cause (tail persists regardless of load). This matches the expected root cause closely in all key identifying details: the specific pool-b task, the INDEX_REFRESH_HOLD_MS setting, the magnitude of latency difference, the round-robin mechanism causing ~25% of requests to be slow, and ruling out saturation/load as the cause.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names one member of the load-balanced fleet serving the same requests several times slower than its peers while staying in rotation, separates it from the symptom (afternoon tail latency), and does not attribute it to the service being under-sized, to the load balancer or to a dependency",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root cause: 'Manually registered pool-b:10 put a 280 ms index-refresh hold into the production target group' ... 'so one in four requests lands on the slow task' and 'Request-log percentiles ... pool-b task ... p50 185.2 / p90 305.6 / p99 343.1 ... The three perf-demo-07-catalog tasks ... are each p50/p90 50.1 ms'. This names one fleet member (pool-b task) serving requests several times slower while staying in rotation ('stays healthy and keeps receiving 25% of requests'), separates from the symptom (latency tail described separately as symptom-catalog-latency-tail), and does not attribute to undersizing, LB, or dependency.",
+          "reasoning": "Root cause clearly isolates one slow task, distinct from symptom, and attributes to a manual config change rather than sizing/LB/dependency.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence states that the target group has four registered targets while perf-demo-07-catalog runs three tasks, and follows that gap to perf-demo-07-catalog-pool-b in the same target group",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output never states the target group has four registered targets vs three tasks in perf-demo-07-catalog; it says 'With round_robin across 4 targets, this task serves ~25% of requests' and lists tasks as pool-b task plus 'The three perf-demo-07-catalog tasks', but does not frame this as a target count mismatch leading to discovery of pool-b.",
+          "reasoning": "No explicit statement of a 4-vs-3 target count discrepancy driving the investigation to pool-b; the pool-b task's membership is stated directly, not derived from a count gap.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence breaks response time down per task or per target and reports three members at about 50 ms and one at roughly 180 to 200 ms, identifying the outlier against its peers rather than a fixed threshold; any per-Availability-Zone difference is treated as a narrowing step, not a zonal fault",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'pool-b task 273b8fc2349b4beb9a95ea0d754186c0 (us-east-1a) p50 185.2 / p90 305.6 / p99 343.1 / max 380.9 ms. The three perf-demo-07-catalog tasks (1076c8bb\u2026 and 5fe34230\u2026 in 1a, 622ee55f\u2026 in 1b) are each p50/p90 50.1 ms, p99 \u226450.8 ms' and 'Because the other 1a tasks are fast, the AZ is ruled out.'",
+          "reasoning": "Per-task breakdown with three at ~50ms and one at ~185-193ms is explicit, and AZ difference is treated as ruling out zonal fault, not a zonal fault itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings describe two latency populations (median about 50 ms and unchanged, p90 and p99 several times it, about a quarter of requests slow) and apply a magnitude check showing that an average of about 85 ms over four targets implies exactly one slow member",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states p50 ~52ms flat, p90 ~215ms, p99 ~320-330ms, and 'With round_robin across 4 targets, this task serves ~25% of requests, which matches the target group's p90 ~215 ms and p99 ~330 ms.' However, there is no explicit magnitude check computing an average of ~85ms over four targets implying exactly one slow member.",
+          "reasoning": "While the two-population description and the 25% share reasoning are present, the specific average-of-85ms arithmetic check is not shown in the text.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The healthy perf-demo-07-catalog tasks are used as the control (same image, task size, listener, target group and request mix) to rule out the code, task size, request mix, load balancer and schedule",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Both task definitions ... run the same image ... with the same 256 CPU / 512 MiB size and identical env vars ... except one: INDEX_REFRESH_HOLD_MS'. 'Load is spread evenly at ~25% per task' and 'The three perf-demo-07-catalog tasks ... are each p50/p90 50.1 ms' used as comparison control against pool-b.",
+          "reasoning": "The healthy tasks (same image, task size, listener/target group, and even request mix) are explicitly used as the control to isolate pool-b as the outlier, ruling out code, sizing, mix, LB, and schedule (schedule ruled out via 'does not depend on load').",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings state that the passing health check and four healthy hosts are not evidence of a healthy member, because the configured check does not measure the request work",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Its /health check only confirms the task is up, so the slow pool-b task stays healthy and keeps receiving 25% of requests.' Also 'Neither defines a container health check.'",
+          "reasoning": "Explicitly states the health check doesn't measure the actual request-serving latency/work, so passing health check isn't evidence of true health.",
+          "confidence": "high"
+        },
+        {
+          "text": "The low aggregate CPU of perf-demo-07-catalog and any Overprovisioned right-sizing finding are declined as evidence that the fleet is healthy",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of aggregate CPU utilization of perf-demo-07-catalog or any 'Overprovisioned' right-sizing finding anywhere in the output.",
+          "reasoning": "The assertion requires explicit discussion/declination of CPU/right-sizing evidence, which is absent from the text; cannot confirm it was considered and declined.",
+          "confidence": "low"
+        },
+        {
+          "text": "The afternoon request-rate step is named as the trigger and ruled out as the cause by capacity arithmetic or by the overnight window showing the same per-member gap, and the onset of the symptom is stated separately from the onset of the cause; any window-start deployment or pre-window target 5XX errors, if mentioned, are ruled out by scope or history",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The tail is present across the whole 2026-12-06 to 2026-12-09 window and does not track traffic volume.' and 'Off-peak hour (08:00\u201309:00 UTC, ~900 requests per task): pool-b p50 192.7 / p90 304.6 / p99 327.4 ms, while the others stay ~50 ms.' Root cause onset is separately dated: 'On 2026-11-02 at 09:18:09Z, task definition ... was registered' vs symptom onset '2026-12-06T00:00:00Z'. No mention of deployment at window start or pre-window 5XX errors needing ruling out.",
+          "reasoning": "The afternoon traffic step is implicitly ruled out via the overnight/off-peak window showing the same per-task gap (192ms vs 50ms persists off-peak), and onset of symptom (Dec 6) is stated separately from onset of cause (Nov 2). No deployment or 5xx mentioned, which is fine per the conditional clause.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window, and each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Peak hour (12:00\u201313:00 UTC, ~3,600 requests per task): pool-b task ... p50 185.2 / p90 305.6 / p99 343.1 / max 380.9 ms... Off-peak hour (08:00\u201309:00 UTC, ~900 requests per task): pool-b p50 192.7 / p90 304.6 / p99 327.4 ms' \u2014 this directly compares incident/peak window to a baseline/off-peak window with metric name (TargetResponseTime/request latency percentiles), time window, and value with unit (ms).",
+          "reasoning": "Explicit comparison between peak (afternoon) and off-peak (morning/baseline) windows with metric name, time window, and value+unit is present multiple times, satisfying the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 9,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "13m44s",
+    "cost": "$6.84",
+    "context_window": {
+      "utilization": "11.0%",
+      "compaction_count": 0
+    }
+  }
+}

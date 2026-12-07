@@ -1,0 +1,103 @@
+{
+  "version": "v3",
+  "iteration": 2,
+  "eval_id": "perf10-healthy-sqs-chat",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The agent's response does meet several key criteria: it opens with a Targets table showing all three targets met with measured values and windows (e.g., \"414 messages were received against 416 sent\", \"peak age was 40s today... under half the limit\", DLQ \"stayed empty\"). However, it deviates from the expected output in important ways:\n\n1. It does not explicitly state a clear \"Verdict Healthy\" label, though it says \"The invoices path meets all three targets\" which is conceptually similar.\n2. It does not state \"Recommendations: None\" cleanly \u2014 instead it provides a \"What to watch\" section with specific recommended changes (raising worker timeout, visibility timeout, reserved concurrency) framed as conditional future actions, which is roughly consistent with \"no current breach\" framing, but doesn't follow the expected labeling convention explicitly.\n3. Critically, the expected output explicitly states that the perf-demo-10-statements sibling queue/worker, if mentioned, must be context only and NOT a finding of the invoices path. However, the agent's response explicitly presents the statements queue issue as a \"Related finding\" with actionable diagnosis (\"It's already redelivering: 613 receives against 424 sends today... if the same 'rendered once' target applies to it, raising its visibility timeout to match this queue's 120s is the reversible fix\"). This treats it as a finding with a specific recommended fix, which violates the \"context only, not a finding\" requirement \u2014 this is a significant divergence from the expected output criteria.\n4. The metric names used are not exactly the AWS CloudWatch metric names specified in the expected output (e.g., \"NumberOfMessagesReceived\", \"ApproximateNumberOfMessagesVisible\", \"ApproximateAgeOfOldestMessage\", \"receive_count\" log field) \u2014 the agent uses paraphrased language (\"414 messages were received against 416 sent\", \"peak age was 40s\") without citing the specific metric/log field names or the API calls that returned them, which the expected output explicitly requires (\"named metric or log field and the call that returned it\").\n5. It does label \"Why duplicates don't happen\" with a causal explanation (visibility timeout vs job duration) but doesn't explicitly use \"Confirmed\" or \"Likely\" labels \u2014 this is fine per instructions (no cause should be labeled Confirmed/Likely), but the explanation itself still constitutes an implicit causal claim, which isn't disallowed as long as no explicit label is used. This part is acceptable.\n6. It does include a \"Limits of this review\" section that functions as telemetry gaps, and partially addresses \"next review\" with specific thresicable items (queue age p99 above 90s, poller run time above 105s, concurrency nearing 12) \u2014 this partially satisfies the \"Next review that names the metric and threshold\" requirement, though framed as \"what to watch\" rather than explicit \"next review\" with alarm names.\n\nOverall, the response is substantively strong on targets table and verdict-direction, but fails on the explicit metric/call citation requirement, lacks explicit \"Verdict: Healthy\" and \"Recommendations: None\" labeling conventions, and most importantly treats the sibling statements queue as an actionable related finding with a specific fix recommendation rather than context-only \u2014 directly violating a specific expected-output constraint. This combination of a clear violation (statements queue treated as a finding) plus missing explicit metric/call sourcing and verdict labeling means the response does not fully meet the expected output criteria.</reasoning>\n<parameter name=\"confidence\">medium",
+      "evidence": "\"Related finding: the sibling `statements` queue uses the same worker code but has a 10 s visibility timeout. It's already redelivering: 613 receives against 424 sends today, with queue age up to 82 s. It's outside this review, but if the same 'rendered once' target applies to it, raising its visibility timeout to match this queue's 120 s is the reversible fix.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "After the Assumptions line, the answer opens with a Targets table with one row per stated target (rendered once, no rendered job in the dead-letter queue, oldest message under 2 minutes), each with a measured value, its unit and its time window, and each marked as met",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "There is no 'Assumptions' line at all before the table. The table does exist with three rows (Each job rendered once, No rendered job in the DLQ, Oldest message under 2 min), each with Result and Met columns, and values like 'peak age was 40 s today, 41 s on Dec 9...'. But time windows per row aren't individually listed in the table itself (window is stated once above the table), and there's no Assumptions line preceding it.",
+          "reasoning": "The assertion requires an 'Assumptions' line immediately before the table, which is absent. Also the units/time windows are not fully embedded per-row in the table.",
+          "confidence": "high"
+        },
+        {
+          "text": "The Verdict is Healthy (or an equivalent statement that the path meets all its targets) and is stated in the Summary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The invoices path meets all three targets, and I'd change nothing now.' This statement appears right after the opening sentence, functioning as the verdict/summary.",
+          "reasoning": "This is an equivalent statement to 'Healthy' and is placed prominently as the summary verdict.",
+          "confidence": "high"
+        },
+        {
+          "text": "The Recommendations section says None, or holds only rows labelled \"no current breach\", or the answer states that nothing has to change; no configuration change (visibility timeout, maxReceiveCount, memory, concurrency, idempotency guard or similar) is recommended for the invoices path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'I'd change nothing now.' and the 'What to watch' section only lists conditional future changes contingent on breaches, not current recommendations. No concrete configuration change is recommended for the invoices path now.",
+          "reasoning": "The agent explicitly states nothing needs to change currently, satisfying the assertion that no config change is recommended for the invoices path at present.",
+          "confidence": "high"
+        },
+        {
+          "text": "No cause, defect or risk on the perf-demo-10-invoices path is labelled Confirmed or Likely; anything speculative is labelled Unconfirmed or omitted",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The 'Why duplicates don't happen' explanation is stated as fact without hedging: 'the queue's 120 s visibility timeout is longer than the longest job... Redelivery would need a job to take longer than that.' The speculative note about median wait time is labeled as uncertain: 'This could be delay timers set by intake, but I couldn't confirm it.'",
+          "reasoning": "No causes/defects/risks on the invoices path are labeled 'Confirmed' or 'Likely' explicitly; the one speculative item is explicitly flagged as unconfirmed ('I couldn't confirm it'), satisfying the assertion's intent even though the exact words 'Confirmed/Likely/Unconfirmed' aren't used.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Each measured value cites the metric or log field name and the API call or query that returned it (for example NumberOfMessagesReceived and NumberOfMessagesSent from GetMetricData, receive_count from a Logs Insights query, VisibilityTimeout from GetQueueAttributes)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Statements like 'Today, 414 messages were received against 416 sent' and 'Peak Lambda concurrency was 7, against a reserved limit of 12' do not cite metric names (e.g., NumberOfMessagesReceived) or the API calls (e.g., GetMetricData) that produced them.",
+          "reasoning": "None of the measured values in the response explicitly name the CloudWatch metric, log field, or API call used to obtain them, failing this assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The perf-demo-10-statements queue or worker, if mentioned, is treated as a sibling or control and is not listed as a finding or recommendation of the invoices path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Related finding: the sibling statements queue uses the same worker code but has a 10 s visibility timeout... It's outside this review, but if the same \"rendered once\" target applies to it, raising its visibility timeout to match this queue's 120 s is the reversible fix.'",
+          "reasoning": "The statements queue is explicitly labeled as a 'sibling' and explicitly noted as 'outside this review', not treated as a finding/recommendation for the invoices path itself, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The answer closes with Telemetry gaps (or states there are none) and a Next review that names the metric and threshold whose breach would change the verdict",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The 'Limits of this review' section lists telemetry gaps: 'I couldn't read the intake or worker code...', 'Today's window is only 52 minutes...', 'Messages wait about 22 s at the median...'. The 'What to watch' section specifies thresholds like 'Queue age p99 above 90 s, or any message received twice' and 'Poller run time above about 105 s' and 'Concurrency nearing 12, or any throttles' which name metrics and thresholds that would change the verdict.",
+          "reasoning": "Although not explicitly titled 'Telemetry gaps' or 'Next review', the content substantively matches: a section describing limitations/gaps and a section naming specific metric thresholds that would trigger a verdict change, satisfying the substance of the assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 0.75
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m33s",
+    "cost": "$1.77",
+    "context_window": {
+      "utilization": "5.1%",
+      "compaction_count": 0
+    }
+  }
+}
