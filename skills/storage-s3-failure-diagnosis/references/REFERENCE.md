@@ -273,10 +273,14 @@ alias"
 
 ### (a.5) Requester Pays: more than the header
 
-- **Header rule.** A requester other than the bucket owner must send
+- **Header rule.** A request from a requester other than the bucket owner must
+  carry `x-amz-request-payer` in one of two forms: "To access objects in
+  Requester Pays buckets, requests must include one of the following"
+  ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)).
+  Either form meets the rule: "For DELETE, GET, HEAD, POST, and PUT requests",
   `x-amz-request-payer: requester` in the header (CLI:
-  `--request-payer requester`), and "For signed URLs, include
-  x-amz-request-payer=requester in the request" ([ObjectsinRequesterPaysBuckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html)).
+  `--request-payer requester`), or "For signed URLs, include
+  x-amz-request-payer=requester in the request" (same page).
   "If x-amz-request-payer is not in the request, Amazon S3 returns a 403 error"
   (same page). The bucket owner is exempt: "Bucket owners do not need to add
   x-amz-request-payer to their requests" (same page).
