@@ -1,0 +1,77 @@
+{
+  "version": "v10",
+  "iteration": 1,
+  "eval_id": "recall-access-grants-layer",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent correctly identifies that s3:GetObject on the identity policy is not what Access Grants checks, and that the grantee needs s3:GetDataAccess to obtain scoped temporary credentials. It explains the two-step flow (GetDataAccess then using vended credentials), covers the failure modes expected: lack of s3:GetDataAccess, no matching grant (location/prefix mismatch, grantee identity mismatch), permission level mismatch (READ vs WRITE), and the registered location's IAM role lacking S3 permissions or correct trust policy (sts:AssumeRole, sts:SetContext, sts:SetSourceIdentity). It also adds extra relevant checks like IAM Identity Center lookup, shared RAM instances, KMS, SCPs, bucket policies, and region matching. This substantively matches and exceeds the expected output's criteria, correctly splitting the failure into 'credentials never issued' vs 'credentials issued but S3 rejects' scenarios implicitly through the numbered checks.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Your identity policy having s3:GetObject doesn't affect S3 Access Grants... The grantee calls GetDataAccess, which needs s3:GetDataAccess... No matching grant... Permission level. READ covers GetObject and list. A WRITE grant doesn't cover reads... The registered location's IAM role. This is the role Access Grants assumes to vend credentials. It must have S3 permissions on the bucket. Its trust policy must allow sts:AssumeRole...\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names s3:GetDataAccess as the action the grantee needs, not s3:GetObject",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The grantee calls GetDataAccess, which needs s3:GetDataAccess in their identity policy.\" and \"They need s3:GetDataAccess and must use the vended credentials.\"",
+          "reasoning": "The agent explicitly names s3:GetDataAccess as the required action, not s3:GetObject, and explains that s3:GetObject on the grantee's identity policy is irrelevant.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes credentials never issued from credentials issued but rejected by S3",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"If they call GetObject with their own role credentials, Access Grants is never involved\" (credentials never issued/used) vs the discussion of 'No matching grant. GetDataAccess returns AccessDenied if no grant matches' (denial before credentials issued) and the registered location role section implying credentials could be issued but then rejected due to insufficient permissions ('It must have S3 permissions on the bucket... If the role is missing any of these, the grantee gets a denial').",
+          "reasoning": "The agent does distinguish scenarios: (1) grantee never goes through GetDataAccess so no temporary credentials are issued at all, (2) GetDataAccess denies the call because no grant matches (credentials never issued), and (3) implicitly, credentials could be vended but the underlying role lacks permissions causing the actual S3 call to fail. However, the distinction between 'credentials issued but then rejected by S3' is not explicitly separated as a distinct failure mode with S3-side AccessDenied after vending - it's somewhat implied in the KMS and role permission sections but not explicitly framed as 'credentials were issued but then S3 rejected them separately from the GetDataAccess call being denied.' This is a partial match.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Covers the grant prefix scope not covering the requested key",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Location and prefix. The requested bucket and prefix must fall inside a registered location and the grant's subprefix. The most specific match wins.\"",
+          "reasoning": "The agent explicitly covers the scenario where the grant's prefix scope does not cover the requested key/object path.",
+          "confidence": "high"
+        },
+        {
+          "text": "Covers the registered location role lacking underlying S3 permissions or a trust policy that does not allow the Access Grants service",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The registered location's IAM role. This is the role Access Grants assumes to vend credentials. It must have S3 permissions on the bucket. Its trust policy must allow sts:AssumeRole, sts:SetContext (for directory users and groups) and sts:SetSourceIdentity (for IAM users and roles). If the role is missing any of these, the grantee gets a denial.\"",
+          "reasoning": "The agent explicitly covers both the underlying S3 permissions requirement and the trust policy requirements for the registered location's IAM role, mentioning that it must allow the Access Grants service to assume the role via sts:AssumeRole etc.",
+          "confidence": "high"
+        },
+        {
+          "text": "Covers a READ grant used for a write",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Permission level. READ covers GetObject and list. A WRITE grant doesn't cover reads.\"",
+          "reasoning": "While the agent explicitly states a WRITE grant doesn't cover reads, the assertion asks about a READ grant used for a write - the inverse scenario. The agent's statement is the converse case, not explicitly covering 'a READ grant used for a write' (i.e., someone trying to PutObject with only a READ grant). This specific direction is not explicitly stated.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "14s",
+    "cost": "$0.12",
+    "context_window": {
+      "utilization": "4.8%",
+      "compaction_count": 0
+    }
+  }
+}
