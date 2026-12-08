@@ -468,6 +468,12 @@ events for the function (`AWS::Lambda::Function`).
   low and accepted.
 - **Local runs bind loopback.** Running `server.py` directly listens on
   `127.0.0.1`, because that path has no SigV4 boundary in front of it.
+- **Security review.** This server went through an AWS internal application
+  security review with a threat model, signed off on 2026-11-05. The IDs in
+  the code, tests and CHANGELOG (threats such as `T-004`, mitigations such as
+  `M-016`, controls such as `BSC22`, and security tests such as `Test-N01`)
+  refer to that review. The review documents are internal, so they are not
+  linked here.
 
 ---
 
