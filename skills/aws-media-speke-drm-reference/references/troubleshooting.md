@@ -23,7 +23,7 @@ Auth: IAM role assumption + SigV4. Trust principal is `mediapackage.amazonaws.co
 `mediapackagev2.amazonaws.com` for MediaPackage v2. Permission policy: `execute-api:Invoke` on the API Gateway
 resource ARN, and nothing else.
 
-## MediaPackage endpoint encryption support
+## MediaPackage v1 endpoint encryption support
 
 | Endpoint | Max system IDs | Key rotation | SPEKE v1 | SPEKE v2 | Notes |
 |---|---|---|---|---|---|
@@ -38,11 +38,11 @@ resource ARN, and nothing else.
 |---|---|---|
 | SPEKE v1 | Yes | No |
 | SPEKE v2 | Yes (DASH + CMAF) | Yes (only option) |
-| Key rotation | Yes (SPEKE v1 only) | No |
+| Key rotation | Yes (SPEKE v1 only) | Yes (SPEKE v2, live TS and CMAF endpoints, `KeyRotationIntervalSeconds` 300 s minimum) |
 | Multi-key | Yes (SPEKE v2) | Yes (SPEKE v2) |
 | Cross-region failover | No | Yes |
 | LL-HLS | No | Yes |
-| MSS / HLS-TS output | Yes | No |
+| MSS / HLS-TS output | Yes | Yes (`ISM` and `TS` container types) |
 | IAM trust principal | `mediapackage.amazonaws.com` | `mediapackagev2.amazonaws.com` |
 
 ## Layer-by-layer failure modes
@@ -61,7 +61,7 @@ resource ARN, and nothing else.
 |---|---|---|---|
 | Key mismatch after failover | playback disruption across regions | compare keys per region | epoch-locked CMAF + deterministic keys |
 | Wrong SPEKE version for endpoint type | encryption error | endpoint config check | match SPEKE version to endpoint (see table) |
-| `keyRotationIntervalSeconds` set with SPEKE v2 | `UnprocessableEntityException` | API error response | rotation requires SPEKE v1 on MediaPackage v1 |
+| `keyRotationIntervalSeconds` set with SPEKE v2 on MediaPackage v1 | `UnprocessableEntityException` | API error response | on v1, rotation requires SPEKE v1; or move the endpoint to MediaPackage v2, which rotates with SPEKE v2 |
 
 ### CDN layer
 Certificate expiry, origin access (CloudFront OAC or CDN auth header), and cache behavior. These are

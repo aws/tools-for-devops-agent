@@ -7,7 +7,8 @@ documentation. Security-level and HDCP specifics carry currency risk -- verify a
 
 MediaPackage configures the encryption contract through two API fields, `PresetSpeke20Video` and
 `PresetSpeke20Audio`. Video presets are **labelled** `PRESET-VIDEO-1` through `PRESET-VIDEO-8`. The number is
-a label, not a key count.
+a label, not a key count. MediaPackage v1 spells the values with hyphens (`PRESET-VIDEO-n`); the v2 API spells
+them with underscores (`PRESET_VIDEO_n`, `PRESET_AUDIO_n`). Splits below follow the API's preset descriptions.
 
 | Preset | Distinct video keys | Split |
 |---|---|---|
@@ -16,11 +17,13 @@ a label, not a key count.
 | `PRESET-VIDEO-3` | 3 | SD / HD (`<=2,073,600`) / UHD (`>2,073,600`) -- most common |
 | `PRESET-VIDEO-4` | 4 | SD / HD / UHD1 (`<=8,847,360`) / UHD2 (`>8,847,360`) |
 | `PRESET-VIDEO-5` | 5 | SD / HD1 (`<=921,600`) / HD2 (`<=2,073,600`) / UHD1 / UHD2 |
-| `PRESET-VIDEO-8` | varies | compound filters using `hdr`, `minFps`, `maxFps`, `minPixels`, `maxPixels` |
+| `PRESET-VIDEO-6` | 4 | SD / HD1 / HD2 / UHD |
+| `PRESET-VIDEO-7` | 3 | SD+HD1 / HD2 / UHD |
+| `PRESET-VIDEO-8` | 4 | SD+HD1 / HD2 / UHD1 / UHD2 |
 
 **Reconciliation of "8 keys" vs "5 keys":** the maximum number of *distinct resolution-tier video keys* is
 **5** (`PRESET-VIDEO-5`: SD/HD1/HD2/UHD1/UHD2). The `-8` in the preset name is the preset-numbering ceiling,
-not a key count; `PRESET-VIDEO-8` uses compound filters and does not imply eight keys. State capacity as
+not a key count; `PRESET-VIDEO-8` carries four keys. State capacity as
 "**up to 5 resolution-tier video keys + up to 3 audio keys**"; "8 video keys" is a misreading of the label.
 
 ## Audio presets

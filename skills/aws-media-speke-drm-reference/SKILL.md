@@ -57,7 +57,7 @@ across the SPEKE, MediaPackage, CDN, and player layers.
 Walk the decision tree, then state the concrete configuration:
 1. Content value tier (early-window / catalog / FAST-AVOD) and resolution tiers (SD/HD/UHD/HDR/HFR).
 2. Target device footprint (Apple, Android, smart TVs, STBs, consoles) -> drives scheme + fallback needs.
-3. **Key rotation required?** Yes -> SPEKE v1 + MediaPackage v1 (single key). No -> SPEKE v2 (multi-key).
+3. **Key rotation required?** Yes -> MediaPackage v2 (SPEKE v2, TS or CMAF endpoint, `KeyRotationIntervalSeconds`), or SPEKE v1 on MediaPackage v1 (single key). MediaPackage v1 with SPEKE v2 can't rotate.
    *(This is the central trade-off -- see below.)*
 4. **Multi-key required?** Yes -> SPEKE v2; pick a preset (see `presets-keys-security.md`).
 5. Cross-region failover? Yes -> MediaPackage v2 + CMAF Ingest + epoch locking + deterministic keys.
@@ -104,20 +104,25 @@ A single CPIX document **cannot mix** scheme values, and the scheme must be comp
 DRM system. `cbcs` is the common choice when one CMAF endpoint must serve FairPlay + Widevine + PlayReady.
 
 ### The central trade-off: multi-key vs key rotation  (signature accuracy point)
-**The SPEKE v2 *protocol* supports key rotation** (via `KeyPeriodFilter` / `ContentKeyPeriod@index`; the
-specification includes live rotation examples). **But MediaPackage's *implementation* of SPEKE v2 disables
-key rotation.** Setting `keyRotationIntervalSeconds` to anything other than `0` with a SPEKE v2 encryption
-contract returns **`UnprocessableEntityException`**. Because **MediaPackage v2 supports only SPEKE v2**, a
-MediaPackage-v2 deployment cannot rotate keys at all.
+**The SPEKE v2 *protocol* supports key rotation** (via `KeyPeriodFilter` / `ContentKeyPeriod@index`), and
+whether MediaPackage rotates keys depends on the **MediaPackage version**, not on SPEKE v2 alone:
 
-This is a **MediaPackage implementation limitation, not a SPEKE protocol limitation**, and may be lifted in a
-future MediaPackage release. The practical consequence:
+- **MediaPackage v1 with SPEKE v2: no rotation.** Setting `keyRotationIntervalSeconds` to anything other than
+  `0` with a SPEKE v2 encryption contract on a v1 endpoint returns **`UnprocessableEntityException`**. On v1,
+  rotation needs SPEKE v1, which is single-key.
+- **MediaPackage v2: rotation is supported** on live TS and CMAF endpoints. Set
+  `Encryption.KeyRotationIntervalSeconds` (300 s minimum). `SpekeKeyProvider.SpekeVersion` is `V2_0` (default,
+  signals the key index) or `V2_1`, which with `ContentKeyPeriodConfiguration` also signals each key period's
+  start and end times to the key provider, for keys that stay consistent across Regions.
+
+The practical consequence:
 
 Table: [Core facts to keep in context: The central trade-off: multi-key vs key rotation  (signature accuracy point)](references/lookup-tables.md#core-facts-to-keep-in-context-the-central-trade-off-multi-key-vs-key-rotation-signature-accuracy-point). Load it when you need the exact values.
 
-> **Do not** tell a user on MediaPackage v2 to "just set `keyRotationIntervalSeconds`" because "SPEKE v2
-> supports rotation." It will fail with `UnprocessableEntityException`. Rotation requires SPEKE v1 on
-> MediaPackage v1 (single-key). This is the most common DRM misdiagnosis here.
+> **Do not** tell a user on MediaPackage v1 to "just set `keyRotationIntervalSeconds`" on a SPEKE v2 contract:
+> it fails with `UnprocessableEntityException`. **Do not** tell a user on MediaPackage v2 that keys can't
+> rotate: `KeyRotationIntervalSeconds` is supported there, and a `MISSING_DRM_KEY` error on v2 means rotation
+> is enabled and the key fetch failed. Name the MediaPackage version before answering any rotation question.
 
 ### PlayReady SL3000 audio-key rule
 For premium/UHD content using PlayReady hardware DRM (**SL3000**), the **audio must use a content key that is
@@ -128,10 +133,10 @@ at minimum a UHD video key plus a separate audio key. Detail and the full securi
 
 ### How many keys can SPEKE v2 carry?  (reconciled)
 SPEKE v2 supports **multiple content keys**. MediaPackage exposes this through video presets numbered
-**`PRESET-VIDEO-1` through `PRESET-VIDEO-8`** plus audio presets `PRESET-AUDIO-1/2/3`. The preset *number* is a
-label, not a key count: the highest fixed resolution-tier preset yields **up to 5 distinct video keys**
-(SD / HD1 / HD2 / UHD1 / UHD2), and `PRESET-VIDEO-8` uses compound HDR/FPS/pixel filters rather than a fixed
-count. Audio splits to **up to 3 keys**. State it as "up to 5 resolution-tier video keys + up to 3 audio keys";
+**`PRESET-VIDEO-1` through `PRESET-VIDEO-8`** plus audio presets `PRESET-AUDIO-1/2/3` (MediaPackage v1 spelling;
+the v2 API spells them `PRESET_VIDEO_n` and `PRESET_AUDIO_n`, with underscores). The preset *number* is a
+label, not a key count: `PRESET-VIDEO-5` yields the most, **5 distinct video keys** (SD / HD1 / HD2 / UHD1 /
+UHD2), and `PRESET-VIDEO-8` yields 4 (SD+HD1 / HD2 / UHD1 / UHD2). Audio splits to **up to 3 keys**. State it as "up to 5 resolution-tier video keys + up to 3 audio keys";
 the common shorthand "8 keys" conflates the preset numbering ceiling with the distinct-key count.
 
 ### SPEKE v1 vs v2 at a glance
@@ -174,7 +179,7 @@ Table: [Core facts to keep in context: SPEKE v1 vs v2 at a glance](references/lo
 Check the answer before presenting it:
 
 - The scheme named is compatible with every DRM system the user targets; `cbcs` for FairPlay.
-- The SPEKE version named supports the feature asked for: multi-key needs v2, key rotation on MediaPackage needs v1 on MediaPackage v1.
+- The SPEKE and MediaPackage versions named support the feature asked for: multi-key needs SPEKE v2; key rotation works on MediaPackage v2, or with SPEKE v1 on MediaPackage v1, and not with SPEKE v2 on MediaPackage v1.
 - The preset named yields the key count stated, using the up to 5 video plus up to 3 audio rule.
 - Every fact with currency risk (provider pricing, CDM support, security-level maps) carries a verify-with-vendor note.
 - Protocol capability and MediaPackage implementation behavior are stated separately.

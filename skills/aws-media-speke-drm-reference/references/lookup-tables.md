@@ -17,9 +17,10 @@ subsection the table belongs to; the surrounding instructions stay in SKILL.md.
 
 | Need | SPEKE version | MediaPackage version | Cost of the choice |
 |---|---|---|---|
-| Key rotation | v1 | v1 (EMPv1) | single key only -- no per-resolution multi-key |
-| Multi-key (per-resolution keys) | v2 | v1 (DASH/CMAF) or v2 | no key rotation in MediaPackage |
-| Cross-region failover | v2 | v2 | no key rotation |
+| Key rotation on MediaPackage v1 | v1 | v1 (EMPv1) | single key only -- no per-resolution multi-key; SPEKE v2 on v1 can't rotate (`UnprocessableEntityException`) |
+| Key rotation on MediaPackage v2 | v2 (`V2_0`, or `V2_1` for key period start and end times) | v2, TS and CMAF endpoints | `KeyRotationIntervalSeconds` 300 s minimum |
+| Multi-key (per-resolution keys) | v2 | v1 (DASH/CMAF) or v2 | on v1, no key rotation alongside it |
+| Cross-region failover | v2 | v2 | with rotation, keys must match across Regions; `V2_1` start and end time signaling helps the key provider keep them consistent |
 
 ## Core facts to keep in context: SPEKE v1 vs v2 at a glance
 
