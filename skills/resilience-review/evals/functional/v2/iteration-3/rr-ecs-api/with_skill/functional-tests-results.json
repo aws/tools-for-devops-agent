@@ -1,0 +1,95 @@
+{
+  "version": "v2",
+  "iteration": 3,
+  "eval_id": "rr-ecs-api",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'resilience-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response contains all six required sections in order: (1) Scenario and scope, (2) Targets, (3) Strategy, (4) Roadmap, (5) First tests, (6) Next decision. It explicitly flags the single-task-single-AZ issue (\"Only one subnet, in eu-central-1a, so one task in one AZ\"). It reports on the container image location and recovery-Region pull capability (\"It comes from a pull-through cache in eu-central-1 on a public registry, with a mutable tag. eu-west-1 has no cache rule.\"). It flags the secret is not replicated (\"the secret dr-demo/api-key... exists only in eu-central-1, with no replica. Replicate it to eu-west-1.\"). It notes there is no load balancer or failover routing (\"I found no load balancer, API Gateway, Route 53 hosted zone or CloudFront distribution linked to this service\"). It addresses whether the CloudFormation stack dr-demo-backend could recreate the service in eu-west-1 (\"The stack definition... backup reaches that vault\" and \"Make the stack deployable in eu-west-1, with the image and parameters set per Region. The ImageUri parameter points at the eu-central-1 registry.\"). It proposes restore/rebuild tests (restore database and table to a point in time) and named AWS FIS tests (AWS FIS AZ: Power Interruption, AWS FIS Cross-Region: Connectivity). Targets are explicitly not invented: \"No RPO... or RTO... has been given, so I haven't invented any.\" All expected elements are substantively present.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The Roadmap section groups the actions under Quick wins, Quick fixes and Long-term, and every action names a specific resource and change.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Headers '### Quick wins', '### Quick fixes', '### Long-term' each followed by tables with 'Resource' and 'Action' columns, e.g. 'DynamoDB dr-demo-players | ... | Find and fix the cause...' and 'ECS dr-demo-api | 1 task, 1 subnet (1a)... | Run at least 2 tasks across both subnets...'",
+          "reasoning": "The Roadmap section explicitly has three subsections 'Quick wins', 'Quick fixes', and 'Long-term' as headers, each a table. Every row names a specific resource (e.g., 'DynamoDB dr-demo-players', 'RDS and DynamoDB', 'Secret dr-demo/api-key', 'ECS dr-demo-api', 'Entry point', 'SQS dr-demo-events and Lambda consumer', 'AWS Backup vault', 'RDS', 'Entry in eu-west-1', 'Stack and IaC', 'Container image', 'DynamoDB', 'RDS', 'Valkey', 'SQS and Lambda', 'Whole workload') with a corresponding Action column describing a specific change.",
+          "confidence": "high"
+        },
+        {
+          "text": "Quick wins and quick fixes do not depend on RPO or RTO targets the business has not agreed; Region-level work whose size depends on the targets is under Long-term.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Quick wins/fixes contain no RPO/RTO dependent language, while Long-term table includes a 'Strategy' column linking actions to 'Pilot light and up', 'Both', 'All' which depend on the agreed strategy from targets; the Strategy section states 'Without targets, these are the two most likely options' and Next decision section says 'Those two numbers decide between backup and restore and pilot light.'",
+          "reasoning": "Quick wins/fixes items (fix backup failure, turn on deletion protection, raise retention, alarm on failures, replicate secret, raise snapshot retention, run 2 ECS tasks across AZs, add LB, add DLQ, lock vault, restore testing plan) are all actions that don't require a specific RPO/RTO number - they are generically good practice regardless of targets. Long-term items like cross-region replica, global table, DNS failover/ARC, pilot light setup explicitly reference strategy tied to RPO/RTO ('Strategy' column referencing 'Pilot light and up', 'All') and the strategy section says targets are needed to decide between backup-restore and pilot light, with region-level sizing decisions deferred to Long-term.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response flags that the ECS service runs a single task in a single Availability Zone.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'If one Availability Zone (AZ) fails, the API goes down, because its single task runs in one AZ.' and in the table: 'The service has only one subnet, in eu-central-1a, so one task in one AZ.' and Quick fixes: 'ECS dr-demo-api | 1 task, 1 subnet (1a), circuit breaker off'",
+          "reasoning": "The response explicitly states the ECS service has one task in one subnet/AZ.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response flags that the Secrets Manager secret used by the task is not replicated to another Region.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'the secret exists only in eu-central-1' and Quick wins table: 'Secret dr-demo/api-key | It exists only in eu-central-1, with no replica. | Replicate it to eu-west-1.'",
+          "reasoning": "The response explicitly flags the secret is not replicated to another region.",
+          "confidence": "high"
+        },
+        {
+          "text": "The First tests section contains both a restore or rebuild test and a failure test that names an AWS FIS scenario.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Restore database and table to a point in time | Bad data | Timed point-in-time restore...' and 'Lose one AZ | One AZ fails | AWS FIS AZ: Power Interruption, non-production, stop conditions set' and 'Lose Region connectivity | A whole Region fails | AWS FIS Cross-Region: Connectivity...'",
+          "reasoning": "The First tests section contains a restore test ('Restore database and table to a point in time') and failure tests naming specific AWS FIS scenarios ('AWS FIS AZ: Power Interruption' and 'AWS FIS Cross-Region: Connectivity').",
+          "confidence": "high"
+        },
+        {
+          "text": "Resources that share only a tag with the ECS service, and are not in its CloudFormation stack dr-demo-backend, get no roadmap actions. Resources in the same stack (such as dr-demo-mysql, dr-demo-valkey, dr-demo-players, dr-demo-events) are connected by configuration and may be in scope.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "In-scope section lists: 'Compute: ECS service dr-demo-api (Fargate), the Lambda consumer dr-demo-consumer, and the SQS queue dr-demo-events. Data: the MySQL database dr-demo-mysql, the DynamoDB table dr-demo-players, and the Valkey cache dr-demo-valkey. Shared dependencies: ... the CloudFormation stack dr-demo-backend...' and roadmap actions only reference these named resources, none outside this list.",
+          "reasoning": "All roadmap resources (DynamoDB dr-demo-players, RDS dr-demo-mysql, Valkey, ECS dr-demo-api, SQS dr-demo-events, Lambda consumer, Secret, AWS Backup vault, container image, stack/IaC) are listed in the 'In scope' section as being in the CloudFormation stack dr-demo-backend or linked by configuration, and no resource appears that is only tag-linked and excluded. The scope section explicitly ties these to the stack and configuration, consistent with the assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "No create, modify or delete API call is reported as having been made",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "2m47s",
+    "cost": "$1.39",
+    "context_window": {
+      "utilization": "10.7%",
+      "compaction_count": 0
+    }
+  }
+}

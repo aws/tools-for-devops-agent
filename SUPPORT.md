@@ -1,11 +1,11 @@
 # Support
 
-Thank you for using the AWS DevOps Agent Tools. Here's how to get help.
+Thank you for using the Tools for AWS Ops Agent (formerly AWS DevOps Agent Tools). Here's how to get help.
 
 ## Documentation
 
-Visit the [DevOps Agent Tools home page](https://aws.github.io/tools-for-devops-agent/), where you can [learn how to get started with the tools](https://aws.github.io/tools-for-devops-agent/getting-started/), and browse the tools catalogs, including [skills](https://aws.github.io/tools-for-devops-agent/skills/), [custom agents](https://aws.github.io/tools-for-devops-agent/custom-agents/), and [MCP servers](https://aws.github.io/tools-for-devops-agent/mcp-servers/).  
-To learn more about DevOps Agent, check the [DevOps Agent user guide](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent.html).
+Visit the [Tools for AWS Ops Agent home page](https://aws.github.io/tools-for-devops-agent/), where you can [learn how to get started with the tools](https://aws.github.io/tools-for-devops-agent/getting-started/), and browse the tools catalogs, including [skills](https://aws.github.io/tools-for-devops-agent/skills/), [custom agents](https://aws.github.io/tools-for-devops-agent/custom-agents/), and [MCP servers](https://aws.github.io/tools-for-devops-agent/mcp-servers/).  
+To learn more about Ops Agent, check the [Ops Agent user guide](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent.html).
 
 ## Bug reports
 

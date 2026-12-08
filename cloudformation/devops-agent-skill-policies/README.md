@@ -1,6 +1,6 @@
-# DevOps Agent skill IAM policies
+# Ops Agent skill IAM policies
 
-Adds the extra IAM permissions individual skills need to a DevOps Agent role, on top
+Adds the extra IAM permissions individual skills need to an AWS Ops Agent (formerly AWS DevOps Agent) role, on top
 of the AWS managed policy
 [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html).
 
@@ -51,6 +51,7 @@ Each parameter is `'true'` / `'false'` and defaults to `'true'`. Set a skill to
 | `EnableDmsOperationReview` | `database-migration-service-expertise` | `dms:TestConnection` |
 | `EnableEcsOperationReview` | `ecs-operation-review` | `compute-optimizer:GetECSServiceRecommendations` |
 | `EnableAwsBackupCoverageReview` | `aws-backup-coverage-review` | `backup:GetSupportedResourceTypes`, `config:SelectResourceConfig`, `dsql:ListClusters`, `storagegateway:ListFileShares`, `storagegateway:ListGateways`, `storagegateway:ListVolumes` |
+| `EnableAuroraIncidentBusinessContext` | `aurora-incident-business-context` | `config:GetResourceConfigHistory` |
 | `EnableAgentCoreObservabilitySetup` | `agentcore-observability-setup` | `bedrock-agentcore:GetAgentRuntime`, `bedrock-agentcore:ListAgentRuntimes`, `xray:GetTraceSegmentDestination`, `logs:DescribeDeliveries`, `logs:DescribeDeliverySources`, `logs:DescribeDeliveryDestinations`, `logs:DescribeResourcePolicies`, `lambda:GetFunctionConfiguration`, `ecs:DescribeTaskDefinition`, `ecs:DescribeServices`, `ecs:ListTasks`, `eks:DescribeCluster` |
 | `EnableAgentCoreOpsReview` | `agentcore-ops-review` | `bedrock-agentcore` read-only List/Get for runtimes, memories, gateways, browsers, code interpreters and workload identities; `bedrock-agentcore:ListMemoryRecords`; `ec2:DescribeSubnets` |
 | `EnableSageMakerAIOpsReview` | `sagemaker-ai-ops-review` | `savingsplans:DescribeSavingsPlans` |
@@ -61,6 +62,11 @@ Each parameter is `'true'` / `'false'` and defaults to `'true'`. Set a skill to
 | `EnableMediaCostOptimize` | `aws-media-cost-optimize` | `pricing:DescribeServices`, `pricing:GetProducts`, `mediaconnect:GetRouterInput`, `mediaconnect:GetRouterOutput`, `mediatailor:ListPlaybackConfigurations`, `mediatailor:GetPlaybackConfiguration`, `mediatailor:ListChannels`, `mediatailor:DescribeChannel`. The MediaLive, MediaConnect, MediaPackage and CloudFront inventory, reservation and offering reads are already covered by the managed policy; nothing under `ce:*` |
 | `EnableLiveStreamingEventReadinessReview` | `live-streaming-event-readiness-review` | `mediatailor:ListPlaybackConfigurations`, `mediatailor:GetPlaybackConfiguration`, `mediatailor:ListPrefetchSchedules`, `route53-recovery-cluster:ListRoutingControls` |
 | `EnableEosCostAnalysis` | `eos-cost-analysis` | `pricing:GetProducts`, `pricing:GetAttributeValues`, `pricing:DescribeServices`. Resource discovery is already covered by the managed policy |
+| `EnableOpsaiCapacityCost` | `opsai-capacity-cost` | `pricing:GetProducts` (published prices, a metadata read); `bedrock-agentcore:ListAgentRuntimes`, `GetAgentRuntime`, `ListGateways`, `GetGateway` for the AgentCore status hand-off. Bedrock, Cost Explorer, CloudWatch, Logs Insights, Service Quotas and `s3:GetLifecycleConfiguration` reads are already covered by the managed policy. Without it the skill prices tokens from the Bedrock pricing page or reports "unpriced: pricing:GetProducts denied"; billed, Provisioned Throughput and quota checks run unchanged |
+| `EnableOpsaiIncidentTriage` | `opsai-incident-triage` | `bedrock:GetFoundationModelAvailability`, `bedrock:GetIngestionJob`; `bedrock-agentcore:ListAgentRuntimes`, `GetAgentRuntime`, `ListGateways`, `GetGateway` for the AgentCore status hand-off. Without it the skill judges model access from the error text, model lifecycle and CloudTrail, and reads ingestion state from the job list |
+| `EnableStorageEbsOperations` | `storage-ebs-operations` | `ec2:GetEbsEncryptionByDefault`, `ec2:GetEbsDefaultKmsKeyId`, `dlm:GetLifecyclePolicies`, `dlm:GetLifecyclePolicy`, `rbin:ListRules`, `rbin:GetRule`, `fis:GetExperiment`, `compute-optimizer:GetEBSVolumeRecommendations` |
+| `EnableResilienceReview` | `resilience-review` | `drs:DescribeSourceServers`, `lambda:GetFunction` |
+| `EnableAwsPerformanceEfficiencyReview` | `aws-performance-efficiency-review` | `compute-optimizer:GetEnrollmentStatus`, `compute-optimizer:GetEC2InstanceRecommendations`, `compute-optimizer:GetAutoScalingGroupRecommendations`, `compute-optimizer:GetEBSVolumeRecommendations`, `compute-optimizer:GetLambdaFunctionRecommendations`, `compute-optimizer:GetECSServiceRecommendations`, `compute-optimizer:GetRDSDatabaseRecommendations`, `lambda:GetFunctionConcurrency`, `trustedadvisor:ListChecks`, `trustedadvisor:ListRecommendations`, `trustedadvisor:GetRecommendation`, `trustedadvisor:ListRecommendationResources` (Trusted Advisor needs a Business or higher Support plan) |
 | `EnableEksOperationReview` | `aws-eks-operations-review` | None — already covered by the managed policy |
 | `EnableEnrichWithSecurityAgent` | `enrich-with-aws-security-agent` | None — already covered by the managed policy |
 | `EnableCrmInvestigationGuidelines` | `crm-production-investigation-guidelines` | None — already covered by the managed policy |
@@ -72,14 +78,16 @@ Each parameter is `'true'` / `'false'` and defaults to `'true'`. Set a skill to
 The last seven parameters exist so the skill list stays complete and self-documenting;
 toggling them changes nothing in the stack.
 
-`EnableAwsHealthEvents` and `EnableSupportCases` need an AWS Business or Enterprise
-Support plan for the underlying APIs to return data.
+`EnableAwsHealthEvents`, `EnableSupportCases` and the Trusted Advisor actions of
+`EnableAwsPerformanceEfficiencyReview` need a Business Support+, Enterprise Support or Unified Operations
+plan for the underlying APIs to return data (existing Business Support and Enterprise On-Ramp plans keep access until they end on 2027-01-01).
 
 ### Optional add-on permissions
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `EnableConfigAthenaCiAnalysis` | `'false'` | For `config-cost-optimization`'s Athena CI-driver path: adds `athena:StartQueryExecution`, `athena:GetQueryExecution`, `athena:GetQueryResults`, `athena:GetWorkGroup`, `glue:GetDatabase`, `glue:GetTable`, `glue:GetPartitions`, and `s3:GetObject` on the Config delivery data. |
+| `EnableSsmAutomationExecutionRead` | `'false'` | For the `aws-systems-manager` custom agent: adds read-only `ssm:GetAutomationExecution`, scoped to this account's automation executions, so the agent can inspect the per-location rate-control and alarm settings of multi-account executions. Without it those checks are reported as Not checked. |
 | `ConfigDataBucketArn` | `''` | Config delivery bucket ARN; scopes the `s3:GetObject` grant to `<arn>/*`. Empty grants `s3:GetObject` on all buckets (testing only). Used only when `EnableConfigAthenaCiAnalysis=true`. |
 
 The Athena path also needs a workgroup with Athena-managed query results, because the

@@ -12,36 +12,47 @@ Before contributing a new tool or to an existing tool (skill, custom agent, MCP 
 
 1. Check existing tools, issues, and pull requests, to make sure that the tool or functionality you want to contribute doesn't already exist. Note that a new tool might sometimes better fit as an update to an existing tool
 2. Create a setup in your AWS account, that can be used to test your tool (meaning, create the relevant AWS resources and simulate relevant scenarios)
-3. Check if DevOps Agent already has the capability for which you'd like to build the tool (it might be capable of doing what you planned without it). Test it yourself without the tool (more details in the tool-specific guidelines below)
+3. Check if AWS Ops Agent (formerly AWS DevOps Agent) already has the capability for which you'd like to build the tool (it might be capable of doing what you planned without it). Test it yourself without the tool (more details in the tool-specific guidelines below)
 4. If you have concluded that a new tool or update to an existing tool is required, fork the repository, clone the fork, create a [tool request GitHub issue](https://github.com/aws/tools-for-devops-agent/issues/new?template=community-request.yml), and start writing your tool
 5. Follow tool-specific guidelines below. Note - in some cases, you may build multiple tools that fit together to serve a specific purpose. For example, a skill for an operations review with a custom agent to run it on schedule, or a skill for investigation of issues in a specific AWS service, with an MCP server that gives it access to additional data sources. In those cases, follow the tool-specific guidelines for each of the tools you intend to contribute
 6. Once you're happy with the result, create a PR (see [Contributing via Pull Requests](CONTRIBUTING.md#contributing-via-pull-requests)). A maintainer will review your content
 
 ### Keep Your Tool Self-Contained
 
-This repository is for DevOps Agent tools: skills, custom agents, and lightweight MCP servers that support them. It isn't a home for broader solutions.
+This repository is for Ops Agent tools: skills, custom agents, and lightweight MCP servers that support them. It isn't a home for broader solutions.
 
-- Your tool can rely on AWS services and APIs, DevOps Agent's built-in capabilities and integrations (including the third-party products covered by [connectors](connectors/README.md)), and the skills, custom agents and MCP servers in this repository
+- Your tool can rely on AWS services and APIs, Ops Agent's built-in capabilities and integrations (including the third-party products covered by [connectors](connectors/README.md)), and the skills, custom agents and MCP servers in this repository
 - If your skill or custom agent depends on a solution you maintain elsewhere (for example, an application, framework, dashboard or data pipeline), please publish the tool in that solution's repository instead, so you can release and update them together. We can't test, version or support dependencies outside this repository, so pull requests with such dependencies will be closed
-- An MCP server is a good fit here when it's lightweight and exists to support a DevOps Agent skill or custom agent. General-purpose applications, or ports of them, aren't accepted
+- An MCP server is a good fit here when it's lightweight and exists to support an Ops Agent skill or custom agent. General-purpose applications, or ports of them, aren't accepted
 
 
 ### Build the Tool
 
 Here are some common guidelines for building tools for this repo. Before you begin, review the following docs, depending on the tools you plan to build:
 
-1. If you build a skill, review the [DevOps Agent skills documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) and the [Agent Skills specification](https://agentskills.io/home)
-2. If you build a custom agent, review the [DevOps Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html) and the [AGENTS.md format docs](https://agents.md/), to understand how to properly write a custom agent
-3. If you build an MCP server, review the [MCP documentation](https://modelcontextprotocol.io), and make yourself familiar with the [process of connecting MCP servers to DevOps Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html)
+1. If you build a skill, review the [Ops Agent skills documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) and the [Agent Skills specification](https://agentskills.io/home)
+2. If you build a custom agent, review the [Ops Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html) and the [AGENTS.md format docs](https://agents.md/), to understand how to properly write a custom agent
+3. If you build an MCP server, review the [MCP documentation](https://modelcontextprotocol.io), and make yourself familiar with the [process of connecting MCP servers to Ops Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html)
 
 Follow these guidelines for each tool:
 
 1. Create a directory for your skill, custom agent or MCP server, inside the `skills/`, `custom-agents/`, or `mcp/` directory (respectively)
-2. If you're building a skill, decide which DevOps Agent subagents are relevant to your skill (e.g., Chat tasks, Incident RCA). If you're building a custom agent, decide which tools and skills are relevant to it
+2. If you're building a skill, decide which Ops Agent subagents are relevant to your skill (e.g., Chat tasks, Incident RCA). If you're building a custom agent, decide which tools and skills are relevant to it
 3. Start building your skill, custom agent or MCP server, according to the documentation referenced above. If you're working with an AI tool like Kiro or Claude Code, it would be a good idea to include those links in your prompt
 4. Document your tool in a `README.md` file inside your tool's directory
 5. Create a `CHANGELOG.md` file for your tool, inside your tool's directory
 6. Include a non-production disclaimer in your tool's `README.md` file. Add a note stating that it's a sample code, not intended for production use without additional review and testing, and that users should validate in a non-production environment first
+
+### Images and Videos in a README
+
+The docs site publishes every skill, custom agent and MCP server README, so media in a README has to work both on GitHub and on the site.
+
+- **Don't commit videos.** `.mp4` isn't an allowed skill file type, a published file can be at most 1 MiB, and a committed video stays in git history. Drag the video into a comment box on github.com instead; GitHub hosts it and returns a `https://github.com/user-attachments/assets/...` URL. Use H.264.
+- **Link a video with a Markdown link**, for example `[Watch the demo (2 min)](https://github.com/user-attachments/assets/...)`. A bare URL shows as plain text on the docs site, and GitHub removes a `<video>` tag. Use Markdown rather than HTML for images too: skill previews don't render raw HTML, and the skill check warns on `<img>`.
+- **Give every image an absolute URL**, including a thumbnail. Upload it the same way as a video. A skill's docs page is generated in a different folder from its README, so a relative image path breaks `mkdocs build --strict`.
+- **In a skill README, put demo videos in a `### Demo videos` subsection at the top of "How to Use This Skill"**, not under the title. The skill's catalog card takes its text from the first line after the title.
+- **Check recordings before you upload them.** Uploads are public, so remove account IDs, internal tool names and console URLs.
+- **Changing a skill README needs a higher `metadata.version`** and a CHANGELOG entry, because the README is a published file (see [Skill Publishing Rules](#skill-publishing-rules)).
 
 ## Tool-Specific Guidelines
 
@@ -68,11 +79,11 @@ Skills on `main` are published automatically, so a pull request check ([`.github
 | `metadata.version` | Required. `MAJOR.MINOR.PATCH`, such as `"1.2.0"`, with no prefix, suffix or leading zeros, at most 32 characters and at most 10 digits in each part. |
 | `metadata.summary` | One line, at most 200 characters, shown as the skill's card text in catalogs. A missing or empty summary is a warning for now; it becomes required once every skill has one. |
 | `metadata.deprecated` | Optional. `"true"` or `"false"`. |
-| `metadata.tier` | Optional. `"aws-managed"` or `"partner-managed"`: who maintains the skill. |
+| `metadata.tier` | Optional. `"aws-managed"`, `"aws-support-managed"` or `"partner-managed"`: who maintains the skill. Use `aws-support-managed` only for a skill whose named owner or team has accepted ongoing AWS Support maintenance. The check can't verify that, so before merge a maintainer confirms it through AWS Support's internal ownership process, then adds the `aws-support-managed-verified` label or a comment saying it was verified. Who opened the pull request isn't the test. Until that tier launches, the docs site leaves these skills out, and the strict build fails if another page names one; see [docs/README.md](docs/README.md#leaving-out-aws-support-managed-skills). Skills only: connector tiers are separate. |
 | `metadata.aws-devops-agent-skills.agent-types` | The agents that load the skill, as comma-separated values from [`agent-types.json`](.github/scripts/skill-rules/agent-types.json), such as `"INCIDENT_RCA"`. An unknown value is an error, because this key decides which agents load the skill rather than only how catalogs filter it. `GENERIC` loads the skill for every agent, so it is an error to combine it with another value. Without the key the skill installs as `GENERIC` and loads for every agent, which is a warning. |
 | `metadata.aws-devops-agent-skills.*` | Only `agent-types`, `aws-services` and `technical-domains`, each a comma-separated list. Any other key under this prefix, or a misspelling of the prefix, is an error, so a typo can't drop the skill from a filter. For `aws-services` and `technical-domains`, a value not in [`vocabulary.json`](.github/scripts/skill-rules/vocabulary.json) is a warning, with the approved spelling when there is one. |
 
-The frontmatter must be plain YAML that every parser reads the same way. These are rejected: tabs; a byte order mark at the start of the file; line breaks other than newlines (U+0085, U+2028, U+2029); `---` anywhere but the closing line; anchors (`&`), aliases (`*`), tags (`!`), directives (`%`) and document markers; flow collections (`[...]` or `{...}`); keys that aren't plain text, and duplicate keys, at any depth; and unquoted values that some parsers read as numbers, such as `1e3`. A top-level key other than the Agent Skills specification's fields and `title` is a warning.
+The frontmatter must be plain YAML that every parser reads the same way. These are rejected: tabs; a byte order mark anywhere; line breaks other than newlines (U+0085, U+2028, U+2029, or a carriage return without a line feed); `---` anywhere but the closing line; anchors (`&`), aliases (`*`), tags (`!`), directives (`%`) and document markers; flow collections (`[...]` or `{...}`); keys that aren't plain text, `<<` keys, and duplicate keys, at any depth; nesting more than 64 levels deep; unquoted values that some parsers read as another type, such as `1e3`, `yes`, `y` or `2026-11-08`; in a double-quoted value, an escaped UTF-16 surrogate such as `\uD83D`, or an escaped line break before a blank line; a block scalar indentation indicator, such as `|2`; a block scalar whose `|` or `>` isn't indented past its key or list item; a block scalar whose first line is indented less than a blank line before it; a `#` right after a closing quote or bracket; a quoted value whose next line isn't indented past its key or list item with spaces; and a block scalar as the last key, unless it is `|-` or `>-`. A top-level key other than the Agent Skills specification's fields and `title` is a warning.
 
 A `SKILL.md` body over 500 lines is a warning, as it is in the skill evaluation tool: move reference material into `references/` and link to it.
 
@@ -98,7 +109,7 @@ Outside `skills/`: skills are published from GitHub's archive of the whole repos
 Identity and versions, compared with the base branch:
 
 - A skill folder is never removed or renamed, because installed copies point at its path. To retire a skill, set `metadata.deprecated: "true"` and bump its version. To rename one, deprecate the old folder and add a new one.
-- There's no exception, even in an emergency such as malicious content: deprecate the skill; the DevOps Agent team can hide it from the catalog while the change publishes. Deleting the folder wouldn't remove the versions already published.
+- There's no exception, even in an emergency such as malicious content: deprecate the skill; the Ops Agent team can hide it from the catalog while the change publishes. Deleting the folder wouldn't remove the versions already published.
 - A path that belonged to a skill removed earlier can't be reused.
 - A published version is immutable. A change to any published file, `README.md` and `images/` included, needs a higher `metadata.version`. Changes only to `evals/`, `.skilleval.yaml` or `CHANGELOG.md` need no bump.
 - The version goes up one step at a time: from `3.4.0` to `3.4.1`, `3.5.0` or `4.0.0`. It never goes down.
@@ -106,13 +117,13 @@ Identity and versions, compared with the base branch:
 - A new skill starts at `1.0.0`.
 - When the version goes up, add a `CHANGELOG.md` entry for it. A bump without one is a warning.
 
-Connectors: a skill that a connector recommends, in the `skills:` list of a `connectors/<name>/connector.yaml`, can't be deprecated unless the same pull request removes it from that list. A `connector.yaml` that can't be read is a warning.
+Connectors: a skill that a connector recommends, in the `skills:` list of a `connectors/<name>/connector.yaml`, can't be deprecated unless the same pull request removes it from that list. Each `connector.yaml`, at most 32 KiB, and `connectors/releases.yaml` must be UTF-8 YAML that every parser reads the same way, by the frontmatter's rules, except that a flow collection on one line, a `---` line at the start, `---` inside a value, and a tab inside a quoted value, block scalar or comment are allowed. A flow collection can't span lines, and an unquoted entry in one can't start with `?` or `:`, hold a `?`, or be a lone `-` that no `:` follows. [`yaml-conformance-cases.json`](.github/scripts/skill-rules/yaml-conformance-cases.json) has a case for each rule. A `connector.yaml` that isn't a mapping, or whose `skills:` isn't a list of skill names, is a warning.
 
 The check is exact only for the base commit it ran on. Two pull requests that each pass on an older base can break the rules together, for example by both bumping a skill to the same version, so a later push to `main` can still fail. [`validate-skills-main.yml`](.github/workflows/validate-skills-main.yml) runs the check again after every push to `main` and reports such a break.
 
 If the check is wrong about a pull request, a maintainer can add the `skip-validate-skills` label: the check still runs and reports, but it no longer blocks the merge. If the check itself breaks and blocks every pull request, an admin removes `validate-skills` from the required status checks for `main` until the fix merges, then adds it back.
 
-Once branch protection requires it, changes under `.github/` and `tests/`, and to the root `.gitattributes`, need a code owner's approval ([`.github/CODEOWNERS`](.github/CODEOWNERS)). A separate check, `build-docs`, runs `mkdocs build --strict` on every pull request; to run it locally, in the virtual environment below, `python3 -m pip install mkdocs-material==9.6.14 && mkdocs build --strict`.
+Once branch protection requires it, changes under `.github/` and `tests/`, and to the root `.gitattributes`, need a code owner's approval ([`.github/CODEOWNERS`](.github/CODEOWNERS)). A separate check, `build-docs`, runs `mkdocs build --strict` on every pull request; to run it locally, in the virtual environment below, `python3 -m pip install --require-hashes -r .github/scripts/docs/requirements.txt && mkdocs build --strict`.
 
 Run the check locally before you push. It reads your commits, not your working tree, so commit first. In a clone of a fork, add this repository as the `upstream` remote:
 
@@ -124,13 +135,13 @@ git fetch upstream main
 python3 .github/scripts/validate_skills.py --base-ref upstream/main
 ```
 
-Before it checks any skill, the script runs the cases in [`conformance-cases.json`](.github/scripts/skill-rules/conformance-cases.json) through the same rules. When you change a rule, add or update a case for it in the same pull request. `python3 .github/scripts/validate_skills.py --self-check-only` runs only the cases, and `python3 -m unittest discover -s tests -v` runs the check's unit tests.
+Before it checks any skill, the script runs the cases in [`conformance-cases.json`](.github/scripts/skill-rules/conformance-cases.json) through the same rules. When you change a rule, add or update a case for it in the same pull request; the YAML rules also have cases in [`yaml-conformance-cases.json`](.github/scripts/skill-rules/yaml-conformance-cases.json), which the unit tests run. `python3 .github/scripts/validate_skills.py --self-check-only` runs only the cases, and `python3 -m unittest discover -s tests -v` runs the check's unit tests.
 
 #### Test Your Skill
 
-1. Test relevant scenarios with DevOps Agent, with and without skill, to understand what good looks like. Iterate several times and make changes as necessary. Make sure you test relevant functionalities. For example, if your skill is intended for DevOps Agent investigations related to RDS PostgreSQL, then set up relevant AWS resources, simulate issues, and then start DevOps Agent investigations and evaluate the root cause with and without skill. Another example is, if your skill is intended to generate a report using DevOps Agent chat (such as EKS operations review), then set up relevant AWS resources, simulate scenarios that you expect your report to highlight, and then start DevOps Agent chat and evaluate its response with and without skill. Some tips for what you should check when evaluating your skill: for investigation, evaluate the different investigation root cause parts in the "Root cause" investigation tab (root cause, key findings, gaps, evidence) for correctness and quality across multiple iterations with and without skill. For chat, evaluate the chat's final response for actionability, correctness and completeness, with and without skill. Compare with and without skill runs and iterate to see if there are improvements. In both chat and investigation, evaluate multiple iterations for output consistency (investigation root cause or chat final response).
+1. Test relevant scenarios with Ops Agent, with and without skill, to understand what good looks like. Iterate several times and make changes as necessary. Make sure you test relevant functionalities. For example, if your skill is intended for Ops Agent investigations related to RDS PostgreSQL, then set up relevant AWS resources, simulate issues, and then start Ops Agent investigations and evaluate the root cause with and without skill. Another example is, if your skill is intended to generate a report using Ops Agent chat (such as EKS operations review), then set up relevant AWS resources, simulate scenarios that you expect your report to highlight, and then start Ops Agent chat and evaluate its response with and without skill. Some tips for what you should check when evaluating your skill: for investigation, evaluate the different investigation root cause parts in the "Root cause" investigation tab (root cause, key findings, gaps, evidence) for correctness and quality across multiple iterations with and without skill. For chat, evaluate the chat's final response for actionability, correctness and completeness, with and without skill. Compare with and without skill runs and iterate to see if there are improvements. In both chat and investigation, evaluate multiple iterations for output consistency (investigation root cause or chat final response).
 
-2. Test your skill with our skill evaluation tool. This tool isn't yet published in this repo. If you're an AWS employee, please follow our internal guidelines or contact us. If you're an external contributor, please tag `@aws/tools-for-devops-agent-admins` GitHub team in your GitHub issue or PR, and we'll help you evaluate your skill. The skill evaluation tool tests skills which are intended for chat and investigation, across different types of tests: structure tests (SKILL.md format and fields format), best practices tests (SKILL.md and dir structure best practices), and functional tests (with real DevOps Agent space, testing relevant parts of the investigation and chat outputs against different criteria, similar to the examples above). The tests that are done by this tool are inspired from the [Agent Skill spec](https://agentskills.io/home).
+2. Test your skill with our skill evaluation tool. This tool isn't yet published in this repo. If you're an AWS employee, please follow our internal guidelines or contact us. If you're an external contributor, please tag `@aws/tools-for-devops-agent-admins` GitHub team in your GitHub issue or PR, and we'll help you evaluate your skill. The skill evaluation tool tests skills which are intended for chat and investigation, across different types of tests: structure tests (SKILL.md format and fields format), best practices tests (SKILL.md and dir structure best practices), and functional tests (with real Ops Agent space, testing relevant parts of the investigation and chat outputs against different criteria, similar to the examples above). The tests that are done by this tool are inspired from the [Agent Skill spec](https://agentskills.io/home).
 
 #### Eval Results Layout
 
@@ -178,7 +189,7 @@ Parts of this vary between runs and between tool versions: iteration counts diff
 Two practical notes:
 
 - **Commit only the last version of each test type.** The tool keeps every run it has ever done, and that adds up fast — one skill's local eval directory can reach tens of thousands of files and over a gigabyte, while the latest version of each test type is a few dozen files and a couple of megabytes.
-- **Some of what the tool writes is deliberately not committed.** `skills/.gitignore` excludes `cli_debug/` and `sdk_debug/` entirely — debug traces from the evaluation tool and the SDK behind it, useful locally while you iterate but not part of the skill or its results, and containing `.log` files DevOps Agent wouldn't accept in a skill upload anyway. It also excludes `outputs/classified_output.json` and `outputs/metadata.json`, which are intermediate per-iteration artifacts. `outputs/journal_records.json` **is** committed: it holds the DevOps Agent journal for that run, which is the evidence of what the evaluation actually produced. Seeing the excluded files locally but not in your commit is expected.
+- **Some of what the tool writes is deliberately not committed.** `skills/.gitignore` excludes `cli_debug/` and `sdk_debug/` entirely — debug traces from the evaluation tool and the SDK behind it, useful locally while you iterate but not part of the skill or its results, and containing `.log` files Ops Agent wouldn't accept in a skill upload anyway. It also excludes `outputs/classified_output.json` and `outputs/metadata.json`, which are intermediate per-iteration artifacts. `outputs/journal_records.json` **is** committed: it holds the Ops Agent journal for that run, which is the evidence of what the evaluation actually produced. Seeing the excluded files locally but not in your commit is expected.
 
 ##### The pull request check
 
@@ -213,7 +224,7 @@ A failing check also puts a `needs-evals` label on the PR, which is removed auto
 
 ##### When a test type can't be run
 
-Some skills genuinely can't produce results for one of the test types. The two common cases are limitations in accessing the skill evaluation tool, and skills the tool can't fully evaluate yet — its functional tests don't support every DevOps Agent agent type. For those, commit an `evals/exemptions.json` naming the test type and why:
+Some skills genuinely can't produce results for one of the test types. The two common cases are limitations in accessing the skill evaluation tool, and skills the tool can't fully evaluate yet — its functional tests don't support every Ops Agent agent type. For those, commit an `evals/exemptions.json` naming the test type and why:
 
 ```json
 {
@@ -241,7 +252,7 @@ This is the standing agreement for partner-managed skills, so it needs no separa
 
 Write a reason that explains the blocker and what *was* run — a future maintainer needs to know whether to revisit it. If the exemption is temporary, such as an agent type the tool will support later, say so, so it gets removed when the limitation goes away.
 
-An exemption excuses the tool's results, not the testing itself. Still test the skill manually as described above, and include the evidence in the pull request — DevOps Agent output with and without the skill, across a few iterations — so a maintainer can judge whether the skill actually works. An exemption with no supporting evidence gives a reviewer nothing to go on.
+An exemption excuses the tool's results, not the testing itself. Still test the skill manually as described above, and include the evidence in the pull request — Ops Agent output with and without the skill, across a few iterations — so a maintainer can judge whether the skill actually works. An exemption with no supporting evidence gives a reviewer nothing to go on.
 
 The file fails closed: invalid JSON, an unknown test type, or a missing or empty `reason` grants no exemption and is reported as a problem in its own right, so a typo can't silently waive a requirement. Because the file is part of the PR, granting an exemption goes through normal review like any other change — don't add one without agreement from a maintainer.
 
@@ -282,7 +293,7 @@ If an issue lands with you, verify the skill against the checklist in it. When i
 
 #### Test Your Custom Agent
 
-Test relevant scenarios with and without the custom agent, multiple times. Focus on quality and consistency of the output, compared to asking DevOps Agent the same question using chat. When checking consistency, the output doesn't have to be the same verbatim - focus on the substance
+Test relevant scenarios with and without the custom agent, multiple times. Focus on quality and consistency of the output, compared to asking Ops Agent the same question using chat. When checking consistency, the output doesn't have to be the same verbatim - focus on the substance
 
 ## Domain SME Sign-Off
 
@@ -362,7 +373,7 @@ Replace, in every file you add or change:
 Where real identifiers tend to arrive:
 
 1. **A hand-written eval prompt in `evals.json`.** You write the prompt, so no tool ever rewrites it. A prompt naming the cluster you tested against publishes that cluster's ARN.
-2. **Agent output recorded by the skill evaluation tool**, in three files per run: `journal_records.json` holds the DevOps Agent journal, `benchmark.json` holds the scores and the output they were scored on, and each scenario's `functional-tests-results.json` quotes the output again as the evidence for every assertion it judged. All three are where the tool's redaction does most of its work, and where anything it misses ends up. The same identifier usually appears in more than one of them, so check each rather than fixing the journal and assuming the rest followed.
+2. **Agent output recorded by the skill evaluation tool**, in three files per run: `journal_records.json` holds the Ops Agent journal, `benchmark.json` holds the scores and the output they were scored on, and each scenario's `functional-tests-results.json` quotes the output again as the evidence for every assertion it judged. All three are where the tool's redaction does most of its work, and where anything it misses ends up. The same identifier usually appears in more than one of them, so check each rather than fixing the journal and assuming the rest followed.
 3. **Anything pasted from the console, the CLI or a support case** into a skill, a reference document, a README or a pull request description.
 4. **Example IAM policies and CloudFormation snippets** in documentation, which carry ARNs by nature.
 
@@ -389,10 +400,10 @@ A pull request check ([`.github/workflows/scan-aws-identifiers.yml`](.github/wor
 | Source | What it looks like |
 | --- | --- |
 | The account field of an [ARN](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html) | the fifth colon-separated field, as in `arn:aws:iam::123456789012:role/Example`. A `*` in the partition, service or region field is read the same way, so an IAM policy resource such as `arn:aws:logs:*:123456789012:log-group:/aws/lambda/x:*` still proves its account |
-| An object key inside the `text` field of a `tool_summary` block's tool result, in a `journal_records.json` file | `text` holds JSON as a string, and DevOps Agent keys a per-account AWS API result by account ID, so the key itself is the account: `"text": "{\"123456789012\": {\"DBInstances\": []}}"` |
+| An object key inside the `text` field of a `tool_summary` block's tool result, in a `journal_records.json` file | `text` holds JSON as a string, and Ops Agent keys a per-account AWS API result by account ID, so the key itself is the account: `"text": "{\"123456789012\": {\"DBInstances\": []}}"` |
 | The value of an `aws_account_id` field, in a `journal_records.json` file | `"aws_account_id": "123456789012"`, in a recorded tool input or in agent prose |
 
-The two journal sources read fields of the DevOps Agent journal schema, which is why they're read only in a file named `journal_records.json` — the same names elsewhere mean something else. Other spellings an API response or a person might use, `AccountId` and `accountId` among them, are deliberately not read.
+The two journal sources read fields of the Ops Agent journal schema, which is why they're read only in a file named `journal_records.json` — the same names elsewhere mean something else. Other spellings an API response or a person might use, `AccountId` and `accountId` among them, are deliberately not read.
 
 Pass one reads every file your pull request changes, whole, not just the added lines. So an account ID you write bare on an added line is still caught when the ARN that proves it sits in a part of the file you never touched.
 
@@ -485,7 +496,7 @@ MCP server" names three types at once, so they cannot decide it.
 | Anything under `skills/` | Every item in Required before review, Security and safety, License confirmation, and the Skills section |
 | Anything under `mcp/` | The same, with the MCP servers section instead of Skills |
 | Anything under `custom-agents/` | The same, with the Custom agents section |
-| Anything in a `connectors/<name>/` directory | The two items that apply to every contribution and the Connectors section's terms box, and a `contact_email` in each changed `connector.yaml` (see [Partner Connectors](#partner-connectors)) |
+| Anything in a `connectors/<name>/` directory | The two items that apply to every contribution and the Connectors section's terms box, and a `contact_email` and `tier: partner-managed` in each changed `connector.yaml` (see [Partner Connectors](#partner-connectors)) |
 
 So a PR that only edits `CONTRIBUTING.md` or a workflow is not asked for a README,
 a CHANGELOG or an SME sign-off, because none of it means anything for that change.
@@ -568,7 +579,7 @@ re-runs and clears on its own; there is nothing to ask a maintainer to re-trigge
 
 ## Partner Connectors
 
-A connector lists a partner's MCP server in AWS DevOps Agent. Before its
+A connector lists a partner's MCP server in AWS Ops Agent. Before its
 connector merges, the partner accepts the
 [AWS DevOps Agent Partner Connector Terms and Conditions](connectors/TERMS.md) by
 ticking the box in the pull request template's Connectors section, and names a
@@ -585,12 +596,33 @@ pull request description, and a maintainer approves the exception before review.
 A partner whose connector merged before the terms existed accepts them, and adds
 `contact_email`, in a new pull request.
 
+`tier` is the badge customers see next to a connector, so a partner's connector
+declares `tier: partner-managed`. Only a connector that an AWS team builds and
+supports may declare `aws-managed`, and it needs an entry in the AWS ownership
+record, [`.github/aws-managed-connectors.json`](.github/aws-managed-connectors.json),
+which maps each such connector's name to its owning AWS team. The checklist check
+fails a pull request whose changed `connector.yaml` declares any other tier, or a
+tier it cannot read as a single top-level line, unless the record on `main` lists
+that connector. It reads the record from `main`, not from the pull request, so a
+maintainer adds an entry in its own pull request first; that file is under
+`/.github/`, which code owners approve. The check also fails a pull request that is
+otherwise only reported on, such as one a bot opened, except a draft.
+
 The box names the version of the terms, the date at the end of `TERMS.md`, so
 each pull request records the version its partner accepted. One acceptance covers
 every later contribution from that partner, connector and skills alike, and a
 pull request that removes a connector needs no `contact_email`. A connector is a
 definition, not a tool, so no other checklist item applies unless the pull request
 also changes a skill.
+
+A pull request that changes a partner-managed skill, one whose `SKILL.md` sets
+`metadata.tier: "partner-managed"` on `main` or in the pull request, needs an
+approving review of its latest commit from a code owner of `/connectors/`
+([`.github/CODEOWNERS`](.github/CODEOWNERS)). Until then the
+`check-partner-skill-approval` check fails. An approval of an earlier commit doesn't
+count, so a push after the approval needs a new one. A review doesn't start the
+check again, so after the approval a maintainer re-runs the job. The check is
+advisory until an admin adds it to the required status checks for `main`.
 
 **Revising the terms (maintainers).** AWS Legal approves the new text and updates
 its record of the terms. One pull request then updates `TERMS.md`, its
