@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """
-AWS Network Architecture Review MCP Server for AWS DevOps Agent.
+AWS Network Architecture Review MCP Server for AWS Ops Agent (formerly AWS DevOps Agent).
 
 Read-only assessment of hybrid network architecture using standard AWS SDK
 (boto3) control-plane calls only: Direct Connect, Transit Gateway, Site-to-Site
@@ -1592,7 +1592,7 @@ class _InvokerAllowlist:
     policy allows lambda:InvokeFunctionUrl on this function (or on "*"). Lambda
     resource policies can only Allow, so the template cannot deny other callers;
     this check does. Set ALLOWED_INVOKER_ROLE_ARN (template parameter
-    AllowedInvokerRoleArn) to the DevOps Agent invoker role. When it is set, a
+    AllowedInvokerRoleArn) to the AWS Ops Agent invoker role. When it is set, a
     request is served only if Lambda's verified caller is a session of that
     role; everything else, including a missing or ambiguous caller, gets 403.
     When it is empty the check is off and IAM alone decides.

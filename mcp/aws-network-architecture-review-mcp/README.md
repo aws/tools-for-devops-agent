@@ -8,9 +8,9 @@
 > Agent via Streamable HTTP + SigV4. It is NOT compatible with local MCP clients
 > (Kiro, Cursor, VS Code) that use stdio transport.
 
-MCP server for AWS DevOps Agent that performs a read-only review of an account's hybrid network architecture: **Direct Connect resiliency scoring**, Transit Gateway topology and route tables, Site-to-Site VPN tunnel health, Cloud WAN discovery, VPC endpoints, and DX CloudWatch metrics and alarm coverage, combined into a single architecture summary with severity-classified findings.
+MCP server for AWS Ops Agent (formerly AWS DevOps Agent) that performs a read-only review of an account's hybrid network architecture: **Direct Connect resiliency scoring**, Transit Gateway topology and route tables, Site-to-Site VPN tunnel health, Cloud WAN discovery, VPC endpoints, and DX CloudWatch metrics and alarm coverage, combined into a single architecture summary with severity-classified findings.
 
-The DevOps Agent's built-in AWS access can call these APIs one at a time. This
+AWS Ops Agent's built-in AWS access can call these APIs one at a time. This
 server correlates them across layers and applies a deterministic scoring
 method, so the agent can answer questions such as "is our Direct Connect
 resilient?", "which DX connections have no alarms?", or "what is our backup path
@@ -126,7 +126,7 @@ sam deploy \
 | --- | --- | --- |
 | `StageName` | `prod` | `dev`, `staging`, or `prod`. Used in the function and layer names. |
 | `ReservedConcurrency` | `0` (unset) | Caps concurrent executions of the function. Set a value such as `10` so a looping agent can't use up the account's Lambda concurrency and shared EC2 / Direct Connect API quotas. `0` means unset, not throttled. Lambda only lets you reserve up to the account's unreserved concurrency minus 100 ([Configuring reserved concurrency](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)), so an account with a low concurrency quota can't set it. |
-| `AllowedInvokerRoleArn` | `''` (off) | **Recommended.** ARN of the role DevOps Agent assumes (created in step 2). When set, the server serves only sessions of that role and returns `403` to every other caller that comes through the Function URL, even ones IAM lets invoke it. It does not cover direct `lambda:InvokeFunction` calls; see [Scope `lambda:InvokeFunction`](#scope-lambdainvokefunction-for-every-principal). Set it once the role exists (end of step 2). |
+| `AllowedInvokerRoleArn` | `''` (off) | **Recommended.** ARN of the role AWS Ops Agent assumes (created in step 2). When set, the server serves only sessions of that role and returns `403` to every other caller that comes through the Function URL, even ones IAM lets invoke it. It does not cover direct `lambda:InvokeFunction` calls; see [Scope `lambda:InvokeFunction`](#scope-lambdainvokefunction-for-every-principal). Set it once the role exists (end of step 2). |
 
 `sam build` installs the dependency layer for `manylinux2014_x86_64` /
 Python 3.12 regardless of the build host (see `layers/dependencies/Makefile`),
@@ -134,7 +134,7 @@ so building on macOS produces a layer the Lambda runtime can import.
 
 Note the `MCPEndpointUrl` output. You need it in step 2.
 
-### Step 2 — Register with DevOps Agent
+### Step 2 — Register with AWS Ops Agent
 
 Register the MCP endpoint using **AWS SigV4** auth. The endpoint is the
 `MCPEndpointUrl` output with `/mcp` appended, because FastMCP serves the
@@ -150,16 +150,16 @@ which invalidates the request signature.
 | IAM role | A role trusting `aidevops.amazonaws.com` with `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` on the function |
 
 > **Use a server name of 35 characters or fewer** (for example
-> `aws-network-architecture-review`). DevOps Agent names each tool
+> `aws-network-architecture-review`). AWS Ops Agent names each tool
 > `<server-name>_<tool-name>` and limits that to 64 characters; the longest tool
 > name here, `network_architecture_summary`, is 28 characters. A longer server
 > name registers but fails when you add it to an Agent Space.
 
 Create the IAM role (below) before registering.
 
-#### Option A — DevOps Agent console
+#### Option A — AWS Ops Agent console
 
-1. Open the DevOps Agent console and go to **Capability Providers**.
+1. Open the AWS Ops Agent console and go to **Capability Providers**.
 2. Choose **Register MCP Server**.
 3. **MCP server details**: enter a name, and the `MCPEndpointUrl` output with
    `/mcp` appended as the **Endpoint URL**.
@@ -169,7 +169,7 @@ Create the IAM role (below) before registering.
      `aidevops.amazonaws.com` (trust policy below).
    - **AWS Region**: the Region the function is deployed in.
    - **Service Name**: `lambda`.
-6. **Review and submit.** DevOps Agent validates the connection by calling the
+6. **Review and submit.** AWS Ops Agent validates the connection by calling the
    MCP `initialize` and `tools/list` methods against your endpoint.
 
 #### Option B — AWS CLI
@@ -197,7 +197,7 @@ Then associate the returned `serviceId` with your Agent Space.
 
 #### IAM role for SigV4 signing
 
-DevOps Agent assumes this role in your account to sign requests to the
+AWS Ops Agent assumes this role in your account to sign requests to the
 endpoint. The trust policy needs confused-deputy conditions:
 
 ```json
@@ -280,7 +280,7 @@ action string you pass, including ones that are not real IAM actions, so it only
 confirms the policy grants the names you list — not that those names exist.
 
 Then confirm the trust policy still carries both confused-deputy conditions.
-Without them, another account's DevOps Agent could assume this role:
+Without them, another account's AWS Ops Agent could assume this role:
 
 ```bash
 aws iam get-role \
@@ -296,7 +296,7 @@ aws accessanalyzer validate-policy \
 The first command must show both `aws:SourceAccount` and `aws:SourceArn`. The
 second should print nothing (no findings).
 
-#### Recommended: restrict the server to the DevOps Agent role
+#### Recommended: restrict the server to the AWS Ops Agent role
 
 Do this step for every deployment. Without it, any principal in the account
 whose IAM policy allows `lambda:InvokeFunctionUrl` on the function (or on `*`)
@@ -330,12 +330,12 @@ ready, so this is expected and harmless.
 `AllowedInvokerRoleArn` checks the caller of requests that come through the
 Function URL. It can't check a direct `lambda:InvokeFunction` call: whoever
 invokes the function directly writes the event, including the caller identity
-in it, so they can claim to be the DevOps Agent role. Any principal whose policy
+in it, so they can claim to be the AWS Ops Agent role. Any principal whose policy
 allows `lambda:InvokeFunction` on this function without the
 `lambda:InvokedViaFunctionUrl` condition can therefore get around the check.
 
 - Keep the `"Bool": { "lambda:InvokedViaFunctionUrl": "true" }` condition on
-  `lambda:InvokeFunction` for the DevOps Agent role, as in the policy above.
+  `lambda:InvokeFunction` for the AWS Ops Agent role, as in the policy above.
 - Don't grant `lambda:InvokeFunction` or `lambda:Invoke*` on `*`, or on this
   function, to any other principal in the account unless it carries the same
   condition. Review existing broad grants (for example `AWSLambda_FullAccess`
@@ -345,7 +345,7 @@ allows `lambda:InvokeFunction` on this function without the
 
 ### Step 3 — Configure tools in your Agent Space
 
-1. In the DevOps Agent console, select your Agent Space.
+1. In the AWS Ops Agent console, select your Agent Space.
 2. Go to the **Capabilities** tab.
 3. Select the registered MCP server.
 4. Choose **Select specific tools**, not *Allow all tools*.
@@ -373,7 +373,7 @@ workflow of its own.
 
 The server runs FastMCP's Streamable HTTP transport behind the Lambda Web
 Adapter in `response_stream` mode. Three behaviours make it work reliably with
-DevOps Agent; `tests/test_transport.py` covers each.
+AWS Ops Agent; `tests/test_transport.py` covers each.
 
 - **Stateless.** Lambda can route consecutive requests from one client to
   different execution environments, so the server keeps no MCP session state
@@ -388,7 +388,7 @@ DevOps Agent; `tests/test_transport.py` covers each.
   middleware gives empty bodies a single newline. `DELETE` returns `200`; `GET`
   returns `405`, meaning no server-to-client stream is offered.
 
-Memory is 1024 MB to shorten cold starts, since DevOps Agent opens several
+Memory is 1024 MB to shorten cold starts, since AWS Ops Agent opens several
 sessions in parallel. Each request logs its MCP method name, the tool name for
 `tools/call`, and the caller ARN from the request context (`caller=`, or `-`
 when there is none) to CloudWatch. A request the `AllowedInvokerRoleArn` check
@@ -423,7 +423,7 @@ events for the function (`AWS::Lambda::Function`).
   (or on `*`), and a Lambda resource policy can't deny them, because it only
   supports `Allow`. Setting `AllowedInvokerRoleArn` (recommended; see step 2)
   makes the server itself return `403` to every Function URL caller except the
-  DevOps Agent role. A deployment that leaves it unset keeps this residual risk.
+  AWS Ops Agent role. A deployment that leaves it unset keeps this residual risk.
   The check doesn't cover direct `lambda:InvokeFunction` calls, so it only holds
   if no other principal is allowed `lambda:InvokeFunction` on this function
   without the `lambda:InvokedViaFunctionUrl` condition (see step 2).
@@ -463,7 +463,7 @@ events for the function (`AWS::Lambda::Function`).
 
 ## Usage Examples
 
-Ask DevOps Agent in chat:
+Ask AWS Ops Agent in chat:
 
 - "Review the network architecture in us-east-1 and summarize the resiliency
   risks."
@@ -548,7 +548,7 @@ aws directconnect create-direct-connect-gateway-association \
   --add-allowed-prefixes-to-direct-connect-gateway cidr=10.10.0.0/16 cidr=10.20.0.0/16
 ```
 
-Example questions for DevOps Agent against this network: "Review the network
+Example questions for AWS Ops Agent against this network: "Review the network
 architecture in us-east-1 and summarize the resiliency risks", or start an
 investigation such as "VPN backup connectivity down in us-east-1".
 
@@ -571,7 +571,7 @@ aws iam delete-role-policy --role-name DevOpsAgentNetArchReviewMCP-STAGE \
 aws iam delete-role --role-name DevOpsAgentNetArchReviewMCP-STAGE
 ```
 
-Also deregister the MCP server from DevOps Agent Capability Providers.
+Also deregister the MCP server from AWS Ops Agent Capability Providers.
 
 ## License
 

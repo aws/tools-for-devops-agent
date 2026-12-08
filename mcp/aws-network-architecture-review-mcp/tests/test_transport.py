@@ -4,8 +4,9 @@
 """Transport tests: the Streamable HTTP behaviours Lambda depends on.
 
 Runs the same app the Lambda entry point serves (server.http_transport_options)
-on a loopback port, then checks the behaviours that broke in DevOps Agent chat
-before they were fixed: stateless handling, the Mcp-Session-Id header, and
+on a loopback port, then checks the behaviours that broke in AWS Ops Agent
+(formerly AWS DevOps Agent) chat before they were fixed: stateless handling,
+the Mcp-Session-Id header, and
 responses that terminate under Lambda Web Adapter response streaming.
 """
 

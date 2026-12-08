@@ -89,7 +89,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   100 ([docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)),
   so it stays opt-in.
 - New `AllowedInvokerRoleArn` template parameter (default empty = off). When
-  set, an ASGI check serves only sessions of the DevOps Agent invoker role,
+  set, an ASGI check serves only sessions of the AWS Ops Agent (formerly AWS
+  DevOps Agent) invoker role,
   using the caller identity Lambda verified for the Function URL request
   (`x-amzn-request-context` from Lambda Web Adapter). It returns `403` to every
   other caller, including any principal whose IAM policy allows invoke, and
@@ -182,7 +183,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [1.0.0] — 2026-10-05
 
-Initial release, adapted for AWS DevOps Agent from the stdio sample
+Initial release, adapted for AWS Ops Agent from the stdio sample
 [aws-samples/sample-aws-network-architecture-review-mcp-server](https://github.com/aws-samples/sample-aws-network-architecture-review-mcp-server).
 Tool logic and resiliency scoring are unchanged from the sample, apart from the
 fixes listed below, which were also applied to the sample.
@@ -207,7 +208,7 @@ fixes listed below, which were also applied to the sample.
 
 ### Fixed
 
-Found while testing with DevOps Agent:
+Found while testing with AWS Ops Agent:
 
 - Registration failed with `403 Forbidden`: function URLs created since October
   2025 also require `lambda:InvokeFunction`. The documented signing-role policy
