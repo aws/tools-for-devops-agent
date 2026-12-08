@@ -34,7 +34,7 @@ A Config compliance dashboard is easy to misread: a stopped recorder makes resul
 - **Chat tasks** - on-demand compliance questions
 - **Prevention** - recurring compliance review and prioritization
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
