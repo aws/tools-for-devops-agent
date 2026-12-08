@@ -34,7 +34,7 @@ GuardDuty findings arrive with a severity number but no judgment about whether t
 - **Incident triage** and **Incident RCA** - validate a GuardDuty lead during an investigation
 - **Chat tasks** - on-demand questions about a finding or the open high-severity list
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
