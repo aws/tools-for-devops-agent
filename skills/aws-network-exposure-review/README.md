@@ -33,7 +33,7 @@ A security group rule that allows the world is not the same as an exposed resour
 - **Prevention** - recurring network exposure review
 - **Incident triage** - confirm real exposure behind a port probe or similar alert
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
