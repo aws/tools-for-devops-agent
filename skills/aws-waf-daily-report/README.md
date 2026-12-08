@@ -34,7 +34,7 @@ Operations and security teams need a recurring WAFv2 posture view: what was allo
 
 When attaching this skill to the `aws-waf-daily-report` custom agent, choose **All agents** during import so the scheduled agent can load it.
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 

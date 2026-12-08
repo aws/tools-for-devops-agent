@@ -21,4 +21,4 @@
 
 ## Auth model
 
-Use the Ops Agent / DevOps Agent host identity. Do not request static access keys from the user.
+Use the AWS Ops Agent host identity. Do not request static access keys from the user.

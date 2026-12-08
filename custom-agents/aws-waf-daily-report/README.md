@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This custom agent generates a daily AWS WAFv2 posture report (executive + detailed) for the previous 24 hours. It is intended for Ops Agent / DevOps Agent spaces where the host already has AWS access.
+This custom agent generates a daily AWS WAFv2 posture report (executive + detailed) for the previous 24 hours. It is intended for AWS Ops Agent spaces where the host already has AWS access.
 
 ## Key Capabilities
 

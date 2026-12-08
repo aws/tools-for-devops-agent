@@ -45,7 +45,7 @@ This skill uses **read-only WAFv2, CloudWatch, CloudWatch Logs, and CloudFront A
 
 ## Prerequisites
 
-- Host identity already available in the Ops Agent / DevOps Agent space (do **not** ask for access keys)
+- Host identity already available in the AWS Ops Agent space (do **not** ask for access keys)
 - IAM permissions listed in `references/iam-readonly.json`
 - CloudWatch metrics enabled on Web ACLs and rules you want to report
 - Optional: WAF logging to `aws-waf-logs-*` for day-long request forensics
