@@ -18,13 +18,13 @@ Grades one Amazon EKS cluster against the CIS Amazon EKS Benchmark v1.8.0 and ma
 
 ## Prerequisites
 
-- An AWS DevOps Agent Space with the target account connected as a cloud source.
+- An Agent Space in AWS Ops Agent (formerly AWS DevOps Agent), with the target account connected as a cloud source.
 - AWS permissions: every read is covered by the `AIDevOpsAgentAccessPolicy` managed policy. No extra policy from [`devops-agent-skill-policies.yaml`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml) is needed.
 - Kubernetes access: an EKS access entry for the Agent Space's primary cloud source IAM role ([AWS EKS access setup](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-aws-eks-access-setup.html)). The cluster's authentication mode must include the EKS API. [`references/permissions.md`](https://github.com/aws/tools-for-devops-agent/blob/main/skills/aws-eks-compliance-checker/references/permissions.md) has the manifests and commands. Choose one:
   - **Recommended: a read-only ClusterRole without Secrets.** Apply the `devops-agent-cis-reader` ClusterRole and the `aws-auth` Role from `references/permissions.md`, and create the access entry with Kubernetes group `devops-agent-cis-readers` and no access policy. It covers every control the skill grades from Kubernetes, and denies Secrets, other ConfigMaps, and pod logs.
   - **`AmazonEKSAdminViewPolicy` at Cluster scope.** It covers every control too, but it grants read access to every resource, Kubernetes Secrets included. The skill relies on its instructions, not on permissions, to avoid reading Secret values.
-  - **`AmazonAIOpsAssistantPolicy`, the DevOps Agent default.** It denies Secrets, and it also denies reading ClusterRoleBindings, RoleBindings, ClusterRoles, Roles, ServiceAccounts, NetworkPolicies, and CustomResourceDefinitions. CIS 4.1.1–4.1.6, 4.1.8–4.1.12, 4.3.2, and 5.2.1 then report `Not assessed`, as can 4.4.2 and 5.4.4, unless the reads that work already prove a FAIL (for example a pod running as the `default` service account for 4.1.5). They are never reported as PASS.
-  - Grant the Kubernetes group or access policy for the assessment only, and remove it afterwards. An access entry can carry both a Kubernetes group and an access policy, so the group can be added to the entry DevOps Agent already uses.
+  - **`AmazonAIOpsAssistantPolicy`, the AWS Ops Agent default.** It denies Secrets, and it also denies reading ClusterRoleBindings, RoleBindings, ClusterRoles, Roles, ServiceAccounts, NetworkPolicies, and CustomResourceDefinitions. CIS 4.1.1–4.1.6, 4.1.8–4.1.12, 4.3.2, and 5.2.1 then report `Not assessed`, as can 4.4.2 and 5.4.4, unless the reads that work already prove a FAIL (for example a pod running as the `default` service account for 4.1.5). They are never reported as PASS.
+  - Grant the Kubernetes group or access policy for the assessment only, and remove it afterwards. An access entry can carry both a Kubernetes group and an access policy, so the group can be added to the entry AWS Ops Agent already uses.
 - For the vulnerability controls (CIS 5.1.1, AWS-6): Amazon Inspector ECR scanning. For AWS-4: Amazon GuardDuty EKS protection. Without them those checks report FAIL or Not assessed, not an error.
 
 ## Limitations
@@ -41,13 +41,13 @@ This skill is used by the following agent type:
 
 - **Chat tasks** — on-demand compliance assessments and audit evidence requests
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 To deploy this skill to your Agent Space, you can use any of three ways:
 
 **Option A: Import from GitHub (recommended)**
 
-If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, you can import this skill directly from the repository. In the DevOps Agent web app, go to Settings → Add Skill → Import from repository, then point to the `skills/aws-eks-compliance-checker` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) for full instructions.
+If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, you can import this skill directly from the repository. In the AWS Ops Agent web app, go to Settings → Add Skill → Import from repository, then point to the `skills/aws-eks-compliance-checker` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) for full instructions.
 
 **Option B: Upload as a zip file**
 
@@ -58,7 +58,7 @@ If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsa
    zip -r aws-eks-compliance-checker.zip aws-eks-compliance-checker/ -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' '*/CHANGELOG.md' '*/evals/*'
    ```
 
-2. In the AWS DevOps Agent web app, navigate to the **Skills** page.
+2. In the AWS Ops Agent web app, navigate to the **Skills** page.
 3. Click **Add skill** → **Upload skill**.
 4. Drag and drop the `aws-eks-compliance-checker.zip` file (max 6 MB).
 5. Select the agent type **Chat tasks**.
@@ -66,7 +66,7 @@ If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsa
 
 **Option C: Upload via the Asset API**
 
-Use the AWS DevOps Agent Asset API to manage the skill programmatically, assigning it to the `CHAT` agent type. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end).
+Use the AWS Ops Agent Asset API to manage the skill programmatically, assigning it to the `CHAT` agent type. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end).
 
 ## How to Use This Skill
 

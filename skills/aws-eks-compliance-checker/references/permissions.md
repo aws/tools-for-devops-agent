@@ -82,7 +82,7 @@ Pod specs can still hold plain-text environment variable values, and the `aws-au
 
 Associate `AmazonEKSAdminViewPolicy` at access scope **Cluster**. It covers every read, but it also grants `get`, `list`, and `watch` on all resources, Secrets included. The skill avoids Secret values by instruction, not by permission.
 
-### Option 3: `AmazonAIOpsAssistantPolicy` (DevOps Agent default)
+### Option 3: `AmazonAIOpsAssistantPolicy` (AWS Ops Agent default, formerly AWS DevOps Agent)
 
 This policy allows pods, namespaces, nodes, workloads, ConfigMaps, and pod logs, and denies Secrets. It also denies these evidence reads, so the controls that need them are `Not assessed`:
 
