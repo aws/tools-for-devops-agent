@@ -16,7 +16,7 @@ method, so the agent can answer questions such as "is our Direct Connect
 resilient?", "which DX connections have no alarms?", or "what is our backup path
 if Direct Connect fails?" consistently.
 
-**This server or [dx-resilience-mcp](../dx-resilience-mcp/README.md)?** Both
+**This server or [dx-resilience-mcp](https://github.com/aws/tools-for-devops-agent/tree/main/mcp/dx-resilience-mcp)?** Both
 review Direct Connect resiliency, at different layers, and can be registered in
 the same Agent Space. This server checks physical and logical redundancy
 (locations, connections, AWS devices, BGP session state, MTU, MACsec) and the
