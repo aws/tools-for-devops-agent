@@ -1,0 +1,151 @@
+# DynamoDB Throttling Investigation
+
+An AWS Ops Agent (formerly AWS DevOps Agent) skill that names which Amazon DynamoDB throttle ceiling a
+request hit and the one fix for that ceiling.
+
+## Purpose
+
+DynamoDB throttles for four documented reasons: a partition exceeded its own limit (3,000 read units
+and 1,000 write units per second), a provisioned table or GSI exceeded its provisioned capacity, an
+on-demand table or GSI exceeded the per-table account-level quota, or an on-demand table or GSI
+exceeded the maximum its owner configured. Only the account-level quota is fixed by a Service Quotas
+increase, so the common advice "add capacity" is wrong for most throttles.
+
+The skill reads the `ThrottlingReasons` field of the exception when the user has it, and otherwise
+the eight cause-specific CloudWatch throttle metrics per table and per GSI, the capacity settings, the
+auto scaling configuration and the Contributor Insights throttled-keys report. It returns one verdict
+token per finding from a closed set, the evidence behind it and the matching fix.
+
+## Key Capabilities
+
+| Token | Ceiling | Fix | Service Quotas increase? |
+|---|---|---|---|
+| `KEY_RANGE` | one partition's key range | write sharding, rate-limited scans and ordered writes, pre-warm | No |
+| `PROVISIONED` | table or GSI provisioned capacity, including auto scaling lag | capacity, auto scaling minimum and target, or on-demand | No |
+| `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own capacity or its partition key | No |
+| `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1` | No |
+| `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase, filed by the user or `service-quota-check` | Yes |
+| `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales | pre-warm with warm throughput, or spread growth over at least 30 minutes | No |
+| `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | No |
+| `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and the skill that owns it | No |
+
+It also runs a proactive review before a peak event, tagging each risk with the ceiling it would
+hit. It writes a Markdown report for a live diagnosis (`dynamodb-throttle-<table>-<YYYY-MM-DD>.md`)
+or a review (`dynamodb-throttle-review-<account>-<YYYY-MM-DD>.md`), and answers a described symptom
+or a sample file in chat with the same verdict lines and no file.
+
+## Constraints
+
+- **Read-only.** Only Describe, List and Get calls.
+- **Recommend-only.** The skill names the exact setting, parameter or quota code and value; it never
+  changes a table, a scaling policy or a Contributor Insights setting, and never files a quota
+  increase.
+- **Control-plane only.** No item data: no `Scan`, `Query`, `GetItem` or `BatchGetItem`, and no item
+  sampling. Key-level evidence comes only from Contributor Insights reports.
+
+## When to use
+
+Use it for any DynamoDB throttle, with or without a table name: throttling while consumed capacity
+is below provisioned, `ProvisionedThroughputExceededException`, `ThrottlingException` on an on-demand
+table, `RequestLimitExceeded`, a reason such as `TableWriteKeyRangeThroughputExceeded`, an index ARN
+in a base-table write error, `ThrottledRequests` climbing, throttling at the start of every spike
+despite auto scaling, a new on-demand table throttling at launch, "which quota do I raise", "write
+sharding or a bigger table", or a throttling risk review before a peak.
+
+Boundary with neighbouring skills:
+
+- `dynamodb-data-health-inspection`: item size, TTL effectiveness, unused indexes and other item-level
+  data health. This skill uses its hot-key finding when one exists and never samples items.
+- `dynamodb-latency`: p50 and p99 latency, `SuccessfulRequestLatency` alarms, timeouts without throttle
+  events. That skill hands the "which ceiling" question to this one.
+- `service-quota-check`: quotas of every other service, and filing quota increases. This skill gives
+  it the DynamoDB quota code and value when the verdict is `ACCOUNT_LIMIT`.
+- `aws-db-connectivity-pathtrace`: DynamoDB endpoint reachability and connection timeouts with no
+  throttle events.
+
+## Prerequisites
+
+- **IAM permissions:** all 20 read actions the skill calls are granted by the AWS managed policy
+  `AIDevOpsAgentAccessPolicy`, so the default agent role needs nothing extra. The same actions ship as
+  a least-privilege template in `automation/iam-policy.json` for deployments that attach their own
+  role (see `automation/README.md`). `servicequotas:RequestServiceQuotaIncrease` is not included on
+  purpose: the skill recommends quota increases and never files them.
+- **AWS resources:** one or more DynamoDB tables that throttle, or that you want reviewed before a
+  peak. Contributor Insights in throttled keys mode on those tables (and their GSIs) lets the skill
+  name the hot key; without it the hot key is reported as not determinable.
+- **Agent:** Ops Agent with the skill uploaded to your Agent Space (Chat tasks and Incident RCA
+  agent types).
+
+## Limitations
+
+- It never reads items, so it cannot see item sizes or attribute shapes; those questions go to
+  `dynamodb-data-health-inspection`.
+- Without the exception text and without the cause-specific metrics (for example a window before the
+  metrics existed), the verdict is `INCONCLUSIVE` with an escalation packet.
+- Application code, SDK retry settings and client-side latency are outside what it can read; it
+  names them as checks for the user.
+
+## Agent Types
+
+This skill is designed for **Chat tasks** and **Incident RCA** agent types. Select both when
+uploading to your Agent Space.
+
+## How to Use This Skill
+
+Describe the throttle or the review in natural language; you do not need to name the skill. Pasting
+the exception, including its `ThrottlingReasons`, gives the fastest answer.
+
+### Chat
+
+```
+"My DynamoDB writes are throttled but consumed capacity is way below provisioned. What is going on?"
+"We moved the orders table to on-demand and still see ThrottlingException."
+"Which DynamoDB quota do I need to increase to stop throttling?"
+"Review my DynamoDB tables for throttling risk before our launch next Friday."
+```
+
+### Incident RCA
+
+```
+"Checkout writes to DynamoDB started failing with ProvisionedThroughputExceededException at 14:05 UTC. Which limit did we hit?"
+"ThrottledRequests spiked on the orders table during the launch. Find the ceiling and the fix."
+```
+
+## Uploading to Ops Agent
+
+1. Create the archive from inside the skill directory so `SKILL.md` sits at the top level of the zip:
+
+   ```bash
+   cd skills/dynamodb-throttling-investigation
+   zip -rD ../dynamodb-throttling-investigation.zip . \
+     -x './README.md' './CHANGELOG.md' './.skilleval.yaml' './evals/*' './automation/*'
+   ```
+
+   The archive must contain `SKILL.md` at the root plus `references/` and `assets/`. Verify with
+   `unzip -l ../dynamodb-throttling-investigation.zip`.
+
+   > Do not zip the parent directory. Running `zip -r` from `skills/` wraps every file in a
+   > `dynamodb-throttling-investigation/` prefix; the upload still succeeds and the skill
+   > activates, but reference files are retrieved by their manifest path
+   > (`references/REFERENCE.md`), which no longer matches the stored path. Every reference read then
+   > fails with `Failed to get skill resource` and the skill runs on `SKILL.md` alone, with no error
+   > surfaced at upload time.
+
+2. In the Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab, then
+   **Add skill** -> **Upload skill**, and drop the zip (max 6 MB).
+3. Select the agent types **Chat tasks** and **Incident RCA**.
+4. For CI/CD, the Asset API manages the same upload programmatically; see "Managing a skill
+   end-to-end" in the Ops Agent User Guide.
+
+The `automation/iam-policy.json` template (excluded from the zip) is applied to the connected-account
+role separately; see `automation/README.md`.
+
+## Non-production disclaimer
+
+This skill is sample code, not intended for production use without additional review and testing.
+Users should validate in a non-production environment first.
+
+This skill is **read-only, recommend-only and control-plane only**. It never changes a table, a
+scaling policy, a Contributor Insights setting or a quota, and never reads item data. Capacity, warm
+throughput and quota changes it recommends can raise cost (a warm throughput increase cannot be
+reversed and is billed), so review every recommendation before applying it.

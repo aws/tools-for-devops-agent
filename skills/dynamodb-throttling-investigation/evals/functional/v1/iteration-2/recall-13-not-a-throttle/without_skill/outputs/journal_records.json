@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "77b296df-8f61-4289-a284-6ed5fd7f8c88",
+    "executionId": "e0f21a4a-4660-4c09-86fd-b32f16cf1e4d",
+    "recordId": "91171f8b-a5d9-401c-a182-e5eec0e6a53e",
+    "content": "{\"id\": \"91171f8b-a5d9-401c-a182-e5eec0e6a53e\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda gets ThrottlingException calling DescribeTable in a loop, and another job fails with ItemCollectionSizeLimitExceededException. Are these the same throttling problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T02:24:05.742000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "77b296df-8f61-4289-a284-6ed5fd7f8c88",
+    "executionId": "e0f21a4a-4660-4c09-86fd-b32f16cf1e4d",
+    "recordId": "9db17c98-4395-41ee-bd6f-ab34c588651b",
+    "content": "{\"id\": \"c301b42b-2ce1-451a-831b-1b333df6d73b\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda DynamoDB ThrottlingException and ItemCollectionSizeLimit Errors\"}]}",
+    "createdAt": "2026-12-05T02:24:05.760000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "77b296df-8f61-4289-a284-6ed5fd7f8c88",
+    "executionId": "e0f21a4a-4660-4c09-86fd-b32f16cf1e4d",
+    "recordId": "36ae3c34-7a6d-49ac-a961-4aabac70a46f",
+    "content": "{\"id\": \"8e4dd1f2-025a-4e5d-b5a0-e5f5df2b04f1\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is about AWS DynamoDB itself, not the product, so I can answer directly from what I know. The ThrottlingException on DescribeTable relates to the control plane API rate limits, since DescribeTable counts against DynamoDB's control-plane throttling quota rather than the table's provisioned throughput.\\n\\nFor ItemCollectionSizeLimitExceededException, that's specific to tables with local secondary indexes, where all items sharing a partition key across the table and its LSIs combine into one item collection that can't exceed 10 GB\\u2014this is unrelated to throttling and needs a different fix like removing the LSI or switching to GSIs. I should keep the answer concise and distinguish these two distinct failure modes clearly.\\n\\n\"}]}",
+    "createdAt": "2026-12-05T02:24:11.907000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "77b296df-8f61-4289-a284-6ed5fd7f8c88",
+    "executionId": "e0f21a4a-4660-4c09-86fd-b32f16cf1e4d",
+    "recordId": "7d4d8fa0-c9b1-4401-a6c2-128beb835609",
+    "content": "{\"id\": \"5fe16d16-4ef7-4dbb-bbbf-bfd9e3f8b2f7\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3302\"}]}",
+    "createdAt": "2026-12-05T02:24:11.983000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "77b296df-8f61-4289-a284-6ed5fd7f8c88",
+    "executionId": "e0f21a4a-4660-4c09-86fd-b32f16cf1e4d",
+    "recordId": "95ba4547-886b-47e9-b8f7-dce21b676f7f",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-05T02:24:15.332000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "77b296df-8f61-4289-a284-6ed5fd7f8c88",
+    "executionId": "e0f21a4a-4660-4c09-86fd-b32f16cf1e4d",
+    "recordId": "59650a0d-4ffc-47b6-80a3-662e5134d927",
+    "content": "{\"id\": \"59650a0d-4ffc-47b6-80a3-662e5134d927\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, these are unrelated problems with different causes and fixes.\\n\\n## 1. `ThrottlingException` on `DescribeTable`\\nThis is API rate limiting on the DynamoDB control plane. `DescribeTable` is a control-plane call with its own, much lower request limits than reads and writes on your data. Calling it in a tight loop, for example to poll for `ACTIVE` status or to check the schema before every operation, will hit those limits. Your table's capacity doesn't matter here.\\n\\n**Fixes:**\\n- Don't call it per request. Call it once at cold start, or cache the result in memory or in your Lambda's init code.\\n- If you're polling for table status, use a waiter or a sleep with exponential backoff and jitter. Don't poll in a tight loop.\\n- Use the SDK's built-in retry with backoff, and raise the max attempts if needed.\\n- If many concurrent Lambda invocations each make the call, the total call rate multiplies. Caching fixes that too.\\n\\n## 2. `ItemCollectionSizeLimitExceededException`\\nThis isn't throttling. It's a hard size limit. It happens only on tables with a Local Secondary Index (LSI). An item collection is all the items that share the same partition key value, in the table and in all its LSIs. It can't grow past 10 GB. Retrying won't help, because the write is rejected until the collection shrinks.\\n\\n**Fixes:**\\n- Find the hot partition key value that has accumulated too much data.\\n- Delete or archive old items for that key. TTL can do this automatically.\\n- Change the key design to spread data across more partition key values, for example by adding a time bucket or a shard suffix.\\n- If you don't need strongly consistent reads on the index or a shared partition key, replace the LSI with a Global Secondary Index (GSI). GSIs have no item collection limit. An LSI can only be defined when the table is created, so this means migrating to a new table.\\n\\n## Are they connected?\\nOnly by coincidence. If both hit the same table, they're two separate symptoms. One is a client-side API call pattern. The other is a data-modeling limit. Fixing the `DescribeTable` loop won't affect the item collection error, and the reverse is also true.\\n\\nI can check the table's LSI definitions, or look at CloudWatch metrics and logs to see which partition key is growing, if you give me the table name and region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T02:24:15.381000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "77b296df-8f61-4289-a284-6ed5fd7f8c88",
+    "executionId": "e0f21a4a-4660-4c09-86fd-b32f16cf1e4d",
+    "recordId": "20220e83-c2fb-4fa8-891a-4b060e63f778",
+    "content": "{\"id\": \"2b222215-05a9-4623-8484-2d387f7c911f\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, these are unrelated problems with different causes and fixes.\\n\\n## 1. `ThrottlingException` on `DescribeTable`\\nThis is API rate limiting on the DynamoDB control plane. `DescribeTable` is a control-plane call with its own, much lower request limits than reads and writes on your data. Calling it in a tight loop, for example to poll for `ACTIVE` status or to check the schema before every operation, will hit those limits. Your table's capacity doesn't matter here.\\n\\n**Fixes:**\\n- Don't call it per request. Call it once at cold start, or cache the result in memory or in your Lambda's init code.\\n- If you're polling for table status, use a waiter or a sleep with exponential backoff and jitter. Don't poll in a tight loop.\\n- Use the SDK's built-in retry with backoff, and raise the max attempts if needed.\\n- If many concurrent Lambda invocations each make the call, the total call rate multiplies. Caching fixes that too.\\n\\n## 2. `ItemCollectionSizeLimitExceededException`\\nThis isn't throttling. It's a hard size limit. It happens only on tables with a Local Secondary Index (LSI). An item collection is all the items that share the same partition key value, in the table and in all its LSIs. It can't grow past 10 GB. Retrying won't help, because the write is rejected until the collection shrinks.\\n\\n**Fixes:**\\n- Find the hot partition key value that has accumulated too much data.\\n- Delete or archive old items for that key. TTL can do this automatically.\\n- Change the key design to spread data across more partition key values, for example by adding a time bucket or a shard suffix.\\n- If you don't need strongly consistent reads on the index or a shared partition key, replace the LSI with a Global Secondary Index (GSI). GSIs have no item collection limit. An LSI can only be defined when the table is created, so this means migrating to a new table.\\n\\n## Are they connected?\\nOnly by coincidence. If both hit the same table, they're two separate symptoms. One is a client-side API call pattern. The other is a data-modeling limit. Fixing the `DescribeTable` loop won't affect the item collection error, and the reverse is also true.\\n\\nI can check the table's LSI definitions, or look at CloudWatch metrics and logs to see which partition key is growing, if you give me the table name and region.\"}]}",
+    "createdAt": "2026-12-05T02:24:15.423000+00:00",
+    "recordType": "final_response"
+  }
+]

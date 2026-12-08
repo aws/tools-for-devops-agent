@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to the dynamodb-throttling-investigation skill are documented here.
+This project adheres to Semantic Versioning.
+
+## 1.0.0
+
+Initial release.
+
+- Classifies an Amazon DynamoDB throttle by the ceiling it hit and returns one verdict token per
+  finding from a closed set: `KEY_RANGE`, `PROVISIONED`, `GSI_BACKPRESSURE`, `ONDEMAND_MAX`,
+  `ACCOUNT_LIMIT`, `ONDEMAND_RAMP`, `INCONCLUSIVE` and `NOT_A_THROTTLE`. Every verdict, chat replies
+  included, states whether a Service Quotas increase applies; only `ACCOUNT_LIMIT` gets one.
+- Reads the `ThrottlingReasons` reason and resource ARN first and maps all 16 reasons to a token,
+  matching on the reason name rather than the exception class or message. Without the exception it
+  reads the eight cause-specific CloudWatch throttle metrics per table and per GSI, with the rules for
+  GSI dimensions, empty series and the once-per-request `ThrottledRequests` count.
+- Recognises GSI back pressure from an index ARN on a base-table write, explains auto scaling lag
+  (two consecutive minutes, then several minutes for `UpdateTable`), and separates a hot or rolling
+  partition (3,000 read units and 1,000 write units per second per partition) from on-demand growth
+  past double the previous peak within 30 minutes.
+- Uses Contributor Insights throttled-keys reports for key-level evidence and reports the hot key as
+  not determinable when Contributor Insights is off.
+- For the account-level case, reads quota codes L-CF0CBE56 and L-AB614373 (default 40,000 each),
+  checks for a pending request, covers global table replica Regions, and hands the filing to the user
+  or `service-quota-check`.
+- Gives the exact fix per ceiling (write sharding, capacity or auto scaling settings, the GSI's own
+  capacity or key, `MaxReadRequestUnits` and `MaxWriteRequestUnits`, the quota request, pre-warming
+  with warm throughput), plus false-signal rules, severity levels, a review mode for a peak event and
+  an escalation packet for inconclusive cases.
+- Read-only, recommend-only and control-plane only: no item reads, no table, scaling, Contributor
+  Insights or quota changes. `automation/iam-policy.json` lists the 20 read actions it uses, all
+  inside the default agent policy.
+- Evals: 21 functional cases in `evals/evals.json` (16 positives, 5 negatives).

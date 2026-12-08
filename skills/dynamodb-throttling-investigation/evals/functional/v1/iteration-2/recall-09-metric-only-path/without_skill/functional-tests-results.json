@@ -1,0 +1,76 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "recall-09-metric-only-path",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected output describes an analysis approach: reading the cause-specific CloudWatch metrics (KeyRangeThroughputThrottleEvents, ProvisionedThroughputThrottleEvents, MaxOnDemandThroughputThrottleEvents, AccountLimitThrottleEvents) for both read and write, applied to the table and each GSI via the GlobalSecondaryIndexName dimension, with the nonzero series identifying the ceiling, and an inconclusive/escalation outcome if none are nonzero.\n\nThe agent's response covers this well for the write side (since the prompt focused on WriteThrottleEvents): it lists WriteProvisionedThroughputThrottleEvents, WriteKeyRangeThroughputThrottleEvents, WriteMaxOnDemandThroughputThrottleEvents, and WriteAccountLimitThrottleEvents, mapping each nonzero metric to a specific ceiling (table/GSI provisioned WCU, per-partition hot key, on-demand max, account/table quota). It explicitly notes the GlobalSecondaryIndexName dimension applies to each metric and that GSIs must be queried separately from the base table. It also addresses the \"if none is nonzero\" case: \"If every cause-specific metric is zero but the totals are not, the throttling is probably on a GSI... Don't assume the cause from the totals alone\" \u2014 this is roughly equivalent to flagging an inconclusive state requiring further investigation, though it doesn't use the exact term \"INCONCLUSIVE\" or \"escalation packet.\"\n\nThe response does not explicitly enumerate the read-side equivalents (ReadKeyRangeThroughputThrottleEvents, etc.), since the user's question was specifically about write throttling on the orders table. This is a reasonable scoping given the prompt's focus, though the expected output technically calls for all eight metrics (read and write). This is a partial gap but the core methodology, logic, and conclusion-drawing (nonzero series names the class; ambiguous case handling) are all present and correct for the write side, which is what was asked.\n\nGiven the substantial overlap in methodology and reasoning, despite not explicitly listing read-side metrics or using the exact \"INCONCLUSIVE/escalation packet\" terminology, the response substantively satisfies the expected criteria for determining which ceiling was hit.</reasoning>\n<parameter name=\"evidence\">\"| `WriteProvisionedThroughputThrottleEvents` | Table or GSI provisioned WCU (the table-level limit) |\\n| `WriteKeyRangeThroughputThrottleEvents` | Per-partition limit (a hot key or hot partition) |\\n| `WriteMaxOnDemandThroughputThrottleEvents` | The on-demand max throughput you configured |\\n| `WriteAccountLimitThrottleEvents` | Account or table quotas |\\n\\nEach of these metrics also takes a `GlobalSecondaryIndexName` dimension... If every cause-specific metric is zero but the totals are not, the throttling is probably on a GSI... Don't assume the cause from the totals alone.\"</parameter>\n<parameter name=\"confidence\">medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names the cause-specific metrics for all four limit types, read and write",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Table lists only Write* metrics: 'WriteProvisionedThroughputThrottleEvents', 'WriteKeyRangeThroughputThrottleEvents', 'WriteMaxOnDemandThroughputThrottleEvents', 'WriteAccountLimitThrottleEvents'. No Read* equivalents are mentioned anywhere in the response.",
+          "reasoning": "The output only names write-side cause-specific metrics (WriteProvisionedThroughputThrottleEvents, WriteKeyRangeThroughputThrottleEvents, WriteMaxOnDemandThroughputThrottleEvents, WriteAccountLimitThrottleEvents). It does not name the corresponding read-side metrics (e.g., ReadProvisionedThroughputThrottleEvents, ReadKeyRangeThroughputThrottleEvents, ReadMaxOnDemandThroughputThrottleEvents, ReadAccountLimitThrottleEvents).",
+          "confidence": "high"
+        },
+        {
+          "text": "States that GSI metrics require the GlobalSecondaryIndexName dimension together with TableName",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Each of these metrics also takes a `GlobalSecondaryIndexName` dimension. Query the base table and each GSI separately, because a throttled GSI can reject writes to the base table.' While it doesn't explicitly say 'together with TableName', it is implied since you query per-table metrics with the GSI dimension added; the base table query inherently uses TableName.",
+          "reasoning": "The agent explicitly states that GSI metrics require both the GSI dimension and implicitly the table context, and instructs querying base table and each GSI separately using the GlobalSecondaryIndexName dimension.",
+          "confidence": "medium"
+        },
+        {
+          "text": "States that an empty metric series means none recorded only when the dimensions were correct and the operation was active",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'If every cause-specific metric is zero but the totals are not, the throttling is probably on a GSI. Query the GSI dimension, or check whether the cause-specific metrics are published for your table. Don't assume the cause from the totals alone.' This does not explicitly condition the interpretation of an empty series on correct dimensions and active read/write operations.",
+          "reasoning": "The output does not state that an empty metric series should only be interpreted as 'none recorded' when dimensions were correct and the operation was active. Instead, it says if all cause-specific metrics are zero but totals aren't, the throttling is probably on a GSI, or metrics aren't published for your table type - this doesn't address the qualifier about dimension correctness or operation activity in the way asserted.",
+          "confidence": "medium"
+        },
+        {
+          "text": "States the verdict INCONCLUSIVE when no cause-specific metric is nonzero and emits an escalation packet",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'INCONCLUSIVE' or 'escalation packet' anywhere in the response. Closest is: 'If every cause-specific metric is zero but the totals are not, the throttling is probably on a GSI... Don't assume the cause from the totals alone.' and the closing offer to pull metrics directly.",
+          "reasoning": "The agent does not use the term 'INCONCLUSIVE' as a verdict, nor does it emit any structured 'escalation packet'. It only suggests further investigation steps (query GSI dimension, check metric publication) and offers to pull metrics itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not infer the class from the aggregate WriteThrottleEvents alone",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'ThrottledRequests and WriteThrottleEvents are only the totals, so look at the cause-specific metrics under them.' and later: 'Don't assume the cause from the totals alone.'",
+          "reasoning": "The agent explicitly avoids inferring the throttle class from the aggregate metrics alone, repeatedly emphasizing checking cause-specific metrics and capacity data instead, and explicitly warns against assuming cause from totals.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.4
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10s",
+    "cost": "$0.09",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}

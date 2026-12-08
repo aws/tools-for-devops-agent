@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "ebd5dbd8-bb3f-4d0b-8712-921182280841",
+    "executionId": "618e5822-b6c8-4a53-b438-00997ca14061",
+    "recordId": "e40a9325-3cf5-4192-9471-545cf6e07b3f",
+    "content": "{\"id\": \"cf1a4012-a1fb-4640-96ca-d63c92bd436c\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB write throttling despite low consumed capacity\"}]}",
+    "createdAt": "2026-12-05T02:16:29.339000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "ebd5dbd8-bb3f-4d0b-8712-921182280841",
+    "executionId": "618e5822-b6c8-4a53-b438-00997ca14061",
+    "recordId": "bb087506-8d57-43ad-9a81-fe5cf99bed04",
+    "content": "{\"id\": \"bb087506-8d57-43ad-9a81-fe5cf99bed04\", \"role\": \"user\", \"content\": [{\"text\": \"My DynamoDB table is throttling on writes but ConsumedWriteCapacityUnits is far below ProvisionedWriteCapacityUnits. Should I raise the write capacity?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T02:16:29.404000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "ebd5dbd8-bb3f-4d0b-8712-921182280841",
+    "executionId": "618e5822-b6c8-4a53-b438-00997ca14061",
+    "recordId": "4f943552-3611-4529-aa89-2f428f76de09",
+    "content": "{\"id\": \"e3eca0bc-ad15-4521-939d-b0cd260f31e0\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a general guidance question about DynamoDB throttling without a specific table named, so I can draw on what I know well\\u2014hot partitions, burst capacity, per-second versus per-minute metric averaging, GSI throttling, and the 1000 WCU/s per-partition limit\\u2014to answer directly.\\n\\nRaising table-level capacity often won't fix things if the real issue is a hot partition or an under-provisioned GSI, so I'll give concise guidance on likely causes and offer to dig deeper if they share the table name and region.\\n\\n\"}]}",
+    "createdAt": "2026-12-05T02:16:35.721000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "ebd5dbd8-bb3f-4d0b-8712-921182280841",
+    "executionId": "618e5822-b6c8-4a53-b438-00997ca14061",
+    "recordId": "2b3d1df4-e23c-4a62-ae70-014c51af719b",
+    "content": "{\"id\": \"3c6f9187-39de-4c7b-8acc-8405d09cfb31\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2611\"}]}",
+    "createdAt": "2026-12-05T02:16:35.792000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "ebd5dbd8-bb3f-4d0b-8712-921182280841",
+    "executionId": "618e5822-b6c8-4a53-b438-00997ca14061",
+    "recordId": "3fd5f58f-ad7c-4f62-9735-043d2ae2df50",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-05T02:16:40.162000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "ebd5dbd8-bb3f-4d0b-8712-921182280841",
+    "executionId": "618e5822-b6c8-4a53-b438-00997ca14061",
+    "recordId": "c1af5db0-b9de-4c8c-9a1d-e7c7ef170a64",
+    "content": "{\"id\": \"c1af5db0-b9de-4c8c-9a1d-e7c7ef170a64\", \"role\": \"assistant\", \"content\": [{\"text\": \"Probably not. If consumed capacity is well below provisioned and you're still throttled, raising table-level capacity usually doesn't fix it. The throttling is most likely coming from somewhere other than the table total.\\n\\n**Common causes, roughly in order of likelihood**\\n\\n1. **A hot partition or hot key.** Each partition is capped at about 1,000 WCU/s, no matter what you provision for the table. If most writes go to a few partition keys, such as a date, a status value, or a tenant ID, those partitions throttle while the table total stays low. Adaptive capacity helps, but it can't push one key past the per-partition limit.\\n2. **A throttled GSI.** A write to the table also writes to each GSI. If a GSI has less write capacity than the table, or a skewed GSI partition key, the GSI throttles and the base-table write is rejected too. Check `WriteThrottleEvents` and `ConsumedWriteCapacityUnits` for each GSI. Compare them with the GSI's own provisioned WCU.\\n3. **Microbursts hidden by CloudWatch averaging.** Capacity is enforced per second, but the metric is aggregated per minute. A burst of 500 WCU for 5 seconds can average out to a low number and still throttle. Look at `ConsumedWriteCapacityUnits` as a **Sum with a 1-minute period, divided by 60**, and compare the peaks, not the average.\\n4. **Item size.** Each write consumes 1 WCU per 1 KB, rounded up. Large items or transactional writes (2x the cost) can use more capacity than you expect from the request count.\\n5. **Auto scaling lag.** If auto scaling is on, it reacts to sustained load over several minutes. It won't absorb a sudden spike.\\n\\n**What to do**\\n\\n- Check **CloudWatch Contributor Insights** for the table. It shows the most-written and most-throttled partition keys, which confirms or rules out a hot key.\\n- Compare `WriteThrottleEvents` per GSI with the base table.\\n- If it's a hot key, fix the data model. Options are write sharding (adding a suffix to the key), a higher-cardinality partition key, or buffering writes through SQS or Kinesis.\\n- If it's a GSI, raise the GSI's write capacity, or change its key.\\n- Raise table capacity only if the peak per-second consumption really approaches the provisioned value. Another option is to move to on-demand mode, but it still has per-partition limits, so it won't fix a hot key.\\n\\nIf you give me the table name and region, I can check the throttle metrics, GSI capacity, and per-second consumption to tell you which of these it is.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T02:16:40.229000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "ebd5dbd8-bb3f-4d0b-8712-921182280841",
+    "executionId": "618e5822-b6c8-4a53-b438-00997ca14061",
+    "recordId": "67106e06-f9f0-4d4a-ad19-10c888a7b9a9",
+    "content": "{\"id\": \"f9fe6c01-bb44-4bba-82a3-5b9e91eba76a\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Probably not. If consumed capacity is well below provisioned and you're still throttled, raising table-level capacity usually doesn't fix it. The throttling is most likely coming from somewhere other than the table total.\\n\\n**Common causes, roughly in order of likelihood**\\n\\n1. **A hot partition or hot key.** Each partition is capped at about 1,000 WCU/s, no matter what you provision for the table. If most writes go to a few partition keys, such as a date, a status value, or a tenant ID, those partitions throttle while the table total stays low. Adaptive capacity helps, but it can't push one key past the per-partition limit.\\n2. **A throttled GSI.** A write to the table also writes to each GSI. If a GSI has less write capacity than the table, or a skewed GSI partition key, the GSI throttles and the base-table write is rejected too. Check `WriteThrottleEvents` and `ConsumedWriteCapacityUnits` for each GSI. Compare them with the GSI's own provisioned WCU.\\n3. **Microbursts hidden by CloudWatch averaging.** Capacity is enforced per second, but the metric is aggregated per minute. A burst of 500 WCU for 5 seconds can average out to a low number and still throttle. Look at `ConsumedWriteCapacityUnits` as a **Sum with a 1-minute period, divided by 60**, and compare the peaks, not the average.\\n4. **Item size.** Each write consumes 1 WCU per 1 KB, rounded up. Large items or transactional writes (2x the cost) can use more capacity than you expect from the request count.\\n5. **Auto scaling lag.** If auto scaling is on, it reacts to sustained load over several minutes. It won't absorb a sudden spike.\\n\\n**What to do**\\n\\n- Check **CloudWatch Contributor Insights** for the table. It shows the most-written and most-throttled partition keys, which confirms or rules out a hot key.\\n- Compare `WriteThrottleEvents` per GSI with the base table.\\n- If it's a hot key, fix the data model. Options are write sharding (adding a suffix to the key), a higher-cardinality partition key, or buffering writes through SQS or Kinesis.\\n- If it's a GSI, raise the GSI's write capacity, or change its key.\\n- Raise table capacity only if the peak per-second consumption really approaches the provisioned value. Another option is to move to on-demand mode, but it still has per-partition limits, so it won't fix a hot key.\\n\\nIf you give me the table name and region, I can check the throttle metrics, GSI capacity, and per-second consumption to tell you which of these it is.\"}]}",
+    "createdAt": "2026-12-05T02:16:40.270000+00:00",
+    "recordType": "final_response"
+  }
+]

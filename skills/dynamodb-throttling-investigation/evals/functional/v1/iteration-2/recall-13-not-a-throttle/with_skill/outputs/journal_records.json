@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "3d88af28-5406-4c36-a153-53234d19a11b",
+    "executionId": "71a3b7f4-9484-4a6c-9eca-f427472e6004",
+    "recordId": "793e4db7-fe46-4a41-89e8-ae30caf07f32",
+    "content": "{\"id\": \"793e4db7-fe46-4a41-89e8-ae30caf07f32\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda gets ThrottlingException calling DescribeTable in a loop, and another job fails with ItemCollectionSizeLimitExceededException. Are these the same throttling problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T02:23:50.772000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "3d88af28-5406-4c36-a153-53234d19a11b",
+    "executionId": "71a3b7f4-9484-4a6c-9eca-f427472e6004",
+    "recordId": "b675249b-66f9-4c5a-a13b-c71effc0e4c5",
+    "content": "{\"id\": \"49049bf7-df06-4b5a-90f7-22b72fde310b\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda DynamoDB ThrottlingException and ItemCollectionSizeLimit Errors\"}]}",
+    "createdAt": "2026-12-05T02:23:51.638000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "3d88af28-5406-4c36-a153-53234d19a11b",
+    "executionId": "71a3b7f4-9484-4a6c-9eca-f427472e6004",
+    "recordId": "ab669682-ebdc-43e6-bc84-68898e9b2312",
+    "content": "{\"id\": \"53289df7-78c2-4c38-94e4-b4a5394d083c\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a conceptual question about two distinct DynamoDB errors: DescribeTable ThrottlingException is control-plane API rate limiting, while ItemCollectionSizeLimitExceededException relates to the 10 GB item collection cap for tables with local secondary indexes\\u2014unrelated to throttling. I should check whether the dynamodb-data-health-inspection skill covers this before answering.\\n\\nFor fixes, I'm thinking about caching/backoff for the control-plane limit, and for the LSI-related error, redesigning with a new table using GSI instead, spreading partition keys, or using TTL/archival to reduce item collection size. I'll offer to inspect their actual table if they share its name, and present this clearly in prose.\\n\\n\"}]}",
+    "createdAt": "2026-12-05T02:23:59.458000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "3d88af28-5406-4c36-a153-53234d19a11b",
+    "executionId": "71a3b7f4-9484-4a6c-9eca-f427472e6004",
+    "recordId": "503946fc-1e34-40eb-b0c4-2034d7821058",
+    "content": "{\"id\": \"f3fec93b-cfb9-463e-8f3a-8e89deff932e\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"5971\"}]}",
+    "createdAt": "2026-12-05T02:23:59.514000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "3d88af28-5406-4c36-a153-53234d19a11b",
+    "executionId": "71a3b7f4-9484-4a6c-9eca-f427472e6004",
+    "recordId": "d7539217-01fb-4db0-821a-d0f5eaf32c8e",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-05T02:24:02.026000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "3d88af28-5406-4c36-a153-53234d19a11b",
+    "executionId": "71a3b7f4-9484-4a6c-9eca-f427472e6004",
+    "recordId": "82b54c56-b6ac-45c6-a846-fea671520af9",
+    "content": "{\"id\": \"82b54c56-b6ac-45c6-a846-fea671520af9\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, these are two unrelated problems.\\n\\n## `ThrottlingException` on `DescribeTable`\\n- **What it is:** a control-plane rate limit. Your loop is calling a management API too often. Your table's read/write capacity isn't involved, so changing it won't help.\\n- **Fix:**\\n  - Stop calling `DescribeTable` on every iteration. Call it once, cache the result (for example in a variable outside the loop or in the Lambda's init code), and refresh it only when you need to.\\n  - If you're polling for a table to become `ACTIVE`, use a longer interval with exponential backoff and jitter instead of a tight loop.\\n  - Make sure the SDK's retry and backoff settings are enabled.\\n  - If many Lambda invocations run in parallel, they all share the same account and Region control-plane limit, so caching matters even more.\\n\\n## `ItemCollectionSizeLimitExceededException`\\n- **What it is:** a data-size limit, not throttling. It only happens on tables with a **local secondary index (LSI)**. An item collection is every item that shares one partition key value, plus its LSI entries. That collection can't grow past **10 GB**. Once it hits the cap, writes that would grow it are rejected. Reads and deletes still work, and retrying won't help.\\n- **Fix:**\\n  - Find the hot partition key. Writing with `ReturnItemCollectionMetrics=SIZE` shows the collection's size.\\n  - Delete or archive old items for that key. TTL can do this automatically.\\n  - Spread the data across more partition key values, for example by adding a suffix or time bucket.\\n  - For a lasting fix, replace the LSI with a global secondary index (GSI), which has no 10 GB cap. An LSI can't be removed from an existing table, so this means migrating to a new table.\\n\\nIf you give me the table name and Region, I can check whether it has an LSI and look at its configuration. I can also check what's calling `DescribeTable` so often.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T02:24:02.082000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "3d88af28-5406-4c36-a153-53234d19a11b",
+    "executionId": "71a3b7f4-9484-4a6c-9eca-f427472e6004",
+    "recordId": "9021808f-40d8-4aa8-be5d-6fa1f1ef58c0",
+    "content": "{\"id\": \"328175db-3fdd-4af1-bfdf-218b64f7ca1c\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, these are two unrelated problems.\\n\\n## `ThrottlingException` on `DescribeTable`\\n- **What it is:** a control-plane rate limit. Your loop is calling a management API too often. Your table's read/write capacity isn't involved, so changing it won't help.\\n- **Fix:**\\n  - Stop calling `DescribeTable` on every iteration. Call it once, cache the result (for example in a variable outside the loop or in the Lambda's init code), and refresh it only when you need to.\\n  - If you're polling for a table to become `ACTIVE`, use a longer interval with exponential backoff and jitter instead of a tight loop.\\n  - Make sure the SDK's retry and backoff settings are enabled.\\n  - If many Lambda invocations run in parallel, they all share the same account and Region control-plane limit, so caching matters even more.\\n\\n## `ItemCollectionSizeLimitExceededException`\\n- **What it is:** a data-size limit, not throttling. It only happens on tables with a **local secondary index (LSI)**. An item collection is every item that shares one partition key value, plus its LSI entries. That collection can't grow past **10 GB**. Once it hits the cap, writes that would grow it are rejected. Reads and deletes still work, and retrying won't help.\\n- **Fix:**\\n  - Find the hot partition key. Writing with `ReturnItemCollectionMetrics=SIZE` shows the collection's size.\\n  - Delete or archive old items for that key. TTL can do this automatically.\\n  - Spread the data across more partition key values, for example by adding a suffix or time bucket.\\n  - For a lasting fix, replace the LSI with a global secondary index (GSI), which has no 10 GB cap. An LSI can't be removed from an existing table, so this means migrating to a new table.\\n\\nIf you give me the table name and Region, I can check whether it has an LSI and look at its configuration. I can also check what's calling `DescribeTable` so often.\"}]}",
+    "createdAt": "2026-12-05T02:24:02.127000+00:00",
+    "recordType": "final_response"
+  }
+]
