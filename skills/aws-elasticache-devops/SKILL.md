@@ -10,7 +10,7 @@ description: Use this skill when investigating a problem with an application's u
   for self-managed Valkey or Redis (for example on EC2).
 metadata:
   author: PopaCarlaDiana, nanyan0312
-  version: "1.0.0"
+  version: "1.1.0"
   summary: "Root-cause analysis for ElastiCache incidents from OpenTelemetry and CloudWatch metrics, events and logs, with approval-gated mitigation."
   aws-devops-agent-skills.agent-types: "INCIDENT_TRIAGE, INCIDENT_RCA, INCIDENT_MITIGATION, CHAT"
   aws-devops-agent-skills.aws-services: "Amazon ElastiCache, Amazon CloudWatch"
@@ -111,12 +111,14 @@ references and judge the causes from the evidence.
 | The application reports | Runbook |
 |---|---|
 | Slower responses, command timeouts, serverless throttling | [runbook-latency-and-timeouts.md](references/runbook-latency-and-timeouts.md) |
+| High or growing memory, `OOM` error replies on writes, evicted keys | [runbook-memory-pressure.md](references/runbook-memory-pressure.md) |
 
 When the investigation starts from an alarm, start with the runbook for its metric:
 
 | The alarm is on | Runbook |
 |---|---|
 | `EngineCPUUtilization`, `CPUUtilization`, `SuccessfulReadRequestLatency`, `SuccessfulWriteRequestLatency`, `TrafficManagementActive`, `ThrottledCmds`, `SwapUsage`, `FreeableMemory`, `Network*AllowanceExceeded` | [runbook-latency-and-timeouts.md](references/runbook-latency-and-timeouts.md) |
+| `DatabaseMemoryUsagePercentage`, `DatabaseCapacityUsagePercentage`, `DatabaseMemoryUsageCountedForEvictPercentage`, `Evictions`, `BytesUsedForCache` | [runbook-memory-pressure.md](references/runbook-memory-pressure.md) |
 
 ### Step 3: Collect the evidence once
 
@@ -203,6 +205,7 @@ Load a reference file when its condition applies:
 
 - [references/instruction-discover-deployment.md](references/instruction-discover-deployment.md): Step 1, for every investigation.
 - [references/runbook-latency-and-timeouts.md](references/runbook-latency-and-timeouts.md): Step 2, when the operator reports slower responses, command timeouts or serverless throttling, or an alarm on a latency or CPU metric.
+- [references/runbook-memory-pressure.md](references/runbook-memory-pressure.md): Step 2, when the operator reports high or growing memory, `OOM` error replies on writes or evicted keys, or an alarm on a memory metric.
 - [references/instruction-query-otel-metrics.md](references/instruction-query-otel-metrics.md): Step 3, for the OpenTelemetry metrics of node-based Valkey.
 - [references/instruction-query-classic-metrics.md](references/instruction-query-classic-metrics.md): Step 3, for serverless, Redis OSS and Memcached, and for node-based Valkey next to OpenTelemetry.
 - [references/instruction-check-events-and-changes.md](references/instruction-check-events-and-changes.md): Step 3, for ElastiCache events and CloudTrail changes at the onset.

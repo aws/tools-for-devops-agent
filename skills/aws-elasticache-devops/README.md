@@ -1,14 +1,18 @@
 # Amazon ElastiCache troubleshooting
 
 This skill helps AWS DevOps Agent name the root cause of an Amazon ElastiCache
-incident from read-only telemetry. This version has one runbook, for slower responses
-and command timeouts, with causes such as engine saturation, a hot key or slot,
-expensive commands and big keys, large replies, connection churn, network limits,
-evictions on the main thread, snapshots and resharding, and a client timeout below the
-round trip, with a separate part for serverless caches (throttling, slot limits, large
-values, ports). Runbooks for other symptoms follow in later versions. When the operator
-asks, it can also apply one approved mitigation through DevOps Agent directed actions
-and verify it.
+incident from read-only telemetry. This version has two runbooks. The first is for
+slower responses and command timeouts, with causes such as engine saturation, a hot key
+or slot, expensive commands and big keys, large replies, connection churn, network
+limits, evictions on the main thread, snapshots and resharding, and a client timeout
+below the round trip, with a separate part for serverless caches (throttling, slot
+limits, large values, ports). The second is for memory pressure, with causes such as
+memory concentrated on one shard, big keys, buffer overhead, a dataset that outgrows
+the memory, writes rejected with `OOM`, evictions, fragmentation and swap, with a
+separate part for serverless caches (data storage maximum, slot limit, data without
+TTLs). Runbooks for other symptoms follow in later versions. When the operator asks, it
+can also apply one approved mitigation through DevOps Agent directed actions and
+verify it.
 
 ## ⚠️ Important Notice
 
@@ -26,7 +30,8 @@ hot key or an undersized node. Telling them apart needs ElastiCache-specific
 knowledge: which metric separates the causes, which units and limits apply, and
 which engine data is redacted from delivered logs. This skill gives the agent that
 knowledge as reference files (the queries to collect the evidence and the ElastiCache
-facts needed to read it) and, so far, one runbook: latency and command timeouts.
+facts needed to read it) and, so far, two runbooks: latency and command timeouts, and
+memory pressure.
 
 ## Key Capabilities
 
@@ -124,6 +129,7 @@ The skill loads for investigations and chat about ElastiCache. Example prompts:
 |---|---|
 | `SKILL.md` | Scope, rules, workflow checklist, runbook routing, validation step, output format |
 | `references/runbook-latency-and-timeouts.md` | Runbook: slower responses, command timeouts, serverless throttling |
+| `references/runbook-memory-pressure.md` | Runbook: high or growing memory, `OOM` error replies, evictions |
 | `references/instruction-discover-deployment.md` | Which kind of cache it is, metrics path, features by engine version |
 | `references/instruction-check-events-and-changes.md` | ElastiCache events and CloudTrail lookups |
 | `references/instruction-read-parameters.md` | Reading parameters, and the parameters this skill names |

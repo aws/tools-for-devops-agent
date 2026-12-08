@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0
+
+- Runbook for memory pressure (`references/runbook-memory-pressure.md`), in two parts.
+  Node-based caches: a collect-once table and a decision flow (is memory the problem,
+  one shard or all, dataset or overhead, what the application sees, fragmentation), with
+  one section per cause giving its evidence, fix and what does not help: memory on one
+  shard, big keys, buffer overhead, a dataset that outgrows the memory, writes rejected
+  with `OOM`, evictions, fragmentation and swap. Serverless caches: their own collect
+  table, decision flow and causes (data storage maximum, one slot near its 32 GB limit,
+  data without TTLs, big or growing keys). Every fix is operator-run. `SKILL.md` routes
+  the reported symptom and the memory alarm metrics to it (Step 2).
+- `references/instruction-error-replies.md` points the `OOM` reply to the new runbook.
+
 ## 1.0.0
 
 - Initial version: root-cause analysis for ElastiCache incidents, with reference files
