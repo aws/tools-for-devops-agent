@@ -34,7 +34,7 @@ IAM reviews are easy to do inconsistently: it is simple to miss root checks, tru
 - **Chat tasks** - on-demand IAM questions and reviews
 - **Prevention** - recurring least-privilege and credential hygiene reviews
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
