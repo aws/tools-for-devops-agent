@@ -20,7 +20,7 @@ makes possible:
 
 ## Prerequisites
 
-- An AWS DevOps Agent Agent Space with custom agents enabled
+- An AWS Ops Agent (formerly AWS DevOps Agent) Agent Space with custom agents enabled
 - The `serverless-operation-review` skill uploaded to the same Agent Space
 - The default role's `AIDevOpsAgentAccessPolicy` covers every action the skill uses except
   `lambda:GetFunctionConcurrency`, `lambda:GetAccountSettings` and `lambda:GetFunction`. Add those

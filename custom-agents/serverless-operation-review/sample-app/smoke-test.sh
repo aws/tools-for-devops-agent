@@ -156,7 +156,7 @@ running the review, and note that percentile figures over a 7-day window are
 more meaningful the longer the stack has been running.
 
 Next:
-  1. Ask the DevOps Agent, without naming the skill:
+  1. Ask Ops Agent, without naming the skill:
        "Run a serverless operational review for ${REGION}"
   2. Compare the report against the expected findings table in README.md.
   3. Confirm no environment variable VALUES appear anywhere in the output.

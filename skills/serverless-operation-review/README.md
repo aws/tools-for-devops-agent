@@ -1,10 +1,10 @@
-# Serverless Operational Review (AWS DevOps Agent Skill)
+# Serverless Operational Review (AWS Ops Agent Skill)
 
 > ⚠️ **Non-Production Notice**: This skill is sample code, not intended for production use without additional review and testing. Validate in a non-production environment first, and review the IAM permissions below against your organization's policies before granting them.
 
 ## What It Does
 
-Teaches the DevOps Agent to run a structured operational review of an AWS serverless workload, aligned with the AWS Well-Architected Framework and its [Serverless Applications Lens](https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/welcome.html), the [Lambda best practices guide](https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html), and the [CloudWatch recommended alarms](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Best_Practice_Recommended_Alarms_AWS_Services.html) reference.
+Teaches AWS Ops Agent (formerly AWS DevOps Agent) to run a structured operational review of an AWS serverless workload, aligned with the AWS Well-Architected Framework and its [Serverless Applications Lens](https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/welcome.html), the [Lambda best practices guide](https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html), and the [CloudWatch recommended alarms](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Best_Practice_Recommended_Alarms_AWS_Services.html) reference.
 
 The review covers five resource families:
 
@@ -32,7 +32,7 @@ It produces a shareable markdown report with findings grouped by Well-Architecte
 
 ## Prerequisites
 
-- AWS DevOps Agent with an active Agent Space.
+- AWS Ops Agent with an active Agent Space.
 
 **If your Agent Space uses the default role**, the AWS managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html) grants every action the skill uses except three Lambda reads. Add these to the role to get full coverage:
 
@@ -129,7 +129,7 @@ Every action is read-only. The skill never calls a mutating API.
 
 Also usable from a custom agent. See `custom-agents/serverless-operation-review/` for a scheduled weekly variant.
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 ```bash
 cd skills
@@ -139,7 +139,7 @@ zip -r serverless-operation-review.zip serverless-operation-review/ \
 
 Then in the AWS Console:
 
-1. Open your DevOps Agent Agent Space and go to **Skills**.
+1. Open your Ops Agent Agent Space and go to **Skills**.
 2. Upload `serverless-operation-review.zip`.
 3. Select the agent types: **Chat tasks** and **Evaluation**.
 4. Confirm the Agent Space role has the permissions listed above.
