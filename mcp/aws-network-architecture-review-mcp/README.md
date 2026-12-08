@@ -16,6 +16,16 @@ method, so the agent can answer questions such as "is our Direct Connect
 resilient?", "which DX connections have no alarms?", or "what is our backup path
 if Direct Connect fails?" consistently.
 
+**This server or [dx-resilience-mcp](../dx-resilience-mcp/README.md)?** Both
+review Direct Connect resiliency, at different layers, and can be registered in
+the same Agent Space. This server checks physical and logical redundancy
+(locations, connections, AWS devices, BGP session state, MTU, MACsec) and the
+wider architecture (Transit Gateway, VPN, Cloud WAN, alarms). dx-resilience-mcp
+checks Layer 3: whether redundant VIFs exchange the same prefixes in both
+directions, from `ListVirtualInterfaceRoutes`, which this server does not call.
+Use this server to ask "is our hybrid network resilient?" and dx-resilience-mcp
+to ask "which prefixes stop being reachable if this VIF fails?".
+
 ---
 
 ## Tools

@@ -11,6 +11,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Changed
 
 - README names the maintainer (Abhishek Kumar, @abhishekk1688).
+- README explains when to use this server and when to use
+  `dx-resilience-mcp` (Layer 3 prefix coverage across redundant VIFs).
 - Pinned dependency versions in `layers/dependencies/requirements.txt`
   (`fastmcp==3.4.11`, `boto3==1.43.118`) instead of version ranges, for
   reproducible and reviewable builds.
