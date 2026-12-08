@@ -1,4 +1,4 @@
-"""AWS DevOps Agent Gateway target for GPU diagnostics."""
+"""AWS Ops Agent (formerly AWS DevOps Agent) Gateway target for GPU diagnostics."""
 
 import json
 import logging

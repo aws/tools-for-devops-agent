@@ -31,7 +31,7 @@ gateway_url="$(output_value GatewayUrl)"
 client_id="$(output_value CognitoClientId)"
 token_url="$(output_value OAuthTokenUrl)"
 
-echo "AWS DevOps Agent MCP configuration"
+echo "AWS Ops Agent (formerly AWS DevOps Agent) MCP configuration"
 echo "MCP server URL: $gateway_url"
 echo "OAuth client ID: $client_id"
 echo "OAuth token URL: $token_url"
@@ -57,5 +57,5 @@ if [[ "$SHOW_SECRET" == "true" ]]; then
     --output text)"
   echo "OAuth client secret: $client_secret"
 else
-  echo "OAuth client secret: hidden (use SHOW_SECRET=true only when entering it in DevOps Agent)"
+  echo "OAuth client secret: hidden (use SHOW_SECRET=true only when entering it in AWS Ops Agent)"
 fi

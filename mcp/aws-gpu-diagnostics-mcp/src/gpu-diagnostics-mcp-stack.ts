@@ -91,7 +91,7 @@ export class GpuDiagnosticsMcpStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: GpuDiagnosticsMcpStackProps) {
     super(scope, id, {
       ...props,
-      description: 'Controlled GPU diagnostics MCP server for AWS DevOps Agent.',
+      description: 'Controlled GPU diagnostics MCP server for AWS Ops Agent (formerly AWS DevOps Agent).',
     });
 
     if (props.requireHumanApproval && !props.approvalApproverArns?.length) {
@@ -355,7 +355,7 @@ export class GpuDiagnosticsMcpStack extends cdk.Stack {
 
     new cdk.CfnOutput(this, 'GatewayUrl', {
       value: gateway.getAtt('GatewayUrl').toString(),
-      description: 'Register this URL with AWS DevOps Agent.',
+      description: 'Register this URL with AWS Ops Agent.',
     });
     new cdk.CfnOutput(this, 'ArtifactsBucketName', { value: artifactsBucket.bucketName });
     new cdk.CfnOutput(this, 'CollectionDocumentName', { value: document.ref });

@@ -2,16 +2,16 @@
 
 > **Proof of concept:** Validate this server in a non-production account before production use. It collects operating-system and GPU diagnostic evidence from EC2 instances and uploads it to an encrypted S3 bucket.
 
-This MCP server extends AWS DevOps Agent with a controlled path to collect node-local NVIDIA GPU diagnostics. It is designed to complement the `aiml-gpu-training-cluster-investigation` skill: the skill performs the initial read-only investigation, and this MCP server obtains host evidence only when that evidence is needed.
+This MCP server extends AWS Ops Agent (formerly AWS DevOps Agent) with a controlled path to collect node-local NVIDIA GPU diagnostics. It is designed to complement the `aiml-gpu-training-cluster-investigation` skill: the skill performs the initial read-only investigation, and this MCP server obtains host evidence only when that evidence is needed.
 
-The fixed collector is adapted from the AWS Samples [GPU Diagnostics Collector](https://github.com/aws-samples/sample-gpu-diagnostics-collector); this MCP integration adds target validation, SSM orchestration, bounded artifact access, and DevOps Agent tool schemas.
+The fixed collector is adapted from the AWS Samples [GPU Diagnostics Collector](https://github.com/aws-samples/sample-gpu-diagnostics-collector); this MCP integration adds target validation, SSM orchestration, bounded artifact access, and AWS Ops Agent tool schemas.
 
 ## Design
 
 The server uses the MCP Streamable HTTP transport through an AWS Bedrock AgentCore Gateway and a Lambda target to expose five tools. A collection request validates its target EC2 instance profile, then starts SSM Automation to run the fixed collector. SSM approval is optional and enabled only when `REQUIRE_HUMAN_APPROVAL=true`.
 
 ```text
-DevOps Agent -> AgentCore Gateway -> Lambda MCP target
+AWS Ops Agent -> AgentCore Gateway -> Lambda MCP target
                                       |
                                       v
                               SSM Automation
@@ -72,9 +72,9 @@ Deploy one stack in each Region where diagnostics will run. `ALLOWED_REGIONS`, w
 contain only the same Region as `AWS_REGION` because the Automation document, artifact bucket,
 KMS key, and collector asset are Regional resources.
 
-## Connect to AWS DevOps Agent
+## Connect to AWS Ops Agent
 
-Run `./get-config.sh` after deployment to print the non-secret Agent Space configuration. Use `SHOW_SECRET=true ./get-config.sh` only while entering the OAuth client secret into the AWS DevOps Agent console; do not store or commit that value.
+Run `./get-config.sh` after deployment to print the non-secret Agent Space configuration. Use `SHOW_SECRET=true ./get-config.sh` only while entering the OAuth client secret into the AWS Ops Agent console; do not store or commit that value.
 
 In the Agent Space, register the printed MCP server URL as a customer-configured MCP server using OAuth client credentials and the `gpu-diagnostics/invoke` scope. The gateway exposes namespaced tool names, so use these exact classifications when prompted:
 
@@ -86,9 +86,9 @@ In the Agent Space, register the printed MCP server URL as a customer-configured
 | `GpuDiagnostics___get_gpu_findings` | `READ_ONLY` |
 | `GpuDiagnostics___read_gpu_artifact` | `READ_ONLY` |
 
-The `MUTATIVE` classification ensures DevOps Agent requests chat approval before starting an SSM collection. Set `REQUIRE_HUMAN_APPROVAL=true` with `APPROVAL_APPROVER_ARNS` only when a second, native SSM approval gate is desired.
+The `MUTATIVE` classification ensures AWS Ops Agent requests chat approval before starting an SSM collection. Set `REQUIRE_HUMAN_APPROVAL=true` with `APPROVAL_APPROVER_ARNS` only when a second, native SSM approval gate is desired.
 
-This integration is intended for interactive troubleshooting only. Do not configure the MCP tools for scheduled or unattended collection. `REQUIRE_HUMAN_APPROVAL` remains off by default because DevOps Agent already requires in-chat approval for the `MUTATIVE` collection tool; enable it with `APPROVAL_APPROVER_ARNS` only when a second SSM approval is required.
+This integration is intended for interactive troubleshooting only. Do not configure the MCP tools for scheduled or unattended collection. `REQUIRE_HUMAN_APPROVAL` remains off by default because AWS Ops Agent already requires in-chat approval for the `MUTATIVE` collection tool; enable it with `APPROVAL_APPROVER_ARNS` only when a second SSM approval is required.
 
 ## P6 validation plan
 
