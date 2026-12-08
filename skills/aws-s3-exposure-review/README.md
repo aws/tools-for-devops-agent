@@ -33,7 +33,7 @@ Whether an S3 bucket is public depends on several layers that interact: account 
 - **Chat tasks** - on-demand questions about bucket exposure and configuration
 - **Prevention** - recurring review of public access and hardening gaps
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
