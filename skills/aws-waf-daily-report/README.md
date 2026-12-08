@@ -60,3 +60,7 @@ Then upload in the Skills page of the Ops Agent web app.
 ## Related
 
 - Custom agent: [`custom-agents/aws-waf-daily-report`](../../custom-agents/aws-waf-daily-report/)
+
+## Disclaimer
+
+This is sample code and is not intended for production use without additional review and testing. Validate it in a non-production environment first, and review the IAM permissions in `references/iam-readonly.json` against your own security requirements before granting them.

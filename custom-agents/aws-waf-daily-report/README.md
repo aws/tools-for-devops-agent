@@ -36,3 +36,7 @@ Suggested schedule: once every 24 hours (for example 13:00 UTC).
 ## Related
 
 - [aws-waf-daily-report skill](../../skills/aws-waf-daily-report/)
+
+## Disclaimer
+
+This is sample code and is not intended for production use without additional review and testing. Validate it in a non-production environment first, and review the permissions granted to the agent space against your own security requirements.
