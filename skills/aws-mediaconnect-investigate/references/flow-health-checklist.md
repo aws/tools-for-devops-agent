@@ -18,7 +18,7 @@ but continue for completeness in the report.
 
 ```
 aws mediaconnect describe-flow --flow-arn $FLOW_ARN \
-  --query '{Status:Flow.Status,Errors:Flow.Messages.Errors}' \
+  --query '{Status:Flow.Status,Errors:Messages.Errors}' \
   --no-cli-pager --output json
 ```
 
@@ -97,7 +97,7 @@ Skip for CDI and NDI — use their protocol-specific metrics instead.
 
 | Check | PASS | FAIL | Severity |
 |---|---|---|---|
-| ContinuityCounter Sum = 0 | ✅ | Sum > 0 | High — source encoder continuity errors |
+| ContinuityCounter Sum = 0 | ✅ | Sum > 0 | High — incorrect packet order or lost packets; read against SourceNotRecoveredPackets |
 | PATError Sum = 0 | ✅ | Sum > 0 | High — Program Association Table errors |
 | PIDError Sum = 0 | ✅ | Sum > 0 | High — PID reference errors |
 | PMTError Sum = 0 | ✅ | Sum > 0 | High — Program Map Table errors |
@@ -115,8 +115,12 @@ Skip for CDI and NDI — use their protocol-specific metrics instead.
 | PTSError Sum = 0 | ✅ | Sum > 0 | Medium — Presentation Timestamp errors |
 | TransportError Sum = 0 | ✅ | Sum > 0 | Medium — transport error indicator set |
 
-If P1 FAILs: Problem is at the SOURCE ENCODER, upstream of MediaConnect.
-MediaConnect is faithfully reporting corruption it received.
+If ContinuityCounter FAILs: compare SourceNotRecoveredPackets (section 2) in
+the same periods. Unrecovered loss in those periods points at the contribution
+path; no unrecovered loss points at the source encoder or a device upstream of
+MediaConnect. If another P1 check FAILs with no unrecovered loss: problem is at
+the SOURCE ENCODER, upstream of MediaConnect, and MediaConnect is faithfully
+reporting corruption it received.
 
 ### 6b. CDI payload health (CDI protocol only)
 
@@ -150,11 +154,11 @@ For each ENABLED output:
 |---|---|---|---|
 | OutputConnected Minimum = 1 | ✅ | = 0 | Critical (per output) |
 | OutputDisconnections Sum = 0 | ✅ | Sum > 0 | Critical (per output) |
-| OutputBitrate Average ≈ SourceBitRate | ✅ | Significantly lower | High |
+| OutputBitRate Average ≈ SourceBitRate | ✅ | Significantly lower | High |
 | ConnectedOutputs Minimum = expected count | ✅ | Below expected | High |
 
 Note: OutputConnected only emits for Zixi/SRT outputs. For other protocols,
-use OutputBitrate > 0 as the connectivity indicator.
+use OutputBitRate > 0 as the connectivity indicator.
 
 **NDI output checks** (if protocol is `ndi-speed-hq`):
 

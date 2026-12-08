@@ -9,7 +9,7 @@ subsection the table belongs to; the surrounding instructions stay in SKILL.md.
 | Field | Healthy | Unhealthy | Notes |
 |---|---|---|---|
 | `Flow.Status` | ACTIVE | STANDBY, ERROR, UPDATING, DELETING | STANDBY = flow not started |
-| `Flow.Messages.Errors[]` | Empty array | Non-empty | Active errors — quote verbatim in report |
+| `Messages.Errors[]` (top level of the `describe-flow` response, next to `Flow`) | Empty array | Non-empty | Active errors — quote verbatim in report |
 | `Flow.Source.Transport.Protocol` | Any valid | — | Determines which metrics are emitted |
 | `Flow.Source.WhitelistCidr` / `Flow.Source.SenderIpAddress` | Configured | — | For push protocols: verify source IP is expected |
 
@@ -77,7 +77,7 @@ flows. Do not include it in new flow configurations or active troubleshooting.
 
 | Metric | Meaning | Significance |
 |---|---|---|
-| ContinuityCounter | TS continuity count errors | Source encoder producing malformed TS |
+| ContinuityCounter | Incorrect packet order or lost packets | With SourceNotRecoveredPackets > 0: loss on the contribution path; with none: source encoder producing malformed TS |
 | PATError | Program Association Table errors | Demux/decode failures downstream |
 | PIDError | PID reference errors | PIDs referenced but absent in stream |
 | PMTError | Program Map Table errors | Program structure corruption |
@@ -99,7 +99,7 @@ flows. Do not include it in new flow configurations or active troubleshooting.
 
 | Metric | Statistic | Meaning |
 |---|---|---|
-| OutputBitrate | Average, Maximum | Should approximately match SourceBitRate |
+| OutputBitRate | Average, Maximum | Should approximately match SourceBitRate |
 | OutputConnected | Minimum | 0 = downstream not receiving (SRT/Zixi only) |
 | OutputDisconnections | Sum | Any > 0 = output connection was interrupted |
 | ConnectedOutputs | Minimum | Flow-level count of connected outputs |
@@ -120,3 +120,18 @@ flows. Do not include it in new flow configurations or active troubleshooting.
 | OutputLatePayloads | Payloads arriving late | Medium |
 | OutputTotalPayloads | Total payloads sent (baseline) | Context |
 | OutputTotalBytes | Total bytes sent | Context |
+
+## Step 9: Router inspection (if applicable)
+
+| Metric | Meaning | Dimensions |
+|---|---|---|
+| RouterInputConnected | Router input connected (1) or disconnected (0); SRT and RTMP | `RouterInputName`, `RouterInputID`, `AvailabilityZone`, or `RouterInputARN` |
+| RouterInputBitRate | Payload bitrate arriving at the router input | Same as above |
+| RouterInputNotRecoveredPackets | Packets lost in transit and not recovered; RIST, RTP, RTP/FEC, SRT | Same as above |
+| RouterOutputConnected | Router output connected (1) or disconnected (0); SRT and RTMP | `RouterOutputName`, `RouterOutputID`, `AvailabilityZone`, or `RouterOutputARN` |
+| RouterOutputBitRate | Payload bitrate leaving the router output | As above; outputs that feed a flow add `DownstreamFlowSourceName` and `DownstreamFlowARN`, outputs that feed MediaLive add `DownstreamMediaLiveInputID` |
+| RouteBitRate | Bitrate on the route between a router input and a router output | `RouterOutputName`, `RouterOutputID`, `RouterOutputAvailabilityZone`, `RouterInputName`, `RouterInputID`, `RouterInputAvailabilityZone`, or `RouterOutputARN` |
+| RouteNotRecoveredPackets | Packets lost between the router input and the router output | Same as RouteBitRate |
+
+Unconnected downstream dimensions read `<unconnected>`, and a router output
+with no input routed to it reports the router input dimensions as `<unrouted>`.

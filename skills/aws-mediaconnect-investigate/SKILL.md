@@ -280,9 +280,13 @@ protocols (Zixi, SRT, RIST, RTP, UDP) — not to CDI or NDI.
 
 Table: [Step 4: Transport stream health (TR 101 290): Priority 1 indicators (P1)](references/lookup-tables.md#step-4-transport-stream-health-tr-101-290-priority-1-indicators-p1). Load it when you run this step.
 
-**P1 errors originate at the SOURCE ENCODER, not in the network.**
-If any P1 metric > 0, the problem is upstream of MediaConnect — the source
-is sending a malformed transport stream.
+**Read ContinuityCounter against the Step 2 loss gate before attributing it.**
+The metric counts incorrect packet order or lost packets, so it rises with
+network loss as well as with a malformed stream. ContinuityCounter errors in
+the same periods as `SourceNotRecoveredPackets` > 0 point at loss on the
+contribution path. ContinuityCounter or other P1 errors with
+`SourceNotRecoveredPackets` = 0 point at the source encoder or a device
+upstream of MediaConnect.
 
 ### Priority 2 indicators (P2)
 
@@ -303,13 +307,12 @@ Table: [Step 4: Transport stream health (TR 101 290): Priority 2 indicators (P2)
 
 ```
 ContinuityCounter Sum > 0?
-  ├─ YES → Source encoder problem
-  │   Report: "TR 101 290 P1: ContinuityCounter errors detected.
-  │   This indicates the SOURCE ENCODER is producing a malformed
-  │   transport stream. The issue is upstream of MediaConnect."
-  │
-  └─ NO → Check P2 metrics
-       └─ Any P2 > 0? → Structural issue (less critical, may be transient)
+  ├─ YES → SourceNotRecoveredPackets Sum in the same periods (Step 2 gate)?
+  │   ├─ > 0 → Packet loss on the contribution path, not a malformed stream
+  │   ├─ = 0 → Source encoder producing a malformed TS, upstream of MediaConnect
+  │   └─ Not published for this protocol → DATA GAP: attribution stays open
+  └─ NO → Any other P1 > 0? → Source encoder problem (same gate applies)
+       └─ None → Any P2 > 0? → Structural issue (less critical, may be transient)
 ```
 
 ## Step 5: Per-output health
@@ -325,7 +328,7 @@ aws mediaconnect describe-flow --flow-arn $FLOW_ARN \
 **Check `OutputStatus` first**: Since July 2024, outputs can be individually
 disabled (`OutputStatus=DISABLED`) while remaining attached to the flow. A
 disabled output stops streaming and does not incur data transfer costs. If
-`OutputStatus=DISABLED`, `OutputBitrate=0` is expected — not a failure.
+`OutputStatus=DISABLED`, `OutputBitRate=0` is expected — not a failure.
 
 For each ENABLED output, run dimension discovery and query:
 
@@ -361,7 +364,7 @@ For each output:
     │   └─ Check network path: security groups, CIDR allow-lists, destination reachability
     │
     └─ NO → Output delivering
-         └─ OutputBitrate << SourceBitRate? → Possible output throttling or mismatch
+         └─ OutputBitRate << SourceBitRate? → Possible output throttling or mismatch
 ```
 
 **Critical pattern**: Source healthy + Output disconnected = the flow is receiving
@@ -410,7 +413,7 @@ Check `describe-flow → Flow.Entitlements[]`:
 
 ```
 aws mediaconnect describe-flow --flow-arn $FLOW_ARN \
-  --query 'Flow.Entitlements[].{Name:EntitlementName,ARN:EntitlementArn,Subscribers:Subscribers,Status:EntitlementStatus}' \
+  --query 'Flow.Entitlements[].{Name:Name,ARN:EntitlementArn,Subscribers:Subscribers,Status:EntitlementStatus}' \
   --no-cli-pager --output json
 ```
 
@@ -457,14 +460,14 @@ aws mediaconnect get-router-output --arn $ARN \
   --no-cli-pager --output json
 ```
 
-Router-specific metrics (dimensions include `RouterInputName`, `RouterInputID`,
-`DownstreamFlowARN`, `DownstreamFlowSourceName`, `DownstreamMediaLiveInputID`,
-`RouterInputAvailabilityZone`):
+Router metrics use their own names (`RouterInput*`, `RouterOutput*`, `Route*`),
+not the flow-output names. Discover them with `aws cloudwatch list-metrics
+--namespace AWS/MediaConnect` on the router dimension.
 
-| Metric | Meaning |
-|---|---|
-| OutputEnabled | Whether the router output is enabled (0/1) |
-| OutputBitrate | Bitrate at the router output |
+Table: [Step 9: Router inspection (if applicable)](references/lookup-tables.md#step-9-router-inspection-if-applicable). Load it when you run this step.
+
+`OutputEnabled` is a flow-output metric: use it on the flow output that feeds a
+router input, not on the router output.
 
 Router input source metadata and thumbnails: `aws mediaconnect
 get-router-input-source-metadata --arn $ARN` and `aws mediaconnect
