@@ -34,7 +34,7 @@ It produces a shareable markdown report with findings grouped by Well-Architecte
 
 - AWS Ops Agent with an active Agent Space.
 
-**If your Agent Space uses the default role**, the AWS managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html) grants every action the skill uses except three Lambda reads. Add these to the role to get full coverage:
+**If your Agent Space uses the default role**, the AWS managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html) grants every action the skill uses except three Lambda reads. To add them, deploy the [skill policies template](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml) with `EnableServerlessOperationReview` set to `'true'` (the default). Without them, the skill skips these checks:
 
 | Action | What is skipped without it |
 |---|---|
@@ -124,24 +124,22 @@ Every action is read-only. The skill never calls a mutating API.
 
 | Agent type | Use |
 |---|---|
-| Chat tasks | on-demand review, targeted or account-wide |
-| Evaluation | scheduled or repeated posture assessment |
+| Chat tasks | on-demand review, targeted or account-wide, and posture reports |
 
-Also usable from a custom agent. See `custom-agents/serverless-operation-review/` for a scheduled weekly variant.
+For a scheduled weekly review, use the [serverless-operation-review custom agent](https://github.com/aws/tools-for-devops-agent/tree/main/custom-agents/serverless-operation-review). A custom agent can use the skill only if you select "All agents" when you upload it.
 
 ## Uploading to AWS Ops Agent
 
 ```bash
 cd skills
-zip -r serverless-operation-review.zip serverless-operation-review/ \
-  -x '*/evals/*' '*/README.md' '*/CHANGELOG.md' '*/.skilleval.yaml' '*/eval_results.json'
+zip -r serverless-operation-review.zip serverless-operation-review/ -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' '*/CHANGELOG.md' '*/evals/*'
 ```
 
 Then in the AWS Console:
 
 1. Open your Ops Agent Agent Space and go to **Skills**.
 2. Upload `serverless-operation-review.zip`.
-3. Select the agent types: **Chat tasks** and **Evaluation**.
+3. Select the agent type **Chat tasks**, or **All agents** if the custom agent will use the skill.
 4. Confirm the Agent Space role has the permissions listed above.
 
 ## How to Use This Skill
@@ -169,7 +167,7 @@ Then in the AWS Console:
 "Where is my serverless cost going?"
 ```
 
-### Evaluation
+### Posture reports
 
 ```
 "Assess serverless operational readiness for the payments workload"

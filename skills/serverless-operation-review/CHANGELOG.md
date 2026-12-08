@@ -54,6 +54,10 @@
 - `SLS-LMB-040` reports `/tmp` exhaustion (`No space left on device` / `ENOSPC`), and the log pattern
   table in `references/metrics-and-logs.md` scans for it and for DNS resolution failures
   (`ENOTFOUND`).
+- The three Lambda reads outside `AIDevOpsAgentAccessPolicy` are granted by the
+  `EnableServerlessOperationReview` parameter of the skill policies template.
+- The README lists **Chat tasks** as the only agent type, matching `metadata.aws-devops-agent-skills.agent-types`,
+  and uses the repository's standard upload zip command.
 
 ### Notes for maintainers
 

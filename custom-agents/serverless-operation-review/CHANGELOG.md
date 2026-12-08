@@ -13,3 +13,5 @@
 - Read-only tool assignment; the agent recommends remediation and never applies it.
 - Includes `sample-app/` — a SAM template that seeds one fault per check family for validating
   detection.
+- Setup follows the other custom agents: a "Creating the Agent" section that assigns the `use_aws`
+  tool, an "Executing the Agent" section, and the skill linked from Prerequisites.
