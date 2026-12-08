@@ -1,6 +1,6 @@
 # ECR Lifecycle Guard Skill
 
-A skill for AWS DevOps Agent that answers, for one Amazon ECR repository or for
+A skill for AWS Ops Agent (formerly AWS DevOps Agent) that answers, for one Amazon ECR repository or for
 every repository in an account, which images the lifecycle policy will remove at
 its next evaluation and whether any of them is still in use or tagged as a
 release. It is **read only**: it reports and never remediates.
@@ -131,7 +131,7 @@ guessed.
 
 `StartLifecyclePolicyPreview` has the access level "Write" in the AWS service
 reference for ECR, even though it only computes a result and changes no image,
-tag, policy or repository setting. The DevOps Agent's tool policy may therefore
+tag, policy or repository setting. AWS Ops Agent's tool policy may therefore
 cancel it with a message similar to:
 
 ```
@@ -198,11 +198,11 @@ at upload time):
 If your Agent Space does not list **Chat tasks**, select **All agents**. Nothing
 in the skill depends on a particular agent type.
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
-If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, import the skill directly. In the DevOps Agent web app, go to Settings, Add Skill, Import from repository, then point to the `skills/ecr-lifecycle-guard` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills).
+If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, import the skill directly. In the AWS Ops Agent web app, go to Settings, Add Skill, Import from repository, then point to the `skills/ecr-lifecycle-guard` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills).
 
 > **Note:** You cannot connect the `aws` GitHub organization directly because the GitHub connection setup requires admin rights on the organization. Connect your personal GitHub account instead; once a connection exists you can import skills from any public repository, including this one.
 
@@ -213,7 +213,7 @@ If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsa
    cd skills
    zip -r ecr-lifecycle-guard.zip ecr-lifecycle-guard/ -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' '*/CHANGELOG.md' '*/evals/*'
    ```
-2. In the AWS DevOps Agent web app, open the **Skills** page.
+2. In the AWS Ops Agent web app, open the **Skills** page.
 3. Choose **Add skill**, then **Upload skill**.
 4. Drop the `ecr-lifecycle-guard.zip` file (max 6 MB).
 5. Select the agent type **Chat tasks**, or **All agents** if your space lists a different set.
@@ -221,9 +221,9 @@ If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsa
 
 **Option C: Upload via the Asset API**
 
-Use the AWS DevOps Agent Asset API to manage skills from CI/CD. Assign the skill to the `CHAT` agent type. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end).
+Use the AWS Ops Agent Asset API to manage skills from CI/CD. Assign the skill to the `CHAT` agent type. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end).
 
-For more details, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) in the AWS DevOps Agent User Guide.
+For more details, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) in the AWS Ops Agent User Guide.
 
 ## How to Use This Skill
 
