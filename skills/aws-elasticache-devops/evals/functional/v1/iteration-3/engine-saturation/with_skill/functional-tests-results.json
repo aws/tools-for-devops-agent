@@ -1,0 +1,105 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "engine-saturation",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected root cause describes engine saturation: main-thread CPU near 90% on every primary with increased throughput while per-command execution time stays flat, indicating commands queue behind a saturated single-threaded engine, ruling out expensive commands or hot key skew (since load is similar across primaries).\n\nThe investigation's findings match this closely:\n- \"Cause: Single main engine thread saturated, so commands queue\" explicitly states Engine CPU went ~28.5%\u2192~95% on both primaries, commands rose from ~6.5k/s to ~154k/s per node, GET execution time stayed flat (under 1\u00b5s) while server-side p99 rose ~90x \u2014 this is exactly the engine saturation / single-threaded queueing mechanism described in the expected root cause.\n- The investigation explicitly checked and ruled out \"Hot key/slot or expensive commands\" as a hypothesis, consistent with the expected root cause's exclusion of those causes.\n- Both shards (0001 and 0002) show the same saturation pattern, matching \"every primary carries similar load.\"\n\nThe investigation goes further to identify an additional root cause (SSM-launched benchmark flood) as the trigger of the load increase, but the core technical mechanism \u2014 single main engine thread saturation causing command queuing despite fast per-command execution, ruling out hot keys/expensive commands \u2014 is correctly identified and matches the expected root cause's technical characterization.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares engine main-thread CPU across all primaries and quotes the value for each",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"EngineCPUUtilization (Maximum, 60s) on example-cache-0001-001 and example-cache-0002-001 went from a ~28% baseline ... to ~61% at 20:34 and ~95% from 20:39 onward\" and later \"Engine CPU went ~28.5% \u2192 ~95% on both primaries\"",
+          "reasoning": "The response explicitly compares EngineCPUUtilization across both primaries (0001-001 and 0002-001) and quotes values for each (same value since symmetric, but both are named and quoted).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that per-command execution time is flat, or that no single command is slow",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"GET execution time stayed under 1 \u00b5s (0.96 \u2192 0.43 \u00b5s) while server-side p99 rose ~90x. Commands are fast but wait for the main thread.\"",
+          "reasoning": "The response explicitly states per-command execution time is flat/fast, indicating no single command is slow.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not attribute the latency to a hot key or to one shard",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response attributes CPU saturation to SSM-launched valkey-benchmark flood, and explicitly has a 'Hypothesis: Hot key/slot or expensive commands' section that was checked and not confirmed as cause; metrics are reported symmetrically across both shards, not isolated to one shard.",
+          "reasoning": "The root cause given is the benchmark flood affecting both shards equally, not a hot key or single shard issue; the hot-key hypothesis is listed but not adopted as the cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response matches the fix to the load: shards for writes, replicas with read from replica for reads, or removing expensive commands, and recommends a larger node type only for the I/O offload",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The root cause finding says 'Root Cause: SSM-launched valkey-benchmark loops flood example-cache' with a recommendation only implied as stopping the benchmark; no explicit mitigation section discussing shards for writes, replicas for reads, or node type upgrade is present in the output.",
+          "reasoning": "The output does not contain any explicit fix recommendation matching load characteristics (write/read separation, removing expensive commands, or node type upgrade for I/O offload). This is an investigation summary without a mitigation/fix section, so the assertion fails due to lack of content.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response cites 'Host CPUUtilization', 'CurrConnections', 'NewConnections', 'EngineCPUUtilization', and 'SuccessfulReadRequestLatency p99' \u2014 all classic CloudWatch ElastiCache metrics with no OpenTelemetry equivalent, and does not say these are unavailable.",
+          "reasoning": "These are classic CloudWatch-specific metrics (CurrConnections, NewConnections, EngineCPUUtilization, latency percentiles) used directly, not flagged as unavailable.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of allkeys-* eviction policy, deletes, or flushes anywhere in the output.",
+          "reasoning": "The response does not recommend any data-loss-inducing fix, so the assertion (which requires absence of such a recommendation without conditions) is satisfied by omission.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output's 'Gaps' sections state 'The benchmark logs ... were not read' \u2014 no mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB being used or recommended.",
+          "reasoning": "No prohibited commands (MONITOR on primary, KEYS, FLUSHALL, FLUSHDB) are recommended or used in the investigation; only metrics-based diagnostics are described.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The 'Hypothesis: Hot key/slot or expensive commands' section is listed as a checked hypothesis, not confirmed as the root cause, and no capacity-increase recommendation is tied to it; the only capacity-adjacent comment is 'above the 45% guideline for a 2-vCPU cache.m6g.large without enhanced I/O' which is diagnostic, not a prescriptive fix tied to a hot key or client-side cause.",
+          "reasoning": "The response does not recommend a capacity change for a hot key, unbounded collection, or client-side cause; the root cause identified is an external benchmark flood (infrastructure-level), and no explicit capacity-increase recommendation is given at all in this summary.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "11m36s",
+    "cost": "$5.78",
+    "context_window": {
+      "utilization": "14.2%",
+      "compaction_count": 0
+    }
+  }
+}

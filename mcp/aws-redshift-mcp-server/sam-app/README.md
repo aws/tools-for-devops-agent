@@ -5,8 +5,8 @@ An [AWS SAM](https://docs.aws.amazon.com/serverless-application-model/)
 unmodified `awslabs.redshift-mcp-server` PyPI package as an AWS Lambda
 function, reachable through an **API Gateway REST API** (`execute-api`)
 secured with AWS IAM (SigV4) authorization. This is the endpoint to
-register with AWS DevOps Agent's SigV4 MCP-server capability provider —
-DevOps Agent's SigV4 auth is documented and tested against `execute-api`
+register with AWS Ops Agent (formerly AWS DevOps Agent), using its SigV4 MCP-server capability provider —
+Ops Agent's SigV4 auth is documented and tested against `execute-api`
 (see [Connecting MCP Servers](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html)).
 
 See the parent [`../README.md`](../README.md) for the full architecture explanation.
@@ -93,7 +93,7 @@ Key                 RedshiftMcpApiUrl
 Value                https://<api-id>.execute-api.<region>.amazonaws.com/Prod/mcp
 ```
 `RedshiftMcpApiUrl` is already the full URL including `/mcp` — use it
-as-is when registering with AWS DevOps Agent (Service Name =
+as-is when registering with AWS Ops Agent (Service Name =
 `execute-api`).
 
 ## Parameters
@@ -103,7 +103,7 @@ as-is when registering with AWS DevOps Agent (Service Name =
 | `FastMcpLogLevel` | `INFO` | Log level for the underlying `awslabs.redshift-mcp-server` process (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
 | `LambdaWebAdapterLayerVersion` | `28` | Version number of the public `awsguru/LambdaAdapterLayerArm64` layer. Check the [adapter's releases](https://github.com/aws/aws-lambda-web-adapter/releases) for newer versions and override with `--parameter-overrides LambdaWebAdapterLayerVersion=<N>`. |
 | `CallerRoleArn` | `''` (empty) | Optional ARN of an **existing** IAM role to auto-grant `execute-api:Invoke` (and `lambda:InvokeFunction`) at deploy time (see below). Leave empty to skip and grant access manually later. |
-| `CreateDevOpsAgentRole` | `false` | If `true`, this stack creates a **new** IAM role for AWS DevOps Agent to assume, with the trust policy, MCP invoke permission, and Redshift Data API permissions it needs (see "Create a DevOps Agent IAM role" below). Use this instead of `CallerRoleArn` when the role doesn't exist yet. |
+| `CreateDevOpsAgentRole` | `false` | If `true`, this stack creates a **new** IAM role for AWS Ops Agent to assume, with the trust policy, MCP invoke permission, and Redshift Data API permissions it needs (see "Create an Ops Agent IAM role" below). Use this instead of `CallerRoleArn` when the role doesn't exist yet. |
 | `DevOpsAgentRoleName` | `DevOpsAgentRole-Redshift-support-specialist` | Name for the role created when `CreateDevOpsAgentRole` is `true`. Ignored otherwise. |
 
 ## Grant a caller access
@@ -122,9 +122,9 @@ extra step needed after `sam deploy` completes:
 The stack output `CallerRoleGranted` confirms which role (if any) was
 granted.
 
-**If you don't have a role yet** (e.g. setting up AWS DevOps Agent for the
-first time): use `CreateDevOpsAgentRole=true` instead — see "Create a
-DevOps Agent IAM role" below, which creates the role for you as part of
+**If you don't have a role yet** (e.g. setting up AWS Ops Agent for the
+first time): use `CreateDevOpsAgentRole=true` instead — see "Create an
+Ops Agent IAM role" below, which creates the role for you as part of
 this same deploy.
 
 **Manually, for additional callers (or if you skipped both options above):**
@@ -175,9 +175,9 @@ Both are safe to re-run; they don't need to be repeated per session since grants
 against the database user. See the parent [`../README.md`](../README.md#database-level-permissions-inside-redshift)
 for the full explanation.
 
-## Create a DevOps Agent IAM role
+## Create an Ops Agent IAM role
 
-Connecting this MCP server to an AWS DevOps Agent Agent Space normally
+Connecting this MCP server to an AWS Ops Agent Agent Space normally
 requires manually creating an IAM role for the agent to assume: a trust
 policy for the `aidevops.amazonaws.com` service principal, permission to
 invoke the API Gateway endpoint, and Redshift Data API permissions. This
