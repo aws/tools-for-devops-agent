@@ -30,6 +30,6 @@ To end the connection, revoke the key.
 
 ## Let the agent change things in LogBrew
 
-With the sign-in option, you can also allow changes. The agent can then resolve, reopen, archive, prioritize and assign issues. Three tools remove data or access: `issues_archive`, `projects_keys_revoke` and `projects_sample_data_remove`. Require approval for them in DevOps Agent.
+With the sign-in option, you can also allow changes. The agent can then resolve, reopen, archive, prioritize and assign issues. Three tools remove data or access: `issues_archive`, `projects_keys_revoke` and `projects_sample_data_remove`. Require approval for them in AWS Ops Agent (formerly AWS DevOps Agent).
 
 For more detail, see the [LogBrew MCP server documentation](https://docs.logbrew.co/guides/mcp). The full tool list is in the [operation reference](https://github.com/LogBrewCo/mcp#operation-reference).
