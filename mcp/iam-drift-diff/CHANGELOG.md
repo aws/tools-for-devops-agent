@@ -37,11 +37,11 @@
 - `tools/sigv4_client.py` works with the stateless server and accepts explicit ids for `diff`.
 - README: new "Security model" section with accepted risks and teardown steps.
 ### Added
-- Initial release of the `iam-drift-diff` MCP server for AWS DevOps Agent.
+- Initial release of the `iam-drift-diff` MCP server for AWS Ops Agent (formerly AWS DevOps Agent).
 - Four read-only tools: `iam_snapshot_capture`, `iam_snapshot_diff`, `iam_snapshot_list`, `iam_snapshot_get_entity`.
 - Exhaustive paginated capture of `GetAccountAuthorizationDetails`, normalized into order-independent fingerprints.
 - Exact set-difference with per-principal detail: added/removed principals, attached and inline policy changes with exact grants added/removed, trust-policy changes with a `high_risk` flag, and a neutral direction hint.
 - Machine-readable completeness flags (`coverage.complete`, `comparison_complete`) so an incomplete capture can never be reported as "no drift".
-- SAM template: Lambda (Web Adapter) with an `AWS_IAM` Function URL, a private KMS-encrypted versioned S3 snapshot bucket, and a SigV4 invoke role trusted only by the DevOps Agent service principal.
+- SAM template: Lambda (Web Adapter) with an `AWS_IAM` Function URL, a private KMS-encrypted versioned S3 snapshot bucket, and a SigV4 invoke role trusted only by the AWS Ops Agent service principal.
 - Stateless Streamable HTTP so it runs correctly behind Lambda.
 - Unit tests for the diff engine.

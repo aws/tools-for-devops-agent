@@ -7,10 +7,10 @@ follows [Semantic Versioning](https://semver.org/).
 ### Pre-release fixes (2026-11-03)
 - Least-privilege: `LookupEvents` sees management events only. Granted S3 object actions are kept and flagged as unverified when no data-event source exists, and a role is never called unused on that basis (new Nuance 4, also in the SKILL.md body).
 - Access-key hygiene: data-event and SES SMTP caveats on last-used flags (marked unverified), an SMTP-rotation warning on the deactivate → monitor → delete ladder, and a coverage line naming a denied `iam:ListAccessKeys` or `iam:GetAccessKeyLastUsed`.
-- README prerequisites name the key-metadata actions and no longer imply the AWS managed DevOps Agent policies cover them.
+- README prerequisites name the key-metadata actions and no longer imply the AWS Ops Agent (formerly AWS DevOps Agent) managed policies cover them.
 ### Added
 - Initial release: an advisory, read-only IAM identity-risk reasoning skill for
-  AWS DevOps Agent.
+  AWS Ops Agent.
 - **No dependency on IAM Access Analyzer analyzers or Security Hub.** Triage
   derives its own findings from raw IAM + CloudTrail (the primitives every
   account has); Access Analyzer and Security Hub findings are optional enrichment

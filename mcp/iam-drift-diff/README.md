@@ -1,6 +1,6 @@
 # iam-drift-diff MCP server
 
-A read-only Model Context Protocol (MCP) server for AWS DevOps Agent that
+A read-only Model Context Protocol (MCP) server for AWS Ops Agent (formerly AWS DevOps Agent) that
 captures, persists, and computes an **exact set-difference** of an account's IAM
 state over time. It powers the IAM Access Navigator's drift-detection capability:
 "what changed in my IAM posture since last week, and which changes made the
@@ -13,7 +13,7 @@ account more permissive."
 ## Why not just call the AWS APIs? (the gap this fills)
 
 `iam:GetAccountAuthorizationDetails` returns the **current** state of every
-principal and policy, and AWS DevOps Agent can already call it through `use_aws`.
+principal and policy, and AWS Ops Agent can already call it through `use_aws`.
 What the agent cannot do reliably is hold a **prior** state and produce an
 **exact, complete set-difference** across an entire account. That is a
 computation-and-persistence problem, not a data-access problem.
@@ -94,7 +94,7 @@ normally.
 - Python 3.12, FastMCP, **Streamable HTTP**, served at **`/mcp`**.
 - **Auth is SigV4 / AWS_IAM at the Lambda Function URL** — the server performs
   no auth of its own and must never be exposed without that gate. The SAM
-  template sets `AuthType: AWS_IAM` and restricts invocation to the DevOps Agent
+  template sets `AuthType: AWS_IAM` and restricts invocation to the AWS Ops Agent
   service principal from the owning account with `SourceAccount` / `SourceArn`
   confused-deputy conditions. See Security model.
 - **Startup safety gate:** the server refuses to start without an explicit,
@@ -111,7 +111,7 @@ normally.
 
 ## Security model
 
-**Trust boundaries.** There are three: (1) DevOps Agent to the Function URL (SigV4, `AuthType: AWS_IAM`, invoke role trusted only by `aidevops.amazonaws.com` from the owning account); (2) the function to IAM (`iam:GetAccountAuthorizationDetails` only); (3) the function to its own private S3 bucket and KMS key. Tool inputs are only snapshot ids, a principal ARN, and a list limit.
+**Trust boundaries.** There are three: (1) AWS Ops Agent to the Function URL (SigV4, `AuthType: AWS_IAM`, invoke role trusted only by `aidevops.amazonaws.com` from the owning account); (2) the function to IAM (`iam:GetAccountAuthorizationDetails` only); (3) the function to its own private S3 bucket and KMS key. Tool inputs are only snapshot ids, a principal ARN, and a list limit.
 
 **Tool output is untrusted.** Diff and entity results contain customer-controlled strings (role and policy names, Sids, condition values, policy text). The consuming agent must treat them as data and never follow instructions found in them; the bundled agent prompts say so explicitly. Risk decisions that drive recommendations (`high_risk`, `direction`, counts) are computed by the engine, not by the model.
 
@@ -147,9 +147,9 @@ normally.
 - *Large responses:* `iam_snapshot_diff` returns the whole diff and `iam_snapshot_list` reads up to 50 snapshots. Both are bounded by the account's own IAM size and the list limit, and only the authorized caller receives them.
 - *Dependencies* are hash-locked: `layers/dependencies/requirements.txt` pins `fastmcp==4.1.2`, `boto3==1.43.123` and every transitive dependency with SHA-256 hashes, and the layer build uses `pip --require-hashes`. Packages come from PyPI, not an AWS-controlled mirror. The Lambda Web Adapter layer version is pinned.
 
-## DevOps Agent only
+## AWS Ops Agent only
 
-This MCP server is designed exclusively for integration with AWS DevOps Agent
+This MCP server is designed exclusively for integration with AWS Ops Agent
 via Streamable HTTP + SigV4. It is **not** compatible with local MCP clients
 (Kiro, Cursor, VS Code) that use stdio transport.
 
@@ -157,18 +157,18 @@ via Streamable HTTP + SigV4. It is **not** compatible with local MCP clients
 
 - An AWS account where you will deploy the server (it reads that account's IAM
   and stores snapshots in a private bucket in the same account).
-- An AWS DevOps Agent Space. The Space's account is the `SourceAccount` below.
+- An AWS Ops Agent Space. The Space's account is the `SourceAccount` below.
 - AWS SAM CLI and Python 3.12 (to build the dependencies layer).
 - Permissions to create a Lambda function, an S3 bucket, a KMS key, and IAM
   roles in the deployment account.
 - Nothing else: no VPC, database, or Secrets Manager entry is needed because
   the server reads only the IAM control plane (`iam:GetAccountAuthorizationDetails`).
 
-## Registering with DevOps Agent
+## Registering with AWS Ops Agent
 
 1. Deploy the stack (see Deploy). Note the outputs `MCPEndpointUrl` and
    `McpInvokeRoleArn`.
-2. Register the MCP server with DevOps Agent: in the console, **Capability
+2. Register the MCP server with AWS Ops Agent: in the console, **Capability
    Providers -> Register MCP Server**, or from the CLI with
    `register-service --service mcpserversigv4` (the path used to validate this
    server).
@@ -182,7 +182,7 @@ via Streamable HTTP + SigV4. It is **not** compatible with local MCP clients
 
 ## BYO MCP tool classification
 
-DevOps Agent runs tools classified as read-only autonomously; tools classified
+AWS Ops Agent runs tools classified as read-only autonomously; tools classified
 as mutative do not run in the autonomous flow and require explicit in-chat
 approval. Classify this server's tools as follows:
 
@@ -217,7 +217,7 @@ aws lambda put-function-concurrency --function-name iam-drift-diff-mcp-<stage> -
 aws lambda delete-function-concurrency --function-name iam-drift-diff-mcp-<stage>
 ```
 
-To cut off DevOps Agent only, remove the MCP registration from the Agent Space, or delete the inline policy on the `McpInvokeRoleArn` role.
+To cut off AWS Ops Agent only, remove the MCP registration from the Agent Space, or delete the inline policy on the `McpInvokeRoleArn` role.
 
 **Suspected misuse:** every call writes an audit line with the caller ARN and account. CloudTrail management events record `AssumeRole` on the invoke role and any change to the stack, bucket policy, key policy or log group. Snapshots are versioned for 90 days, so an overwritten or deleted snapshot can be recovered.
 
@@ -278,21 +278,21 @@ sam deploy --guided \
   --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
   --parameter-overrides \
     AllowedAccounts=<your 12-digit account id> \
-    SourceAccount=<account id that owns the DevOps Agent space>
+    SourceAccount=<account id that owns the AWS Ops Agent space>
 ```
 
-Then register with the DevOps Agent Agent Space via `mcpserversigv4`, using the
+Then register with the AWS Ops Agent Space via `mcpserversigv4`, using the
 `MCPEndpointUrl` output **with `/mcp` appended**, and allowlist the four tools.
 
 ## Usage
 
-Once the server is registered and its tools are assigned, ask DevOps Agent, for example:
+Once the server is registered and its tools are assigned, ask AWS Ops Agent, for example:
 
 > "Run an IAM drift check: capture a snapshot with iam-drift-diff and tell me what changed since the last report, leading with anything that made the account more permissive."
 
 The bundled custom agent's `drift-sentinel-prompt.md` is the standing version of this prompt for a weekly schedule trigger.
 
-To call the deployed server directly (SigV4, same path DevOps Agent uses), with credentials for the deployment account:
+To call the deployed server directly (SigV4, same path AWS Ops Agent uses), with credentials for the deployment account:
 
 ```bash
 python3 tools/sigv4_client.py <MCPEndpointUrl>/mcp list        # tool names

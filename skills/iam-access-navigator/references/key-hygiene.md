@@ -6,7 +6,7 @@ the identity's effective permissions.
 
 **Permissions this capability needs:** `iam:ListUsers`, `iam:ListAccessKeys`
 (key IDs, status, create date) and `iam:GetAccessKeyLastUsed` (last-used date).
-The AWS managed DevOps Agent policies may not include the last two. If either
+The AWS Ops Agent (formerly AWS DevOps Agent) managed policies may not include the last two. If either
 call is denied, report it in one coverage line that names the action, e.g.
 "Could not read key last-used dates: `iam:GetAccessKeyLastUsed` was denied, so
 NEVER_USED / IDLE flags are unknown (LASTUSED_UNKNOWN)." If `iam:ListAccessKeys`

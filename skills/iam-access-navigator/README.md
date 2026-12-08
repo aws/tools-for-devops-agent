@@ -1,4 +1,4 @@
-# IAM Access Navigator — AWS DevOps Agent Skill
+# IAM Access Navigator — AWS Ops Agent (formerly AWS DevOps Agent) Skill
 
 A reasoning skill for **IAM identity risk**. It looks at an account's IAM
 identities and tells you what is risky and in what order, what is safe to change,
@@ -45,7 +45,7 @@ Select **Generic** at upload time to make it available to all agent types.
 ## How it works
 
 This is a **control-plane** skill. It reasons from **IAM and CloudTrail** — the
-primitives every account has — via the DevOps Agent's built-in `use_aws` tool
+primitives every account has — via the AWS Ops Agent's built-in `use_aws` tool
 (describe/list/get/lookup), with no custom tools and no data-plane access. It
 does **not** require IAM Access Analyzer analyzers or Security Hub to be
 configured; it derives its own findings. The reasoning, heuristics, thresholds,
@@ -53,9 +53,9 @@ and honesty rules live in `SKILL.md` and `references/`.
 
 ## Prerequisites
 
-An AWS DevOps Agent Space with the target account configured as a cloud source.
+An AWS Ops Agent Space with the target account configured as a cloud source.
 The Agent Space's IAM role needs the read-only permissions below. Do not assume
-an AWS managed DevOps Agent policy covers them: as checked on 2026-11-03,
+an AWS Ops Agent managed policy covers them: as checked on 2026-11-03,
 neither `AIDevOpsAgentAccessPolicy` (v12) nor `AIDevOpsAgentReadOnlyAccess` (v2)
 grants `iam:ListAccessKeys` or `iam:GetAccessKeyLastUsed`, and the read-only
 policy does not grant `cloudtrail:LookupEvents`. Attach a policy with these
@@ -92,7 +92,7 @@ a gap, and the skill never tells the user to enable a service.
 
 ## Usage
 
-In DevOps Agent Chat, natural language:
+In AWS Ops Agent Chat, natural language:
 
 - *"Audit my IAM and tell me what to fix first."*
 - *"Is it safe to delete the `payments-batch` role? What depends on it?"*

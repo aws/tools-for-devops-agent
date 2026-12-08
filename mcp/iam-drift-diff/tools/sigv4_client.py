@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """SigV4 test client for the iam-drift-diff MCP server.
 
-Calls the deployed MCP exactly the way DevOps Agent would (SigV4-signed,
+Calls the deployed MCP exactly the way AWS Ops Agent (formerly AWS DevOps Agent) would (SigV4-signed,
 Streamable HTTP, MCP initialize handshake), so the MCP can be validated
-end-to-end WITHOUT DevOps Agent registration.
+end-to-end WITHOUT AWS Ops Agent registration.
 
 Usage (creds for the MCP's account must be active):
   python3 sigv4_client.py <endpoint-with-/mcp> list

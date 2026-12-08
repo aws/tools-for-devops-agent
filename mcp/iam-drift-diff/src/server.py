@@ -1,6 +1,6 @@
 """iam-drift-diff MCP server (Lambda Web Adapter entrypoint).
 
-A read-only Model Context Protocol server that gives AWS DevOps Agent one
+A read-only Model Context Protocol server that gives AWS Ops Agent (formerly AWS DevOps Agent) one
 capability it cannot do reliably on its own: hold a prior IAM state and compute
 an exact, complete set-difference against the current state across an entire
 account. The model does not perform the comparison -- these tools do, as

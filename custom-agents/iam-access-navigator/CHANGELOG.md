@@ -6,7 +6,7 @@
 ### Pre-release changes
 - Drift prompt handles `throttled: true` captures, reports `intervening_snapshots`, and is the only caller that passes `record_baseline: true`.
 - Key-hygiene prompt names `iam:ListAccessKeys` and `iam:GetAccessKeyLastUsed`, adds a coverage line for whichever was denied, and warns that rotating a key breaks SES SMTP until new SMTP credentials are generated.
-- README prerequisites name the two key-metadata actions and note that the AWS managed DevOps Agent policies do not grant them.
+- README prerequisites name the two key-metadata actions and note that the AWS Ops Agent (formerly AWS DevOps Agent) managed policies do not grant them.
 ### Added
 - Initial release of the IAM Access Navigator custom agent.
 - Interactive mode: capability introduction, service-state detection, per-answer coverage line, guided tour, and delegation of IAM reasoning to the `iam-access-navigator` skill.

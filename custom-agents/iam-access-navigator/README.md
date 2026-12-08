@@ -1,6 +1,6 @@
 # IAM Access Navigator - custom agent
 
-A **read-only** AWS DevOps Agent custom agent for IAM identity review. It wraps
+A **read-only** AWS Ops Agent (formerly AWS DevOps Agent) custom agent for IAM identity review. It wraps
 the `iam-access-navigator` skill with a consistent opening, transparent coverage
 reporting, a guided tour, and two **scheduled** jobs: an access-key hygiene sweep
 and an IAM drift check. It diagnoses and recommends; a human applies every change.
@@ -35,13 +35,13 @@ and an IAM drift check. It diagnoses and recommends; a human applies every chang
 
 ## Prerequisites
 
-- An AWS DevOps Agent Space with this agent's tools and skill available (below).
+- An AWS Ops Agent Space with this agent's tools and skill available (below).
 - The `iam-access-navigator` skill uploaded to the Space.
 - For the drift job: the `iam-drift-diff` MCP server deployed and registered (see
   `mcp/iam-drift-diff`).
 - Read access to IAM and CloudTrail `LookupEvents` for the Space's role,
   including `iam:ListAccessKeys` and `iam:GetAccessKeyLastUsed` for the
-  key-hygiene sweep. As checked on 2026-11-03, the AWS managed DevOps Agent
+  key-hygiene sweep. As checked on 2026-11-03, the AWS Ops Agent managed
   policies do not grant those two actions, so attach them explicitly. IAM
   Access Analyzer, Security Hub, and Organizations are optional.
 
@@ -85,7 +85,7 @@ notification. The agent reads and recommends only; it never changes IAM.
 
 ## Validation
 
-Validated end to end in a DevOps Agent Space against a seeded test account: the
+Validated end to end in an AWS Ops Agent Space against a seeded test account: the
 interactive flows, both scheduled jobs, recommendation creation and
 de-duplication, and the drift report artifact. The skill's evaluation results are
 in `skills/iam-access-navigator/evals/`.
