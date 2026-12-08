@@ -10,6 +10,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- README names the maintainer (Abhishek Kumar, @abhishekk1688).
 - Pinned dependency versions in `layers/dependencies/requirements.txt`
   (`fastmcp==3.4.11`, `boto3==1.43.118`) instead of version ranges, for
   reproducible and reviewable builds.
