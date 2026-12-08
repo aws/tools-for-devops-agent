@@ -1,6 +1,6 @@
 # CloudTrail Coverage Auditor Skill
 
-A skill for AWS DevOps Agent that answers, for one AWS account, which API
+A skill for AWS Ops Agent (formerly AWS DevOps Agent) that answers, for one AWS account, which API
 activity CloudTrail is capturing today and which S3 buckets, Lambda functions
 and DynamoDB tables have no data event record anywhere, so an audit team can
 state what is and is not covered. It is **read only**: it reports the exact
@@ -46,7 +46,7 @@ Agent without a skill:
    motivated the skill.
 5. The organization trail was called "opaque from this account" in every run,
    with no ARN and no command the operator could use to confirm it. Inside
-   DevOps Agent neither the base agent nor the skill can read the organization
+   AWS Ops Agent neither the base agent nor the skill can read the organization
    trail's selectors from a member account: the agent's AWS tool blocks cross
    account ARNs before the request reaches AWS, even though the CloudTrail API
    permits the call with the full trail ARN (verified from the CLI). The
@@ -95,7 +95,7 @@ and attribution notes, and a rating an auditor can quote.
 
 ## Prerequisites
 
-An AWS DevOps Agent Space with the target account configured as a cloud source.
+An AWS Ops Agent Space with the target account configured as a cloud source.
 
 **No additional IAM permissions are required.** Every call is a read and every
 one is granted by the AWS managed
@@ -140,12 +140,12 @@ at upload time):
 If your Agent Space does not list **Chat tasks**, select **All agents**. Nothing
 in the skill depends on a particular agent type.
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
 If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html)
-in your Agent Space, import the skill directly. In the DevOps Agent web app, go
+in your Agent Space, import the skill directly. In the AWS Ops Agent web app, go
 to Settings, Add Skill, Import from repository, then point to the
 `skills/cloudtrail-coverage-auditor` directory. See
 [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills).
@@ -159,7 +159,7 @@ to Settings, Add Skill, Import from repository, then point to the
    cd skills
    zip -r cloudtrail-coverage-auditor.zip cloudtrail-coverage-auditor/ -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' '*/CHANGELOG.md' '*/evals/*'
    ```
-2. In the AWS DevOps Agent web app, open the **Skills** page.
+2. In the AWS Ops Agent web app, open the **Skills** page.
 3. Choose **Add skill**, then **Upload skill**.
 4. Drop the `cloudtrail-coverage-auditor.zip` file (max 6 MB).
 5. Select the agent type **Chat tasks**, or **All agents** if your space lists a different set.
@@ -167,12 +167,12 @@ to Settings, Add Skill, Import from repository, then point to the
 
 **Option C: Upload via the Asset API**
 
-Use the AWS DevOps Agent Asset API to manage skills from CI/CD. Assign the skill
+Use the AWS Ops Agent Asset API to manage skills from CI/CD. Assign the skill
 to the `CHAT` agent type. See
 [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end).
 
 For more details, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills)
-in the AWS DevOps Agent User Guide.
+in the AWS Ops Agent User Guide.
 
 ## How to Use This Skill
 
@@ -242,7 +242,7 @@ what was not assessed, and next steps.
   review covers that account's resources; organization trail data resources
   naming other accounts are reported as covering resources outside this account.
   An organization wide sweep is not part of this version.
-- From a member account inside DevOps Agent, the organization trail's status
+- From a member account inside AWS Ops Agent, the organization trail's status
   and selectors cannot be read: the agent's AWS tool rejects cross account ARNs
   before the call reaches AWS, so `CoveredByOrgTrail-Unverified` is the normal
   result for every resource the organization trail could cover, and the rating
@@ -254,7 +254,7 @@ what was not assessed, and next steps.
   organization trail ARN (the call then returns nothing, so the own trails are
   lost too) and to `GetTrail` by that ARN; the skill calls `DescribeTrails` per
   Region with no `trailNameList` and never calls `GetTrail`.
-- Inside DevOps Agent the report is rendered by the Context Gatherer subagent.
+- Inside AWS Ops Agent the report is rendered by the Context Gatherer subagent.
   The chat agent may relay a summary; the full report (Resource Coverage table,
   20 row Check Matrix, Not Assessed) is in the subagent's output. Ask "show the
   full report" to get it unchanged. The relay rule is in SKILL.md; the report

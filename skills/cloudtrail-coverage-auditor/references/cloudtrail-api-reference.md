@@ -64,7 +64,7 @@ account:
 - Calling them with the bare trail name returns `TrailNotFoundException`,
   because the name resolves only in the owning account. That error after a name
   call is **not** evidence of a permission boundary. Never stop there.
-- **Inside DevOps Agent the ARN call is blocked by the agent's AWS tool**, not
+- **Inside AWS Ops Agent (formerly AWS DevOps Agent) the ARN call is blocked by the agent's AWS tool**, not
   by AWS: the tool validates the ARN's account against the Agent Space's target
   accounts and refuses with "ARN account <id> not in target accounts" (seen as
   "Resource validation failed" or "cross-account ARN blocked by tool resource

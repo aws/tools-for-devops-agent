@@ -4,7 +4,7 @@ All notable changes to this skill are documented here. New entries go at the top
 
 ## [1.0.0] - 2026-11-18
 
-Initial release for AWS DevOps Agent (chat agent type).
+Initial release for AWS Ops Agent (formerly AWS DevOps Agent), chat agent type.
 
 ### Added
 
