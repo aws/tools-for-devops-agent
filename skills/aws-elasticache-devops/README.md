@@ -9,8 +9,7 @@ below the round trip, with a separate part for serverless caches (throttling, sl
 limits, large values, ports). The second is for memory pressure, with causes such as
 memory concentrated on one shard, big keys, buffer overhead, a dataset that outgrows
 the memory, writes rejected with `OOM`, evictions, fragmentation and swap, with a
-separate part for serverless caches (data storage maximum, slot limit, data without
-TTLs). Runbooks for other symptoms follow in later versions. When the operator asks, it
+separate part for serverless caches (data storage maximum, slot limit). Runbooks for other symptoms follow in later versions. When the operator asks, it
 can also apply one approved mitigation through DevOps Agent directed actions and
 verify it.
 

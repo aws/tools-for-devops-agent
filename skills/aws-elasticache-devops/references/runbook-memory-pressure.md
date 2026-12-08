@@ -117,9 +117,9 @@ and check the lookalike it lists. Several causes can be true at once.
 
 **Cause:** In cluster mode a hash slot is served by a single node, and keys that share a
 hash tag are stored in the same slot
-([cluster specification](https://valkey.io/topics/cluster-spec/)). So a hash tag shared
-by many keys, or one collection that keeps growing (a list, set or stream that is never
-trimmed or expired), concentrates memory on one shard.
+([cluster specification](https://valkey.io/topics/cluster-spec/)). So the keys of one slot,
+for example all the keys that share a hash tag, or one large key, take their memory from
+one shard's primary.
 
 **Evidence:**
 - One primary's memory well above the others (quote each): T2 per node [vended].
@@ -147,7 +147,7 @@ node serves a slot.
 
 #### Big keys
 
-**Cause:** A few keys hold a disproportionate share of the node's memory.
+**Cause:** A few keys hold a disproportionate share of the node's memory: large keys are individual keys in the MB range consuming disproportionate memory.
 
 **Evidence:**
 - Dataset bytes per item (`UsedMemoryDataset` / `CurrItems` [classic]) rising against the
@@ -372,7 +372,6 @@ Query the incident window and a baseline window of the same length before the on
 | Items and keys with a TTL | `CurrItems`, `CurrVolatileItems` [classic] |
 | Evictions | `Evictions` [classic] |
 | Hit rate | `CacheHitRate` (a ratio from 0 to 1 on serverless), `CacheHits`, `CacheMisses` [classic] |
-| Replies leaving the cache | `NetworkBytesOut`, `TotalCmdsCount` [classic] |
 | Events and changes at the onset | serverless events, including "Limits updated" and "Cache limit approaching" ([instruction-check-events-and-changes.md](instruction-check-events-and-changes.md), source type `serverless-cache`); CloudTrail `ModifyServerlessCache` |
 | Configuration | from `describe_serverless_caches`: engine and version, `CacheUsageLimits` |
 
@@ -385,12 +384,7 @@ Query the incident window and a baseline window of the same length before the on
 2. **One slot:** the "Cache limit approaching" event ("Slot <X> is using more than <Y>% of
    the per-slot limit of 32 GB"):
    [Serverless: one slot near its 32 GB limit](#serverless-one-slot-near-its-32-gb-limit).
-3. **Growth without TTLs:** `BytesUsedForCache` and `CurrItems` rising together while
-   `CurrVolatileItems` stays flat or near 0:
-   [Serverless: data grows without TTLs](#serverless-data-grows-without-ttls).
-4. **Bytes per item rising** while `CurrItems` does not:
-   [Serverless: big or growing keys](#serverless-big-or-growing-keys).
-5. **None confirmed.** Report each cause as ruled out or unknown, with the missing
+3. **None confirmed.** Report each cause as ruled out or unknown, with the missing
    evidence.
 
 ### Serverless: data storage maximum reached
@@ -444,35 +438,5 @@ see
 Valkey or Redis OSS slots and traffic across keys is as uniform as possible"
 ([scaling](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Scaling-serverless.html)).
 Spread the keys, or the hash tags, over more slots.
-
-**Agent can apply:** nothing; operator-only.
-
-### Serverless: data grows without TTLs
-
-**Cause:** The dataset grows because most keys have no TTL.
-
-**Evidence:**
-- `BytesUsedForCache` and `CurrItems` rising together [classic].
-- `CurrVolatileItems` flat, or far below `CurrItems`: most keys have no TTL.
-
-**Fix (operator):** set TTLs in the application. The policy is `volatile-lru`, so only
-keys with a TTL can be evicted.
-
-**Agent can apply:** nothing; operator-only.
-
-### Serverless: big or growing keys
-
-**Cause:** A few keys, or one unbounded collection, hold the growth.
-
-**Evidence:** `BytesUsedForCache` / `CurrItems` (bytes per item) rising against the
-baseline [classic].
-
-**Confirm (operator):** `MEMORY` commands are unavailable for serverless caches
-([restricted commands](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SupportedCommands.html)).
-Use the guidance in
-[instruction-recommend-engine-command.md](instruction-recommend-engine-command.md#big-or-growing-key-one-shards-memory-grows-while-its-key-count-stays-flat),
-which says what works on serverless.
-
-**Fix (operator):** the removal and trimming guidance in the same section.
 
 **Agent can apply:** nothing; operator-only.

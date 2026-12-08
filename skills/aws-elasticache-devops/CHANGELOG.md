@@ -8,8 +8,8 @@
   one section per cause giving its evidence, fix and what does not help: memory on one
   shard, big keys, buffer overhead, a dataset that outgrows the memory, writes rejected
   with `OOM`, evictions, fragmentation and swap. Serverless caches: their own collect
-  table, decision flow and causes (data storage maximum, one slot near its 32 GB limit,
-  data without TTLs, big or growing keys). Every fix is operator-run. `SKILL.md` routes
+  table, decision flow and causes (data storage maximum, one slot near its 32 GB limit).
+  Every fix is operator-run. `SKILL.md` routes
   the reported symptom and the memory alarm metrics to it (Step 2).
 - `references/instruction-error-replies.md` points the `OOM` reply to the new runbook.
 
