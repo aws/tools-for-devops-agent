@@ -198,18 +198,23 @@ aws mediatailor get-playback-configuration --name $CONFIG_NAME \
   --no-cli-pager --output json
 aws mediatailor get-playback-configuration --name $CONFIG_NAME \
   --query '[AdDecisionServerUrl, LivePreRollConfiguration.AdDecisionServerUrl]' \
-  --no-cli-pager --output text | sed -E 's/=[^&[]*(&|$)/=<redacted>\1/g'
+  --no-cli-pager --output text | tr '\t' '\n' | sed -E 's/([?&][^=&]+)=[^&]*/\1=<redacted>/g'
+aws mediatailor get-playback-configuration --name $CONFIG_NAME \
+  --query '[AdDecisionServerUrl, LivePreRollConfiguration.AdDecisionServerUrl]' \
+  --no-cli-pager --output text | tr '\t' '\n' | grep -o -E '\[[A-Za-z0-9_.]+\]' | sort -u
 ```
 
 Read the configuration before touching metrics: it tells you what "expected"
-means and what is observable. Run the two commands as written. The first
+means and what is observable. Run the three commands as written. The first
 projects the fields the steps below read and leaves out the ad decision
 server request (`AdDecisionServerConfiguration.HttpRequest`: headers and
 body), the `ConfigurationAliases` values (only the alias keys are listed),
 `YieldOptimizationConfiguration`, `FunctionMapping`, `BeaconingConfiguration`
-and `Tags`. The second prints the two ADS URLs with every query value
-replaced by `<redacted>`; parameter names and `[...]` template macros stay,
-which is all the macro and 502 checks need. Never run
+and `Tags`. The second prints the two ADS URLs one per line with every query
+value replaced whole by `<redacted>`, including values that mix literal text
+and a macro; only parameter names stay. The third lists the distinct `[...]`
+template macro names in the two URLs. Together they are all the macro and 502
+checks need. Never run
 `get-playback-configuration` without a projection, and never reproduce a
 query value, header or body from any ADS request.
 
@@ -299,8 +304,9 @@ split has three branches, not two:
 **ADS health.** `AdDecisionServer.Errors` and `AdDecisionServer.Timeouts`
 should be ~0. Read `AdDecisionServer.Latency` against the bands in the metric
 reference (ADS metrics); sustained latency far above typical is an ADS or
-network problem, and the fixed ADS request timeout is in the playback-errors
-reference.
+network problem. The ADS request timeout defaults to 3 s and is configurable
+from 250 to 6,000 ms: read `AdsPersonalizationTimeouts.AdsRequestTimeoutMilliseconds`
+from Step S1 (absent means the default) before comparing latency against it.
 
 **Stale manifests.** Decompose `GetManifest.Age` into `Origin.Age` (origin held
 the manifest; not emitted on CDN-cached responses) versus

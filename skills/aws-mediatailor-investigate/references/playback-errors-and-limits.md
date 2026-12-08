@@ -44,7 +44,7 @@ remedy is workload-side.
 | Limit | Value | Symptom when hit | Adjustable |
 |---|---|---|---|
 | Content origin server timeout | 2 s | 504 `GatewayTimeoutException`; `Origin.Timeouts` | No |
-| ADS timeout | 3 s | Unfilled avail; `AdDecisionServer.Timeouts`; `ERROR_ADS_TIMEOUT` | No |
+| ADS request timeout | 3 s default; configurable 250 to 6,000 ms per playback configuration (`AdsPersonalizationTimeouts.AdsRequestTimeoutMilliseconds`) | Unfilled avail; `AdDecisionServer.Timeouts`; `ERROR_ADS_TIMEOUT` | Yes, in the playback configuration |
 | Server-side beacon request timeout | 3 s | `ERROR_FIRING_BEACON_FAILED` in the ADS log | No |
 | Session expiration | 10x the manifest duration of inactivity | 400 on the next request from a paused or backgrounded player; the player must start a new session (parameters are set once at init and are immutable) | No |
 | Ad Insertion Requests | 10,000 requests/s per Region (manifests, session init, tracking, ad segments) | 503 `ThrottlingException` | Yes (Service Quotas) |
