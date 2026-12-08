@@ -33,6 +33,7 @@ Metadata:
           - EnableAgentCoreObservabilitySetup
           - EnableAgentCoreOpsReview
           - EnableSageMakerAIOpsReview
+          - EnableResilienceReview
           - EnableAwsFsxnOperationsReview
           - EnableEosCostAnalysis
           - EnableOpsaiCapacityCost
@@ -182,6 +183,11 @@ Parameters:
     Default: 'true'
     AllowedValues: ['true', 'false']
 
+  EnableResilienceReview:
+    Type: String
+    Description: Resilience review skill (adds drs:DescribeSourceServers and lambda:GetFunction read-only). lambda:GetFunction, scoped to this account's functions, also returns a link to download each function's deployment package, valid for 10 minutes, so the agent can read function code. Set to 'false' to leave both out; the skill then uses lambda:GetFunctionConfiguration and reports what it could not read.
+    Default: 'true'
+    AllowedValues: ['true', 'false']
   EnableAwsPerformanceEfficiencyReview:
     Type: String
     Description: >
@@ -286,6 +292,7 @@ Conditions:
   SkillSageMakerAIOpsReview: !Equals [!Ref EnableSageMakerAIOpsReview, 'true']
   SkillAwsFsxnOperationsReview: !Equals [!Ref EnableAwsFsxnOperationsReview, 'true']
   SkillLiveStreamingEventReadinessReview: !Equals [!Ref EnableLiveStreamingEventReadinessReview, 'true']
+  SkillResilienceReview: !Equals [!Ref EnableResilienceReview, 'true']
   SkillEosCostAnalysis: !Equals [!Ref EnableEosCostAnalysis, 'true']
   SkillOpsaiCapacityCost: !Equals [!Ref EnableOpsaiCapacityCost, 'true']
   SkillOpsaiIncidentTriage: !Equals [!Ref EnableOpsaiIncidentTriage, 'true']
@@ -1010,6 +1017,42 @@ Resources:
             Resource:
               - !Sub 'arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:automation-execution/*'
 
+  # resilience-review: only the read actions NOT already granted by
+  # AIDevOpsAgentAccessPolicy. Checked with iam:SimulateCustomPolicy against the
+  # managed policy: 85 of the 89 actions the skill uses are already allowed.
+  # drs:DescribeSourceServers shows whether AWS Elastic Disaster Recovery replicates
+  # the servers; lambda:GetFunction shows where function code lives (the S3 object
+  # or ECR image a recovery Region needs). GetFunction also returns a link to
+  # download the deployment package, valid for 10 minutes, so this policy lets the
+  # agent read every function's code in the account. Both are optional: without
+  # them the skill says what it could not read. The other two,
+  # kafka-cluster:Connect and kafka-cluster:DescribeTopic (MSK topic replication),
+  # act on the cluster's data plane and are not granted here; without them the
+  # skill reports topic replication as not checked.
+  PolicyResilienceReview:
+    Type: AWS::IAM::Policy
+    Condition: SkillResilienceReview
+    Properties:
+      PolicyName: DevOpsAgentSkill-ResilienceReview
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ResilienceReviewRead
+            Effect: Allow
+            Action:
+              - drs:DescribeSourceServers
+            Resource: '*'
+          # GetFunction supports the Lambda function resource type, so it is scoped
+          # to functions in this account. Region is '*' because the role is global
+          # and the agent reviews every Region of the account.
+          - Sid: ResilienceReviewLambdaRead
+            Effect: Allow
+            Action:
+              - lambda:GetFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
+
 Outputs:
   DevOpsAgentRoleArn:
     Description: Role ARN to use with aws devops-agent associate-service.
@@ -1042,6 +1085,7 @@ Outputs:
         - sagemaker-ai-ops-review: ${EnableSageMakerAIOpsReview} (savingsplans:DescribeSavingsPlans)
         - aws-fsxn-operations-review: ${EnableAwsFsxnOperationsReview} (fsx:Describe*/ListTagsForResource, cloudwatch:DescribeAlarms/GetMetricData/GetMetricStatistics/ListMetrics, backup:ListProtectedResources/ListRecoveryPointsByResource, ec2:DescribeSecurityGroups/NetworkInterfaces/Subnets/RouteTables)
         - live-streaming-event-readiness-review: ${EnableLiveStreamingEventReadinessReview} (mediatailor:ListPlaybackConfigurations/GetPlaybackConfiguration/ListPrefetchSchedules, route53-recovery-cluster:ListRoutingControls)
+        - resilience-review: ${EnableResilienceReview} (drs:DescribeSourceServers, lambda:GetFunction)
         - eos-cost-analysis: ${EnableEosCostAnalysis} (pricing:GetProducts/GetAttributeValues/DescribeServices — resource discovery is covered by the managed policy)
         - opsai-capacity-cost: ${EnableOpsaiCapacityCost} (pricing:GetProducts, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway — Bedrock, Cost Explorer, CloudWatch, Logs, Service Quotas and s3:GetLifecycleConfiguration reads are covered by the managed policy; without it prices fall back to the pricing page or "unpriced")
         - opsai-incident-triage: ${EnableOpsaiIncidentTriage} (bedrock:GetFoundationModelAvailability/GetIngestionJob, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway)
