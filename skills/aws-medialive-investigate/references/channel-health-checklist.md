@@ -81,7 +81,7 @@ Dimensions: ChannelId + Pipeline + OutputGroupName
 | Output4xxErrors Sum = 0 | ✅ | Sum > 0 | High — destination rejecting |
 | Output5xxErrors Sum = 0 | ✅ | Sum > 0 | Critical — downstream server errors |
 | ActiveOutputs Minimum > 0 | ✅ | = 0 (unexpected) | Critical — output delivery stopped |
-| ActiveOutputs Minimum = 0 (InputLossAction=PAUSE_OUTPUT) | Expected | — | Informational (deliberate) |
+| ActiveOutputs Minimum = 0 (InputLossAction=PAUSE_OUTPUT, or DROP_PROGRAM/DROP_TS on UDP and SRT) | Expected | — | Informational (deliberate) |
 | MQCS minimum score Minimum = 100 (CMAF Ingest groups; ChannelId + Pipeline + OutputGroupName) | ✅ | < 100 | High below 80 — quality degradation; not applicable without a CMAF Ingest group |
 | Mqcs* components Minimum = 100 (ChannelId + Pipeline) | ✅ | < 100 | High — names the cause (fill, frame drops, continuity, black, freeze, SVQ) |
 
@@ -94,25 +94,33 @@ aws medialive describe-channel --channel-id $CHANNEL_ID \
   --no-cli-pager --output json
 ```
 
-Values: `EMIT_OUTPUT` (continue with fill content) or `PAUSE_OUTPUT` (stop
-sending). The setting lives at paths like:
-- `HlsGroupSettings.InputLossAction`
-- `UdpGroupSettings.InputLossAction`
-- `RtmpGroupSettings.InputLossAction`
-- `MsSmoothGroupSettings.InputLossAction`
+Values depend on the group type:
+- `HlsGroupSettings.InputLossAction`, `MsSmoothGroupSettings.InputLossAction`,
+  `RtmpGroupSettings.InputLossAction`: `EMIT_OUTPUT` (continue with fill
+  content) or `PAUSE_OUTPUT` (stop sending)
+- `UdpGroupSettings.InputLossAction`, `SrtGroupSettings.InputLossAction`:
+  `EMIT_PROGRAM` (continue with fill content), `DROP_PROGRAM` (drop the
+  program, keep the transport stream) or `DROP_TS` (stop the transport stream)
 
-### 6. Pipeline synchronization (STANDARD channels only)
+### 6. Pipeline synchronization (only where locking applies)
 
 Dimensions: ChannelId + Pipeline
 
+First confirm the metric applies: STANDARD with
+`EncoderSettings.GlobalConfiguration.OutputLockingMode` = `PIPELINE_LOCKING`,
+STANDARD or SINGLE_PIPELINE with `EPOCH_LOCKING`, or a single-pipeline linked
+channel (`LinkedChannelSettings`). Where it doesn't apply, PipelinesLocked is
+always 0: record "not applicable", not a FAIL.
+
 | Check | PASS | FAIL | Severity |
 |---|---|---|---|
-| PipelinesLocked Minimum = 1 | ✅ | = 0 | High — pipelines out of sync |
+| PipelinesLocked Minimum = 1 (where it applies) | ✅ | = 0 | High — pipelines out of sync |
 
 PipelinesLocked is emitted at the (ChannelId, Pipeline) granularity and
-reflects the aggregate locking status across all eligible output groups
-(HLS, MediaPackage, MS Smooth, UDP) on that pipeline. A value of 0 means
-at least one eligible pipeline pair is not synchronized.
+reflects the aggregate locking status across all eligible output groups (HLS
+live, MediaPackage, CMAF Ingest, segmented UDP and SRT, and Microsoft Smooth
+with source timecode locking) on that pipeline. Where it applies, a value of 0
+means at least one eligible pipeline pair is not synchronized.
 
 ### 7. Network output
 
@@ -127,8 +135,8 @@ Dimensions: ChannelId + Pipeline
 
 Before classifying a check as FAIL, verify:
 
-- **InputLossAction = PAUSE_OUTPUT**: ActiveOutputs = 0 is the CONFIGURED
-  behavior when input is lost. Check the per-output-group setting (e.g.,
+- **InputLossAction = PAUSE_OUTPUT (HLS, MSS, RTMP) or DROP_PROGRAM / DROP_TS
+  (UDP, SRT)**: ActiveOutputs = 0 is the CONFIGURED behavior when input is lost. Check the per-output-group setting (e.g.,
   `HlsGroupSettings.InputLossAction`). Different output groups on the same
   channel can have different settings.
 - **Scheduled PAUSE action**: ActiveOutputs = 0 may be a scheduled pause.

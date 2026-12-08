@@ -238,8 +238,8 @@ ActiveAlerts > 0 tells you something is wrong but not WHAT.
 To get alert details, see [references/alert-retrieval.md](references/alert-retrieval.md).
 
 Three paths:
-1. ListAlerts API: `aws medialive list-alerts --resource-arn $CHANNEL_ARN`
-   (added October 2025; supports `--state SET` filter for active alerts only)
+1. ListAlerts API: `aws medialive list-alerts --channel-id $CHANNEL_ID`
+   (added October 2025; `--state-filter SET|CLEARED|ALL`, SET for active alerts only)
 2. Encoder logs (if LogLevel ≥ WARNING): search for "Setting alert" pattern
 3. EventBridge events (if rule configured): `MediaLive Channel Alert` events
 
@@ -268,12 +268,12 @@ For EACH output group, query with dimensions ChannelId + Pipeline + OutputGroupN
 
 Table: [Step 4: Output diagnosis: Per-output-group metrics](references/lookup-tables.md#step-4-output-diagnosis-per-output-group-metrics). Load it when you run this step.
 
-Pipeline locking (STANDARD channels only) — query with dimensions
-`ChannelId` + `Pipeline`:
+Pipeline locking (only where it applies; see PipelinesLocked below) — query
+with dimensions `ChannelId` + `Pipeline`:
 
 | Metric | Statistic | Meaning |
 |---|---|---|
-| PipelinesLocked | Minimum | 0 = at least one eligible pipeline pair out of sync |
+| PipelinesLocked | Minimum | 0 = at least one eligible pair out of sync, only where locking applies (see below) |
 
 ### Output error analysis
 
@@ -294,27 +294,35 @@ ActiveOutputs = 0 (unexpected)?
   │   UDP:  ...UdpGroupSettings.InputLossAction
   │   RTMP: ...RtmpGroupSettings.InputLossAction
   │   MSS:  ...MsSmoothGroupSettings.InputLossAction
-  │   └─ If InputLossAction = PAUSE_OUTPUT → deliberate pause on input loss (not a bug)
+  │   └─ HLS/MSS/RTMP PAUSE_OUTPUT, or UDP/SRT DROP_PROGRAM/DROP_TS → deliberate on input loss (not a bug)
   ├─ Check if all destinations are unreachable (multiple Output5xx)
   └─ Check if channel is in RECOVERING state
 ```
 
 **Note:** `InputLossAction` is a per-output-group setting, not a global
-channel setting. The enum values are `EMIT_OUTPUT` (continue encoding with
-fill content) and `PAUSE_OUTPUT` (stop sending output). Different output
-groups on the same channel can have different `InputLossAction` settings.
+channel setting, and its values depend on the group type. HLS, Microsoft Smooth
+and RTMP groups use `EMIT_OUTPUT` (continue with fill content) or
+`PAUSE_OUTPUT` (stop sending output). UDP and SRT groups use `EMIT_PROGRAM`
+(continue with fill content), `DROP_PROGRAM` (drop the program, keep the
+transport stream) or `DROP_TS` (stop the transport stream). Groups on the same
+channel can differ.
 
-### PipelinesLocked (STANDARD channels only)
+### PipelinesLocked (where locking applies)
 
 **Dimensions**: `ChannelId` + `Pipeline`
 
-PipelinesLocked = 1 → All eligible pipeline pairs are synchronized (healthy)
-PipelinesLocked = 0 → At least one eligible pipeline pair has diverged
+The metric applies only to STANDARD channels with pipeline locking, STANDARD
+and SINGLE_PIPELINE channels with epoch locking, and single-pipeline linked
+channels. **Where it doesn't apply, it is always 0**, so read the configuration
+before the value: `EncoderSettings.GlobalConfiguration.OutputLockingMode`
+(`PIPELINE_LOCKING`, `EPOCH_LOCKING` or `DISABLED`), `ChannelClass` and
+`LinkedChannelSettings`. A 0 where locking doesn't apply is not divergence.
 
-The metric is emitted at the (ChannelId, Pipeline) granularity. It reflects
-the aggregate locking status across all eligible output groups on that
-pipeline. Pipeline locking applies to HLS, MediaPackage, MS Smooth, and
-UDP output groups.
+Where it applies, 1 means all eligible pipeline pairs are synchronized and 0
+means at least one eligible pair is not. Eligible outputs: HLS (live),
+MediaPackage, CMAF Ingest, UDP and SRT with segmented output, and Microsoft
+Smooth with source timecode locking. Locking is best effort; losing it is not a
+fault on its own.
 
 Causes of sync loss:
 - One pipeline experienced transient input loss while the other didn't
@@ -386,6 +394,10 @@ aws medialive describe-schedule --channel-id $CHANNEL_ID \
   --no-cli-pager --output json
 ```
 
+MediaLive removes actions that started more than about an hour ago, so
+`describe-schedule` shows only recent and future actions. For an older window,
+use the as-run log below.
+
 If schedule actions exist in the investigation time window:
 
 Table: [Step 5: Schedule verification: Check for a schedule](references/lookup-tables.md#step-5-schedule-verification-check-for-a-schedule). Load it when you run this step.
@@ -400,8 +412,9 @@ aligns with a scheduled action timestamp:
 
 ### As-run log verification
 
-If encoder logs are available (LogLevel ≥ INFO), search for schedule
-execution entries:
+MediaLive always writes as-run logs, at any LogLevel including DISABLED, to a
+log stream named after the channel ARN and pipeline with `_as_run` appended.
+Search them for schedule execution entries:
 
 ```
 aws logs filter-log-events \

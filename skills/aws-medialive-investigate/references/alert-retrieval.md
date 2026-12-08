@@ -19,15 +19,16 @@ MediaLive channels, Anywhere clusters, and multiplexes.
 
 ```
 aws medialive list-alerts \
-  --resource-arn "arn:aws:medialive:${REGION}:${ACCOUNT}:channel:${CHANNEL_ID}" \
+  --channel-id "$CHANNEL_ID" \
   --no-cli-pager --output json
 ```
 
-To filter to only active (currently firing) alerts:
+To filter to only active (currently firing) alerts (`--state-filter` takes
+`SET`, `CLEARED` or `ALL`):
 ```
 aws medialive list-alerts \
-  --resource-arn "arn:aws:medialive:${REGION}:${ACCOUNT}:channel:${CHANNEL_ID}" \
-  --state SET \
+  --channel-id "$CHANNEL_ID" \
+  --state-filter SET \
   --no-cli-pager --output json
 ```
 
@@ -127,7 +128,7 @@ with `ListAlerts` or encoder logs.
 ActiveAlerts > 0 — need alert detail
 
 1. Try ListAlerts API (always available):
-   aws medialive list-alerts --resource-arn $CHANNEL_ARN --state SET
+   aws medialive list-alerts --channel-id $CHANNEL_ID --state-filter SET
    ├─ Returns results → Use alert descriptions directly
    └─ Empty (channel was restarted since alert fired) → Continue
 

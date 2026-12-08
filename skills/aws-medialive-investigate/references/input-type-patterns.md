@@ -9,8 +9,8 @@ input `Type` returned by `describe-input`.
 If upstream MediaConnect was confirmed healthy:
 - Problem is at the MC→ML delivery path
 - Check: MC output metrics (OutputConnected, OutputDisconnections)
-- Check: ML `NetworkIn` matches MC `OutputBitrate`
-- Check: Security group on the ML input allows MC's source CIDR
+- Check: ML `NetworkIn` matches MC `OutputBitRate`
+- Input security groups are not used for MediaConnect inputs; do not check one
 
 If upstream MediaConnect was NOT checked:
 - Investigate the upstream flow first with aws-mediaconnect-investigate
@@ -20,7 +20,10 @@ If upstream MediaConnect was NOT checked:
 - MediaLive receives input from a MediaConnect SDI router output
 - Similar diagnostics to MEDIACONNECT — check the router output health
 - Verify the router input source is active via `get-router-input-source-metadata`
-- Check router output metrics: `OutputBitrate`, `OutputEnabled`
+- Check router output metrics: `RouterOutputBitRate` with `RouterOutputName`,
+  `RouterOutputID`, `AvailabilityZone` and `DownstreamMediaLiveInputID`, and
+  `RouteBitRate` / `RouteNotRecoveredPackets` for the route feeding it
+  (`OutputEnabled` is a flow-output metric, not a router one)
 
 ## RTP_PUSH inputs
 
@@ -40,7 +43,9 @@ If upstream MediaConnect was NOT checked:
 
 - MediaLive pulls from source URL
 - Check `Sources[].Url` — is the source accessible?
-- `InputLossSeconds` > 0 → pull failing (source down, auth expired, network)
+- `InputLossSeconds` does not cover pull inputs (RTP Push and MediaConnect only);
+  use `NetworkIn` = 0 and input loss alerts to see a failing pull (source down,
+  auth expired, network)
 - These inputs retry automatically on failure
 
 ## INPUT_DEVICE (Elemental Link)

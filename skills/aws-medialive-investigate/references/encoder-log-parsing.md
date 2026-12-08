@@ -176,8 +176,9 @@ As-run logs are produced **regardless of LogLevel setting** — they are
 always available if the channel has run. They use a separate log stream
 with the `_as_run` suffix.
 
-When a scheduled action executes (also visible in encoder logs at
-LogLevel ≥ INFO):
+They are also the only record of actions that started more than about an hour
+ago, because MediaLive removes those from `describe-schedule`. When a scheduled
+action executes (also visible in encoder logs at LogLevel ≥ INFO):
 
 ```
 "message": "ActionTriggered: <ACTION_TYPE> at <TIMESTAMP>"
