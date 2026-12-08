@@ -13,6 +13,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - README names the maintainer (Abhishek Kumar, @abhishekk1688).
 - README explains when to use this server and when to use
   `dx-resilience-mcp` (Layer 3 prefix coverage across redundant VIFs).
+- The pull-request workflow runs the dependency audit (`pip-audit`) only when
+  the pull request changes this server or the workflow, so a new advisory in
+  its dependency tree cannot fail unrelated pull requests. The offline tests
+  still run on every pull request.
 - Pinned dependency versions in `layers/dependencies/requirements.txt`
   (`fastmcp==3.4.11`, `boto3==1.43.118`) instead of version ranges, for
   reproducible and reviewable builds.
