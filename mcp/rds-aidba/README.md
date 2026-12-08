@@ -1,6 +1,6 @@
 # rds-aidba - Read-Only MySQL/PostgreSQL MCP Server
 
-Custom MCP server for AWS DevOps Agent providing safe, query-allowlisted diagnostic access to Aurora MySQL and Aurora PostgreSQL clusters (RDS Data API required) via the RDS Data API.
+Custom MCP server for AWS Ops Agent (formerly AWS DevOps Agent) providing safe, query-allowlisted diagnostic access to Aurora MySQL and Aurora PostgreSQL clusters (RDS Data API required) via the RDS Data API.
 
 ## Tools (10)
 
@@ -48,7 +48,7 @@ before deploying into a shared account.
     sam build
     sam deploy --stack-name rds-aidba-mcp --capabilities CAPABILITY_NAMED_IAM --resolve-s3 --no-confirm-changeset
 
-## Register in DevOps Agent
+## Register in Ops Agent
 
 - URL: McpEndpointUrl from stack output (already includes /Prod/mcp)
 - Service Name: execute-api
