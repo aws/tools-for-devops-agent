@@ -39,9 +39,9 @@ A connector lets AWS Ops Agent customers connect to your MCP server without cust
 - **Your skills.** They must be accurate and must not tell the agent to send data anywhere the customer did not choose.
 - **Support** for your product, through the `support_url` you publish.
 - **Current contacts and domain proof.** Keep `contact_email`, `maintainers` and your DNS TXT record current, and confirm them when we ask once a year.
-- **Telling us about a security incident** affecting your server or customer credentials, through the `contact_email` in your `connector.yaml` (Section 4).
+- **Telling us about a security incident** affecting your server or customer credentials, by email to aws-ops-agent-partner-connectors@amazon.com from any address at your company. We reply to your `contact_email`.
 
-**AWS is responsible for** checking your definition, so credentials go only to the URLs it lists, storing and protecting customer credentials, and running the review and publishing path. AWS may remove or block a connector at any time, immediately in an emergency. AWS may also turn a partner-managed connector into an AWS-managed connector for a tighter integration with AWS Ops Agent, and tells you before it does.
+**AWS is responsible for** checking your definition, so credentials go only to the URLs it lists, storing and protecting customer credentials, and running the review and publishing path. AWS may remove a connector, or block any tool your server exposes through it, at any time and for any reason, without prior notice (Section 1(f) of the [Terms and Conditions](TERMS.md)).
 
 **The customer is responsible for** choosing to connect, the credentials and their scope, which tools to enable, which tools need approval, and the actions they approve.
 
@@ -103,7 +103,8 @@ mcp:
   # Optional: when each customer has their own URL, such as https://<instance>.yourproduct.com, or runs the server
   # themselves. The console asks the customer for each value and fills it in wherever you write {{config.<name>}}
   config:
-    - { name: <lowercase>, label: <at most 64>, pattern: "^[a-z0-9-]{1,63}$" }
+    # name starts with a lowercase letter, then lowercase letters, digits or _, with no -
+    - { name: <name>, label: <at most 64>, pattern: "^[a-z0-9-]{1,63}$" }
 # Optional: skills in skills/ the console offers after the customer connects
 skills: [<your-product>-<skill>]
 # Optional: lets your alerts open an Ops Agent investigation (Section 7)
@@ -137,10 +138,10 @@ maintainers: [<github-username>]
 - **Regions go in `endpoints`.** If your service runs in a fixed list of regions or sites, list each one with its own URL and the label your customers already use. The customer picks from that list. Use `config` only for a name the customer owns, such as an instance or stack, or for the host and port of a server they run.
 - **Templated values.** A `{{config.<name>}}` placeholder fills a whole host label or path segment of a URL, never part of one, or a whole `exchange_parameters` value. Its `pattern` is `^...$` built only from these pieces: lowercase letters, digits and `-` as literal text; the classes `[a-z0-9-]` and `[0-9]`, each with a count `{n}` or `{m,n}`; and groups of alternatives such as `(us1|us2|eu)`, with `|` only inside a group. No other class, such as `[a-z]`, no `+`, `*` or `?`, and no pattern that matches an empty value. For example `^[a-z0-9-]{1,63}$`, `^(us1|us2|eu)$` or `^stack-[0-9]{1,4}$`. A server your customers run also uses `[a-z0-9.-]` for its host (next rule).
 - **Servers your customers run.** If customers can run your MCP server themselves, add an entry with two fields for its host and its port: `https://{{config.host}}:{{config.port}}/mcp`, with `pattern: "^[a-z0-9.-]{1,253}$"` for `host` and `pattern: "^[0-9]{1,5}$"` for `port`. Only the host field may allow `.`. If the same server also issues tokens, its `exchange_url`, `authorization_url` or `authorization_server` uses the same two fields, such as `https://{{config.host}}:{{config.port}}/oauth/token`, and the customer's values fill both. Use these fields only in URLs for that server: a single auth URL qualifies only when every endpoint is that server, so with vendor endpoints too, give one URL per label. A server the internet can't reach, or one on a port other than 443, is reached through a private connection, which the customer picks when they connect. Your file declares nothing for it.
-- **Headers.** You may not set reserved headers such as `Host`, `Content-Type`, `Cookie`, `User-Agent` or anything starting with `x-amz-`, `x-amzn-`, `x-forwarded-`, `proxy-` or `sec-`. `Authorization` is allowed.
+- **Headers.** The catalog check rejects reserved headers such as `Host`, `Content-Type`, `Cookie`, `User-Agent` or anything starting with `x-amz-`, `x-amzn-`, `x-forwarded-`, `proxy-` or `sec-`. `Authorization` is allowed.
 - **The definition is the complete list of places a customer's credentials can go.** The platform rejects a registration whose endpoint, token URL or authorization server is not in your file, apart from the host and port a customer types for a server they run.
 - **Plain YAML.** `connector.yaml` must be UTF-8 YAML that every parser reads the same way. The `validate-skills` check rejects anchors (`&`), aliases (`*`), tags (`!`), `<<` keys, duplicate keys, a `[...]` or `{...}` that spans lines, and a tab outside a quoted value, block scalar or comment. It also rejects an unquoted value that some parsers read as another type, such as `yes`, `off`, `1.0`, `010` or `2026-11-08`, so quote it. `true` and `false` are fine. The full list is under "Skill Publishing Rules" in [CONTRIBUTING.md](../CONTRIBUTING.md#skill-publishing-rules).
-- **`tier`.** A partner's connector declares `partner-managed`. `aws-managed` is only for a connector an AWS team builds and supports, listed in [`.github/aws-managed-connectors.json`](../.github/aws-managed-connectors.json) on `main`. AWS may move a partner-managed connector to `aws-managed` (Section 2). The `validate-pr-checklist` check fails a changed `connector.yaml` that declares any other tier (see "Partner Connectors" in [CONTRIBUTING.md](../CONTRIBUTING.md#partner-connectors)).
+- **`tier`.** A partner's connector declares `partner-managed`. `aws-managed` is only for a connector an AWS team builds and supports, listed in [`.github/aws-managed-connectors.json`](../.github/aws-managed-connectors.json) on `main`. The `validate-pr-checklist` check fails a changed `connector.yaml` that declares any other tier (see "Partner Connectors" in [CONTRIBUTING.md](../CONTRIBUTING.md#partner-connectors)).
 - **`contact_email`.** The `validate-pr-checklist` check fails a pull request that changes a connector whose `connector.yaml` sets no `contact_email`. The schema will require it once every connector on `main` has one.
 - **`maintainers`.** The `check-partner-maintainers` check reads `maintainers` on `main`, so a pull request can't add its own author. A team never passes the check, because GitHub doesn't show a company's teams to anyone outside it. Section 9 explains when a pull request needs the `partner-managed-verified` label instead.
 
@@ -206,10 +207,10 @@ You do not list your tools. Ops Agent discovers them from your server's `tools/l
 
 ## 5. Logos and `README.md`
 
-- **Logos:** `logo.svg` is required and is shown on both light and dark console themes. If it doesn't read well on a dark background, also add `logo-dark.svg`. Each is an SVG of at most 16 KiB, with the `viewBox` cropped to the artwork. A plain SVG export from a design tool such as Illustrator usually passes. The catalog check accepts only shapes, paths, gradients and clip paths, so text, embedded images, masks, filters, scripts and outside links fail. The `build-docs` check also fails on a logo with a script, an embedded image, a filter, an event handler or a link to anything outside the file.
+- **Logos:** `logo.svg` is required and is shown on both light and dark console themes. If it doesn't read well on a dark background, also add `logo-dark.svg`. Each is an SVG with the `viewBox` cropped to the artwork. A plain SVG export from a design tool such as Illustrator usually passes. The catalog check fails a logo over 16 KiB, and accepts only shapes, paths, gradients and clip paths, so text, embedded images, masks, filters, scripts and outside links fail. The `build-docs` check also fails on a logo with a script, an embedded image, a filter, an event handler or a link to anything outside the file.
 - **README:** the steps a customer takes inside your product before connecting: where to create the API key or OAuth client, which permissions it needs, and which region or site value to pick. The console renders it as the setup guide next to the connection form. Do not repeat the Ops Agent side; the console handles that. Write it in Markdown. The `build-docs` check fails on any HTML the catalog site removes, such as `<video>`, `<iframe>`, inline styles, or a link with a scheme other than http, https or mailto.
 
-All connector files are UTF-8 text, each at most 1 MiB, and `connector.yaml` is at most 32 KiB.
+The catalog check requires every connector file to be UTF-8 text of at most 1 MiB, and `connector.yaml` to be at most 32 KiB. The `validate-skills` check also fails a `connector.yaml` over 32 KiB or not in UTF-8.
 
 ## 6. Skills (`SKILL.md`)
 
@@ -248,11 +249,11 @@ A partner-managed skill has no `evals/evals.json`. Instead it commits `evals/exe
 
 You attach no testing evidence to the pull request: you test your skill, and a maintainer checks that it installs and loads before the connector that recommends it is promoted.
 
-Every change to a skill needs the next version, and a published version never changes. Raise `metadata.version` one step from the version on `main`, such as `1.0.0` to `1.0.1`, `1.1.0` or `2.0.0`, once per pull request: bumping again after review feedback fails the `validate-skills` check. Add a `CHANGELOG.md` entry for it. A skill change goes live once it merges and deploys, without the production step your connector needs (Section 9), and customers who installed the skill choose when to update. Changing a skill needs no new connector version. To retire one, set `deprecated: "true"` and remove it from your connector's `skills:` in the same pull request; installed copies keep working.
+Every change to a skill's published files needs the next version, and a published version never changes. Changes only to `evals/`, `.skilleval.yaml` or `CHANGELOG.md` need no new version. Raise `metadata.version` one step from the version on `main`, such as `1.0.0` to `1.0.1`, `1.1.0` or `2.0.0`, once per pull request: bumping again after review feedback fails the `validate-skills` check. Add a `CHANGELOG.md` entry for it. A skill change goes live once it merges and deploys, without the production step your connector needs (Section 9), and customers who installed the skill choose when to update. Changing a skill needs no new connector version. To retire one, set `deprecated: "true"` and remove it from your connector's `skills:` in the same pull request; installed copies keep working.
 
 Open a pull request that changes your skill from a GitHub user in `maintainers` of the connector that lists it; from any other author, it waits until your APN-registered business email confirms that author by replying all to our email, and a maintainer adds the `partner-managed-verified` label. A partner-managed skill that no partner-managed connector lists always needs the label. The pull request also needs an approving review of its latest commit from an Ops Agent maintainer, a code owner of `/connectors/` in [`.github/CODEOWNERS`](../.github/CODEOWNERS), before we merge it; the `check-partner-skill-approval` check reports it. A push after the approval needs a new approval, so push every change before you ask for review.
 
-A skill's `SKILL.md` frontmatter is at most 32 KiB, each file at most 1 MiB, and the whole skill at most 100 files and 4,128,768 bytes (4 MiB less a margin) once zipped; files other than `SKILL.md` may be binary, such as images. Each file needs an extension that [`skills/.gitignore`](../skills/.gitignore) allows. A skill can't have a `scripts/` folder, a file starting with `#!`, or an executable bit.
+A skill's published files are everything in its folder except `evals/`, `.skilleval.yaml` and `CHANGELOG.md` at the skill root. The published files are at most 100 files, each at most 1 MiB, and at most 4,128,768 bytes (4 MiB less a margin) once zipped, and the `SKILL.md` frontmatter is at most 32 KiB. Files other than `SKILL.md` may be binary, such as images. Each published file needs an extension that [`skills/.gitignore`](../skills/.gitignore) allows, and none may start with `#!`. Anywhere in the skill folder, `evals/` included, there can be no `scripts/` folder and no executable bit.
 
 ## 7. Alerts that open investigations (`triggers`)
 
@@ -375,9 +376,9 @@ triggers:
     timestamp: '"{{ alert.fired_at }}"'
     description: '{{ alert.description | json_escape }}'
     data: '{ "link": "{{ alert.url }}" }'
-docs_url: https://docs.acme-observability.example/devops-agent
+docs_url: https://docs.acme-observability.example/ops-agent
 support_url: https://support.acme-observability.example
-contact_email: devops-agent@acme-observability.example
+contact_email: ops-agent@acme-observability.example
 maintainers: [acme-jdoe, acme-asmith]
 ```
 
