@@ -1,4 +1,4 @@
-# MediaTailor Investigation (SSAI and Channel Assembly): AWS DevOps Agent Skill
+# MediaTailor Investigation (SSAI and Channel Assembly): AWS Ops Agent Skill
 
 Investigation of AWS Elemental MediaTailor covering both SSAI (ad insertion: fill analysis with a three-way diagnostic split, viewer-visible fill behavior such as avail suppression, slate and personalization threshold, ADS health, skipped-ad reasons, stale-manifest decomposition, prefetch use, player-facing HTTP status triage, session/manifest log analysis) and Channel Assembly (channel/schedule/source-resolution state, source access requirements, ListAlerts catalog, As-Run logs). Leads every log step with an observability precheck (session logs are gated by `PercentEnabled`, sampled, filterable by event type, and depend on the delivery strategy) and emits explicit DATA GAPs instead of false all-clears.
 
@@ -10,7 +10,7 @@ On-demand (Chat) and Incident RCA investigations. Select the relevant agent type
 
 ## Usage
 
-Upload the skill to your Agent Space through the DevOps Agent Operator Web App: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Ads aren't being inserted on our live stream, viewers see slate instead."
+Upload the skill to your Agent Space through the AWS Ops Agent (formerly AWS DevOps Agent) web app: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Ads aren't being inserted on our live stream, viewers see slate instead."
 
 ## Prerequisites
 

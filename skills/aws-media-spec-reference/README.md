@@ -1,4 +1,4 @@
-# Media Spec Reference (AV1, SCTE-35, SCTE-104, MediaPackage v2 headers): AWS DevOps Agent Skill
+# Media Spec Reference (AV1, SCTE-35, SCTE-104, MediaPackage v2 headers): AWS Ops Agent Skill
 
 A lookup layer for four streaming-media standards that are referenced far more often than they are remembered correctly: the AV1 codec (profiles/tiers/levels), SCTE-35 (splice commands, the full segmentation_type_id and UPID tables), SCTE-104 (opIDs, request types, result codes), and MediaPackage v2 response headers including CMSD fields. It explains standards; it does not inspect files or streams.
 
@@ -10,7 +10,7 @@ On-demand (Chat). Select the relevant agent types in the Operator Web App at upl
 
 ## Usage
 
-Upload the skill to your Agent Space through the DevOps Agent Operator Web App: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "What does SCTE-35 segmentation type 0x30 mean?"
+Upload the skill to your Agent Space through the AWS Ops Agent (formerly AWS DevOps Agent) web app: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "What does SCTE-35 segmentation type 0x30 mean?"
 
 ## Prerequisites
 

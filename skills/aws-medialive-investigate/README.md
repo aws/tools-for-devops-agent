@@ -1,4 +1,4 @@
-# MediaLive Deep Investigation: AWS DevOps Agent Skill
+# MediaLive Deep Investigation: AWS Ops Agent Skill
 
 Deep investigation of a single AWS Elemental MediaLive channel: channel state, per-input-type diagnosis (MediaConnect, RTP/RTMP push, pull, Link devices, SRT), encoding health (ActiveAlerts, DroppedFrames, FillMsec, SvqTime), per-output-group 4xx/5xx and MQCS quality score analysis, STANDARD pipeline synchronization, schedule verification, and encoder log parsing.
 
@@ -10,7 +10,7 @@ On-demand (Chat) and Incident RCA investigations. Select the relevant agent type
 
 ## Usage
 
-Upload the skill to your Agent Space through the DevOps Agent Operator Web App: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "MediaLive channel alerts are firing and the output looks frozen."
+Upload the skill to your Agent Space through the AWS Ops Agent (formerly AWS DevOps Agent) web app: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "MediaLive channel alerts are firing and the output looks frozen."
 
 ## Prerequisites
 

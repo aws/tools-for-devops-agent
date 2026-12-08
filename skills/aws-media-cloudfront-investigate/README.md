@@ -1,4 +1,4 @@
-# CloudFront Investigation for Media Delivery: AWS DevOps Agent Skill
+# CloudFront Investigation for Media Delivery: AWS Ops Agent Skill
 
 Investigation of the Amazon CloudFront distribution delivering an AWS Elemental Media Services pipeline (MediaPackage v1 or v2 origin) to viewers. Locates the distribution, verifies origin binding and protocol, reads `AWS/CloudFront` metrics in us-east-1 as percentages, attributes every elevated error rate as CDN-side or origin-surfaced by reconciling against MediaPackage egress metrics, inspects cache behaviors and cache-key hygiene for the manifest-vs-segment split, reads Origin Shield placement, and analyzes access logs when standard logging (v2) delivers to CloudWatch Logs. Emits explicit DATA GAPs for anything opt-in and unconfigured instead of false all-clears.
 
@@ -10,7 +10,7 @@ On-demand (Chat) and Incident RCA investigations. Select the relevant agent type
 
 ## Usage
 
-Upload the skill to your Agent Space through the DevOps Agent Operator Web App: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Viewers are buffering on our live stream but MediaPackage looks healthy."
+Upload the skill to your Agent Space through the AWS Ops Agent (formerly AWS DevOps Agent) web app: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Viewers are buffering on our live stream but MediaPackage looks healthy."
 
 ## Prerequisites
 

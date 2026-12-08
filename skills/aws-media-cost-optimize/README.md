@@ -1,4 +1,4 @@
-# Media Services Cost Optimization: AWS DevOps Agent Skill
+# Media Services Cost Optimization: AWS Ops Agent Skill
 
 Cost analysis and savings recommendations for AWS Elemental Media Services pipelines: MediaConnect (flows, Router, reserved outbound bandwidth), MediaLive (input and output rates, reservations, channel class, stop scheduling, input specification right-sizing), MediaPackage v1/v2, MediaTailor (ad insertion, Channel Assembly, log sampling), and CloudFront delivery economics. Rates come from live AWS Price List data; usage is modeled from CloudWatch metrics; every recommendation is gated, carries a confidence level, and names the operator action it would become without executing it.
 
@@ -10,7 +10,7 @@ On-demand (Chat). Select the relevant agent types in the Operator Web App at upl
 
 ## Usage
 
-Upload the skill to your Agent Space through the DevOps Agent Operator Web App: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "We run six MediaLive channels around the clock. Where are we overspending and would reservations pay off?"
+Upload the skill to your Agent Space through the AWS Ops Agent (formerly AWS DevOps Agent) web app: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "We run six MediaLive channels around the clock. Where are we overspending and would reservations pay off?"
 
 ## Prerequisites
 

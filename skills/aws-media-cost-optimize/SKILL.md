@@ -378,6 +378,6 @@ commitments; confirm figures against the AWS console before purchasing.
   directly drives them (e.g., CloudWatch Logs from encoders).
 - Sales-negotiated pricing (multi-year MediaLive terms, MediaPackage and
   CloudFront volume commitments). Flag eligibility; never price them.
-- The cost of running the DevOps Agent itself. This is a real operational
+- The cost of running AWS Ops Agent (formerly AWS DevOps Agent) itself. This is a real operational
   cost of the agent, but it is not part of the customer's media pipeline
   spend and is not modeled here.

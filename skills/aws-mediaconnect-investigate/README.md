@@ -1,4 +1,4 @@
-# MediaConnect Deep Investigation: AWS DevOps Agent Skill
+# MediaConnect Deep Investigation: AWS Ops Agent Skill
 
 Deep, evidence-first investigation of a single AWS Elemental MediaConnect flow: source connectivity, protocol-aware packet loss (ARQ/FEC layering), TR 101 290 transport stream health, per-output delivery, content quality monitoring, entitlements, bridges/gateways, routers, and EventBridge events. MediaConnect emits no CloudWatch Logs; the skill works from CloudWatch metrics, `describe-flow` error messages, and EventBridge events, and reports explicit DATA GAPs where a signal is not observable.
 
@@ -10,7 +10,7 @@ On-demand (Chat) and Incident RCA investigations. Select the relevant agent type
 
 ## Usage
 
-Upload the skill to your Agent Space through the DevOps Agent Operator Web App: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Our MediaConnect flow is showing packet loss and the failover source didn't take over."
+Upload the skill to your Agent Space through the AWS Ops Agent (formerly AWS DevOps Agent) web app: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Our MediaConnect flow is showing packet loss and the failover source didn't take over."
 
 ## Prerequisites
 

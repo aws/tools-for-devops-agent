@@ -1,4 +1,4 @@
-# MediaPackage Deep Investigation (v1 and v2): AWS DevOps Agent Skill
+# MediaPackage Deep Investigation (v1 and v2): AWS Ops Agent Skill
 
 Deep investigation of AWS Elemental MediaPackage. Auto-detects v1 vs v2, then branches into version-specific diagnosis: ingest health (WebDAV credentials vs SigV4), egress error breakdown with the correct per-version dimensions, latency, CDN authorization, ForceEndpointError awareness, MQCS content quality, harvest jobs, stuck-endpoint reset assessment, and access log analysis via CloudWatch Logs Insights.
 
@@ -10,7 +10,7 @@ On-demand (Chat) and Incident RCA investigations. Select the relevant agent type
 
 ## Usage
 
-Upload the skill to your Agent Space through the DevOps Agent Operator Web App: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Players are getting 404s from our MediaPackage endpoint but ingest looks healthy."
+Upload the skill to your Agent Space through the AWS Ops Agent (formerly AWS DevOps Agent) web app: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Players are getting 404s from our MediaPackage endpoint but ingest looks healthy."
 
 ## Prerequisites
 

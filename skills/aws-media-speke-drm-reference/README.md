@@ -1,4 +1,4 @@
-# SPEKE / DRM Reference for AWS Elemental Media Services: AWS DevOps Agent Skill
+# SPEKE / DRM Reference for AWS Elemental Media Services: AWS Ops Agent Skill
 
 DRM and content-protection reference covering SPEKE v1/v2, CPIX authoring, multi-key presets and the key-rotation-vs-multi-key trade-off, DRM system IDs, commonEncryptionScheme selection, player CENC/CBCS compatibility, provider selection, and layer-by-layer DRM troubleshooting using public AWS APIs and the operator's own logs.
 
@@ -10,7 +10,7 @@ On-demand (Chat). Select the relevant agent types in the Operator Web App at upl
 
 ## Usage
 
-Upload the skill to your Agent Space through the DevOps Agent Operator Web App: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Why does key rotation fail on MediaPackage v2 with SPEKE?"
+Upload the skill to your Agent Space through the AWS Ops Agent (formerly AWS DevOps Agent) web app: zip this directory with `SKILL.md` at the root and select the agent types listed above (see [Creating and uploading skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)). The skill triggers on symptom descriptions and questions in its domain. There is no need to name it. Example: "Why does key rotation fail on MediaPackage v2 with SPEKE?"
 
 ## Prerequisites
 
