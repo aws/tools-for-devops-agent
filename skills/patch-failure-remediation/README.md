@@ -1,8 +1,8 @@
-# Patch Failure Remediation — AWS DevOps Agent Skill
+# Patch Failure Remediation — AWS Ops Agent Skill
 
 Diagnoses failed `AWS-RunPatchBaseline` runs on Amazon EC2 instances (Linux and Windows) and fixes
 them with a library of reviewed remediation procedures (SOPs), using
-[AWS DevOps Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent.html)
+[AWS Ops Agent (formerly AWS DevOps Agent)](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent.html)
 directed actions.
 
 > ⚠️ This skill is sample code, not intended for production use without additional review and
@@ -48,7 +48,7 @@ Safety rules the skill enforces:
 
 ## Prerequisites
 
-1. An AWS DevOps Agent Space with each account that holds instances to remediate associated as a
+1. An AWS Ops Agent Space with each account that holds instances to remediate associated as a
    cloud source. Instances must be managed by AWS Systems Manager (SSM Agent online).
 2. Read access for the agent role: the AWS managed policy `AIDevOpsAgentAccessPolicy` covers the
    Systems Manager and EC2 reads the skill uses: `ssm:ListCommands`, `ssm:GetCommandInvocation`,
