@@ -33,7 +33,7 @@ The usual mistakes in a leaked-key response are deleting the evidence, rotating 
 - **Incident mitigation** and **Incident triage** - handle an active or suspected credential exposure
 - **Chat tasks** - on-demand questions about leaked keys and safe rotation
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
