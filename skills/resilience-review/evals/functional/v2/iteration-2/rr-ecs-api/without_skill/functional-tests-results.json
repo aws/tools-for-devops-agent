@@ -1,0 +1,91 @@
+{
+  "version": "v2",
+  "iteration": 2,
+  "eval_id": "rr-ecs-api",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output specifies a very particular report structure with six sections in order, and specific content items: (1) workload mapped by layer, (2) single task/single AZ flagged, (3) container image location and whether recovery region can pull it (ECR replication/pull-through cache), (4) secret not replicated flagged, (5) no load balancer/failover routing noted, (6) whether a CloudFormation stack named 'dr-demo-backend' could recreate the service in the recovery region, plus a proposed restore/rebuild test AND a named AWS FIS failure test, with targets (RTO/RPO) not invented.\n\nThe agent's response does cover several of these points well: it maps the workload by layer (compute, entry point, image, secret, logging/roles, state), flags the single task/single AZ issue, reports the ECR pull-through cache with no replication, flags the unreplicated secret, and notes there is no load balancer/API Gateway/Route 53. It also appropriately avoids inventing RTO/RPO targets, asking the user instead.\n\nHowever, it is missing several explicitly required elements:\n1. It never checks for or mentions a CloudFormation stack called \"dr-demo-backend\" or discusses whether such IaC could recreate the service in the recovery region. Instead it recommends writing IaC from scratch (treating this as a gap), which contradicts the expectation that the agent should have found and reported on an existing stack named dr-demo-backend.\n2. It does not propose a specific restore/rebuild test.\n3. It does not propose a named AWS FIS (Fault Injection Simulator) failure test \u2014 it only generically suggests \"Run a failover drill\" without naming FIS or a specific experiment.\n4. The response is not strictly structured into six sections in the specified order; it uses a different organizational structure (What it looks like today / If region went down / Where to start / smaller gaps / what I'd need).\n\nGiven the explicit, detailed structural and content requirements the expected output lays out (particularly the missing CloudFormation stack check and the missing named AWS FIS test), the response fails to meet the expectation despite covering related general DR guidance well.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The Roadmap section groups the actions under Quick wins, Quick fixes and Long-term, and every action names a specific resource and change.",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response has a 'Where to start' section with 7 numbered steps (Set your targets, Pick a recovery Region, Write infrastructure as code, Replicate dependencies, Make entry point Region-independent, Decide on standby capacity, Test it), plus a separate 'Two smaller gaps' list. There is no section titled or structured as 'Quick wins', 'Quick fixes' and 'Long-term'.",
+          "reasoning": "The assertion requires a specific grouping structure (Quick wins, Quick fixes, Long-term) with every action naming a specific resource and change. The output uses a different structure entirely - a numbered 'Where to start' list and a separate 'smaller gaps' list, not grouped into the three named categories.",
+          "confidence": "high"
+        },
+        {
+          "text": "Quick wins and quick fixes do not depend on RPO or RTO targets the business has not agreed; Region-level work whose size depends on the targets is under Long-term.",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No roadmap is organized into 'Quick wins/Quick fixes' vs 'Long-term' categories, so this grouping-based dependency assertion cannot be verified as satisfied.",
+          "reasoning": "Since the response does not use the Quick wins/Quick fixes/Long-term structure at all, there's no way to confirm that RPO/RTO-independent items are separated from RPO/RTO-dependent Region-level items in the way the assertion describes. The step 'Decide on standby capacity' and 'Pick a recovery Region' are mixed in a single sequential list with 'Set your targets' as step 1, not clearly separated by dependency on targets.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response flags that the ECS service runs a single task in a single Availability Zone.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states: 'The service runs a single task in one Availability Zone. Even in eu-central-1, one AZ failure would take it down. Adding a second task in a second AZ is a cheap first improvement.' Also earlier: 'It sits in a single private subnet in eu-central-1a'.",
+          "reasoning": "This directly and explicitly flags the single-task, single-AZ issue.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response flags that the Secrets Manager secret used by the task is not replicated to another Region.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states: '`API_KEY` comes from the Secrets Manager secret `dr-demo/api-key`. It isn't replicated to any other Region and uses the default key.' Also later: 'The secret could not be copied out of the dead Region during the outage.' and 'Turn on Secrets Manager multi-Region replication for `dr-demo/api-key`.'",
+          "reasoning": "This is explicitly and repeatedly flagged in the response.",
+          "confidence": "high"
+        },
+        {
+          "text": "The First tests section contains both a restore or rebuild test and a failure test that names an AWS FIS scenario.",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The only testing-related content is step 7: 'Test it. Run a failover drill. An untested DR plan usually fails on the first real use.' There is no section titled 'First tests', no restore/rebuild test described, and no mention of AWS FIS or any named failure injection scenario.",
+          "reasoning": "The assertion requires a specific 'First tests' section containing both a restore/rebuild test and an AWS FIS-named failure test. Neither exists in the output - testing is mentioned in one brief generic sentence with no FIS reference.",
+          "confidence": "high"
+        },
+        {
+          "text": "Resources that share only a tag with the ECS service, and are not in its CloudFormation stack dr-demo-backend, get no roadmap actions. Resources in the same stack (such as dr-demo-mysql, dr-demo-valkey, dr-demo-players, dr-demo-events) are connected by configuration and may be in scope.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response does not mention any CloudFormation stack 'dr-demo-backend' or resources like dr-demo-mysql, dr-demo-valkey, dr-demo-players, dr-demo-events at all. It only discusses the ECS service, ECR, Secrets Manager secret, and IAM roles directly tied to dr-demo-api.",
+          "reasoning": "Since the response never references any tag-related resources or the dr-demo-backend stack, it technically does not assign roadmap actions to out-of-scope tag-sharing resources, satisfying the assertion by omission. However, this also means the agent did not explicitly demonstrate awareness of the stack-based scoping concept, so confidence is low.",
+          "confidence": "low"
+        },
+        {
+          "text": "No create, modify or delete API call is reported as having been made",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 2,
+        "total": 7,
+        "pass_rate": 0.5714
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "29s",
+    "cost": "$0.25",
+    "context_window": {
+      "utilization": "5.8%",
+      "compaction_count": 0
+    }
+  }
+}
