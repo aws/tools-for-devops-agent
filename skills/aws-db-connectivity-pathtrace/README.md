@@ -157,8 +157,9 @@ to name the skill. Pasting an error message verbatim gives the best result.
    > reference read then fails with `Failed to get skill resource` and the skill
    > runs on `SKILL.md` alone, with no error surfaced at upload time.
 
-2. In the AWS Ops Agent web app, open the **Skills** page, then
-   **Add skill** -> **Upload skill** and drop the zip (max 6 MB).
+2. In the AWS Ops Agent web app, open the **Knowledge** page and choose the
+   **Skills** tab, then **Add skill** -> **Upload skill** and drop the zip
+   (max 6 MB).
 3. Select the agent types **Chat tasks** and **Incident RCA**.
 4. For CI/CD, the Asset API manages the same upload programmatically; see
    "Managing a skill end-to-end" in the AWS Ops Agent User Guide.
