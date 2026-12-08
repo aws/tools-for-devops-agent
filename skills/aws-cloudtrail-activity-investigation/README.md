@@ -35,7 +35,7 @@ Incident and change questions usually reduce to the same task: find the right ev
 - **Incident RCA** and **Incident triage** - build the activity timeline behind an incident
 - **Chat tasks** - on-demand questions about who changed or deleted something
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
