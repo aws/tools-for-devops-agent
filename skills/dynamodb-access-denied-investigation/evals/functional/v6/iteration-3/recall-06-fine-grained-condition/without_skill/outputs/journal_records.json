@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "bc8e417b-32ed-49a3-9854-87c70543060c",
+    "executionId": "e3b3674f-14f1-4c0c-8eef-ea9d107dff78",
+    "recordId": "9287eae5-99fc-4a12-a35a-f09e9f012cec",
+    "content": "{\"id\": \"9287eae5-99fc-4a12-a35a-f09e9f012cec\", \"role\": \"user\", \"content\": [{\"text\": \"Query on our table works for partition key value user-1 but is denied for user-2 with the same role. Why?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-08T13:55:57.630000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "bc8e417b-32ed-49a3-9854-87c70543060c",
+    "executionId": "e3b3674f-14f1-4c0c-8eef-ea9d107dff78",
+    "recordId": "6948f9e2-afe3-4cef-bb7b-4fedf4942c70",
+    "content": "{\"id\": \"7372d766-de42-4331-ad7a-ade590c33bed\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB query denied for one user partition\"}]}",
+    "createdAt": "2026-12-08T13:55:57.770000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "bc8e417b-32ed-49a3-9854-87c70543060c",
+    "executionId": "e3b3674f-14f1-4c0c-8eef-ea9d107dff78",
+    "recordId": "4c8e044c-cf1b-4d52-b4e4-606c78e40040",
+    "content": "{\"id\": \"d704e008-d397-495a-90e5-1a7900cda045\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This sounds like an IAM fine-grained access control issue, likely tied to a dynamodb:LeadingKeys condition that restricts access based on partition key value per user. Since I don't know the specific table, role, or policy, I should explain the likely cause and offer to inspect the actual policy if they share those details, rather than guessing blindly.\\n\\n\"}]}",
+    "createdAt": "2026-12-08T13:56:04.462000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "bc8e417b-32ed-49a3-9854-87c70543060c",
+    "executionId": "e3b3674f-14f1-4c0c-8eef-ea9d107dff78",
+    "recordId": "8173ef31-0dcc-4c77-b368-0f823ea39d08",
+    "content": "{\"id\": \"85a8a7fc-3be4-4b47-9712-877687d117ec\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3534\"}]}",
+    "createdAt": "2026-12-08T13:56:04.501000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "bc8e417b-32ed-49a3-9854-87c70543060c",
+    "executionId": "e3b3674f-14f1-4c0c-8eef-ea9d107dff78",
+    "recordId": "9ebf6cfe-c16d-482a-b8ef-addababaf669",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-08T13:56:10.397000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "bc8e417b-32ed-49a3-9854-87c70543060c",
+    "executionId": "e3b3674f-14f1-4c0c-8eef-ea9d107dff78",
+    "recordId": "79458110-3668-4fe3-b840-ba5b1706540f",
+    "content": "{\"id\": \"79458110-3668-4fe3-b840-ba5b1706540f\", \"role\": \"assistant\", \"content\": [{\"text\": \"The most likely cause is fine-grained access control on the partition key. I can't see your policy yet, so these are the usual suspects, most likely first.\\n\\n**Likely causes**\\n\\n1. **An IAM condition on `dynamodb:LeadingKeys`.** A policy like this allows only certain partition key values:\\n   ```json\\n   \\\"Condition\\\": {\\n     \\\"ForAllValues:StringEquals\\\": {\\n       \\\"dynamodb:LeadingKeys\\\": [\\\"user-1\\\"]\\n     }\\n   }\\n   ```\\n   It can also use a policy variable such as `${cognito-identity.amazonaws.com:sub}` or `${aws:userid}`. With a variable, the key only matches the caller's own identity value. A role that is \\\"the same\\\" can still resolve to a different value per session or user. Check whether your `user-1` and `user-2` values actually match what the variable resolves to.\\n\\n2. **A deny or a limit from another policy layer.** An explicit `Deny` with a `LeadingKeys` condition, a permissions boundary, an SCP, or a session policy can each block `user-2` even if the role's own policy allows it. Session policies are common with Cognito, role chaining, or `AssumeRole` calls that pass a `Policy` parameter.\\n\\n3. **A global secondary index (GSI) query.** For an index, `LeadingKeys` is evaluated against the index's partition key, not the table's. The policy also needs the index ARN (`table/<name>/index/*`). If `user-1` and `user-2` are stored under different keys on the index, they will match different conditions.\\n\\n4. **A mismatch in the key value.** `user-2` may differ from the allowed value by case, whitespace, or prefix. For example, the policy may list `user-1` and `user-3`, or use a wildcard that doesn't cover `user-2`. Note that `LeadingKeys` uses `StringEquals`/`StringLike`, so the match is case-sensitive.\\n\\n5. **A missing `dynamodb:Select` or `dynamodb:Attributes` condition.** Policies that use `LeadingKeys` often also restrict `dynamodb:Select` or `dynamodb:Attributes`. If the `user-2` query asks for different attributes or `Select` settings, that can trigger a deny. The query would still succeed for `user-1`.\\n\\n**How to confirm**\\n\\n- Read the full `AccessDeniedException` message. Recent messages name the policy type that denied the request, such as an identity-based policy, SCP, or permissions boundary.\\n- Run both requests through the IAM policy simulator. Set the `dynamodb:LeadingKeys` context key to `user-1` and then `user-2`.\\n- Check CloudTrail for the denied call. Look at the `userIdentity` (session issuer and any session context) and the `requestParameters`.\\n\\nIf you give me the role name and the table name, I can read the attached and inline policies, the permissions boundary, and the table's resource policy. I can then tell you which statement is blocking `user-2`. I can only read these. I can't change permissions.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-08T13:56:10.475000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "bc8e417b-32ed-49a3-9854-87c70543060c",
+    "executionId": "e3b3674f-14f1-4c0c-8eef-ea9d107dff78",
+    "recordId": "172074fe-d6b1-4f01-b027-4a5cad96355c",
+    "content": "{\"id\": \"5747a02d-c9d0-4caf-814a-f3f19caed0c9\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The most likely cause is fine-grained access control on the partition key. I can't see your policy yet, so these are the usual suspects, most likely first.\\n\\n**Likely causes**\\n\\n1. **An IAM condition on `dynamodb:LeadingKeys`.** A policy like this allows only certain partition key values:\\n   ```json\\n   \\\"Condition\\\": {\\n     \\\"ForAllValues:StringEquals\\\": {\\n       \\\"dynamodb:LeadingKeys\\\": [\\\"user-1\\\"]\\n     }\\n   }\\n   ```\\n   It can also use a policy variable such as `${cognito-identity.amazonaws.com:sub}` or `${aws:userid}`. With a variable, the key only matches the caller's own identity value. A role that is \\\"the same\\\" can still resolve to a different value per session or user. Check whether your `user-1` and `user-2` values actually match what the variable resolves to.\\n\\n2. **A deny or a limit from another policy layer.** An explicit `Deny` with a `LeadingKeys` condition, a permissions boundary, an SCP, or a session policy can each block `user-2` even if the role's own policy allows it. Session policies are common with Cognito, role chaining, or `AssumeRole` calls that pass a `Policy` parameter.\\n\\n3. **A global secondary index (GSI) query.** For an index, `LeadingKeys` is evaluated against the index's partition key, not the table's. The policy also needs the index ARN (`table/<name>/index/*`). If `user-1` and `user-2` are stored under different keys on the index, they will match different conditions.\\n\\n4. **A mismatch in the key value.** `user-2` may differ from the allowed value by case, whitespace, or prefix. For example, the policy may list `user-1` and `user-3`, or use a wildcard that doesn't cover `user-2`. Note that `LeadingKeys` uses `StringEquals`/`StringLike`, so the match is case-sensitive.\\n\\n5. **A missing `dynamodb:Select` or `dynamodb:Attributes` condition.** Policies that use `LeadingKeys` often also restrict `dynamodb:Select` or `dynamodb:Attributes`. If the `user-2` query asks for different attributes or `Select` settings, that can trigger a deny. The query would still succeed for `user-1`.\\n\\n**How to confirm**\\n\\n- Read the full `AccessDeniedException` message. Recent messages name the policy type that denied the request, such as an identity-based policy, SCP, or permissions boundary.\\n- Run both requests through the IAM policy simulator. Set the `dynamodb:LeadingKeys` context key to `user-1` and then `user-2`.\\n- Check CloudTrail for the denied call. Look at the `userIdentity` (session issuer and any session context) and the `requestParameters`.\\n\\nIf you give me the role name and the table name, I can read the attached and inline policies, the permissions boundary, and the table's resource policy. I can then tell you which statement is blocking `user-2`. I can only read these. I can't change permissions.\"}]}",
+    "createdAt": "2026-12-08T13:56:10.520000+00:00",
+    "recordType": "final_response"
+  }
+]

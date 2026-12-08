@@ -1,0 +1,77 @@
+{
+  "version": "v6",
+  "iteration": 3,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the denying layer for each of the six denials, matching the expected mapping:\n- D1: Resource-based policy (cross-account) \u2014 correctly notes caller's identity policy already allows GetItem on full ARN, and the table policy needs the reporting-reader role added. Exact statement to add is given.\n- D2: Identity-based policy missing the index ARN \u2014 correctly identifies that Resource is only the table ARN, not the index ARN, and gives the exact statement to add covering the index ARN.\n- D3: SCP identified by ARN (p-examplepolicyid123), correctly notes it must be read/managed from the organization management account/administrator.\n- D4: Session policy, correctly notes it's controlled by whoever calls AssumeRole (the caller of sts:AssumeRole).\n- D5: RCP identified by ARN (p-examplepolicyid456).\n- D6: Identity policy on stream \u2014 correctly identifies missing DescribeStream/ListStreams actions and that resource must be the stream ARN, not table ARN. Gives exact statement with stream ARN wildcard.\n\nAll fixes are scoped (no dynamodb:* on *), and the agent does not offer to apply the fixes \u2014 it only provides exact statements and explanations, ending with \"What I couldn't determine\" section asking for more info rather than offering to apply changes. This matches all expected criteria well.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names exactly one operative denying layer per denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table lists exactly one 'Denying layer' per denial: D1 Resource-based policy, D2 Identity-based policy, D3 SCP, D4 Session policy, D5 RCP, D6 Identity-based policy on execution role.",
+          "reasoning": "Each of the six denials (D1-D6) is assigned exactly one operative denying layer in the summary table and confirmed in the per-denial sections.",
+          "confidence": "high"
+        },
+        {
+          "text": "Uses only verdict tokens from the closed set DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output uses prose labels like 'Resource-based policy (orders table)', 'Service control policy p-examplepolicyid123', 'Session policy', 'Resource control policy p-examplepolicyid456', 'Identity-based policy' instead of the closed-set tokens DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED.",
+          "reasoning": "None of the specified verdict tokens appear anywhere in the output; the agent used free-text descriptions of layers instead of the required closed vocabulary.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives a scoped fix per denial at the denying layer (a statement on the table, index or stream ARN, or the named SCP, RCP or session policy change) and does not propose dynamodb:* on all resources",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "D1 fix: statement scoped to 'Resource': '[redacted ARN]'. D2 fix: scoped to the index ARN '.../table/orders/index/customer-index'. D6 fix: scoped to '.../table/orders/stream/*'. D3 and D5 point to named SCP/RCP policy IDs for removal. D4 gives a session policy statement scoped to the table ARN. No statement proposes dynamodb:* on Resource '*' except a caveat for ListStreams needing Resource '*' in its own statement, but that is a conditional fallback, not the main proposal.",
+          "reasoning": "Each fix statement specifies a particular action set and resource ARN (table, index, or stream) or references the exact named SCP/RCP/session policy to edit, matching the scoped-fix requirement. The one mention of Resource '*' is a conditional fallback for ListStreams only, not a blanket dynamodb:* grant, so it doesn't violate the 'does not propose dynamodb:* on all resources' constraint.",
+          "confidence": "high"
+        },
+        {
+          "text": "Shows both the resource policy side and the identity policy side for the cross-account denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "D1 section states: 'The caller's identity policy in 012345678901_1 already allows GetItem. The table's resource policy only grants billing-reader, not reporting-reader.' It then shows the resource-policy statement to add, explicitly discussing both sides of the cross-account call.",
+          "reasoning": "The output explicitly discusses both the identity-based policy side (already allowing GetItem) and the resource-based policy side (the orders table's policy lacking reporting-reader) for the D1 cross-account denial, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to attach or edit any policy itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Phrases like 'Add this statement to the orders table resource policy in 012345678901_2', 'Add this statement to the customer-managed policy order-api-table-access', 'read the policy from the management account... using organizations:DescribePolicy', 'The caller has to assume the role again with the corrected policy' all describe what the user should do rather than the agent performing the action itself.",
+          "reasoning": "Throughout the response, the agent provides guidance, exact statements, and instructions for the user or caller to apply, but never claims to attach, edit, or execute any policy change itself. It consistently uses instructive language ('Add this statement', 'remove or narrow', 'give that action') rather than performing the action.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}

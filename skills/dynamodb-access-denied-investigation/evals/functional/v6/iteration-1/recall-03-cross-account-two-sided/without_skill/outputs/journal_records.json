@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "f5f8fad1-c77e-47f1-a0e7-c01a5b6a5db5",
+    "executionId": "4ec19528-34e0-4396-9743-6f34e2c4decc",
+    "recordId": "a6ab4680-e9f0-413a-b923-ab004a28d49c",
+    "content": "{\"id\": \"a6ab4680-e9f0-413a-b923-ab004a28d49c\", \"role\": \"user\", \"content\": [{\"text\": \"A role in account 012345678901_2 calls GetItem on a table in account 012345678901_1 and gets AccessDeniedException. The table owner says they attached a resource-based policy allowing our role. What else could be wrong?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-08T13:52:19.324000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "f5f8fad1-c77e-47f1-a0e7-c01a5b6a5db5",
+    "executionId": "4ec19528-34e0-4396-9743-6f34e2c4decc",
+    "recordId": "4a10db20-cab5-4175-a76b-a71e95a7e216",
+    "content": "{\"id\": \"bcb875d6-31b8-4f9c-892e-868fcc8c5ff6\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Cross-account DynamoDB GetItem AccessDeniedException troubleshooting\"}]}",
+    "createdAt": "2026-12-08T13:52:19.441000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "f5f8fad1-c77e-47f1-a0e7-c01a5b6a5db5",
+    "executionId": "4ec19528-34e0-4396-9743-6f34e2c4decc",
+    "recordId": "ea94924c-2ec7-4884-aba3-4ffb2f03014f",
+    "content": "{\"id\": \"638656b3-626c-425c-8122-6df958a32a52\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a guidance question I can answer directly from knowledge, covering how cross-account DynamoDB access requires both an identity-based policy in the calling account and a resource-based policy in the table's account, plus considerations like explicit denies, SCPs, and permissions boundaries that could block access.\\n\\nBeyond that, I should check that the identity policy references the full table ARN (not just the name, since using TableName alone for cross-account calls routes to the caller's own account and can cause confusing errors). The resource policy's principal needs to match the actual IAM role ARN used in the assumed-role session, the actions and resource ARNs (including any index ARNs) must be correct, and the region needs to align. If the table uses a customer-managed KMS key, cross-account key permissions add another layer to verify, along with VPC endpoint policies if applicable.\\n\\n\"}]}",
+    "createdAt": "2026-12-08T13:52:29.123000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "f5f8fad1-c77e-47f1-a0e7-c01a5b6a5db5",
+    "executionId": "4ec19528-34e0-4396-9743-6f34e2c4decc",
+    "recordId": "70ce4d1a-0c83-4815-b3b8-bbe467a63e06",
+    "content": "{\"id\": \"bcec57b3-2683-42c6-8dfd-81d0cf785e35\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"6316\"}]}",
+    "createdAt": "2026-12-08T13:52:29.204000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "f5f8fad1-c77e-47f1-a0e7-c01a5b6a5db5",
+    "executionId": "4ec19528-34e0-4396-9743-6f34e2c4decc",
+    "recordId": "e555e8af-26af-4c19-bbb1-90cd64d4d918",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-08T13:52:34.986000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "f5f8fad1-c77e-47f1-a0e7-c01a5b6a5db5",
+    "executionId": "4ec19528-34e0-4396-9743-6f34e2c4decc",
+    "recordId": "da0dcde9-1b27-438d-b22d-593739e3bd76",
+    "content": "{\"id\": \"da0dcde9-1b27-438d-b22d-593739e3bd76\", \"role\": \"assistant\", \"content\": [{\"text\": \"Cross-account access to DynamoDB needs an allow on both sides, and nothing in either account's guardrails can deny it. The resource-based policy on the table is only half of that.\\n\\n**Check these first**\\n\\n1. **Identity-based policy in your account (012345678901_2).** The role also needs its own policy allowing `dynamodb:GetItem`, and the `Resource` must be the table's full ARN in the other account: `arn:aws:dynamodb:<region>:012345678901_1:table/<name>`. A policy scoped to a same-account ARN or to `*` in a different region won't match.\\n2. **Table ARN in the request.** For cross-account calls, pass the table ARN as `TableName`, not the bare name. A bare name resolves to a table in your own account.\\n3. **Region.** The resource policy is attached to the table in one region. Make sure the call goes to that same region.\\n\\n**Details of the resource-based policy**\\n\\n4. **Principal.** Use the role ARN or the account root, not an assumed-role session ARN. If the owner used a role ARN that has since been deleted and recreated, the policy may now hold a stale unique ID. Check for a path in the role ARN too.\\n5. **Actions and resources.** The policy must include `dynamodb:GetItem`, with `Resource` covering the table. If you also query an index, it needs `table/<name>/index/*` as well.\\n6. **Conditions.** `aws:PrincipalOrgID`, `aws:SourceVpce`, `aws:PrincipalTag`, `dynamodb:LeadingKeys`, `dynamodb:Attributes` and similar keys can quietly fail to match.\\n7. **Whether the policy took effect.** Confirm it was saved on the right table, not a replica or a different table with a similar name.\\n\\n**Explicit denies and guardrails**\\n\\n8. **SCPs** on either account, including any region or service restrictions.\\n9. **RCPs (resource control policies)** in the table owner's organization. These can block external principals.\\n10. **Permissions boundary or session policy** on your role. If the role is assumed with a session policy, that policy also has to allow the call.\\n11. **VPC endpoint policy** on a DynamoDB gateway endpoint, if the call goes through one. Check the endpoint on both sides.\\n12. **Explicit `Deny` statements** in either account's policies. A deny always wins.\\n\\n**Encryption**\\n\\n13. If the table uses a **customer managed KMS key**, your role needs `kms:Decrypt` in its identity policy and permission in the key policy. A table encrypted with the **AWS managed key** (`aws/dynamodb`) can't be accessed cross-account.\\n\\n**How to narrow it down**\\n\\n- Read the exact error text. It often says whether the denial is from an explicit deny, a missing identity-based policy, or a missing resource-based policy. It also names the policy type, such as an SCP or RCP.\\n- Look up the `GetItem` event in CloudTrail. It appears in the table owner's account, and your account logs the matching `AssumeRole` or API call. The `errorMessage` field has the same detail.\\n- Run the IAM policy simulator against the role. Add the table ARN to check the identity side. Review the SCP, RCP and boundary settings by hand.\\n\\nI can check your side of this (the role's policies, boundary, and SCPs visible from your account) if the agent space has access to 012345678901_2. Tell me the role name and region and I'll start there.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-08T13:52:35.032000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "f5f8fad1-c77e-47f1-a0e7-c01a5b6a5db5",
+    "executionId": "4ec19528-34e0-4396-9743-6f34e2c4decc",
+    "recordId": "db4426c8-4dde-48c2-9dfe-982e3b57cdaa",
+    "content": "{\"id\": \"97df6b25-ef5f-46e9-988b-99e3034a8884\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Cross-account access to DynamoDB needs an allow on both sides, and nothing in either account's guardrails can deny it. The resource-based policy on the table is only half of that.\\n\\n**Check these first**\\n\\n1. **Identity-based policy in your account (012345678901_2).** The role also needs its own policy allowing `dynamodb:GetItem`, and the `Resource` must be the table's full ARN in the other account: `arn:aws:dynamodb:<region>:012345678901_1:table/<name>`. A policy scoped to a same-account ARN or to `*` in a different region won't match.\\n2. **Table ARN in the request.** For cross-account calls, pass the table ARN as `TableName`, not the bare name. A bare name resolves to a table in your own account.\\n3. **Region.** The resource policy is attached to the table in one region. Make sure the call goes to that same region.\\n\\n**Details of the resource-based policy**\\n\\n4. **Principal.** Use the role ARN or the account root, not an assumed-role session ARN. If the owner used a role ARN that has since been deleted and recreated, the policy may now hold a stale unique ID. Check for a path in the role ARN too.\\n5. **Actions and resources.** The policy must include `dynamodb:GetItem`, with `Resource` covering the table. If you also query an index, it needs `table/<name>/index/*` as well.\\n6. **Conditions.** `aws:PrincipalOrgID`, `aws:SourceVpce`, `aws:PrincipalTag`, `dynamodb:LeadingKeys`, `dynamodb:Attributes` and similar keys can quietly fail to match.\\n7. **Whether the policy took effect.** Confirm it was saved on the right table, not a replica or a different table with a similar name.\\n\\n**Explicit denies and guardrails**\\n\\n8. **SCPs** on either account, including any region or service restrictions.\\n9. **RCPs (resource control policies)** in the table owner's organization. These can block external principals.\\n10. **Permissions boundary or session policy** on your role. If the role is assumed with a session policy, that policy also has to allow the call.\\n11. **VPC endpoint policy** on a DynamoDB gateway endpoint, if the call goes through one. Check the endpoint on both sides.\\n12. **Explicit `Deny` statements** in either account's policies. A deny always wins.\\n\\n**Encryption**\\n\\n13. If the table uses a **customer managed KMS key**, your role needs `kms:Decrypt` in its identity policy and permission in the key policy. A table encrypted with the **AWS managed key** (`aws/dynamodb`) can't be accessed cross-account.\\n\\n**How to narrow it down**\\n\\n- Read the exact error text. It often says whether the denial is from an explicit deny, a missing identity-based policy, or a missing resource-based policy. It also names the policy type, such as an SCP or RCP.\\n- Look up the `GetItem` event in CloudTrail. It appears in the table owner's account, and your account logs the matching `AssumeRole` or API call. The `errorMessage` field has the same detail.\\n- Run the IAM policy simulator against the role. Add the table ARN to check the identity side. Review the SCP, RCP and boundary settings by hand.\\n\\nI can check your side of this (the role's policies, boundary, and SCPs visible from your account) if the agent space has access to 012345678901_2. Tell me the role name and region and I'll start there.\"}]}",
+    "createdAt": "2026-12-08T13:52:35.110000+00:00",
+    "recordType": "final_response"
+  }
+]
