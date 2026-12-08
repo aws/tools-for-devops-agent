@@ -4,11 +4,11 @@
 > for production use without additional review and testing. Validate it in a
 > non-production account before using it with production workloads.
 
-> ⚠️ This MCP server is designed exclusively for integration with AWS DevOps
-> Agent via Streamable HTTP + SigV4. It is NOT compatible with local MCP clients
-> (Kiro, Cursor, VS Code) that use stdio transport.
+> ⚠️ This MCP server is designed exclusively for integration with AWS Ops Agent
+> (formerly AWS DevOps Agent) via Streamable HTTP + SigV4. It is NOT compatible
+> with local MCP clients (Kiro, Cursor, VS Code) that use stdio transport.
 
-MCP server for AWS Ops Agent (formerly AWS DevOps Agent) that performs a read-only review of an account's hybrid network architecture: **Direct Connect resiliency scoring**, Transit Gateway topology and route tables, Site-to-Site VPN tunnel health, Cloud WAN discovery, VPC endpoints, and DX CloudWatch metrics and alarm coverage, combined into a single architecture summary with severity-classified findings.
+MCP server for AWS Ops Agent that performs a read-only review of an account's hybrid network architecture: **Direct Connect resiliency scoring**, Transit Gateway topology and route tables, Site-to-Site VPN tunnel health, Cloud WAN discovery, VPC endpoints, and DX CloudWatch metrics and alarm coverage, combined into a single architecture summary with severity-classified findings.
 
 AWS Ops Agent's built-in AWS access can call these APIs one at a time. This
 server correlates them across layers and applies a deterministic scoring
@@ -363,7 +363,7 @@ allows `lambda:InvokeFunction` on this function without the
 
 All 13 tools are **read-only**. None is mutative: every AWS call is a
 `Describe*`, `List*`, `Get*`, or `Search*` operation, and the execution role
-grants no write permission. Classify every tool as **read-only** in DevOps
+grants no write permission. Classify every tool as **read-only** in AWS Ops
 Agent. No tool requires in-chat action approval, and the server has no approval
 workflow of its own.
 
