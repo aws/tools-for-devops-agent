@@ -33,9 +33,13 @@ Metadata:
           - EnableAgentCoreObservabilitySetup
           - EnableAgentCoreOpsReview
           - EnableSageMakerAIOpsReview
+          - EnableResilienceReview
           - EnableAwsFsxnOperationsReview
           - EnableEosCostAnalysis
+          - EnableOpsaiCapacityCost
+          - EnableOpsaiIncidentTriage
           - EnableStorageEbsOperations
+          - EnableAwsPerformanceEfficiencyReview
       - Label:
           default: Optional Resource Scoping
         Parameters:
@@ -179,6 +183,23 @@ Parameters:
     Default: 'true'
     AllowedValues: ['true', 'false']
 
+  EnableResilienceReview:
+    Type: String
+    Description: Resilience review skill (adds drs:DescribeSourceServers and lambda:GetFunction read-only). lambda:GetFunction, scoped to this account's functions, also returns a link to download each function's deployment package, valid for 10 minutes, so the agent can read function code. Set to 'false' to leave both out; the skill then uses lambda:GetFunctionConfiguration and reports what it could not read.
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  EnableAwsPerformanceEfficiencyReview:
+    Type: String
+    Description: >
+      AWS Performance Efficiency Review skill (adds compute-optimizer:GetEnrollmentStatus,
+      compute-optimizer:Get*Recommendations for EC2, Auto Scaling groups, EBS, Lambda,
+      ECS and RDS, lambda:GetFunctionConcurrency, and the four trustedadvisor read
+      actions ListChecks, ListRecommendations, GetRecommendation and
+      ListRecommendationResources; the Trusted Advisor API needs a Business or higher
+      Support plan).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
   EnableConfigAthenaCiAnalysis:
     Type: String
     Description: >
@@ -212,6 +233,27 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'true'
 
+  EnableOpsaiCapacityCost:
+    Type: String
+    Description: >
+      opsai-capacity-cost skill. Bedrock, Cost Explorer, CloudWatch, Logs Insights,
+      Service Quotas and s3:GetLifecycleConfiguration reads are already covered by
+      AIDevOpsAgentAccessPolicy; this parameter adds only pricing:GetProducts (published
+      per-token prices for the estimated-cost cross-check; a metadata read, no account data) and
+      the bedrock-agentcore runtime and gateway List/Get reads for the AgentCore status hand-off.
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableOpsaiIncidentTriage:
+    Type: String
+    Description: >
+      opsai-incident-triage skill. Health, CloudWatch, Logs, CloudTrail, Bedrock model, agent and
+      knowledge base, IAM policy and Organizations reads are already covered by
+      AIDevOpsAgentAccessPolicy; this parameter adds bedrock:GetFoundationModelAvailability,
+      bedrock:GetIngestionJob and the bedrock-agentcore runtime and gateway List/Get reads.
+      Metadata only.
+    AllowedValues: ['true', 'false']
+    Default: 'true'
   EnableStorageEbsOperations:
     Type: String
     Description: >
@@ -250,8 +292,12 @@ Conditions:
   SkillSageMakerAIOpsReview: !Equals [!Ref EnableSageMakerAIOpsReview, 'true']
   SkillAwsFsxnOperationsReview: !Equals [!Ref EnableAwsFsxnOperationsReview, 'true']
   SkillLiveStreamingEventReadinessReview: !Equals [!Ref EnableLiveStreamingEventReadinessReview, 'true']
+  SkillResilienceReview: !Equals [!Ref EnableResilienceReview, 'true']
   SkillEosCostAnalysis: !Equals [!Ref EnableEosCostAnalysis, 'true']
+  SkillOpsaiCapacityCost: !Equals [!Ref EnableOpsaiCapacityCost, 'true']
+  SkillOpsaiIncidentTriage: !Equals [!Ref EnableOpsaiIncidentTriage, 'true']
   SkillStorageEbsOperations: !Equals [!Ref EnableStorageEbsOperations, 'true']
+  SkillAwsPerformanceEfficiencyReview: !Equals [!Ref EnableAwsPerformanceEfficiencyReview, 'true']
   ConfigAthenaCiAnalysis: !Equals [!Ref EnableConfigAthenaCiAnalysis, 'true']
   SsmAutomationExecutionRead: !Equals [!Ref EnableSsmAutomationExecutionRead, 'true']
   HasConfigDataBucketArn: !Not [!Equals [!Ref ConfigDataBucketArn, '']]
@@ -662,6 +708,78 @@ Resources:
               - pricing:DescribeServices
             Resource: '*'
 
+  # opsai-capacity-cost: adds ONLY pricing:GetProducts, the Price List read the skill uses to
+  # price CloudWatch token counts for its (estimated) cross-check against Cost Explorer. Every
+  # other read the skill makes -- bedrock:List*/GetFoundationModel/GetInferenceProfile/
+  # GetProvisionedModelThroughput/GetModelInvocationLoggingConfiguration, ce:Get*/List*,
+  # cloudwatch:GetMetricData/ListMetrics/DescribeAlarms, logs:Describe*/StartQuery/
+  # GetQueryResults, servicequotas:Get*/List*, s3:GetLifecycleConfiguration -- is already in
+  # AIDevOpsAgentAccessPolicy (v16). Metadata only: the Price List API returns published prices
+  # and no account data. Without this policy the skill reads prices from the Bedrock pricing
+  # page or reports the model as "unpriced: pricing:GetProducts denied"; billed figures, token
+  # reconciliation, Provisioned Throughput and quota checks run unchanged. The bedrock-agentcore
+  # List/Get reads for runtimes and gateways serve the AgentCore status hand-off; without them that
+  # read is a disclosed permission gap.
+  PolicyOpsaiCapacityCost:
+    Type: AWS::IAM::Policy
+    Condition: SkillOpsaiCapacityCost
+    Properties:
+      PolicyName: DevOpsAgentSkill-OpsaiCapacityCost
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: OpsaiCapacityCostPricingRead
+            Effect: Allow
+            Action:
+              - pricing:GetProducts
+            Resource: '*'
+          - Sid: OpsaiCapacityCostAgentCoreStatusRead
+            Effect: Allow
+            Action:
+              - bedrock-agentcore:ListAgentRuntimes
+              - bedrock-agentcore:GetAgentRuntime
+              - bedrock-agentcore:ListGateways
+              - bedrock-agentcore:GetGateway
+            Resource: '*'
+
+  # opsai-incident-triage: adds the reads AIDevOpsAgentAccessPolicy (v16) lacks.
+  # bedrock:GetFoundationModelAvailability (model access agreement state for an AccessDenied or
+  # ResourceNotFound on a non-entitled model) and bedrock:GetIngestionJob (job status, statistics and
+  # failure reasons) are metadata reads; the bedrock-agentcore List/Get reads for runtimes and gateways
+  # serve the AgentCore status hand-off. Every other read (health:Describe*, cloudwatch, logs,
+  # cloudtrail:LookupEvents, bedrock:List*/GetAgent/GetAgentAlias/GetKnowledgeBase/GetGuardrail, IAM
+  # policy reads, organizations) is already granted. Left out: iam:SimulatePrincipalPolicy (refused by
+  # the agent runtime; the skill evaluates the policy documents) and bedrock:ApplyGuardrail (invokes
+  # the guardrail and is billed; the skill reads bedrock:GetGuardrail). Without this policy model
+  # access is judged from the error text, model lifecycle and CloudTrail, ingestion state from the
+  # ListIngestionJobs summaries, and an AgentCore runtime is reported as unread, never as absent.
+  PolicyOpsaiIncidentTriage:
+    Type: AWS::IAM::Policy
+    Condition: SkillOpsaiIncidentTriage
+    Properties:
+      PolicyName: DevOpsAgentSkill-OpsaiIncidentTriage
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: OpsaiIncidentTriageBedrockRead
+            Effect: Allow
+            Action:
+              - bedrock:GetFoundationModelAvailability
+              - bedrock:GetIngestionJob
+            Resource: '*'
+          - Sid: OpsaiIncidentTriageAgentCoreStatusRead
+            Effect: Allow
+            Action:
+              - bedrock-agentcore:ListAgentRuntimes
+              - bedrock-agentcore:GetAgentRuntime
+              - bedrock-agentcore:ListGateways
+              - bedrock-agentcore:GetGateway
+            Resource: '*'
+
   # Optional: restrict agent to specific regions
   PolicyRegionalRestriction:
     Type: AWS::IAM::Policy
@@ -814,6 +932,69 @@ Resources:
               - compute-optimizer:GetEBSVolumeRecommendations
             Resource: '*'
 
+
+  # aws-performance-efficiency-review: only the read actions NOT already granted by
+  # AIDevOpsAgentAccessPolicy (checked against default version v16): the seven
+  # Compute Optimizer reads, lambda:GetFunctionConcurrency and four Trusted Advisor
+  # reads. Every other API the skill calls (CloudWatch, Logs Insights, X-Ray,
+  # Application Signals, Database Insights through the pi API, ELB, EC2, Auto Scaling,
+  # ECS, EKS, Lambda, RDS, DynamoDB, ElastiCache, SQS, Service Quotas, CloudTrail,
+  # Bedrock Get*/List*, SageMaker Describe*/List* describes and reads) is covered by
+  # the managed policy. Strictly read-only; no Put*, Create*, Update*, or Delete* is
+  # granted. Without this policy the skill names the missing permission for the
+  # Compute Optimizer, reserved-concurrency and Trusted Advisor reads, uses a
+  # fallback, and the rest of the review runs normally. The Trusted Advisor API also
+  # needs a Business Support+, Enterprise Support or Unified Operations plan (existing
+  # Business Support and Enterprise On-Ramp plans keep access until they end on
+  # 2027-01-01); on other plans it returns AccessDenied and the skill reports the
+  # source as unavailable. compute-optimizer:GetECSServiceRecommendations is also in
+  # PolicyEcsOperationReview; it is repeated here so this skill does not depend on
+  # EnableEcsOperationReview.
+  PolicyAwsPerformanceEfficiencyReview:
+    Type: AWS::IAM::Policy
+    Condition: SkillAwsPerformanceEfficiencyReview
+    Properties:
+      PolicyName: DevOpsAgentSkill-AwsPerformanceEfficiencyReview
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # Compute Optimizer defines no resource types, so these actions do not
+          # support resource-level permissions and need Resource '*'.
+          - Sid: PerformanceEfficiencyComputeOptimizerRead
+            Effect: Allow
+            Action:
+              - compute-optimizer:GetEnrollmentStatus
+              - compute-optimizer:GetEC2InstanceRecommendations
+              - compute-optimizer:GetAutoScalingGroupRecommendations
+              - compute-optimizer:GetEBSVolumeRecommendations
+              - compute-optimizer:GetLambdaFunctionRecommendations
+              - compute-optimizer:GetECSServiceRecommendations
+              - compute-optimizer:GetRDSDatabaseRecommendations
+            Resource: '*'
+          # GetFunctionConcurrency supports the Lambda function resource type, so it
+          # is scoped to functions in this account. Region is '*' because the role
+          # is global and the agent reviews every Region of the account.
+          - Sid: PerformanceEfficiencyLambdaConcurrencyRead
+            Effect: Allow
+            Action:
+              - lambda:GetFunctionConcurrency
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
+          # The Trusted Advisor service authorization reference defines no resource
+          # types for these four actions (the Resource types column is empty), so
+          # they do not support resource-level permissions and need Resource '*'.
+          # ListChecks, ListRecommendations and ListRecommendationResources are List
+          # access level, GetRecommendation is Read; none has resource-level scoping.
+          - Sid: PerformanceEfficiencyTrustedAdvisorRead
+            Effect: Allow
+            Action:
+              - trustedadvisor:ListChecks
+              - trustedadvisor:ListRecommendations
+              - trustedadvisor:GetRecommendation
+              - trustedadvisor:ListRecommendationResources
+            Resource: '*'
+
   # aws-systems-manager custom agent add-on: read the per-location settings of
   # multi-account Automation executions. GetAutomationExecution is the only
   # Automation read the review needs that AIDevOpsAgentAccessPolicy does not
@@ -835,6 +1016,42 @@ Resources:
               - ssm:GetAutomationExecution
             Resource:
               - !Sub 'arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:automation-execution/*'
+
+  # resilience-review: only the read actions NOT already granted by
+  # AIDevOpsAgentAccessPolicy. Checked with iam:SimulateCustomPolicy against the
+  # managed policy: 85 of the 89 actions the skill uses are already allowed.
+  # drs:DescribeSourceServers shows whether AWS Elastic Disaster Recovery replicates
+  # the servers; lambda:GetFunction shows where function code lives (the S3 object
+  # or ECR image a recovery Region needs). GetFunction also returns a link to
+  # download the deployment package, valid for 10 minutes, so this policy lets the
+  # agent read every function's code in the account. Both are optional: without
+  # them the skill says what it could not read. The other two,
+  # kafka-cluster:Connect and kafka-cluster:DescribeTopic (MSK topic replication),
+  # act on the cluster's data plane and are not granted here; without them the
+  # skill reports topic replication as not checked.
+  PolicyResilienceReview:
+    Type: AWS::IAM::Policy
+    Condition: SkillResilienceReview
+    Properties:
+      PolicyName: DevOpsAgentSkill-ResilienceReview
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ResilienceReviewRead
+            Effect: Allow
+            Action:
+              - drs:DescribeSourceServers
+            Resource: '*'
+          # GetFunction supports the Lambda function resource type, so it is scoped
+          # to functions in this account. Region is '*' because the role is global
+          # and the agent reviews every Region of the account.
+          - Sid: ResilienceReviewLambdaRead
+            Effect: Allow
+            Action:
+              - lambda:GetFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
 
 Outputs:
   DevOpsAgentRoleArn:
@@ -862,14 +1079,18 @@ Outputs:
         - database-migration-service-expertise: ${EnableDmsOperationReview} (dms:TestConnection)
         - aws-backup-coverage-review: ${EnableAwsBackupCoverageReview} (backup:GetSupportedResourceTypes, config:SelectResourceConfig, dsql:ListClusters, storagegateway:List*)
         - aurora-incident-business-context: ${EnableAuroraIncidentBusinessContext} (config:GetResourceConfigHistory)
-        - agentcore-observability-setup: ${EnableAgentCoreObservabilitySetup} (bedrock-agentcore:Get/ListAgentRuntime, xray:GetTraceSegmentDestination, logs:DescribeDeliveries/DeliverySources/DeliveryDestinations/ResourcePolicies, lambda:GetFunctionConfiguration, ecs:DescribeTaskDefinition/DescribeServices/ListTasks, eks:DescribeCluster)
+        - agentcore-observability-setup: ${EnableAgentCoreObservabilitySetup} (bedrock-agentcore:GetAgentRuntime/ListAgentRuntimes, xray:GetTraceSegmentDestination, logs:DescribeDeliveries/DeliverySources/DeliveryDestinations/ResourcePolicies, lambda:GetFunctionConfiguration, ecs:DescribeTaskDefinition/DescribeServices/ListTasks, eks:DescribeCluster)
         - agentcore-ops-review: ${EnableAgentCoreOpsReview} (bedrock-agentcore read-only List/Get for runtimes/memories/gateways/browsers/code-interpreters/workload-identities, ec2:DescribeSubnets)
         - config-cost-optimization Athena add-on: ${EnableConfigAthenaCiAnalysis} (athena:StartQueryExecution/GetQueryExecution/GetQueryResults, s3:GetObject on the Config data bucket; also needs an Athena-managed-results workgroup. Glue reads and athena:GetWorkGroup are already in the managed policy)
         - sagemaker-ai-ops-review: ${EnableSageMakerAIOpsReview} (savingsplans:DescribeSavingsPlans)
         - aws-fsxn-operations-review: ${EnableAwsFsxnOperationsReview} (fsx:Describe*/ListTagsForResource, cloudwatch:DescribeAlarms/GetMetricData/GetMetricStatistics/ListMetrics, backup:ListProtectedResources/ListRecoveryPointsByResource, ec2:DescribeSecurityGroups/NetworkInterfaces/Subnets/RouteTables)
         - live-streaming-event-readiness-review: ${EnableLiveStreamingEventReadinessReview} (mediatailor:ListPlaybackConfigurations/GetPlaybackConfiguration/ListPrefetchSchedules, route53-recovery-cluster:ListRoutingControls)
+        - resilience-review: ${EnableResilienceReview} (drs:DescribeSourceServers, lambda:GetFunction)
         - eos-cost-analysis: ${EnableEosCostAnalysis} (pricing:GetProducts/GetAttributeValues/DescribeServices — resource discovery is covered by the managed policy)
+        - opsai-capacity-cost: ${EnableOpsaiCapacityCost} (pricing:GetProducts, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway — Bedrock, Cost Explorer, CloudWatch, Logs, Service Quotas and s3:GetLifecycleConfiguration reads are covered by the managed policy; without it prices fall back to the pricing page or "unpriced")
+        - opsai-incident-triage: ${EnableOpsaiIncidentTriage} (bedrock:GetFoundationModelAvailability/GetIngestionJob, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway)
         - storage-ebs-operations: ${EnableStorageEbsOperations} (ec2:GetEbsEncryptionByDefault/GetEbsDefaultKmsKeyId, dlm:GetLifecyclePolicies/GetLifecyclePolicy, rbin:ListRules/GetRule, fis:GetExperiment, compute-optimizer:GetEBSVolumeRecommendations)
+        - aws-performance-efficiency-review: ${EnableAwsPerformanceEfficiencyReview} (compute-optimizer:GetEnrollmentStatus, compute-optimizer:Get*Recommendations for EC2/ASG/EBS/Lambda/ECS/RDS, lambda:GetFunctionConcurrency, trustedadvisor:ListChecks/ListRecommendations/GetRecommendation/ListRecommendationResources)
         - aws-systems-manager custom agent add-on: ${EnableSsmAutomationExecutionRead} (ssm:GetAutomationExecution on this account's automation executions, for the per-location settings of multi-account runs; the aws-systems-manager skill itself needs no extra policy)
       Skills covered by AIDevOpsAgentAccessPolicy (no extra policy needed):
         - aws-eks-operations-review, eks-upgrade-readiness, enrich-with-aws-security-agent, crm-production-investigation-guidelines

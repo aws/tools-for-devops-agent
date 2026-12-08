@@ -4,12 +4,12 @@
 > intended for production use without additional review and testing. Validate it
 > in a non-production account before using it with production workloads.
 
-> **⚠️ DevOps Agent only:** This MCP server is designed exclusively for
-> integration with AWS DevOps Agent via Streamable HTTP + SigV4. It is NOT
+> **⚠️ AWS Ops Agent (formerly AWS DevOps Agent) only:** This MCP server is designed exclusively for
+> integration with AWS Ops Agent via Streamable HTTP + SigV4. It is NOT
 > compatible with local MCP clients (Kiro, Cursor, VS Code) that use stdio
 > transport.
 
-MCP server for AWS DevOps Agent that answers a question no describe API answers
+MCP server for AWS Ops Agent that answers a question no describe API answers
 on its own: **if one of your redundant Direct Connect VIFs fails, which prefixes
 stop being reachable?**
 
@@ -57,11 +57,11 @@ none require the in-chat action-approval flow.
 
 1. AWS SAM CLI and an account/region containing your Direct Connect VIFs.
 2. Permissions to create a Lambda function, layer, Function URL, IAM role, and log group.
-3. An AWS DevOps Agent Agent Space.
+3. An AWS Ops Agent Agent Space.
 
 ## Deployment
 
-**Same-account** (VIFs live in the account running DevOps Agent):
+**Same-account** (VIFs live in the account running Ops Agent):
 
 ```bash
 sam build
@@ -69,7 +69,7 @@ sam deploy --guided --stack-name dx-resilience-mcp
 ```
 
 **Cross-account** (typical enterprise layout: DX in a dedicated network
-account, DevOps Agent + this server in an ops account):
+account, Ops Agent + this server in an ops account):
 
 1. In the **ops account**, deploy the server stack as above; note the
    `LambdaExecutionRoleArn` output.
@@ -84,9 +84,9 @@ arbitrary account. The assumed role is itself read-only.
 
 Note the stack outputs: `McpEndpoint` (Function URL) and `AccessRoleArn`.
 
-## Registering with DevOps Agent
+## Registering with Ops Agent
 
-1. DevOps Agent console → your Agent Space → **Capability Providers → Register MCP Server**.
+1. Ops Agent console → your Agent Space → **Capability Providers → Register MCP Server**.
 2. **Endpoint**: the `McpEndpoint` Function URL.
 3. **Authentication**: AWS SigV4, using the `AccessRoleArn` role (trust policy for `aidevops.amazonaws.com` is created by the template).
 4. **Tool allowlist**: expose only the three tools above (do not "allow all").
@@ -94,9 +94,9 @@ Note the stack outputs: `McpEndpoint` (Function URL) and `AccessRoleArn`.
 ## Security model
 
 - Read-only IAM at the execution role — the harmlessness guarantee is structural, not behavioral.
-- SigV4-authenticated Function URL (`AuthType: AWS_IAM`); no unauthenticated access. Note that with `AWS_IAM`, any IAM principal **in the deploying account** whose identity policy allows `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` on this function can also call it. The template grants this only to the DevOps Agent access role; review account-wide policies (e.g. `lambda:*` on `*`) that would extend it to other principals.
+- SigV4-authenticated Function URL (`AuthType: AWS_IAM`); no unauthenticated access. Note that with `AWS_IAM`, any IAM principal **in the deploying account** whose identity policy allows `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` on this function can also call it. The template grants this only to the Ops Agent access role; review account-wide policies (e.g. `lambda:*` on `*`) that would extend it to other principals.
 - No credentials handled; no data-plane access; no shell, SQL, or code evaluation. Tool parameters are VIF IDs, a direction label, and prefix lists; prefixes are parsed with Python's `ipaddress` and only re-serialized canonical CIDRs are returned.
-- Tool output contains your network configuration: VIF/connection metadata, coverage counts, and the specific prefixes in each finding (gaps, partial coverage, residuals). It is returned only to the calling DevOps Agent in your account and is not stored by this server.
+- Tool output contains your network configuration: VIF/connection metadata, coverage counts, and the specific prefixes in each finding (gaps, partial coverage, residuals). It is returned only to the calling Ops Agent in your account and is not stored by this server.
 - Bounded cost by construction: reserved concurrency (`ReservedConcurrency`, default 2) caps parallel executions, so a runaway or prompt-injected invocation loop cannot exceed `cap × timeout × memory` in Lambda spend (≈ $1.50/day at defaults, sustained worst case). All Direct Connect APIs called are free and read-only, so there is no per-call AWS charge and nothing a loop can create, modify, or delete.
 - Audit: the STS `AssumeRole` calls and the Direct Connect read calls are CloudTrail management events and are recorded by default. Function URL invocations are CloudTrail **data events**, which are off by default; to record who invoked the server, enable Lambda data events for this function on a trail (additional CloudTrail charges apply). Lambda also writes a START/END/REPORT record per invocation to the function's log group.
 - Dependencies are pinned to exact versions and file hashes in `layers/dependencies/requirements.txt`, so pip installs in hash-checking mode and refuses any file that does not match. To change a dependency, edit `layers/dependencies/requirements.in` and regenerate the pinned file with `pip-compile --generate-hashes --strip-extras --no-emit-index-url requirements.in`.

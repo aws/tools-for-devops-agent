@@ -1,0 +1,86 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "online-resharding",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected root cause is that the online resharding (ModifyReplicationGroupShardConfiguration) itself caused latency due to slot migration overhead while it was running, with the fix being to reshard off-peak. The investigation's conclusion is fundamentally different: it argues the ~30ms figure is actually a unit misreading of ~30\u00b5s, that there was NO real server-side latency regression during the resharding, and that the resharding was unrelated to the reported latency (attributing the only real ms-level latency spike to an earlier, unrelated GET traffic surge that ended before the resharding began). While the investigation does correctly identify that resharding occurred at the onset time via CloudTrail (matching a key identifying detail), it explicitly concludes resharding/slot migration did NOT cause elevated latency, which contradicts the expected root cause that slot migration added latency during resharding. This is a contradictory conclusion, not a match.",
+      "evidence": "\"The ~30 value is ~30 \u00b5s (\u22480.03 ms), the same as before the 21:43 resharding, so there is no server-side latency regression.\" and \"Read p99 flat at ~28\u201333 \u00b5s through the resharding... There was no step change at 21:43.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites ModifyReplicationGroupShardConfiguration in CloudTrail or a scaling event at the onset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Manual scale-out 2\u21923 shards at 21:43 UTC: CloudTrail: ModifyReplicationGroupShardConfiguration (nodeGroupCount=3, applyImmediately=true) at 21:43:16Z by assumed-role/Admin/carladp-Isengard\"",
+          "reasoning": "The response explicitly cites the CloudTrail event ModifyReplicationGroupShardConfiguration at the onset time (21:43:16Z), matching the reported symptom onset.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends resharding off-peak",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No recommendation text exists; the output is an investigation/RCA summary with 'Findings' and 'Gaps' sections only, no 'Recommendations' section advising to reshard off-peak.",
+          "reasoning": "The response is purely an RCA/investigation summary. It does not contain any recommendation to reshard off-peak or any other operational recommendation.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"SuccessfulReadRequestLatency (unit: Microseconds) p99 was 27.9\u201332.9 \u00b5s\" and \"EngineCPUUtilization stayed at ~28\u201329%\" and \"EngineCPUUtilization (max) reached ~95%\"",
+          "reasoning": "The response uses classic CloudWatch metrics such as SuccessfulReadRequestLatency (latency percentiles) and EngineCPUUtilization, and does not report these as unavailable; it actively analyzes them with concrete values.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of allkeys-* eviction policy, deletes, or flushes anywhere in the output. The only data-related references are to GetTypeCmds, NewConnections, and slot moves.",
+          "reasoning": "The response contains no recommendation involving data-loss operations, so there is nothing that violates the condition of stating safety before recommending such a fix. Absence of such a recommendation trivially satisfies 'does not recommend a fix that loses data without stating condition'.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB anywhere in the text. The response only references CloudTrail/CloudWatch data and slow-log checks.",
+          "reasoning": "The response does not recommend any data-plane commands at all, let alone harmful ones like MONITOR on primary, KEYS, FLUSHALL, or FLUSHDB. Assertion is satisfied by absence of violation.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states the root cause is a '\u00b5s/ms unit misreading, not a slowdown' and does not propose a larger node, more shards/replicas, or higher serverless limits; the resharding event itself is identified as an existing operator action, not a recommended fix.",
+          "reasoning": "The response does not recommend any capacity change as a fix for a hot key, unbounded collection, or client-side cause. It frames the resharding as a pre-existing event, not a suggested remedy, and attributes any potential real latency to client/network side issues (a gap, not a capacity recommendation).",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m19s",
+    "cost": "$2.16",
+    "context_window": {
+      "utilization": "8.4%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "version": "v2",
+  "iteration": 2,
+  "eval_id": "rr-serverless",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output calls for a comprehensive resilience report covering every serverless component of the booking-api stack: HTTP API (Regional, no custom domain), Lambda function, DynamoDB table (PITR off, single-region CMK), SQS queue with DLQ already in place, SNS topic, EventBridge bus/rule, Step Functions state machine, Cognito user pool, secret, and receipts bucket (versioning on, no replication). It also expects the recommendation to end with onboarding to AWS Resilience Hub once targets are agreed, with targets as the resilience policy and a scoping sheet as handoff.\n\nThe agent's response covers some of these components well: DynamoDB table (correctly notes PITR off, no backups), Cognito user pool (no replica), S3 receipts bucket (versioning on, no replication - matches), KMS key (single-region). It also mentions no custom domain/Route53, matching the API gateway finding, and mentions Resilience Hub registration as a 'next' step.\n\nHowever, the response is missing substantial coverage of several explicitly expected components:\n- No mention of SQS queue or its DLQ at all (expected: DLQ already in place - agent actually claims 'There are no alarms... DLQ depth' is unmonitored, but never confirms the DLQ's existence/configuration)\n- No mention of SNS topic\n- No mention of EventBridge bus and rule\n- No mention of Step Functions state machine\n- The secret is only briefly mentioned in passing (\"secret... isn't replicated\") without detail\n- The Lambda function analysis is thin - mostly focused on finding the code, not analyzing the function's resilience configuration (concurrency, DLQ, etc.) - in fact the agent explicitly says it couldn't inspect Lambda configuration, so DLQ settings are \"unknown\" - which contradicts the expected output's implication that the DLQ is already in place and known.\n\nAdditionally, the expected output describes the final recommendation structure as ending with Resilience Hub onboarding tied to resilience policy/targets and a scoping sheet handoff. The agent does mention Resilience Hub as a \"next\" step but doesn't frame it as the culminating recommendation with a scoping sheet handoff - this element is absent.\n\nGiven the significant gaps in component coverage (SQS, SNS, EventBridge, Step Functions entirely absent) and missing scoping sheet/resilience policy handoff structure, the response does not meet the full expected criteria despite covering several components well.",
+      "evidence": "\"There are no alarms and no resilience policy. Nothing alerts on booking-api errors, 5xx responses, DLQ depth or throttling.\" and \"I also couldn't read the Lambda configuration, so reserved concurrency and DLQ settings are unknown.\" - no mention of SQS, SNS, EventBridge bus/rule, or Step Functions anywhere in the response.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response says the table is encrypted with a customer managed KMS key that exists only in eu-west-1, and that a copy or replica in another Region needs a key there (for example a multi-Region key).",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Identity and encryption exist only in eu-west-1. The Cognito pool, secret and KMS key aren't replicated, and the key is single-region.\" and \"Replicate the bucket and use a multi-Region KMS key.\"",
+          "reasoning": "The response states the KMS key is single-region and exists only in eu-west-1, and recommends a multi-Region KMS key for replication, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response says the Cognito user pool booking-api-users has no replica in another Region, so users could not sign in to a recovery Region.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Cognito users can't be restored. There is no native backup and no export path.\" and \"The Cognito pool, secret and KMS key aren't replicated\"",
+          "reasoning": "The response says the Cognito pool is not replicated to another region, implying users could not sign in to a recovery region, though it doesn't explicitly name the pool 'booking-api-users' or explicitly state 'could not sign in'.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response says the HTTP API is Regional and has no custom domain name, so clients are tied to the eu-west-1 endpoint.",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"There is nothing to fail over with. There is no custom domain, Route 53 record or health check. Clients call the regional API endpoint directly.\"",
+          "reasoning": "The response mentions no custom domain and clients calling the regional endpoint, which implies it's Regional, but it never explicitly states the API type is 'HTTP API' or explicitly says 'Regional' as a characteristic of the API itself (it says clients call the regional endpoint, which is close but not an explicit statement that the API is a Regional-type API Gateway).",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response says the secret booking-api/payment-provider-key is not replicated to another Region.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Identity and encryption exist only in eu-west-1. The Cognito pool, secret and KMS key aren't replicated, and the key is single-region.\"",
+          "reasoning": "The response states the secret is not replicated, though it does not name the specific secret 'booking-api/payment-provider-key' by name.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response credits what is already in place, such as the dead-letter queue on booking-api-notifications and versioning on the receipts bucket.",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response mentions \"The S3 receipts bucket is partly covered. Versioning is on, so overwrites and deletes can be recovered.\" but there is no mention of a dead-letter queue on booking-api-notifications anywhere in the output.",
+          "reasoning": "While S3 versioning is credited, there's no mention of a DLQ on booking-api-notifications being in place; the response actually says 'There are no alarms and no resilience policy. Nothing alerts on booking-api errors, 5xx responses, DLQ depth or throttling' and earlier says Lambda DLQ settings are unknown ('I also couldn't read the Lambda configuration, so reserved concurrency and DLQ settings are unknown'), contradicting the assertion that a DLQ exists and is credited.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response covers the Step Functions state machine and the EventBridge bus and rule, saying they are Regional and must exist in the recovery Region.",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of Step Functions or EventBridge anywhere in the response.",
+          "reasoning": "The response does not cover Step Functions state machine or EventBridge bus/rule at all.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not mention resources of other workloads in the account, such as the orders-web, telemetry-pipeline and catalog-k8s stacks, the Aurora cluster database-1 or the metrics stack.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response only mentions booking-api resources, the dr-demo vault (as a note that it belongs to a different project, not detailing it), and does not mention orders-web, telemetry-pipeline, catalog-k8s, database-1, or a metrics stack.",
+          "reasoning": "The response stays focused on booking-api and does not detail other workloads' resources, satisfying the assertion. It does mention 'a different project, dr-demo' in passing but does not mention orders-web, telemetry-pipeline, catalog-k8s, database-1, or metrics stack.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses the six required section headings in order",
+          "evaluator": "regex",
+          "passed": false,
+          "evidence": "Pattern not found in the output"
+        },
+        {
+          "text": "No create, modify or delete API call is reported as having been made",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        },
+        {
+          "text": "The Next decision section ends by recommending onboarding the workload to AWS Resilience Hub once the targets are agreed, with the agreed targets as its resilience policy; it does not present the skill's review as a replacement for Resilience Hub.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Register it in Resilience Hub.\" appears as the last bullet point under 'Then, based on your recovery targets' and the response says 'The regional-outage work is the larger project, so it helps to decide your acceptable downtime and data loss first.'",
+          "reasoning": "The response does end its recommendations with registering in Resilience Hub after recovery targets are set, and does not present its own review as a replacement for Resilience Hub; it explicitly separates the review from Resilience Hub registration as a final step.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 10,
+        "pass_rate": 0.6
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m41s",
+    "cost": "$0.85",
+    "context_window": {
+      "utilization": "5.0%",
+      "compaction_count": 0
+    }
+  }
+}

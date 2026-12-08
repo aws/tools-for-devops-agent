@@ -1,12 +1,12 @@
-# PostgreSQL DBA MCP Server for AWS DevOps Agent
+# PostgreSQL DBA MCP Server for AWS Ops Agent
 
-A Model Context Protocol (MCP) server for read-only diagnostics of Amazon RDS for PostgreSQL and Aurora PostgreSQL. It exposes exactly 9 MCP tools, including 55 predefined SQL diagnostics across 11 categories, and complete Markdown health/pre-upgrade reports presented on screen (`report_format="markdown"`, plus an explicit five-query `quick` health mode). Reports are returned as the tool result and shown in the AWS DevOps Agent Output panel; the server produces no downloadable file, no HTML document, and never writes to S3 or mints a presigned URL.
+A Model Context Protocol (MCP) server for read-only diagnostics of Amazon RDS for PostgreSQL and Aurora PostgreSQL. It exposes exactly 9 MCP tools, including 55 predefined SQL diagnostics across 11 categories, and complete Markdown health/pre-upgrade reports presented on screen (`report_format="markdown"`, plus an explicit five-query `quick` health mode). Reports are returned as the tool result and shown in the Output panel of AWS Ops Agent (formerly AWS DevOps Agent); the server produces no downloadable file, no HTML document, and never writes to S3 or mints a presigned URL.
 
 This MCP server is sample code for technical review. Validate it in a non-production account and database before broader use.
 
 **When to use this MCP vs. the other RDS/Aurora options:** use this PostgreSQL DBA MCP (with the `postgresql-dba` skill) for deep, PostgreSQL-specific database-internal diagnostics over a direct, TLS-pinned connection — health reports, `shared_buffers`/memory sizing, vacuum/XID, indexes, statement performance, replication, connections, and locks. Use the `rds-aidba` MCP (with the `database-rds-devops` skill) for cross-engine Aurora MySQL **and** Aurora PostgreSQL data-plane checks over the RDS Data API. For a control-plane, Well-Architected operational review driven by native RDS/Aurora/CloudWatch APIs rather than in-database SQL, use the `rds-operation-review` skill instead.
 
-> **AWS DevOps Agent only:** This server uses Streamable HTTP with AWS IAM/SigV4 and is designed exclusively for AWS DevOps Agent. It is not compatible with stdio-based local MCP clients such as Kiro, Cursor, or VS Code.
+> **AWS Ops Agent only:** This server uses Streamable HTTP with AWS IAM/SigV4 and is designed exclusively for AWS Ops Agent. It is not compatible with stdio-based local MCP clients such as Kiro, Cursor, or VS Code.
 
 ## Deployment status and boundaries
 
@@ -19,7 +19,7 @@ The SAM template creates or updates:
 - A Lambda execution role scoped to the configured secret and diagnostic AWS APIs, plus the EC2 network-interface lifecycle actions required for Lambda VPC attachment
 - Four private AWS API interface endpoints in one approved subnet, protected by a dedicated endpoint security group
 
-The stack does **not** create the database login, secret, subnets, Lambda/database security groups, NAT gateway, AWS DevOps Agent registration, or Agent Space association. Those remain separate changes requiring explicit approval.
+The stack does **not** create the database login, secret, subnets, Lambda/database security groups, NAT gateway, AWS Ops Agent registration, or Agent Space association. Those remain separate changes requiring explicit approval.
 
 The MCP endpoint is the `MCPEndpointUrl` stack output and ends in `/mcp`.
 
@@ -27,7 +27,7 @@ The MCP endpoint is the `MCPEndpointUrl` stack output and ends in `/mcp`.
 
 Reports are delivered on screen only. `run_full_health_check` and
 `check_upgrade_readiness` return the complete, validated report as one Markdown
-tool result, which the AWS DevOps Agent shows in its expandable Output panel. The
+tool result, which the AWS Ops Agent shows in its expandable Output panel. The
 server produces **no** downloadable file, no HTML document, no S3 object, and no
 URL: it does not write to Amazon S3, create a bucket, or mint a presigned URL, so
 there is no server-side report publication Way Out and no bearer download
@@ -45,7 +45,7 @@ perspective.
 6. PostgreSQL TLS verifies the certificate and endpoint hostname against the SHA-256-pinned Amazon RDS global CA bundle packaged by the layer build.
 7. The Lambda Function URL uses `AWS_IAM`; do not change it to `NONE`.
 8. Use a dedicated PostgreSQL login with `CONNECT` and `pg_monitor`, not an application owner or `rds_superuser`. On PostgreSQL 14 and earlier (and databases upgraded from them), also run `REVOKE CREATE ON SCHEMA public FROM PUBLIC` as defense in depth.
-9. In AWS DevOps Agent, register only the 9 documented tools. All tools are read-only: diagnostics return evidence, and reports are returned as on-screen Markdown tool results with no S3 write, URL, or downloadable file.
+9. In AWS Ops Agent, register only the 9 documented tools. All tools are read-only: diagnostics return evidence, and reports are returned as on-screen Markdown tool results with no S3 write, URL, or downloadable file.
 10. Every `shared_buffers` analysis uses explicit fail-closed evidence gates. Call `list_rds_instances()` first; for Aurora, analyze the sole current allowlisted writer, collect `get_instance_config`, 60 minutes of `get_instance_metrics`, DB instance parameter-group evidence, and live query 2.1, then finish with `list_rds_instances(expected_writer_id="<writer-id>")`. The analysis may continue only when that call emits `SHARED_BUFFERS_FINAL_GATE: PASS`; on failure, discard mixed evidence and restart once. The PASS response emits the exact reader opt-in question. Reader analysis, when approved, uses individual allowlisted reader instance endpoints rather than the load-balanced reader endpoint. Query 2.1 reports effective PostgreSQL settings, not AWS parameter provenance. `get_parameter_group` reads only the DB instance parameter group; with `filter_modified=True` it returns only `AWS Source=user` values, because `Source=system` formulas are not user overrides. Aurora cluster provenance and exact engine defaults remain `UNKNOWN` unless separately proven. `get_instance_config` and `get_instance_metrics` emit `MEMORY_SIZING_GATE: INSUFFICIENT_EVIDENCE`; metrics emit `CACHE_FIT_GATE: OBSERVATION_ONLY`. Therefore, no percentage, page count, formula, byte/GiB target, reset, or reboot action may be inferred from advertised RAM, cache-hit ratio, or FreeableMemory, or back-solved from `effective_cache_size`, another live setting, or a sibling formula. A perfect cache-hit observation does not prove the working set fits, and FreeableMemory is availability/reclaimability evidence—not wasted or unused memory. For Aurora, the baseline policy is `USE_VERIFIED_AURORA_ENGINE_DEFAULT`: once exact cluster provenance and the exact engine default are independently verified, recommend that verified default unless an approved workload-specific reason supports a custom value. A perfect cache-hit ratio does not change this policy, and the default must not be described as a fixed percentage without exact version-specific evidence. RDS PostgreSQL uses query 6.3 for its connected-database cache observation and does not use the Aurora final-writer or reader-question flow.
 
 These application controls supplement—not replace—IAM, VPC, security-group, database privilege, and change-management controls.
@@ -95,7 +95,7 @@ is escaped, and the report footer identifies the upstream source/commit.
 By default, `run_full_health_check(..., report_format="markdown",
 instance_id="...", report_name="...")` runs all 26 canonical sections and
 returns one server-validated Markdown tool result with begin/end completeness
-markers and section-aware metadata. In AWS DevOps Agent, live testing shows the
+markers and section-aware metadata. In AWS Ops Agent, live testing shows the
 complete report in the tool's expandable **Output** panel; the managed primary
 chat may add its own summary or commentary. Custom skill instructions and MCP
 metadata cannot reliably override that managed final-response behavior. The
@@ -136,7 +136,7 @@ and replaces literals and bind references before report serialization. Raw or
 full query text and usernames are not included. A full normalized statement
 still requires a separate, explicit, approved `pg_stat_statements` lookup.
 
-Reports are delivered on screen only. In AWS DevOps Agent, the complete Markdown
+Reports are delivered on screen only. In AWS Ops Agent, the complete Markdown
 tool result is available from the expandable **Output** panel, while the managed
 primary chat may show an additional summary.
 
@@ -153,7 +153,7 @@ measured reclaimable space, does not infer cache fit, derive `shared_buffers`
 from memory or sibling settings, prescribe index/slot/reader actions, issue
 immediate maintenance commands, or claim upgrade approval.
 
-## Example AWS DevOps Agent chat prompts
+## Example AWS Ops Agent chat prompts
 
 Replace the placeholders with values from the configured allowlists:
 
@@ -167,7 +167,7 @@ The server supplies its configured Secrets Manager credential automatically. Do 
 | --- | --- |
 | Discover targets | “List the PostgreSQL instances available to this diagnostic server.” |
 | Discover checks | “Show all available PostgreSQL health queries and their category and query IDs.” |
-| Complete Markdown health check | “Run a complete health check for `<allowlisted-instance-id>` against `<allowlisted-endpoint>`, database `<allowlisted-database>`. In AWS DevOps Agent, expand the tool Output panel to view all 26 sections; the primary chat may show a managed summary.” |
+| Complete Markdown health check | “Run a complete health check for `<allowlisted-instance-id>` against `<allowlisted-endpoint>`, database `<allowlisted-database>`. In AWS Ops Agent, expand the tool Output panel to view all 26 sections; the primary chat may show a managed summary.” |
 | Quick health check | “Run the explicit five-query quick health check against `<allowlisted-endpoint>`, database `<allowlisted-database>`.” |
 | Customer-shareable report | “Create a health report for `<allowlisted-instance-id>` against `<allowlisted-endpoint>`, database `<allowlisted-database>`, using report name `<approved-report-name>`. Present it on screen in the Output panel.” |
 | Server and configuration | “Run PostgreSQL version check 1.1 and key-parameter check 2.1 against `<allowlisted-endpoint>`, database `<allowlisted-database>`.” |
@@ -210,7 +210,7 @@ review; it does not prove system-catalog dependency.
 
 ## Prerequisites
 
-### AWS DevOps Agent
+### AWS Ops Agent
 
 - A non-production Agent Space for initial validation
 - Permission to register MCP servers and associate them with the Agent Space
@@ -219,7 +219,7 @@ review; it does not prove system-catalog dependency.
 
 If registration offers only OAuth or API-key authentication, stop. Use the approved AWS-IAM onboarding path or an approved authenticated gateway. Do not make the Function URL public.
 
-Public reference: [Connect MCP servers to AWS DevOps Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html)
+Public reference: [Connect MCP servers to AWS Ops Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html)
 
 ### Workstation
 
@@ -429,9 +429,9 @@ FUNCTION_ARN=$(aws cloudformation describe-stacks \
 printf 'MCP endpoint: %s\nFunction ARN: %s\n' "$MCP_ENDPOINT" "$FUNCTION_ARN"
 ```
 
-The endpoint must end in `/mcp`. Test IAM/SigV4 initialization with an approved caller before changing DevOps Agent permissions. Invocation creates logs and may incur cost but should not modify database or AWS resources.
+The endpoint must end in `/mcp`. Test IAM/SigV4 initialization with an approved caller before changing Ops Agent permissions. Invocation creates logs and may incur cost but should not modify database or AWS resources.
 
-## Authorize the AWS DevOps Agent caller (mutating IAM)
+## Authorize the AWS Ops Agent caller (mutating IAM)
 
 Identify the exact caller role. It needs both actions, scoped to the function:
 
@@ -459,7 +459,7 @@ Cross-account callers also require corresponding resource-based permissions on t
 
 AWS reference: [Control access to Lambda function URLs](https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html)
 
-## Register with AWS DevOps Agent (mutating configuration)
+## Register with AWS Ops Agent (mutating configuration)
 
 1. Confirm the registration workflow supports AWS IAM/SigV4.
 2. In **Services**, open MCP server registration and register `MCP_ENDPOINT`.
@@ -472,7 +472,7 @@ AWS reference: [Control access to Lambda function URLs](https://docs.aws.amazon.
 
 Stop if discovery returns a different count or unexpected tool name.
 
-The companion PostgreSQL DBA skill ships in a separate follow-up pull request and is not packaged in the Lambda stack or installed by MCP registration. Once it lands, install it separately through an approved AWS DevOps Agent skill workflow; do not place the skill and server in one directory.
+The companion PostgreSQL DBA skill ships in a separate follow-up pull request and is not packaged in the Lambda stack or installed by MCP registration. Once it lands, install it separately through an approved AWS Ops Agent skill workflow; do not place the skill and server in one directory.
 
 ## End-to-end verification
 
@@ -511,7 +511,7 @@ Direct Python data-plane tests can be run only against an approved non-productio
 | Queries 6.1 or 6.2 fail | Confirm `pg_stat_statements` is enabled and installed; queries 6.3 and 6.4 do not require that extension |
 | Tool count mismatch | Confirm deployed code revision, refresh discovery, and stop registration until resolved |
 | `search_user_tools` reports no tools | Confirm the MCP Capability Provider is enabled and associated with the Agent Space/Chat agent, save the 9-tool read-only selection, reconnect the provider, and start a new chat. |
-| Complete Markdown not visible in primary chat | Expand the `run_full_health_check` tool's **Output** panel. AWS DevOps Agent may render the validated 26-section result there and add a managed summary in the primary chat; custom skills cannot reliably override that final-response format. |
+| Complete Markdown not visible in primary chat | Expand the `run_full_health_check` tool's **Output** panel. AWS Ops Agent may render the validated 26-section result there and add a managed summary in the primary chat; custom skills cannot reliably override that final-response format. |
 | Same-chat rerun is deduplicated | Start a new chat for an independent snapshot. The managed chat layer may treat a repeated request as already answered instead of invoking the tool again. |
 
 Inspect `/aws/lambda/postgresql-dba-mcp-<stage>` without sharing secret values or sensitive connection metadata.
@@ -519,7 +519,7 @@ Inspect `/aws/lambda/postgresql-dba-mcp-<stage>` without sharing secret values o
 ## Remaining limitations
 
 - This sample has not completed production security or operational-readiness approval.
-- Direct Function URL registration depends on an AWS DevOps Agent workflow that supports AWS IAM/SigV4.
+- Direct Function URL registration depends on an AWS Ops Agent workflow that supports AWS IAM/SigV4.
 - Major-version readiness results are limited heuristics, not an authoritative compatibility decision.
 - Exact package versions are pinned, but dependency updates still require vulnerability and license review.
 - Performance queries 6.1 and 6.2 require separate `pg_stat_statements` configuration.
