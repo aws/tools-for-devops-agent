@@ -96,7 +96,15 @@ Key fields:
 
 ## segmentation_type_id Values (Table 23)
 
-### Program Boundaries (0x10-0x1A)
+### Identification and Ad Server (0x00-0x02)
+
+| Type ID | Hex | Name | Description |
+|---------|-----|------|-------------|
+| 0 | 0x00 | Not Indicated | No segmentation type indicated. |
+| 1 | 0x01 | Content Identification | Identifies the content (UPID) without marking a boundary. MediaPackage v2 `ScteFilter` value `CONTENT_IDENTIFICATION`. |
+| 2 | 0x02 | Call Ad Server | Signals a call to an ad server (addressable workflows). MediaPackage v2 `ScteFilter` value `CALL_AD_SERVER`. |
+
+### Program Boundaries (0x10-0x19)
 
 | Type ID | Hex | Name | Description |
 |---------|-----|------|-------------|
@@ -105,7 +113,11 @@ Key fields:
 | 18 | 0x12 | Program Early Termination | Program ended early. |
 | 19 | 0x13 | Program Breakaway | Temporary departure from program. |
 | 20 | 0x14 | Program Resumption | Return from breakaway. |
-| 25 | 0x19 | Program Join | Join a program already in progress. |
+| 21 | 0x15 | Program Runover Planned | Program extends past its scheduled end, as planned. |
+| 22 | 0x16 | Program Runover Unplanned | Program extends past its scheduled end, unplanned. |
+| 23 | 0x17 | Program Overlap Start | Start of a program that overlaps the previous one. |
+| 24 | 0x18 | Program Blackout Override | Overrides a blackout for the program. |
+| 25 | 0x19 | Program Start - In Progress | Program start signaled after the program has already begun. |
 
 ### Chapter Boundaries (0x20-0x21)
 
@@ -183,29 +195,41 @@ Key fields:
 |------|--------|------|-------------|
 | 0x00 | 0 | Not Used | No UPID present. |
 | 0x01 | variable | User Defined | Deprecated: use 0x0C. |
+| 0x02 | 8 | ISCI | Industry Standard Commercial Identifier. Deprecated: use 0x03. |
 | 0x03 | 12 | Ad-ID | Advertising Digital Identification (4 alpha + 8 alphanumeric). |
+| 0x04 | 32 | UMID | SMPTE 330 Unique Material Identifier. |
+| 0x05 | 8 | ISAN | ISO 15706 ISAN (unversioned). Deprecated: use 0x06. |
 | 0x06 | 12 | ISAN | ISO 15706-2 versioned ISAN. |
+| 0x07 | 12 | TID | Tribune Media Systems program identifier. |
 | 0x08 | 8 | AiringID | Formerly Turner ID. |
 | 0x09 | variable | ADI | CableLabs ADI identifier. |
 | 0x0A | 12 | EIDR | Entertainment Identifier Registry. |
+| 0x0B | variable | ATSC Content Identifier | ATSC A/57B content identifier. |
 | 0x0C | variable | MPU() | Managed Private UPID structure. |
 | 0x0D | variable | MID() | Multiple UPID (contains nested UPIDs). |
 | 0x0E | variable | ADS Information | URI for ad server information. |
+| 0x0F | variable | URI | Uniform Resource Identifier. |
+| 0x10 | 16 | UUID | Universally Unique Identifier. |
+| 0x11 | variable | SCR | Subscriber Company Reporting identifier. |
 
 ## Practical Notes for MediaLive/MediaTailor Operations
 
-### SCTE-35 in MediaLive
+### SCTE-35 ad markers in MediaPackage and MediaLive
 
-MediaLive handles SCTE-35 in three modes:
-- **PASSTHROUGH**: Relays source SCTE-35 binary verbatim. No interpretation. Only available on EMPv1.
-- **SCTE35_ENHANCED**: Parses SCTE-35 binary and generates HLS CUE tags. Enforces splice_event_id matching between CUE-OUT and CUE-IN. Used by EMPv2 (only option).
-- **NONE**: No SCTE-35 processing.
+These are **MediaPackage HLS ad-marker settings**, not MediaLive modes:
+- MediaPackage v1 `AdMarkers`: `NONE`, `SCTE35_ENHANCED`, `PASSTHROUGH`, `DATERANGE`.
+  - **PASSTHROUGH**: relays the source SCTE-35 markers into the manifest without interpretation.
+  - **SCTE35_ENHANCED**: parses SCTE-35 and generates HLS CUE tags; enforces event ID matching between CUE-OUT and CUE-IN.
+  - **NONE**: no ad markers in the manifest.
+- MediaPackage v2 `AdMarkerHls`: `DATERANGE` or `SCTE35_ENHANCED`. PASSTHROUGH is v1 only.
+
+MediaLive's own HLS output group setting is `AdMarkers` with `ADOBE`, `ELEMENTAL` or `ELEMENTAL_SCTE35`.
 
 ### Event ID Matching (Critical for EMPv2)
 
 In SCTE35_ENHANCED mode, MediaPackage V2 tracks open avails by `segmentation_event_id`. A CUE-IN (end event) must have a matching event ID to close the corresponding CUE-OUT (start event). If event IDs don't match, the CUE-OUT remains open indefinitely (until TTL expiry).
 
-This is the #1 cause of "stuck avails" and "missing CUE-IN" issues when migrating from EMPv1 (PASSTHROUGH) to EMPv2 (SCTE35_ENHANCED).
+This is the #1 cause of "stuck avails" and "missing CUE-IN" issues when migrating from EMPv1 PASSTHROUGH to EMPv2 SCTE35_ENHANCED.
 
 ### Common SCTE-35 Patterns in Encoder Logs
 
