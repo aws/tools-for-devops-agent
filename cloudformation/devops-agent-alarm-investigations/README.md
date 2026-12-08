@@ -1,6 +1,6 @@
-# DevOps Agent alarm investigations
+# Ops Agent alarm investigations
 
-Forwards Amazon CloudWatch alarms to an AWS DevOps Agent generic webhook, so each alarm
+Forwards Amazon CloudWatch alarms to an AWS Ops Agent (formerly AWS DevOps Agent) generic webhook, so each alarm
 opens an investigation. One stack serves a list of alarms through a single webhook
 connection.
 
@@ -61,7 +61,7 @@ use.
 
 ## Notes
 
-- **Repeat alarms join earlier investigations.** DevOps Agent correlates incidents. When
+- **Repeat alarms join earlier investigations.** Ops Agent correlates incidents. When
   an alarm ARN already appears in an earlier incident, the new event is attached to that
   incident as `LINKED` instead of opening a new investigation, even if the earlier one is
   closed. Related alarms that fire together, such as alarms with similar names a second
@@ -70,7 +70,7 @@ use.
   event pattern quota is 2,048 characters (adjustable in Service Quotas). That fits about
   20 alarms with names up to 45 characters. Beyond that, raise the quota or deploy a
   second stack for the next group.
-- **Cross-Region and cross-account alarms.** Deploy this stack in the DevOps Agent's
+- **Cross-Region and cross-account alarms.** Deploy this stack in the Ops Agent's
   account and Region, and list each alarm's real (possibly remote) ARN in `AlarmArns`.
   Remote alarms reach it via ordinary
   [bus-to-bus forwarding](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html):
