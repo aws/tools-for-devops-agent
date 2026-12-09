@@ -104,7 +104,7 @@ not trigger on.
 - `assets/sample-db-context.json` - a sample context with a finished trace;
   the smoke-test eval carries it inline in its prompt.
 - `evals/evals.json` - the smoke test, the knowledge-recall evals and the nine
-  negative trigger cases, in the official Ops Agent skill-eval schema.
+  negative trigger cases, in the official AWS Ops Agent skill-eval schema.
 - `CHANGELOG.md` - version history.
 
 ## Prerequisites
