@@ -85,8 +85,9 @@ Safety rules the skill enforces:
 
    **Guard rails on the commands.**
    - [`references/sop-manifest.json`](references/sop-manifest.json) holds the SHA-256 of every
-     SOP code block that may be sent to an instance. It is generated from the SOPs and CI fails
-     if it is out of date.
+     SOP code block that may be sent to an instance, and each SOP ends with a **Block hashes**
+     table of its own blocks, which the agent reads. Both are generated from the SOPs
+     (`.github/scripts/patch_sop_manifest.py`) and CI fails if either is out of date.
    - Every command's `Comment` names the block and its hash, for example
      `SOP-002 step 2 sha256:8b07ff3df275a5ad`, and the confirmation shows it.
    - The Command plan's `run_step` refuses to send a file that isn't the unedited block its label

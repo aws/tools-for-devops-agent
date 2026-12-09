@@ -28,6 +28,29 @@ class ManifestIsCurrent(unittest.TestCase):
         self.assertEqual(sorted(manifest["sops"]), files)
 
 
+class HashTables(unittest.TestCase):
+    def test_every_sop_lists_its_block_hashes(self):
+        manifest = json.loads(psm.MANIFEST_PATH.read_text(encoding="utf-8"))
+        for path in psm.sop_files():
+            sop_id = "SOP-" + path.name[4:7]
+            text = path.read_text(encoding="utf-8")
+            for key, platforms in manifest["sops"][sop_id].items():
+                for platform, h in platforms.items():
+                    self.assertIn(f"| {key} | {platform} | `{h[:16]}` |", text, path.name)
+
+    def test_the_table_is_replaced_not_duplicated(self):
+        text = "# SOP\n\n## Remediation Steps\n"
+        blocks = {"step 1": {"linux": psm.block_hash("x")}}
+        once = psm.with_hash_section(text, "SOP-999", blocks)
+        self.assertEqual(psm.with_hash_section(once, "SOP-999", blocks), once)
+        self.assertEqual(once.count(psm.HASH_HEADING), 1)
+
+    def test_sop_files_stay_small_enough_to_load(self):
+        # DevOps Agent only previews a skill resource of about 36,000 characters; 18,900 loaded in full.
+        for path in psm.sop_files():
+            self.assertLess(len(path.read_text(encoding="utf-8")), 20_000, path.name)
+
+
 class SkillSize(unittest.TestCase):
     # A larger SKILL.md failed to load in the Agent Space before; detail belongs in references/.
     LIMIT = 24_000
