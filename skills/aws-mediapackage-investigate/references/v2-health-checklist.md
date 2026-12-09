@@ -15,12 +15,12 @@ and its origin endpoints.
 | Aspect | v1 | v2 |
 |---|---|---|
 | Authentication | WebDAV credentials per endpoint | SigV4 (IAM-based) |
-| Metric dimension for errors | `StatusCodeRange` ("4xx", "5xx") | `StatusCode` (individual codes) |
+| Metric dimension for errors | `StatusCodeRange` (2xx, 3xx, 4xx, 5xx) | `StatusCode` (2xx, 3xx, 4xx, 5xx, like v1 but renamed) |
 | CDN authorization | Per-endpoint `Authorization` object | Endpoint **policy** via `get-origin-endpoint-policy` |
 | ForceEndpointError | Not supported | Supported (deliberate 404s) |
 | Access logs | Native config (IngressAccessLogs/EgressAccessLogs) | Vended Logs (delivery sources) |
-| Input types | HLS only | HLS or CMAF |
-| Container types | TS only | TS, CMAF, or ISM |
+| Input types | HLS only | HLS, CMAF or MULTIVIEW (`InputType`) |
+| Endpoint packaging | HLS, DASH, Microsoft Smooth and CMAF endpoints | `ContainerType` TS, CMAF or ISM |
 | Quality metrics | None | MQCS (CMAF only) |
 | Active input metric | `ActiveInput` (IngestEndpoint+OriginEndpoint dims) | None — use MQCS or per-endpoint IngressBytes |
 | Root dimension | `Channel` | `ChannelGroup` + `Channel` |
@@ -38,7 +38,7 @@ aws mediapackagev2 get-channel \
 
 Extract:
 - `IngestEndpoints[]` — URLs for SigV4-authenticated ingest
-- `InputType` — HLS or CMAF
+- `InputType` — HLS, CMAF or MULTIVIEW
 - `InputSwitchConfiguration` — CMAF input failover config (if present)
 - `ResetAt` — if present, indicates a recent channel state reset
 
@@ -92,9 +92,9 @@ Dimensions: `ChannelGroup` + `Channel`
 | IngressRequestCount (4xx) Sum = 0 | ✅ | > 0 | High — auth or format errors |
 | IngressRequestCount (5xx) Sum = 0 | ✅ | > 0 | Critical — server-side errors |
 
-Note: Use `StatusCode` dimension for IngressRequestCount (not StatusCodeRange).
+Note: Use the `StatusCode` dimension for IngressRequestCount (not StatusCodeRange). Its values are ranges (`4xx`, `5xx`); an individual code returns no datapoints.
 
-If 4xx on ingest:
+If 4xx on ingest (the exact code comes from the ingress access logs):
 - 403 → SigV4 auth failure (check IAM role and resource policy)
 - 400 → Malformed content (wrong format for InputType)
 - 404 → Wrong ingest URL or channel doesn't exist
@@ -240,12 +240,9 @@ Dimensions: `ChannelGroup` + `Channel` + `OriginEndpoint` + `StatusCode`
 
 Additional v2 dimensions for deeper breakdown:
 - `RequestType` = `manifest` or `segment`: Isolate manifest vs segment failures
-- `OutputType` (or `OuputType`): `HLS`, `DASH`, `MSS`, `CMAF` — per-format analysis
+- Output format: per-format analysis. The metrics page lists it once as `OuputType` among `EgressRequestCount`'s dimensions; take the key spelling and its values from `list-metrics` rather than assuming them.
 
-**IMPORTANT: AWS docs typo warning.** The v2 dimension for output format is
-documented as `OuputType` (missing a 't') in some doc versions. CloudWatch
-dimension keys are case-sensitive. Query both `OutputType` and `OuputType`
-defensively until AWS resolves the inconsistency.
+`StatusCode` values are ranges (`2xx` to `5xx`). Separate a 4xx rise by cause: `CDNAuthorizationStatus=Unauthorized` with `CDNAuthorizationStatusDetails` for CDN authorization 403s, `ForceEndpointErrorConfiguration` for deliberate 404s, and the egress access logs for exact codes.
 
 ### 9. MQCS quality (CMAF input type only)
 

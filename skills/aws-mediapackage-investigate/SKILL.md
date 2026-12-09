@@ -179,7 +179,7 @@ v2 channels use SigV4 authentication (no per-endpoint credentials).
 The `IngestEndpoints[]` array provides the ingest URLs.
 
 Key fields:
-- `InputType`: HLS or CMAF — determines metric availability
+- `InputType`: HLS, CMAF or MULTIVIEW — determines metric availability
 - `IngestEndpoints[].Url`: Where MediaLive pushes to
 
 ### v2 ingest metrics
@@ -189,7 +189,7 @@ Dimensions: `ChannelGroup` + `Channel`
 
 Table: [Step 2B: v2 ingest health: v2 ingest metrics](references/lookup-tables.md#step-2b-v2-ingest-health-v2-ingest-metrics). Load it when you run this step.
 
-Note: v2 `IngressRequestCount` uses `StatusCode` dimension (not `StatusCodeRange`).
+Note: v2 `IngressRequestCount` uses the `StatusCode` dimension (not `StatusCodeRange`), with range values `2xx` to `5xx`.
 
 ### SigV4 authentication
 
@@ -240,29 +240,31 @@ Table: [Step 3: Egress error analysis: v1 egress metrics](references/lookup-tabl
 
 Dimensions: `ChannelGroup` + `Channel` + `OriginEndpoint` + `StatusCode`
 
-**CRITICAL dimension difference:** v2 uses `StatusCode` not `StatusCodeRange`.
-Querying with `StatusCodeRange` on v2 returns empty data silently.
+**CRITICAL dimension difference:** v2 names the dimension `StatusCode`, not
+`StatusCodeRange`, but its values are still ranges: `2xx`, `3xx`, `4xx`, `5xx`.
+Querying with `StatusCodeRange` on v2, or with an individual code such as
+`StatusCode=403`, returns no datapoints, which is not evidence of no errors.
 
-**IMPORTANT: AWS docs typo warning.** The v2 dimension for output format is
-documented as `OuputType` (missing a 't') in some versions of the AWS docs.
-CloudWatch dimension keys are case-sensitive. When querying by output format,
-try both `OutputType` and `OuputType` defensively until AWS resolves the typo.
+The metrics page lists the output-format dimension once, spelled `OuputType`,
+among `EgressRequestCount`'s valid dimensions. CloudWatch dimension keys are
+case-sensitive, so discover the key and its values with `list-metrics` before
+querying by format rather than assuming either spelling or a value list.
 
 Additional v2 dimensions:
 - `RequestType`: `manifest` or `segment` — distinguish manifest fetches from segment fetches
-- `OutputType` (or `OuputType`): `HLS`, `DASH`, `MSS`, `CMAF` — per-format breakdown
+- Output format (`OuputType` or `OutputType`, values from `list-metrics`) — per-format breakdown
 
 ### v2 egress diagnosis
 
 ```
-EgressRequestCount with StatusCode=403?
-  → CDN authorization failure — see Step 4 (CDN authorization)
+EgressRequestCount with StatusCode=4xx elevated?
+  ├─ CDNAuthorizationStatus=Unauthorized datapoints in the same window?
+  │    → 403 from CDN authorization — read CDNAuthorizationStatusDetails (Step 4)
+  ├─ ForceEndpointErrorConfiguration active on the endpoint?
+  │    → Possibly deliberate 404s — see Step 5 (ForceEndpointError awareness)
+  └─ Exact codes (403 vs 404 vs other) come only from the egress access logs
 
-EgressRequestCount with StatusCode=404?
-  → Check ForceEndpointErrorConfiguration first — may be DELIBERATE
-  → See Step 5 (ForceEndpointError awareness)
-
-EgressRequestCount with StatusCode=5xx?
+EgressRequestCount with StatusCode=5xx elevated?
   → Server-side error — packaging failure or resource exhaustion
   → Check if EgressResponseTime is also elevated (correlated)
 ```
@@ -364,7 +366,8 @@ configuration exists and on which condition fired, and names the upstream handof
 **Critical**: Do NOT flag ForceEndpointError 404s as failures without checking
 the configuration. Report as:
 ```
-Observed: EgressRequestCount 404 elevated on endpoint $ENDPOINT.
+Observed: EgressRequestCount StatusCode=4xx elevated on endpoint $ENDPOINT
+(404s confirmed in the egress access logs).
 ForceEndpointErrorConfiguration is active with condition: $CONDITION.
 This is deliberate CDN failover behavior, not a packaging error.
 Question: Is the triggering condition (stale/incomplete manifest) expected
@@ -397,7 +400,7 @@ IngressResponseTime elevated?
 EgressResponseTime elevated?
   → Packaging is slow (complex manifest, many variants)
   → Check segment duration config — very short segments = more packaging work
-  → Check if correlated with specific OutputType (HLS vs DASH vs MSS)
+  → Check if correlated with one output format (values from `list-metrics`)
 
 Both elevated simultaneously?
   → Possible resource contention at the MP layer

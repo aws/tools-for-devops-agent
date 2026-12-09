@@ -313,11 +313,12 @@ filter status_code >= "400"
 ```
 
 This can also be correlated with the CloudWatch `RequestType` dimension
-(manifest vs segment) and the `OutputType` dimension (HLS/DASH/MSS/CMAF).
+(manifest vs segment) and the output-format dimension.
 
-**Note:** AWS docs may spell the output-type dimension as `OuputType`
-(missing a 't'). CloudWatch dimension keys are case-sensitive — check
-both spellings when correlating metrics with log data.
+**Note:** the metrics page spells the output-format dimension `OuputType`
+(missing a 't'). CloudWatch dimension keys are case-sensitive, so take the
+key and its values from `list-metrics` when correlating metrics with log data.
+The logs, not the metrics, carry the exact status code.
 
 ### Slow requests (v1)
 
@@ -377,8 +378,8 @@ Access logs provide per-request detail that metrics aggregate:
 Always start with metrics for overview, then drill into logs for specifics.
 
 When correlating v2 logs with CloudWatch metrics by output format, note
-the potential dimension spelling inconsistency (`OutputType` vs `OuputType`
-in the AWS docs). Query both defensively.
+the dimension spelling (`OuputType` on the metrics page): take it from
+`list-metrics` rather than guessing.
 
 ### Time correlation
 
