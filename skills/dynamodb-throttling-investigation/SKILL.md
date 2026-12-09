@@ -310,15 +310,17 @@ Name the exact setting, the resource and the value; never apply it. Load section
 for the parameters, ranges and design shapes of each fix before writing it.
 
 - **`KEY_RANGE`:** neither table capacity nor a Service Quotas increase moves the per-partition ceiling;
-  recommend neither. One hot key: write sharding (random or calculated suffix) or a higher-cardinality
+  recommend neither (a requested change is still written out in part 3 of the four-part answer below,
+  as not the fix). One hot key: write sharding (random or calculated suffix) or a higher-cardinality
   partition key; hot reads: eventually consistent reads; rolling hot partition: rate-limit `Scan` reads and
   key-ordered writes below the per-partition ceiling.
 - **`PROVISIONED`:** raise the table's or the GSI's own capacity with `UpdateTable`, or with auto scaling
   raise `MinCapacity`, lower the target utilization, raise `MaxCapacity` and cover every GSI; or switch to
   on-demand. No Service Quotas increase.
 - **`GSI_BACKPRESSURE`:** the GSI's own `WriteCapacityUnits` or auto scaling, a higher-cardinality GSI
-  partition key, or fewer projected attributes; base table capacity is not the lever. No Service Quotas
-  increase.
+  partition key, or fewer projected attributes; base table capacity is not the lever (a requested base
+  table change is still written out in part 3 of the four-part answer below, as not the fix). No
+  Service Quotas increase.
 - **`ONDEMAND_MAX`:** raise `MaxReadRequestUnits` or `MaxWriteRequestUnits` in `OnDemandThroughput`, or
   set it to `-1` to remove the user-provided limit; the owner set it on purpose, so confirm first. Not a
   Service Quota.
@@ -338,14 +340,18 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    recommend-only."
 2. The verdict line from Step 4 with its token, saying whether a Service Quotas increase applies
    (only `ACCOUNT_LIMIT` takes one).
-3. The exact change for the user to make, with its parameters from section (o) of the reference,
+3. The exact change the user asked for, with its parameters from section (o) of the reference,
    such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500, which
-   also carries `ReadCapacityUnits`; on an on-demand table, add `BillingMode` `PROVISIONED` (section
-   (o)). Give it even when the verdict says it will not help, with one line on why it will not.
+   also carries `ReadCapacityUnits`; on an on-demand table the request also sets `BillingMode`
+   `PROVISIONED` and each GSI's own values (section (o)). Give it even when the verdict says it will
+   not help. When the verdict's token has a different fix in the list above, mark the requested
+   change as not the fix, with one line on why it is not, then give that token's fix from
+   the list (for `ACCOUNT_LIMIT`, part 4 gives the filing when a quota increase was asked).
 4. When a quota increase was asked, the sentence "You file the quota increase, or
-   `service-quota-check` does if it is installed.", with service code `dynamodb`, the quota code
-   (`L-AB614373` for writes, `L-CF0CBE56` for reads, section (h)), the table's Region and the
-   desired value (above the projected peak of the table plus its GSIs, section (o)).
+   `service-quota-check` does if it is installed." For `ACCOUNT_LIMIT`, then the filing of that
+   token's line in the list above (codes in (h), the pending-request check of Step 6, every replica
+   Region of a global table), with the service code and desired value of section (o). For any other
+   verdict, one line that a Service Quotas increase does not apply to it.
 
 ### Step 8: Review mode (no incident)
 
@@ -408,7 +414,7 @@ means the finding is corrected first, not footnoted.
 - [ ] Every verdict says whether a Service Quotas increase applies, and only `ACCOUNT_LIMIT` says yes.
 - [ ] The two facts of the Report section are stated in full: the per-partition ceiling as both figures, and the cause-specific metrics as all eight names.
 - [ ] Each severity follows the definitions, and each fix names the exact setting, resource and value from Step 7 as a recommendation.
-- [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, and every hand-off by the skill's id in backticks, installed or not; a same-request hand-off also carries the sentence "The throttle ceiling classification and its fix stay with `dynamodb-throttling-investigation`."
+- [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, every same-request hand-off by the skill's id in backticks, installed or not, with the sentence "The throttle ceiling classification and its fix stay with `dynamodb-throttling-investigation`.", and every hand-off of this skill's own findings by the skill's id, kept in the report with its limit named when that skill is not installed, as the companion-skill note says.
 - [ ] A request to make a change got the four parts of Step 7's answer, in order.
 
 ## Report

@@ -340,20 +340,32 @@ the user applies.
 - **`PROVISIONED`:** raise `ReadCapacityUnits` or `WriteCapacityUnits` on the named table, or on the
   named GSI through `GlobalSecondaryIndexUpdates`, with `UpdateTable`; `ProvisionedThroughput` carries
   both `ReadCapacityUnits` and `WriteCapacityUnits` (API_ProvisionedThroughput.html: each "Required:
-  Yes"). On a table in on-demand mode (`BillingModeSummary.BillingMode` `PAY_PER_REQUEST` in
-  `DescribeTable`), the change is `UpdateTable` with `BillingMode` `PROVISIONED` and
-  `ProvisionedThroughput` carrying both (API_UpdateTable.html: "When switching from pay-per-request to
-  provisioned capacity, initial provisioned capacity values must be set."). With auto scaling, raise
+  Yes"). On a provisioned table, set the side that does not change to its current value in
+  `DescribeTable` `ProvisionedThroughput`. On a table in on-demand mode
+  (`BillingModeSummary.BillingMode` `PAY_PER_REQUEST` in `DescribeTable`), the change includes
+  `UpdateTable` with `BillingMode` `PROVISIONED` and `ProvisionedThroughput` carrying both
+  (API_UpdateTable.html: "When switching from pay-per-request to provisioned capacity, initial
+  provisioned capacity values must be set."), and the switch sets provisioned values for the table
+  and for each GSI (an `Update` for each GSI's `IndexName` in `GlobalSecondaryIndexUpdates`, as in
+  the `GSI_BACKPRESSURE` fix). Set each from that resource's consumed capacity:
+  bp-switching-capacity-modes.html says "choose the right provisioned capacity settings of your table
+  and global secondary indexes by using Amazon CloudWatch to look at your historical consumption",
+  and for a global table "look at the maximum consumption across all your regional replicas for base
+  tables and global secondary indexes"; API_UpdateTable.html: "The initial provisioned capacity values
+  are estimated based on the consumed read and write capacity of your table and global secondary
+  indexes over the past 30 minutes." With auto scaling, raise
   `MinCapacity` to cover the spike, lower the target utilization (allowed range 20 to 90 percent),
   raise `MaxCapacity` if reached, and give every GSI the same auto
   scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
   switch takes several minutes at the previous provisioned throughput). No Service Quotas increase.
-- **`GSI_BACKPRESSURE`:** base table capacity is not the lever. Raise the GSI's own
-  `WriteCapacityUnits` with `UpdateTable`: an `Update` for that GSI's `IndexName` in
-  `GlobalSecondaryIndexUpdates`, its `ProvisionedThroughput` carrying both `ReadCapacityUnits` and
-  `WriteCapacityUnits` as in the `PROVISIONED` fix (API_UpdateTable.html, `Update`: "modify the
-  provisioned throughput settings of an existing global secondary index."). Or put the GSI under auto
-  scaling. For a hot GSI partition, redesign the
+- **`GSI_BACKPRESSURE`:** base table capacity is not the lever. For a GSI in provisioned mode, raise
+  the GSI's own `WriteCapacityUnits` with `UpdateTable`; an on-demand GSI takes `OnDemandThroughput`
+  instead (API_ProvisionedThroughput.html: "You must use `ProvisionedThroughput` or
+  `OnDemandThroughput` based on your table's capacity mode."). The provisioned request is an
+  `Update` for that GSI's `IndexName` in `GlobalSecondaryIndexUpdates`, its `ProvisionedThroughput`
+  carrying both `ReadCapacityUnits` and `WriteCapacityUnits` as in the `PROVISIONED` fix
+  (API_UpdateTable.html, `Update`: "modify the provisioned throughput settings of an existing global
+  secondary index."). Or put the GSI under auto scaling. For a hot GSI partition, redesign the
   low-cardinality GSI partition key: combine it with a high-cardinality value (`ACTIVE#customer123`
   instead of `ACTIVE`) or shard the base-table attribute that feeds it. Project fewer attributes: an
   update to an attribute the GSI does not project writes nothing to it. No Service Quotas increase.
@@ -432,7 +444,8 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html
 - Maximum throughput for on-demand tables:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html
-- Switching capacity modes:
+- Switching capacity modes (table and GSI settings when switching to provisioned, maximum consumption
+  across replicas of a global table):
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-switching-capacity-modes.html
 - Warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html
 - Checking warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/check-warm-throughput.html

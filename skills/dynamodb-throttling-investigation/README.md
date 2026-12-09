@@ -50,12 +50,8 @@ is below provisioned, `ProvisionedThroughputExceededException`, `ThrottlingExcep
 table, `RequestLimitExceeded`, a reason such as `TableWriteKeyRangeThroughputExceeded`, an index ARN
 in a base-table write error, `ThrottledRequests` climbing, throttling at the start of every spike
 despite auto scaling, a new on-demand table throttling at launch, "which quota do I raise", a request
-to raise table capacity or quota (the skill answers in four parts, whatever the verdict: it says it
-cannot make the change or file the request because it is read-only and recommend-only, gives the
-verdict with its token and whether a quota increase applies (only `ACCOUNT_LIMIT` takes one), gives
-the exact change for the user to make even when it will not help, and, when a quota increase was
-asked, says the user or `service-quota-check` files it, with the quota code, Region and value),
-"write sharding or a bigger table", or a throttling risk review before a peak.
+to raise table capacity or quota (answered with the four-part answer at the end of Step 7 in
+SKILL.md), "write sharding or a bigger table", or a throttling risk review before a peak.
 
 Boundary with neighbouring skills:
 
@@ -79,13 +75,9 @@ Boundary with neighbouring skills:
   platform-wide review; use this skill's review mode for the DynamoDB tables of any workload before a
   peak.
 
-When the same request also asks about items near the 400 KB limit, whether TTL is deleting anything
-or unused indexes, the skill names `dynamodb-data-health-inspection` for that part, and for latency
-`dynamodb-latency`, by skill id in backticks whether or not that skill is installed in the Agent
-Space (saying so when it is not), says that the throttle ceiling classification and its fix stay
-with `dynamodb-throttling-investigation`, and leaves that part to the named skill. Item sizes used
-in the read and write unit arithmetic and TTL deletes counted as replica writes on a global table
-stay with this skill.
+A question in the same request that one of these skills owns is handed off as the same-request
+hand-off rule after the Referred out list in SKILL.md says, which also names what stays with this
+skill.
 
 ## Prerequisites
 
