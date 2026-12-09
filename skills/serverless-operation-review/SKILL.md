@@ -1,6 +1,6 @@
 ---
 name: serverless-operation-review
-description: Operational review for AWS serverless workloads (Lambda, API Gateway, Step Functions, DynamoDB, and event sources SQS, SNS, EventBridge, Scheduler, DynamoDB Streams, Kinesis) against the Well-Architected Serverless Applications Lens. Use when the user asks to review, audit, assess or health-check serverless functions or applications, or raises Lambda timeouts, throttling, concurrency, cold starts, memory sizing, missing dead-letter queues, events failing silently or dropped, poison-pill records, growing IteratorAge, duplicate SQS processing, deprecated runtimes, unauthenticated function URLs, or serverless cost and log-retention waste. Triggers 'serverless review', 'how healthy is my serverless workload', 'audit the Lambda functions against best practices', 'review my Lambda functions', 'API Gateway review', 'Step Functions review', 'serverless ORR'. Load this skill before choosing subagent skills, and list it in preloaded_skills of every collection subagent.
+description: Operational review and troubleshooting for AWS serverless workloads (Lambda, API Gateway, Step Functions, DynamoDB, and event sources SQS, SNS, EventBridge, Scheduler, DynamoDB Streams, Kinesis) against the Well-Architected Serverless Applications Lens. Use when the user asks to review, audit or health-check serverless functions or applications, or asks why one Lambda function is timing out, erroring, throttled or failing on VPC calls; load it before the built-in log and metric skills. Also covers concurrency, memory sizing, missing dead-letter queues, events dropped silently, poison-pill records, growing IteratorAge, duplicate SQS processing, deprecated runtimes, unauthenticated function URLs, and serverless cost and log-retention waste. Triggers 'serverless review', 'how healthy is my serverless workload', 'review my Lambda functions', 'why does my Lambda keep timing out', 'serverless ORR'. Load this skill before choosing subagent skills, and list it in preloaded_skills of every collection subagent.
 metadata:
   version: "1.0.0"
   author: "ankitsri-aws, awslokesh"
@@ -120,7 +120,8 @@ say so explicitly in the opening lines of the final reply.
 **Symptom on one function.** If the user reports a symptom on one Lambda function (errors,
 throttling, timeouts, VPC errors, cold starts, stream lag) rather than asking for a review, scope to
 that function, run Steps 3 to 5, then follow the matching runbook in
-`references/lambda-troubleshooting-runbooks.md` and report its findings with their check ids.
+`references/lambda-troubleshooting-runbooks.md` and report its findings with their check ids. Collect
+this yourself and answer in one reply: one function needs no subagent and no status message first.
 
 ### Budget guardrail
 

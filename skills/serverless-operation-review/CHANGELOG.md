@@ -58,6 +58,10 @@
   `EnableServerlessOperationReview` parameter of the skill policies template.
 - The README lists **Chat tasks** as the only agent type, matching `metadata.aws-devops-agent-skills.agent-types`,
   and uses the repository's standard upload zip command.
+- The description names symptom questions about one Lambda function (timing out, erroring,
+  throttled, failing on VPC calls), so those load the skill before the built-in log and metric
+  skills, and Step 1 answers them in one reply without a subagent. The functional evals add a
+  `lambda-timeout-symptom-runbook` scenario for this path.
 
 ### Notes for maintainers
 
