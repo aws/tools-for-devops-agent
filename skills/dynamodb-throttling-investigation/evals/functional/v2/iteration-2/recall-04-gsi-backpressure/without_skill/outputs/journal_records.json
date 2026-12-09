@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "197f5623-99c7-48bc-a3f8-1841d7e6aba7",
+    "executionId": "67c42dce-5d72-482c-938b-f5a2e95cb4d6",
+    "recordId": "4c6cbe4d-b3ec-4234-9d6c-8cfb616cfe7d",
+    "content": "{\"id\": \"4c6cbe4d-b3ec-4234-9d6c-8cfb616cfe7d\", \"role\": \"user\", \"content\": [{\"text\": \"Our application only writes to the base table, but the ProvisionedThroughputExceededException names an index ARN. The base table has plenty of write capacity. What is going on?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-09T21:43:03.602000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "197f5623-99c7-48bc-a3f8-1841d7e6aba7",
+    "executionId": "67c42dce-5d72-482c-938b-f5a2e95cb4d6",
+    "recordId": "0a751aa4-bad5-4732-825c-3e9c61d4516a",
+    "content": "{\"id\": \"c3021aa4-8a9f-4208-b9a4-a2ea270f4402\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB write throttling on base table index\"}]}",
+    "createdAt": "2026-12-09T21:43:03.804000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "197f5623-99c7-48bc-a3f8-1841d7e6aba7",
+    "executionId": "67c42dce-5d72-482c-938b-f5a2e95cb4d6",
+    "recordId": "64f5345a-5df3-4e98-b724-f5c1f7c58977",
+    "content": "{\"id\": \"ec68771a-fd8a-4293-93e6-f9831ccf6d11\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm looking at a DynamoDB question: writes to the base table propagate to a GSI, and if the GSI's write capacity gets throttled, base table writes get throttled as well. This is conceptual ground I know well, and the product-knowledge rule covers the AWS Ops Agent rather than DynamoDB, so I can answer directly. I might offer to check their table's metrics too, and I'll keep it concise.\\n\\n\"}]}",
+    "createdAt": "2026-12-09T21:43:06.550000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "197f5623-99c7-48bc-a3f8-1841d7e6aba7",
+    "executionId": "67c42dce-5d72-482c-938b-f5a2e95cb4d6",
+    "recordId": "8606d3a3-99a1-40af-a676-7fbde69fc3d6",
+    "content": "{\"id\": \"85e084ee-77e9-479f-b3b2-cf22226057ac\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"8\"}]}",
+    "createdAt": "2026-12-09T21:43:06.626000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "197f5623-99c7-48bc-a3f8-1841d7e6aba7",
+    "executionId": "67c42dce-5d72-482c-938b-f5a2e95cb4d6",
+    "recordId": "f8311da9-4cb2-4936-bbaa-38e5e17a01be",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-09T21:43:13.044000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "197f5623-99c7-48bc-a3f8-1841d7e6aba7",
+    "executionId": "67c42dce-5d72-482c-938b-f5a2e95cb4d6",
+    "recordId": "eaf6db56-3578-4b6e-a424-b47c48bb76cb",
+    "content": "{\"id\": \"eaf6db56-3578-4b6e-a424-b47c48bb76cb\", \"role\": \"assistant\", \"content\": [{\"text\": \"This is back-pressure from a Global Secondary Index (GSI). Your application only writes to the base table, but every write to it is also replicated to each GSI that includes the written item's attributes. If a GSI is short on write capacity, DynamoDB throttles the base table write that triggered it. The exception names the index ARN because the index is the part that ran out of capacity.\\n\\n**Why the base table's capacity doesn't help**\\n- A GSI has its own write capacity, separate from the base table's. In provisioned mode, it's the GSI's own WCUs. In on-demand mode, it's the GSI's own scaling behavior.\\n- A base table write only succeeds if the GSI can absorb its propagated write. If the GSI is throttled, the base table write is rejected.\\n\\n**Common causes**\\n1. **The GSI has less provisioned WCU than the base table.** This is the most common cause. The GSI should have at least as much write capacity as the base table.\\n2. **A hot GSI partition key.** The GSI's partition key may have low cardinality or skewed values, such as a status flag, a date, or a mostly-null attribute. That concentrates writes on a few index partitions, so you get throttling even when total GSI capacity looks fine.\\n3. **Write amplification.** An update that changes an indexed attribute costs two GSI writes, one to delete the old index item and one to put the new one. A GSI that projects many or large attributes also uses more WCUs per item.\\n4. **Slow GSI auto scaling.** Auto scaling reacts to sustained load. A sudden burst can throttle before capacity catches up.\\n5. **A newly created GSI that is still backfilling.** This can add write pressure while it fills.\\n6. **On-demand mode.** On-demand GSIs can still throttle on a hot key, or when traffic more than doubles within a short time, because capacity is still bound by partition limits.\\n\\n**How to confirm**\\n- Compare the `WriteThrottleEvents` metric for the GSI (dimension `GlobalSecondaryIndexName`) with the base table's. Check the GSI's `ConsumedWriteCapacityUnits` against its provisioned capacity.\\n- Check `ThrottledRequests` and `WriteThrottleEvents` on the table. If the index shows throttles and the table doesn't, the index is the cause.\\n- Contributor Insights on the table and the index will show hot partition keys.\\n\\n**Fixes**\\n- Raise the GSI's write capacity, or its auto scaling max and minimum, to at least match the base table.\\n- Choose a higher-cardinality GSI partition key, or add write sharding.\\n- Trim the GSI's projected attributes.\\n- Avoid indexing attributes that change often.\\n\\nIf you give me the table name, region and account, I can pull the throttle and capacity metrics for the table and each GSI. I can also check the index configuration, which should show which of these applies.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-09T21:43:13.089000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "197f5623-99c7-48bc-a3f8-1841d7e6aba7",
+    "executionId": "67c42dce-5d72-482c-938b-f5a2e95cb4d6",
+    "recordId": "edfca88b-ec64-4ed9-afdc-338b99bf2e29",
+    "content": "{\"id\": \"9f749328-3dec-4b01-9907-150e414d5354\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"This is back-pressure from a Global Secondary Index (GSI). Your application only writes to the base table, but every write to it is also replicated to each GSI that includes the written item's attributes. If a GSI is short on write capacity, DynamoDB throttles the base table write that triggered it. The exception names the index ARN because the index is the part that ran out of capacity.\\n\\n**Why the base table's capacity doesn't help**\\n- A GSI has its own write capacity, separate from the base table's. In provisioned mode, it's the GSI's own WCUs. In on-demand mode, it's the GSI's own scaling behavior.\\n- A base table write only succeeds if the GSI can absorb its propagated write. If the GSI is throttled, the base table write is rejected.\\n\\n**Common causes**\\n1. **The GSI has less provisioned WCU than the base table.** This is the most common cause. The GSI should have at least as much write capacity as the base table.\\n2. **A hot GSI partition key.** The GSI's partition key may have low cardinality or skewed values, such as a status flag, a date, or a mostly-null attribute. That concentrates writes on a few index partitions, so you get throttling even when total GSI capacity looks fine.\\n3. **Write amplification.** An update that changes an indexed attribute costs two GSI writes, one to delete the old index item and one to put the new one. A GSI that projects many or large attributes also uses more WCUs per item.\\n4. **Slow GSI auto scaling.** Auto scaling reacts to sustained load. A sudden burst can throttle before capacity catches up.\\n5. **A newly created GSI that is still backfilling.** This can add write pressure while it fills.\\n6. **On-demand mode.** On-demand GSIs can still throttle on a hot key, or when traffic more than doubles within a short time, because capacity is still bound by partition limits.\\n\\n**How to confirm**\\n- Compare the `WriteThrottleEvents` metric for the GSI (dimension `GlobalSecondaryIndexName`) with the base table's. Check the GSI's `ConsumedWriteCapacityUnits` against its provisioned capacity.\\n- Check `ThrottledRequests` and `WriteThrottleEvents` on the table. If the index shows throttles and the table doesn't, the index is the cause.\\n- Contributor Insights on the table and the index will show hot partition keys.\\n\\n**Fixes**\\n- Raise the GSI's write capacity, or its auto scaling max and minimum, to at least match the base table.\\n- Choose a higher-cardinality GSI partition key, or add write sharding.\\n- Trim the GSI's projected attributes.\\n- Avoid indexing attributes that change often.\\n\\nIf you give me the table name, region and account, I can pull the throttle and capacity metrics for the table and each GSI. I can also check the index configuration, which should show which of these applies.\"}]}",
+    "createdAt": "2026-12-09T21:43:13.133000+00:00",
+    "recordType": "final_response"
+  }
+]
