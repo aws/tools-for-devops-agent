@@ -92,7 +92,7 @@ These are high-value and frequently mis-stated. Keep them in mind for every answ
 ### DRM system UUIDs
 Table: [Core facts to keep in context: DRM system UUIDs](references/lookup-tables.md#core-facts-to-keep-in-context-drm-system-uuids). Load it when you need the exact values.
 
-Source: DASH-IF Content Protection system-ID registry. These are stable registered identifiers.
+Source: the DASH-IF Content Protection system-ID registry for Widevine, PlayReady and FairPlay. The HLS AES-128 value is not a registered DASH-IF system ID; it is the value the AWS SPEKE API examples and the SPEKE reference server use for AES-128 key requests.
 
 ### commonEncryptionScheme values (SPEKE v2, per ISO/IEC 23001-7)
 - `cenc` -- AES-CTR, full-sample + video-NAL subsample
