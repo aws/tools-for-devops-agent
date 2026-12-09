@@ -177,17 +177,25 @@ corresponding MediaPackage egress errors.
 
 ## Step 3: Collect delivery health metrics (us-east-1)
 
-Discover which metrics the distribution emits, then collect over the impact
-window. Both calls must target us-east-1.
+Decide whether additional metrics are enabled from the configuration, then
+discover the emitted metrics without a recency filter (an RCA usually looks at a
+window more than three hours old, and `--recently-active PT3H` hides any metric
+with no datapoint in the last three hours). All calls target us-east-1.
 
 ```bash
+aws cloudfront get-monitoring-subscription --distribution-id "$DIST_ID" \
+  --query 'MonitoringSubscription.RealtimeMetricsSubscriptionConfig.RealtimeMetricsSubscriptionStatus' \
+  --no-cli-pager --output text
 aws cloudwatch list-metrics \
   --namespace "AWS/CloudFront" \
   --dimensions Name=DistributionId,Value="$DIST_ID" Name=Region,Value=Global \
-  --region us-east-1 --recently-active PT3H \
+  --region us-east-1 \
   --no-cli-pager --output json \
   --query 'Metrics[].MetricName'
 ```
+
+`Enabled` means additional metrics are on; `Disabled`, or the error
+`NoSuchMonitoringSubscription`, means they are not.
 
 Then collect the standard set (extend with any additional metrics
 `list-metrics` returned):
@@ -225,10 +233,13 @@ Interpret the standard (always-on) metrics:
 Table: [Step 3: Collect delivery health metrics (us-east-1)](references/lookup-tables.md#step-3-collect-delivery-health-metrics-us-east-1). Load it when you run this step.
 
 `OriginLatency` and `CacheHitRate` are **additional metrics** that exist only if
-the distribution has additional CloudWatch metrics enabled. If `list-metrics`
-does not return them, that is a DATA GAP, not a healthy zero — note "OriginLatency
-/ CacheHitRate not emitted (additional metrics not enabled on this distribution)"
-and rely on access logs (Step 7) for cache and latency insight instead.
+the distribution has additional CloudWatch metrics enabled. Record their status
+from `get-monitoring-subscription`, not from `list-metrics`. If the subscription
+is not enabled, note "OriginLatency / CacheHitRate not emitted (additional metrics
+not enabled on this distribution)" as a DATA GAP and rely on access logs (Step 7)
+for cache and latency insight. If it is enabled now, datapoints still exist only
+from when it was turned on: an empty part of the window before that is a DATA GAP,
+not a healthy zero.
 
 Per-status-code rate metrics (`401ErrorRate`, `403ErrorRate`, `404ErrorRate`,
 `502ErrorRate`, `503ErrorRate`, `504ErrorRate`) are likewise additional metrics —
