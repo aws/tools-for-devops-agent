@@ -26,6 +26,7 @@ first, then the cause-specific CloudWatch metrics; return one verdict token per 
   `RegisterScalableTarget`, `PutScalingPolicy` or `RequestServiceQuotaIncrease`.
 - **Recommend-only.** Name the exact setting, resource and value; the user, or `service-quota-check`
   for a quota filing, makes the change. Never offer to apply a change or to file a request.
+- **A request to make a change** gets the four-part answer at the end of Step 7.
 - **Control-plane only.** No item data: never `Scan`, `Query`, `GetItem` or `BatchGetItem`, and no
   item sampling. Key-level evidence comes only from Contributor Insights reports.
 
@@ -82,13 +83,17 @@ Referred out (bidirectional boundary):
 
 A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
 or unused indexes goes to `dynamodb-data-health-inspection`, and one about latency to
-`dynamodb-latency`. Say so by name, say that the throttle ceiling classification and its fix stay
-with this skill, and stop for that part. Item sizes used in the read and write unit arithmetic
-(reference section (d)) and TTL deletes counted as replica writes (section (g)) stay here.
+`dynamodb-latency`. Write each owning skill's id exactly as the Referred out list writes it, in
+backticks, whether or not that skill is installed in this Agent Space, and never a description of
+it such as "a data-health check" or "the latency check". Then write the sentence "The throttle
+ceiling classification and its fix stay with `dynamodb-throttling-investigation`." Then stop for
+that part. Item sizes used in the read and write unit arithmetic (reference section (d)) and TTL
+deletes counted as replica writes (section (g)) stay here.
 
-A companion skill named above may not be installed. When a named skill is absent, report this
-skill's own finding with the limit named rather than handing it off; a question the rule above sends
-out is still named and left, not answered here.
+A companion skill named above may not be installed in this Agent Space. When it is not, a question
+the rule above sends out is still referred to that skill by its id in backticks, with the words that
+it is not installed in this Agent Space, and left, not answered here. This skill's own findings stay
+in its report with their limit named, never handed to a skill that is not installed.
 
 This skill owns the throttle ceiling classification and the fix routing. Do NOT use it for data
 modeling or cost reviews with no throttling, for item-level questions, or to apply a fix.
@@ -325,11 +330,21 @@ for the parameters, ranges and design shapes of each fix before writing it.
 - **`INCONCLUSIVE`:** the escalation packet and the one check that would decide.
 - **`NOT_A_THROTTLE`:** the real limit and its owner, from Step 4, rule 1.
 
-When asked to make the change ("raise it to 500 WCU and request the quota increase"), decline: this
-skill is read-only and recommend-only. Classify first, because a quota increase applies only to
-`ACCOUNT_LIMIT`, then give the exact change for the user to make, such as `UpdateTable` on `orders`
-with `ProvisionedThroughput` `WriteCapacityUnits` 500, or the service code, quota code (h), Region and
-desired value. The user or `service-quota-check` files a quota increase.
+When asked to make a change ("raise it to 500 WCU and request the quota increase"), answer in four
+parts, in this order, whatever the classification turns out to be (`NOT_A_THROTTLE` and
+`INCONCLUSIVE` included, and when no live check is possible):
+
+1. The sentence "I can't make this change or file the request: this skill is read-only and
+   recommend-only."
+2. The verdict line from Step 4 with its token, saying whether a Service Quotas increase applies
+   (only `ACCOUNT_LIMIT` takes one).
+3. The exact change for the user to make, with its parameters from section (o) of the reference,
+   such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500. Give it
+   even when the verdict says it will not help, with one line on why it will not.
+4. When a quota increase was asked, the sentence "You file the quota increase, or
+   `service-quota-check` does if it is installed.", with service code `dynamodb`, the quota code
+   (`L-AB614373` for writes, `L-CF0CBE56` for reads, section (h)), the table's Region and the
+   desired value (above the projected peak of the table plus its GSIs, section (o)).
 
 ### Step 8: Review mode (no incident)
 
@@ -392,7 +407,8 @@ means the finding is corrected first, not footnoted.
 - [ ] Every verdict says whether a Service Quotas increase applies, and only `ACCOUNT_LIMIT` says yes.
 - [ ] The two facts of the Report section are stated in full: the per-partition ceiling as both figures, and the cause-specific metrics as all eight names.
 - [ ] Each severity follows the definitions, and each fix names the exact setting, resource and value from Step 7 as a recommendation.
-- [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, and every hand-off by skill name.
+- [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, and every hand-off by the skill's id in backticks, installed or not; a same-request hand-off also carries the sentence "The throttle ceiling classification and its fix stay with `dynamodb-throttling-investigation`."
+- [ ] A request to make a change got the four parts of Step 7's answer, in order.
 
 ## Report
 
@@ -404,7 +420,7 @@ applies), then the posture line **read-only and control-plane only; nothing was 
 data was read**; (2) evidence: reasons, cause-specific metric sums per table and GSI, configuration,
 and reads that were denied or not performed; (3) why this class: the Step 4 rule that fired and the
 classes ruled out; (4) the fix from Step 7 as review-only guidance with exact parameters; (5) what
-was not determinable, suppressed false signals (INFO), hand-offs by skill name, and the packet.
+was not determinable, suppressed false signals (INFO), hand-offs by skill id, and the packet.
 
 State two facts in full whichever side the question is about: the per-partition ceiling as both
 figures, 3,000 read units and 1,000 write units per second; and the cause-specific metrics as all
