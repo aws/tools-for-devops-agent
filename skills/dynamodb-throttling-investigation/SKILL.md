@@ -80,9 +80,11 @@ Referred out (bidirectional boundary):
   "DynamoDB warm throughput vs peak". Use it for that platform-wide event review; a review of
   DynamoDB tables for throttling risk before a peak (Step 8) stays here.
 
-A question in the same request about item size, TTL or unused indexes goes to
-`dynamodb-data-health-inspection`, and one about latency to `dynamodb-latency`. Say so by name and
-stop for that part; the throttle classification stays here.
+A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
+or unused indexes goes to `dynamodb-data-health-inspection`, and one about latency to
+`dynamodb-latency`. Say so by name, say that the throttle ceiling classification and its fix stay
+with this skill, and stop for that part. Item sizes used in the read and write unit arithmetic
+(reference section (d)) and TTL deletes counted as replica writes (section (g)) stay here.
 
 A companion skill named above may not be installed. When a named skill is absent, report this
 skill's own finding with the limit named rather than handing it off; a question the rule above sends

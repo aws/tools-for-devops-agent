@@ -56,8 +56,9 @@ user to make), "write sharding or a bigger table", or a throttling risk review b
 
 Boundary with neighbouring skills:
 
-- `dynamodb-data-health-inspection`: item size, TTL effectiveness, unused indexes and other item-level
-  data health. This skill uses its hot-key finding when one exists and never samples items.
+- `dynamodb-data-health-inspection`: items near the 400 KB limit, whether TTL is deleting anything,
+  unused indexes and other item-level data health. This skill uses its hot-key finding when one
+  exists and never samples items.
 - `dynamodb-latency`: p50 and p99 latency, `SuccessfulRequestLatency` alarms, timeouts without throttle
   events. That skill hands the "which ceiling" question to this one.
 - `service-quota-check`: quotas of every other service, and filing quota increases. Use this skill,
@@ -75,9 +76,11 @@ Boundary with neighbouring skills:
   platform-wide review; use this skill's review mode for the DynamoDB tables of any workload before a
   peak.
 
-When the same request also asks about item size, TTL or unused indexes, the skill names
-`dynamodb-data-health-inspection` for that part, and for latency `dynamodb-latency`, and leaves that
-part to it; the throttle classification stays with this skill.
+When the same request also asks about items near the 400 KB limit, whether TTL is deleting anything
+or unused indexes, the skill names `dynamodb-data-health-inspection` for that part, and for latency
+`dynamodb-latency`, says that the throttle ceiling classification and its fix stay with this skill,
+and leaves that part to it. Item sizes used in the read and write unit arithmetic and TTL deletes
+counted as replica writes on a global table stay with this skill.
 
 ## Prerequisites
 

@@ -31,8 +31,9 @@ Initial release.
 - Names its boundary with `dynamodb-data-health-inspection`, `dynamodb-latency`, `service-quota-check`,
   `aws-db-connectivity-pathtrace`, `aws-performance-efficiency-review` and
   `live-streaming-event-readiness-review`, and says to use it, not `service-quota-check`, for a
-  DynamoDB throttle. An item size, TTL, unused-index or latency question asked in the same request is
-  named for its skill and left to it; the throttle classification stays here.
+  DynamoDB throttle. A question asked in the same request about items near the 400 KB limit, whether
+  TTL is deleting anything, unused indexes or latency is named for its skill and left to it; the
+  throttle ceiling classification and its fix stay here.
 - Read-only, recommend-only and control-plane only: no item reads, no table, scaling, Contributor
   Insights or quota changes. `automation/iam-policy.json` lists the 20 read actions it uses, all
   inside the default agent policy.
