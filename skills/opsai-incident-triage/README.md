@@ -1,5 +1,5 @@
 # Incident Triage for AI Workloads
-An incident triage skill for [AWS Ops Agent](https://aws.amazon.com/devops-agent/) (formerly AWS DevOps Agent) that works out where a failing or slow model call breaks. It covers Amazon Bedrock, SageMaker endpoints, Bedrock AgentCore and models self-hosted on EC2, ECS, EKS or Lambda. It reads the error, throttle and latency signals and rules whether the fault sits with the provider, your infrastructure or your application before it recommends any fix. Then it names the most likely cause and the next step that would confirm or fix it.
+An incident triage skill for [AWS Ops Agent](https://aws.amazon.com/ops-agent/) (formerly AWS DevOps Agent) that works out where a failing or slow model call breaks. It covers Amazon Bedrock, SageMaker endpoints, Bedrock AgentCore and models self-hosted on EC2, ECS, EKS or Lambda. It reads the error, throttle and latency signals and rules whether the fault sits with the provider, your infrastructure or your application before it recommends any fix. Then it names the most likely cause and the next step that would confirm or fix it.
 
 > **Non-production disclaimer.** This skill helps you triage the LLM layer of an incident on AWS.
 > Its analysis is **read-only**: it returns a fault-locus ruling with the most likely cause and a

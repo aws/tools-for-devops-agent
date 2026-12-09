@@ -1,6 +1,6 @@
 # Capacity and Cost Analysis for AI Workloads
 
-A cost and capacity review skill for [AWS Ops Agent](https://aws.amazon.com/devops-agent/) (formerly AWS DevOps Agent) that analyzes Amazon Bedrock spend and quota headroom. It shows what drives cost by model, team or IAM caller, explains billing that doesn't add up, and recommends more cost-efficient models, pricing tiers, prompt caching and right-sized Provisioned Throughput.
+A cost and capacity review skill for [AWS Ops Agent](https://aws.amazon.com/ops-agent/) (formerly AWS DevOps Agent) that analyzes Amazon Bedrock spend and quota headroom. It shows what drives cost by model, team or IAM caller, explains billing that doesn't add up, and recommends more cost-efficient models, pricing tiers, prompt caching and right-sized Provisioned Throughput.
 
 The skill is read-only. It never creates, resizes or deletes a resource, and never changes a quota.
 When a change is recommended, it gives you the exact command to run.
@@ -172,7 +172,7 @@ The agent role needs these read-only actions in each account and Region you want
 | Amazon CloudWatch Logs | `logs:DescribeLogGroups`, `logs:StartQuery`, `logs:GetQueryResults` | Log retention, output-token and cache analysis |
 | Amazon S3 | `s3:GetLifecycleConfiguration` | Retention of an S3 log destination, if one is configured |
 
-The default Ops Agent policy, `AIDevOpsAgentAccessPolicy`, grants every action above except
+The default AWS Ops Agent policy, `AIDevOpsAgentAccessPolicy`, grants every action above except
 `pricing:GetProducts`. The `EnableOpsaiCapacityCost` parameter of the
 [`devops-agent-skill-policies`](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/README.md)
 CloudFormation template adds it. It's a metadata read: the Price List API returns published prices,
