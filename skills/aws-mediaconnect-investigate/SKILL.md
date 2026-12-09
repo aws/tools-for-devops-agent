@@ -281,12 +281,8 @@ protocols (Zixi, SRT, RIST, RTP, UDP) — not to CDI or NDI.
 Table: [Step 4: Transport stream health (TR 101 290): Priority 1 indicators (P1)](references/lookup-tables.md#step-4-transport-stream-health-tr-101-290-priority-1-indicators-p1). Load it when you run this step.
 
 **Read ContinuityCounter against the Step 2 loss gate before attributing it.**
-The metric counts incorrect packet order or lost packets, so it rises with
-network loss as well as with a malformed stream. ContinuityCounter errors in
-the same periods as `SourceNotRecoveredPackets` > 0 point at loss on the
-contribution path. ContinuityCounter or other P1 errors with
-`SourceNotRecoveredPackets` = 0 point at the source encoder or a device
-upstream of MediaConnect.
+It counts lost or reordered packets, so it rises with network loss as well as
+with a malformed stream; the tree below separates the two.
 
 ### Priority 2 indicators (P2)
 
