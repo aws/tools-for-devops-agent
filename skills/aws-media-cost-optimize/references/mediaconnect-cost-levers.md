@@ -131,9 +131,11 @@ Router:   sum over needed inputs(started hours x input tier rate)
         + transfer that remains
 ```
 
-Feasibility gate first: Router inputs and outputs support `RTP`, `RIST`,
-`SRT_CALLER`, and `SRT_LISTENER` only. A flow on Zixi, UDP, CDI, JPEG XS,
-NDI, or Fujitsu has no direct Router equivalent; do not model a migration
+Feasibility gate first: Router inputs support `RTP`, `RIST`, `SRT_CALLER`,
+and `SRT_LISTENER` only (`RouterInputProtocol`); Router outputs support the
+same four plus `RTMP_PUSH` (`RouterOutputProtocol`). A flow whose source is
+Zixi, UDP, CDI, JPEG XS, NDI, or Fujitsu, or that has an output on a
+protocol outside the output set, has no direct Router equivalent; do not model a migration
 for it, state the protocol gap instead. Router can also feed a MediaLive
 input directly (`RouterOutputType=MEDIALIVE_INPUT`, MediaLive input type
 `MEDIACONNECT_ROUTER`), which removes a flow hop where a flow exists only

@@ -109,7 +109,7 @@ AWS materials); one active reservation per account per region.
 | `State` | `STANDBY`, `ACTIVE`, others | only ACTIVE bills; stopped/standby I/O bill nothing | | ACTIVE outputs with `RoutedState` unrouted or `RoutedInputArn` empty |
 | `RoutingScope` | `REGIONAL`, `GLOBAL` | GLOBAL enables cross-region outputs, which carry a per-hour cross-region add-on (illustration ~$0.28/hr running + data-in) | cross-region reach | GLOBAL scope on inputs whose outputs are all in-region |
 | output destination internet vs AWS | | internet egress add-on per output-hour (100 Mbps illustration +$1.79/hr) | | internet outputs left ACTIVE between events |
-| protocol support (`RouterInputProtocol` / `RouterOutputProtocol`) | `RTP`, `RIST`, `SRT_CALLER`, `SRT_LISTENER` only | not a rate, a feasibility gate: Zixi, UDP, CDI, JPEG XS, NDI, and Fujitsu flows have no direct Router equivalent | | Flows-to-Router migration recommended for a flow using an unsupported protocol |
+| protocol support (`RouterInputProtocol` / `RouterOutputProtocol`) | inputs `RTP`, `RIST`, `SRT_CALLER`, `SRT_LISTENER` only; outputs the same four plus `RTMP_PUSH` | not a rate, a feasibility gate: flows with a Zixi, UDP, CDI, JPEG XS, NDI, or Fujitsu source have no direct Router equivalent | | Flows-to-Router migration recommended for a flow using an unsupported protocol |
 | `InputType` / `OutputType` | inputs `STANDARD`, `FAILOVER`, `MERGE`, `MEDIACONNECT_FLOW`, `MEDIALIVE_CHANNEL`; outputs `STANDARD`, `MEDIACONNECT_FLOW`, `MEDIALIVE_INPUT` | Router can front a MediaLive input directly (MediaLive input type `MEDIACONNECT_ROUTER`), removing a flow hop | | flow-then-router chains where the router could feed MediaLive directly |
 
 ## 6. MediaPackage

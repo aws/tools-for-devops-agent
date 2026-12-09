@@ -76,8 +76,10 @@ Procedure:
 2. Establish the actual source: for `MEDIACONNECT` inputs, the feeding
    flow's `Source.Transport.MaxBitrate` is a ceiling and `SourceBitRate`
    over the lookback window is the evidence; for other push/pull inputs,
-   the MediaLive `InputVideoFrameRate`, `InputVideoWidth`/`Height` (where
-   emitted) and the customer's contribution encoder settings.
+   the MediaLive `InputVideoFrameRate` metric and the customer's
+   contribution encoder settings (resolution and bitrate). MediaLive
+   publishes no input resolution metric; the declared resolution is the
+   `InputSpecification` read in step 1.
 3. Map source to the minimum tier that covers it with headroom the
    customer accepts (a source peaking above the declared bitrate tier is
    rejected at ingest, so headroom is not optional, it is just not 5x).

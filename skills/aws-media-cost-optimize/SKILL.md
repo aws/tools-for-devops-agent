@@ -90,8 +90,8 @@ change, and a stale or guessed rate poisons every number downstream.
 
 Requires the read-only `pricing:DescribeServices` and `pricing:GetProducts`
 actions granted for this skill in the shared IAM template. The
-API is free and its endpoints live in us-east-1, eu-central-1,
-ap-southeast-1, and ap-south-1; always pass `--region us-east-1` (or
+API is free and its endpoints live in us-east-1, eu-central-1, and
+ap-south-1; always pass `--region us-east-1` (or
 another endpoint region) regardless of the pipeline's region.
 
 First confirm the service code exists in the live catalog rather than
@@ -309,7 +309,7 @@ cost the customer money or resilience.
 | STANDARD to SINGLE_PIPELINE downgrade | Customer explicitly confirms redundancy is not required for this channel; never recommend on modeling alone |
 | Output ladder trim, advanced audio removal, price class restriction | Customer confirms the rendition, audio format, or geography is not consumed; delivery-side evidence (manifest requests, player population) supports it |
 | Input specification downgrade | Observed source bitrate, codec, and resolution over the full lookback window sit at or below the proposed tier, with headroom the customer accepts; a source that peaks above the tier will be rejected at ingest |
-| Flows to Router migration | Feasibility first: Router inputs and outputs support RTP, RIST and SRT (caller and listener) only, so a flow on Zixi, UDP, CDI, JPEG XS, NDI or Fujitsu has no direct Router equivalent and the protocol gap is reported instead of a model. Then: multiple flows kept ACTIVE primarily to preserve routing paths, with material idle time; model both architectures side by side before recommending |
+| Flows to Router migration | Feasibility first: Router inputs support RTP, RIST and SRT (caller and listener) only, and Router outputs add RTMP push, so a flow whose source is Zixi, UDP, CDI, JPEG XS, NDI or Fujitsu, or that has an output on a protocol outside the output set, has no direct Router equivalent and the protocol gap is reported instead of a model. Then: multiple flows kept ACTIVE primarily to preserve routing paths, with material idle time; model both architectures side by side before recommending |
 | Origin Shield | Behavior cache hit ratio > 50% (below that it is a surcharge) |
 | CloudFront commitment (Savings Bundle / flat-rate plan) | 12-month spend is stable and predictable from the lookback window |
 
@@ -363,7 +363,7 @@ commitments; confirm figures against the AWS console before purchasing.
 - [ ] Duplicate ladders across output groups counted as separate outputs
 - [ ] MediaConnect MaxBitrate NOT presented as a TS cost lever (flat rate)
 - [ ] Router migration only recommended for flows on Router-supported
-      protocols (RTP, RIST, SRT)
+      protocols (inputs RTP, RIST, SRT; outputs also RTMP push)
 - [ ] Dimension discovery performed before every metric query
 - [ ] No Cost Explorer calls made
 

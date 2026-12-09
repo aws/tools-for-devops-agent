@@ -26,7 +26,7 @@ API is the credential-free fallback an operator can fetch by hand:
 
 | Source | IAM needed | Cost | Fit |
 |---|---|---|---|
-| Price List Query API (`aws pricing ...`) | `pricing:DescribeServices`, `pricing:GetProducts`; endpoints in us-east-1 / eu-central-1 / ap-southeast-1 / ap-south-1 | Free | YES: SKILL.md Step 1, granted for this skill in the shared IAM template |
+| Price List Query API (`aws pricing ...`) | `pricing:DescribeServices`, `pricing:GetProducts`; endpoints in us-east-1 / eu-central-1 / ap-south-1 | Free | YES: SKILL.md Step 1, granted for this skill in the shared IAM template |
 | Price List Bulk API (HTTPS files) | None | Free | Operator fallback when the `pricing:` actions are not granted; the operator downloads the region-scoped file and pastes back what the review needs |
 | Cost Explorer (`ce:GetCostAndUsage`) | `ce:*`, often payer-account scoped | $0.01 per paginated request; cannot be un-enabled once enabled | NEVER by default; customer-driven only |
 
