@@ -349,7 +349,11 @@ the user applies.
   scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
   switch takes several minutes at the previous provisioned throughput). No Service Quotas increase.
 - **`GSI_BACKPRESSURE`:** base table capacity is not the lever. Raise the GSI's own
-  `WriteCapacityUnits` or put the GSI under auto scaling. For a hot GSI partition, redesign the
+  `WriteCapacityUnits` with `UpdateTable`: an `Update` for that GSI's `IndexName` in
+  `GlobalSecondaryIndexUpdates`, its `ProvisionedThroughput` carrying both `ReadCapacityUnits` and
+  `WriteCapacityUnits` as in the `PROVISIONED` fix (API_UpdateTable.html, `Update`: "modify the
+  provisioned throughput settings of an existing global secondary index."). Or put the GSI under auto
+  scaling. For a hot GSI partition, redesign the
   low-cardinality GSI partition key: combine it with a high-cardinality value (`ACTIVE#customer123`
   instead of `ACTIVE`) or shard the base-table attribute that feeds it. Project fewer attributes: an
   update to an attribute the GSI does not project writes nothing to it. No Service Quotas increase.
