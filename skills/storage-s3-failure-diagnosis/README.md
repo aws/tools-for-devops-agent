@@ -50,7 +50,7 @@ for the customer), and an escalation-readiness packet.
 
 ## Limitations
 
-- **Control-plane only.** The Ops Agent cannot access the S3 data plane, so
+- **Control-plane only.** The AWS Ops Agent cannot access the S3 data plane, so
   this skill never reads or writes object data. There is no data-plane extension by
   design.
 - **Read-only.** Only Get/List/Describe/Lookup calls are used.
@@ -149,7 +149,7 @@ Support will ask for.
   runtime-permission table in `references/REFERENCE.md` section (i) documents the two
   reads the default agent role lacks and how the skill degrades without them.
 - **AWS resources:** One or more Amazon S3 buckets exhibiting (or to be checked for) the covered failure modes; CloudTrail enabled improves AccessDenied evidence.
-- **Agent:** Ops Agent with the skill uploaded to your Agent Space
+- **Agent:** AWS Ops Agent with the skill uploaded to your Agent Space
   (Chat tasks and Incident RCA agent types).
 
 ## How to Use This Skill
@@ -200,7 +200,7 @@ Three ways to deploy this skill to your Agent Space.
    > a console upload of a hand-made zip. Building the archive from inside the
    > skill directory as above keeps `SKILL.md` at the zip root.
 
-2. In the Ops Agent web app, open the **Knowledge** page, choose the **Skills**
+2. In the AWS Ops Agent web app, open the **Knowledge** page, choose the **Skills**
    tab, then **Add skill** -> **Upload skill** and drop the zip (max 6 MB).
 3. Select the agent types **Chat tasks** and **Incident RCA**.
 
@@ -232,7 +232,7 @@ in your Agent Space.
 **Option C: Upload via the Asset API**
 
 For CI/CD, the Asset API manages the same zip upload programmatically; see
-"Managing a skill end-to-end" in the Ops Agent User Guide.
+"Managing a skill end-to-end" in the AWS Ops Agent User Guide.
 
 The `automation/iam-policy.json` template rides in the zip for reference.
 Applying it to the connected-account role is a separate step; see
