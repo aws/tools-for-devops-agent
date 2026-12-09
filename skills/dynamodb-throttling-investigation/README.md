@@ -50,8 +50,9 @@ is below provisioned, `ProvisionedThroughputExceededException`, `ThrottlingExcep
 table, `RequestLimitExceeded`, a reason such as `TableWriteKeyRangeThroughputExceeded`, an index ARN
 in a base-table write error, `ThrottledRequests` climbing, throttling at the start of every spike
 despite auto scaling, a new on-demand table throttling at launch, "which quota do I raise", a request
-to raise capacity or a quota (the skill declines to make the change and gives the exact change to
-make), "write sharding or a bigger table", or a throttling risk review before a peak.
+to raise table capacity or quota (the skill declines to make the change, classifies the throttle
+first because a quota increase applies only to `ACCOUNT_LIMIT`, then gives the exact change for the
+user to make), "write sharding or a bigger table", or a throttling risk review before a peak.
 
 Boundary with neighbouring skills:
 
@@ -69,9 +70,10 @@ Boundary with neighbouring skills:
   description), with throttling as one symptom among others. Use it for the whole application's
   performance; use this skill to name which DynamoDB throttle ceiling a request hit.
 - `live-streaming-event-readiness-review`: "a read-only readiness review of a streaming / OTT platform
-  before a large-scale live event" (its SKILL.md description), whose Data & State check DAT1 in
-  `references/best-practices.md` is "DynamoDB warm throughput vs peak". Use it for that platform-wide
-  review; use this skill's review mode for the DynamoDB tables of any workload before a peak.
+  before a large-scale live event" (its SKILL.md description), whose Data & State check DAT1 in that
+  skill's `references/best-practices.md` is "DynamoDB warm throughput vs peak". Use it for that
+  platform-wide review; use this skill's review mode for the DynamoDB tables of any workload before a
+  peak.
 
 When the same request also asks about item size, TTL or unused indexes, the skill names
 `dynamodb-data-health-inspection` for that part, and for latency `dynamodb-latency`, and leaves that

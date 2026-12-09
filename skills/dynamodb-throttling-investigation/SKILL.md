@@ -1,6 +1,6 @@
 ---
 name: dynamodb-throttling-investigation
-description: "Classify an Amazon DynamoDB throttle by the ceiling it hit (hot partition, provisioned capacity, GSI back pressure, on-demand maximum or ramp, account quota) and name the one fix. Use when DynamoDB reads or writes throttle, even with no table named: ProvisionedThroughputExceededException, ThrottlingException, RequestLimitExceeded, a ThrottlingReasons value like TableWriteKeyRangeThroughputExceeded, an error naming a GSI ARN, throttling below provisioned capacity, ThrottledRequests climbing, auto scaling lag, a new on-demand table throttled at launch, raising capacity or a quota, write sharding or a bigger table, or a throttling risk review before a peak. Use it, not service-quota-check, for DynamoDB throttles: only the account-level quota is fixed by a Service Quotas increase. Item size, TTL and unused indexes go to dynamodb-data-health-inspection; latency to dynamodb-latency; endpoint timeouts to aws-db-connectivity-pathtrace. Not for data modeling or cost without throttling. Read-only, recommend-only."
+description: "Classify an Amazon DynamoDB throttle by the ceiling it hit (hot partition, provisioned capacity, GSI back pressure, on-demand maximum or ramp, account quota) and name the one fix. Use when DynamoDB reads or writes throttle, even with no table named: ProvisionedThroughputExceededException, ThrottlingException, RequestLimitExceeded, a ThrottlingReasons value like TableWriteKeyRangeThroughputExceeded, an error naming a GSI ARN, throttling below provisioned capacity, ThrottledRequests climbing, auto scaling lag, a new on-demand table throttled at launch, raising table capacity or quota, write sharding or a bigger table, or a throttling risk review before a peak. Use it, not service-quota-check, for DynamoDB throttles: only the account-level quota is fixed by a Service Quotas increase. Item size, TTL and unused indexes go to dynamodb-data-health-inspection; latency to dynamodb-latency; endpoint timeouts to aws-db-connectivity-pathtrace. Not for data modeling or cost without throttling. Read-only, recommend-only."
 metadata:
   version: "1.0.0"
   author: vgaglia-aws
@@ -52,7 +52,7 @@ For a described symptom with no live table, give the pattern's token and say it 
 Any DynamoDB throttle, named table or not: throttling while consumed capacity is far below
 provisioned, `ProvisionedThroughputExceededException` ("raise WCU or a hot key?"), `ThrottlingException`
 after a move to on-demand, a GSI ARN in a base-table write error, `ThrottledRequests` climbing, "which
-quota do I raise?", a request to raise capacity or a quota (Step 7), a reason such as
+quota do I raise?", a request to raise table capacity or quota (Step 7), a reason such as
 `TableWriteKeyRangeThroughputExceeded`, throttling at the start of
 every spike despite auto scaling, a new on-demand table throttled at launch, "write sharding or a
 bigger table?", and a throttling risk review before a peak event (Step 8).
@@ -76,17 +76,17 @@ Referred out (bidirectional boundary):
   is the whole application's performance; which DynamoDB throttle ceiling a request hit stays here.
 - `live-streaming-event-readiness-review` owns "a read-only readiness review of a streaming / OTT
   platform before a large-scale live event" (its SKILL.md description), graded across nine pillars;
-  its Data & State check DAT1 in `references/best-practices.md` is "DynamoDB warm throughput vs peak".
-  Use it for that platform-wide event review; a review of DynamoDB tables for throttling risk before a
-  peak (Step 8) stays here.
+  its Data & State check DAT1 in that skill's `references/best-practices.md` is
+  "DynamoDB warm throughput vs peak". Use it for that platform-wide event review; a review of
+  DynamoDB tables for throttling risk before a peak (Step 8) stays here.
 
 A question in the same request about item size, TTL or unused indexes goes to
 `dynamodb-data-health-inspection`, and one about latency to `dynamodb-latency`. Say so by name and
 stop for that part; the throttle classification stays here.
 
-The first three are companion skills that may not be installed. When a named skill is absent, report
-this skill's own finding with the limit named rather than handing it off; a question the rule above
-sends out is still named and left, not answered here.
+A companion skill named above may not be installed. When a named skill is absent, report this
+skill's own finding with the limit named rather than handing it off; a question the rule above sends
+out is still named and left, not answered here.
 
 This skill owns the throttle ceiling classification and the fix routing. Do NOT use it for data
 modeling or cost reviews with no throttling, for item-level questions, or to apply a fix.
