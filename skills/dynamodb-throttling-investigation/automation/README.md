@@ -1,7 +1,7 @@
 # IAM policy template
 
 Least-privilege, read-only IAM policy for the `dynamodb-throttling-investigation` skill: 20 read
-actions in five statements. Attach it to the role the Ops Agent uses when it runs this skill.
+actions in five statements. Attach it to the role AWS Ops Agent (formerly AWS DevOps Agent) uses when it runs this skill.
 
 ## What each statement grants
 

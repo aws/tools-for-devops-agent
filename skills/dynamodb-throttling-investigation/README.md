@@ -73,7 +73,7 @@ Boundary with neighbouring skills:
 - **AWS resources:** one or more DynamoDB tables that throttle, or that you want reviewed before a
   peak. Contributor Insights in throttled keys mode on those tables (and their GSIs) lets the skill
   name the hot key; without it the hot key is reported as not determinable.
-- **Agent:** Ops Agent with the skill uploaded to your Agent Space (Chat tasks and Incident RCA
+- **Agent:** AWS Ops Agent with the skill uploaded to your Agent Space (Chat tasks and Incident RCA
   agent types).
 
 ## Limitations
@@ -111,7 +111,7 @@ the exception, including its `ThrottlingReasons`, gives the fastest answer.
 "ThrottledRequests spiked on the orders table during the launch. Find the ceiling and the fix."
 ```
 
-## Uploading to Ops Agent
+## Uploading to AWS Ops Agent
 
 1. Create the archive from inside the skill directory so `SKILL.md` sits at the top level of the zip:
 
@@ -131,11 +131,11 @@ the exception, including its `ThrottlingReasons`, gives the fastest answer.
    > fails with `Failed to get skill resource` and the skill runs on `SKILL.md` alone, with no error
    > surfaced at upload time.
 
-2. In the Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab, then
+2. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab, then
    **Add skill** -> **Upload skill**, and drop the zip (max 6 MB).
 3. Select the agent types **Chat tasks** and **Incident RCA**.
 4. For CI/CD, the Asset API manages the same upload programmatically; see "Managing a skill
-   end-to-end" in the Ops Agent User Guide.
+   end-to-end" in the AWS Ops Agent User Guide.
 
 The `automation/iam-policy.json` template (excluded from the zip) is applied to the connected-account
 role separately; see `automation/README.md`.
