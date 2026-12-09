@@ -366,18 +366,34 @@ Active defragmentation uses engine CPU: see
 - **Operation:** `ModifyCacheParameterGroup`: `activedefrag` = `yes` in the cache's
   custom parameter group. A default group (`default.*`) cannot be modified: give the
   manual steps instead.
-- **Pre-check (read-only):** `describe_cache_parameters` shows `activedefrag` = `no`
-  (record it as the rollback value), and `describe_cache_clusters` lists the clusters
-  that use the group: name them in the proposal, because the change applies to all of
-  them. The fragmentation evidence above is present. Defragmentation is not already
-  running (`valkey.defrag.hits` or `ActiveDefragHits` is 0), because AWS may defragment
-  on its own on Valkey and Redis OSS 7.0 and above. Engine CPU has headroom: quote
-  `EngineCPUUtilization` (T3) for each node, and stop if the main thread is near
-  saturation, because defragmentation uses engine CPU.
-- **Verify:** over at least 5 one-minute datapoints after the change, `valkey.defrag.hits`
-  or `ActiveDefragHits` is above 0 (defragmentation is running), `AllocatorFragmentationBytes`
-  does not rise, and engine CPU and the server-side latency (`SuccessfulReadRequestLatency`,
-  `SuccessfulWriteRequestLatency`, p99 and maximum) are not worse than at the pre-check.
+- **Pre-check (read-only):**
+  - `describe_cache_parameters` on the group, without a `Source` filter: `activedefrag` is
+    `no` (record it as the rollback value), and the current `active-defrag-cycle-max`, the
+    largest share of the main thread, in percent, that defragmentation may use. Quote both
+    in the proposal.
+  - `describe_cache_clusters` lists the clusters that use the group: name them in the
+    proposal, because the change applies to all of them.
+  - The fragmentation evidence above is present.
+  - Defragmentation is not already running (`valkey.defrag.hits` or `ActiveDefragHits` is
+    0), because AWS may defragment on its own on Valkey and Redis OSS 7.0 and above.
+  - CPU headroom on every node of those clusters: the peak main-thread CPU over the
+    incident window (T3, or `EngineCPUUtilization` with `Maximum`) plus
+    `active-defrag-cycle-max` is below 90%, the level AWS recommends keeping
+    `EngineCPUUtilization` below
+    ([monitoring best practices](https://aws.amazon.com/blogs/database/monitoring-best-practices-with-amazon-elasticache-for-redis-using-amazon-cloudwatch/)).
+    If it is not, stop and say why: lowering `active-defrag-cycle-max` first is a separate
+    change for the operator to approve.
+- **Verify:** over at least 5 one-minute datapoints after the change, quoted against the
+  pre-check:
+  - `valkey.defrag.hits` or `ActiveDefragHits` above 0: defragmentation is running.
+  - Server-side latency (`SuccessfulReadRequestLatency`, `SuccessfulWriteRequestLatency`,
+    p99 and maximum) not worse than at the pre-check.
+  - Main-thread CPU (T3, or `EngineCPUUtilization`) below 90% on every node. A rise below
+    that level is expected, because defragmentation uses main-thread CPU.
+  - `AllocatorFragmentationBytes` does not rise. It falls slowly, so do not require it to
+    fall within the window.
+
+  If the latency is worse, or main-thread CPU reaches 90%, say so and propose the rollback.
 - **Rollback:** `ModifyCacheParameterGroup` with the recorded value (`no`). It removes no
   capacity, so the agent applies it when the operator asks.
 

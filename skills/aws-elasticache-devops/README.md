@@ -71,15 +71,20 @@ To let the agent apply a mitigation after approval
    `sts:SetSourceIdentity` and `sts:TagSession`, with `aws:SourceAccount` and
    `aws:SourceArn` conditions for your Agent Spaces. Allow only the actions the skill
    can propose: `elasticache:ModifyServerlessCache`, scoped to your serverless caches,
-   and `elasticache:ModifyCacheParameterGroup`, scoped to your custom parameter groups
-   (or a tag condition for both).
+   and `elasticache:ModifyCacheParameterGroup`, scoped to the parameter groups of the
+   caches you want the agent to change (or a tag condition for both).
 
    The agent never removes capacity, and rollbacks that remove capacity are operator-run.
    `ModifyServerlessCache` can also lower a limit, and IAM cannot tell the two
    directions apart. `ModifyCacheParameterGroup` has no condition key for the parameter
-   name, so the role cannot limit which parameter changes
-   ([IAM actions for ElastiCache](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticache.html)). For both, the rule is
-   enforced by the skill and by the operator's approval of each action, not by the role.
+   name, so a role that allows it can change **any** parameter in the groups it covers,
+   including `maxmemory-policy` (an `allkeys-*` policy can evict data that exists nowhere
+   else), `reserved-memory-percent` and `timeout`, and a change applies to every cluster
+   that uses the group
+   ([IAM actions for ElastiCache](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticache.html)).
+   Scope it to the parameter groups of the caches you want the agent to change, not to
+   all your custom groups. For both actions, the rule is enforced by the skill and by the
+   operator's approval of each action, not by the role.
 2. Register it as the elevated (actions) role on the Agent Space's AWS account
    (`agentElevatedRoleArn` on the association).
 3. Enable directed actions in the Agent Space settings.
