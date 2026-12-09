@@ -49,8 +49,9 @@ Use it for any DynamoDB throttle, with or without a table name: throttling while
 is below provisioned, `ProvisionedThroughputExceededException`, `ThrottlingException` on an on-demand
 table, `RequestLimitExceeded`, a reason such as `TableWriteKeyRangeThroughputExceeded`, an index ARN
 in a base-table write error, `ThrottledRequests` climbing, throttling at the start of every spike
-despite auto scaling, a new on-demand table throttling at launch, "which quota do I raise", "write
-sharding or a bigger table", or a throttling risk review before a peak.
+despite auto scaling, a new on-demand table throttling at launch, "which quota do I raise", a request
+to raise capacity or a quota (the skill declines to make the change and gives the exact change to
+make), "write sharding or a bigger table", or a throttling risk review before a peak.
 
 Boundary with neighbouring skills:
 
@@ -58,10 +59,23 @@ Boundary with neighbouring skills:
   data health. This skill uses its hot-key finding when one exists and never samples items.
 - `dynamodb-latency`: p50 and p99 latency, `SuccessfulRequestLatency` alarms, timeouts without throttle
   events. That skill hands the "which ceiling" question to this one.
-- `service-quota-check`: quotas of every other service, and filing quota increases. This skill gives
-  it the DynamoDB quota code and value when the verdict is `ACCOUNT_LIMIT`.
+- `service-quota-check`: quotas of every other service, and filing quota increases. Use this skill,
+  not that one, for a DynamoDB throttle: only the account-level quota is fixed by a Service Quotas
+  increase. This skill gives it the DynamoDB quota code and value when the verdict is `ACCOUNT_LIMIT`.
 - `aws-db-connectivity-pathtrace`: DynamoDB endpoint reachability and connection timeouts with no
   throttle events.
+- `aws-performance-efficiency-review`: a cross-service performance review of an application ("why an
+  application is slow, where the latency comes from, what the bottleneck is", in its SKILL.md
+  description), with throttling as one symptom among others. Use it for the whole application's
+  performance; use this skill to name which DynamoDB throttle ceiling a request hit.
+- `live-streaming-event-readiness-review`: "a read-only readiness review of a streaming / OTT platform
+  before a large-scale live event" (its SKILL.md description), whose Data & State check DAT1 in
+  `references/best-practices.md` is "DynamoDB warm throughput vs peak". Use it for that platform-wide
+  review; use this skill's review mode for the DynamoDB tables of any workload before a peak.
+
+When the same request also asks about item size, TTL or unused indexes, the skill names
+`dynamodb-data-health-inspection` for that part, and for latency `dynamodb-latency`, and leaves that
+part to it; the throttle classification stays with this skill.
 
 ## Prerequisites
 

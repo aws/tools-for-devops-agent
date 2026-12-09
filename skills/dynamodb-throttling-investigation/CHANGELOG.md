@@ -28,6 +28,11 @@ Initial release.
   capacity or key, `MaxReadRequestUnits` and `MaxWriteRequestUnits`, the quota request, pre-warming
   with warm throughput), plus false-signal rules, severity levels, a review mode for a peak event and
   an escalation packet for inconclusive cases.
+- Names its boundary with `dynamodb-data-health-inspection`, `dynamodb-latency`, `service-quota-check`,
+  `aws-db-connectivity-pathtrace`, `aws-performance-efficiency-review` and
+  `live-streaming-event-readiness-review`, and says to use it, not `service-quota-check`, for a
+  DynamoDB throttle. An item size, TTL, unused-index or latency question asked in the same request is
+  named for its skill and left to it; the throttle classification stays here.
 - Read-only, recommend-only and control-plane only: no item reads, no table, scaling, Contributor
   Insights or quota changes. `automation/iam-policy.json` lists the 20 read actions it uses, all
   inside the default agent policy.
