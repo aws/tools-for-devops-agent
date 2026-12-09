@@ -137,7 +137,7 @@ zip -r serverless-operation-review.zip serverless-operation-review/ -i '*.md' '*
 
 Then in the AWS Console:
 
-1. Open your Ops Agent Agent Space and go to **Skills**.
+1. Open your Agent Space in AWS Ops Agent and go to **Skills**.
 2. Upload `serverless-operation-review.zip`.
 3. Select the agent type **Chat tasks**, or **All agents** if the custom agent will use the skill.
 4. Confirm the Agent Space role has the permissions listed above.

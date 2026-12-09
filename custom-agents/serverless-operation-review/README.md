@@ -20,14 +20,14 @@ makes possible:
 
 ## Prerequisites
 
-- An AWS Ops Agent (formerly AWS DevOps Agent) Agent Space with custom agents enabled
+- An Agent Space in AWS Ops Agent (formerly AWS DevOps Agent) with custom agents enabled
 - The [serverless-operation-review skill](../../skills/serverless-operation-review/) uploaded to the same Agent Space with "All agents" selected in the "Agent Type" field, so the custom agent can use it. Build the zip with the command in the skill README's upload section
 - `AIDevOpsAgentAccessPolicy` covers every action the skill uses except `lambda:GetFunctionConcurrency`, `lambda:GetAccountSettings` and `lambda:GetFunction`. Add them with the `EnableServerlessOperationReview` parameter of the [skill policies template](https://github.com/aws/tools-for-devops-agent/blob/main/cloudformation/devops-agent-skill-policies/devops-agent-skill-policies.yaml). Without them, the skill skips the reserved and account concurrency checks and reports the gap. For a custom, narrower role, see the permission list in the [skill README](https://github.com/aws/tools-for-devops-agent/blob/main/skills/serverless-operation-review/README.md#iam-permissions)
 - A delivery destination configured for the report
 
 ## Creating the Agent
 
-1. In the Ops Agent web app, go to the "Agents" menu (on the bottom left pane)
+1. In the AWS Ops Agent web app, go to the "Agents" menu (on the bottom left pane)
 2. Click "Create agent" (on the right side), then click "Form" (the left-most option)
 3. In the "Name" field, use "serverless-operation-review"
 4. Copy the content of `SYSTEM_PROMPT.md` from this directory into the "System prompt" field
@@ -39,7 +39,7 @@ makes possible:
 
 Run the agent once on demand before trusting the schedule. The first run has no previous report to compare against and says so. After that it runs on the schedule, and you can still run it on demand or from chat with a custom prompt, for example to review one Region or one tagged application. See the [Executing custom agents guide](https://docs.aws.amazon.com/devopsagent/latest/userguide/custom-agents-executing-custom-agents.html).
 
-Each run's report is saved on the **Artifacts** page in the Ops Agent web app.
+Each run's report is saved on the **Artifacts** page in the AWS Ops Agent web app.
 
 ## Configuration
 
