@@ -309,7 +309,7 @@ When set (non-zero) with non-zero break_duration, the injector automatically gen
 **SCTE-35 missing from output:**
 1. Check VANC extraction -- look for `SCTE35::` or `SCTE104` in encoder logs. Absent = trigger never reached encoder.
 2. Check pre_roll_time -- < 4s causes result 122 and may be too late for downstream splicers.
-3. Check splice_event_id matching -- EMPv2 SCTE35_ENHANCED requires CUE-IN event_id to match CUE-OUT. Mismatched IDs = stuck avails (#1 cause).
+3. Compare event IDs -- on MediaPackage v2 SCTE35_ENHANCED, a mismatch between the start and end event IDs is a hypothesis for stuck avails, not documented behavior; see the SCTE-35 reference's Event ID Matching section for the test.
 4. Check time synchronization -- deferred processing (time_type=1 or 2) requires synced clocks. Drift = wrong timing or discarded messages.
 
 **Downstream splicer not acting on SCTE-35:**

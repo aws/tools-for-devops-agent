@@ -219,17 +219,17 @@ Key fields:
 These are **MediaPackage HLS ad-marker settings**, not MediaLive modes:
 - MediaPackage v1 `AdMarkers`: `NONE`, `SCTE35_ENHANCED`, `PASSTHROUGH`, `DATERANGE`.
   - **PASSTHROUGH**: relays the source SCTE-35 markers into the manifest without interpretation.
-  - **SCTE35_ENHANCED**: parses SCTE-35 and generates HLS CUE tags; enforces event ID matching between CUE-OUT and CUE-IN.
+  - **SCTE35_ENHANCED**: parses SCTE-35 and generates HLS CUE tags from the start and end events.
   - **NONE**: no ad markers in the manifest.
 - MediaPackage v2 `AdMarkerHls`: `DATERANGE` or `SCTE35_ENHANCED`. PASSTHROUGH is v1 only.
 
 MediaLive's own HLS output group setting is `AdMarkers` with `ADOBE`, `ELEMENTAL` or `ELEMENTAL_SCTE35`.
 
-### Event ID Matching (Critical for EMPv2)
+### Event ID Matching (hypothesis to test on MediaPackage v2)
 
-In SCTE35_ENHANCED mode, MediaPackage V2 tracks open avails by `segmentation_event_id`. A CUE-IN (end event) must have a matching event ID to close the corresponding CUE-OUT (start event). If event IDs don't match, the CUE-OUT remains open indefinitely (until TTL expiry).
+SCTE-35 pairs an end event with its start event through `segmentation_event_id`, and SCTE35_ENHANCED mode generates CUE-IN from the source end event. A working hypothesis, not documented MediaPackage behavior: when the end event's `segmentation_event_id` does not match the open start event, the CUE-OUT may not close where expected. AWS documentation does not state how long an unmatched avail stays open.
 
-This is the #1 cause of "stuck avails" and "missing CUE-IN" issues when migrating from EMPv1 PASSTHROUGH to EMPv2 SCTE35_ENHANCED.
+Test it when "stuck avails" or "missing CUE-IN" appear after a move from MediaPackage v1 PASSTHROUGH to v2 SCTE35_ENHANCED: decode the start and end messages at the encoder or in the source, compare their `segmentation_event_id` values, and report the comparison as evidence rather than a cause.
 
 ### Common SCTE-35 Patterns in Encoder Logs
 
