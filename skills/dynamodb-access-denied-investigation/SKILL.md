@@ -321,6 +321,11 @@ layers ruled out; (4) each fix that Step 8 gives, as review-only guidance, with 
 it; (5) what was not determinable, suppressed false signals (Info), hand-offs by skill name, and the
 packet when it applies.
 
+**Questions are plain text.** Write the complete answer first. Any question or offer to the user
+(every ask and offer in this file and in the reference) then follows it in plain text, as the
+answer's last line. Never call the `ask_user` tool, not even to offer choices: that call ends the
+turn without a final answer, so the user never sees the verdicts or the fixes.
+
 OUTPUT RULES. State these facts in full whenever they apply, in chat as well as in the report:
 
 - Name the layer and quote the context phrase. `because no identity-based policy allows` means an
