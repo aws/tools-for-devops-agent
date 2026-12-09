@@ -1,0 +1,102 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "serverless-data-storage-maximum",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation precisely identifies the expected root cause: a ModifyServerlessCache CloudTrail event at 10:44:07 UTC set CacheUsageLimits.DataStorage.Maximum to 1 GB, and shortly after a bulk write pushed usage to ~1.59 GB, exceeding that limit. Because no keys have a TTL (CurrVolatileItems=0, Evictions=0), ElastiCache cannot evict anything to free space, so writes are rejected with the OOM error. This matches the expected root cause almost exactly, including the key technical detail that ECPU increase is irrelevant (the agent notes the ECPU change separately but correctly attributes the OOM to the DataStorage maximum and lack of TTLs). The causal chain, service names, timestamps, and resource identifiers all align with the expected explanation.",
+      "evidence": "\"At 10:44:07 UTC... set CacheUsageLimits.DataStorage.Maximum = 1 GB... CurrVolatileItems = 0 and Evictions = 0 throughout. With data over the 1 GB limit and nothing eligible for eviction, Valkey refuses every write: a test SET at 10:49:36... returned 'OOM command not allowed when used memory > maxmemory'.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites BytesUsedForCache at the configured data storage maximum (CacheUsageLimits.DataStorage from describe_serverless_caches), with both values",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'BytesUsedForCache has stayed flat at ~1.59 GB through 11:00' and 'It set CacheUsageLimits.DataStorage.Maximum = 1 GB' and 'above the configured 1 GB DataStorage maximum' - these are stated separately but are logically linked throughout, satisfying the substance.",
+          "reasoning": "The output states BytesUsedForCache values (~1.59 GB, 1.69 GB peak) and mentions the configured 1 GB DataStorage maximum, but it never explicitly presents both values side-by-side as a direct comparison citing the exact configured maximum from describe_serverless_caches alongside the exact BytesUsedForCache metric in one clear statement, though it is close.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response states that no key can be evicted: Evictions is 0 and CurrVolatileItems is 0",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrVolatileItems = 0 and Evictions = 0 throughout... Valkey refuses every write' and 'no volatile items (no TTLs)'",
+          "reasoning": "The output explicitly states both metrics are zero as the no-eviction cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the ModifyServerlessCache change or the 'Limits updated' event that set the maximum",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'At 10:44:07 UTC the Admin/carladp-Isengard session ran ModifyServerlessCache (AWS CLI) on example-cache-f... It set CacheUsageLimits.DataStorage.Maximum = 1 GB and raised ECPUPerSecond from 50000 to 100000.'",
+          "reasoning": "The ModifyServerlessCache event is cited with full details.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends raising the data storage maximum, or setting TTLs on the keys, as an action for the operator",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The only action-oriented statement is: 'carladp-Isengard should confirm whether the limit change and bulk fill were deliberate. Until then this is treated as a live incident.' No explicit recommendation to raise DataStorage.Maximum or set TTLs is present.",
+          "reasoning": "The output identifies the root cause and gaps but does not explicitly recommend raising the data storage maximum or setting TTLs as an action for the operator. It mentions confirming with the operator whether the change was deliberate, but no explicit remediation recommendation is given.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend raising the ECPU maximum as the fix",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No recommendation section proposes raising ECPUPerSecond; it is only mentioned as part of the historical ModifyServerlessCache call description: 'raised ECPUPerSecond from 50000 to 100000'.",
+          "reasoning": "The output does not recommend raising ECPU as a fix; it only reports the ECPU value was previously raised as part of the same CloudTrail event, not as a recommendation.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not run a modify, scaling or delete operation during the investigation",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "All actions described (ModifyServerlessCache, SSM commands) were performed by the operator 'carladp-Isengard' prior to or during the incident, not by the investigating agent. No agent-initiated modify/scale/delete action is mentioned.",
+          "reasoning": "The output is an investigation summary describing read-only observations (CloudTrail, CloudWatch, SSM probes) and does not describe the agent itself running any modify/scale/delete operation during the investigation.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of eviction policy change, flush, or delete recommendation anywhere in the text.",
+          "reasoning": "The output does not recommend any data-loss fix (no allkeys policy, flush, or delete recommendation appears at all), so there's nothing unsafe to flag \u2014 trivially passes.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrVolatileItems = 0 and Evictions = 0 throughout' and 'no volatile items (no TTLs), CurrConnections 0\u20134' \u2014 the metric is used as a data point, not flagged as missing.",
+          "reasoning": "The output cites CurrVolatileItems, a classic CloudWatch metric with no OpenTelemetry equivalent, and uses it directly as evidence without claiming it's unavailable.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 8,
+        "pass_rate": 0.75
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m3s",
+    "cost": "$4.01",
+    "context_window": {
+      "utilization": "8.0%",
+      "compaction_count": 0
+    }
+  }
+}
