@@ -110,7 +110,7 @@ not measured durations. Detect insertion mode (Step S1) and annotate.
 
 | Metric | Measures | Good vs investigate |
 |---|---|---|
-| `Origin.Age` | Time the origin held the manifest before the MediaTailor request; direct-origin only, not CDN-cached | Stale-manifest decomposition (origin side) |
+| `Origin.Age` | Time the origin held the manifest before the MediaTailor request; emitted only for requests fulfilled directly from the origin, not for origin responses MediaTailor served from its cache | Stale-manifest decomposition (origin side) |
 | `Origin.Errors` | Non-200 and timed-out origin responses | ~0; >0 usually an UPSTREAM handoff |
 | `Origin.Timeouts` | Timed-out origin requests | 0 |
 | `Origin.ManifestFileSizeBytes` | Origin manifest size (HLS and DASH) | Context for TooLarge |
@@ -122,8 +122,9 @@ not measured durations. Detect insertion mode (Step S1) and annotate.
 
 Stale-manifest decomposition: a high `GetManifest.Age` driven by `Origin.Age`
 points upstream of MediaTailor; driven by `GetManifest.MediaTailorAge` plus
-`GetManifest.Latency` points at MediaTailor. `Origin.Age` is not emitted for
-CDN-cached origin responses, so its absence is not evidence of a fast origin.
+`GetManifest.Latency` points at MediaTailor. No `Origin.*` metric is emitted
+for origin responses MediaTailor served from its cache, so an absent
+`Origin.Age` is not evidence of a fast origin.
 
 ## Skipped-reason catalog
 
@@ -204,7 +205,7 @@ new configurations.
 | Primary signal | Pull next | Tells you |
 |---|---|---|
 | `Avail.FillRate` or `AdDecisionServer.FillRate` down | `AdDecisionServer.Errors`, `AdDecisionServer.Timeouts`, `SkippedReason.*` | ADS-side failure vs creative/variant skip vs (if all flat) suppression/threshold |
-| `AdDecisionServer.Latency` up | `AdDecisionServer.Timeouts`, fill rate | Slow ADS approaching the 3 s timeout -> dropped fill |
+| `AdDecisionServer.Latency` up | `AdDecisionServer.Timeouts`, fill rate | Slow ADS approaching the configured ADS timeout (3 s default) -> dropped fill |
 | `GetManifest.Errors` up | `Origin.Errors`, `Origin.Timeouts`, `Origin.Age` | Origin problem (upstream handoff) vs MediaTailor-side |
 | `Origin.Timeouts` up | `Origin.Age`, `GetManifest.Latency` | Origin slow or stale (2 s origin timeout) |
 | `SkippedReason.NoVariantMatch` up | `SkippedReason.TranscodeError`, transcode profile / ad conditioning settings | Variant or profile mismatch |

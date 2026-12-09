@@ -55,7 +55,7 @@ to MediaTailor itself; conclusions about them belong to their owners.
 
 ```
 Observed: MediaTailor Origin.Errors > 0 and manifest-service CONNECTION_ERROR
-against origin <VideoContentSourceUrl>.
+against origin <content source host>.
 This points UPSTREAM of MediaTailor. Investigate the origin (MediaPackage
 endpoint) with aws-mediapackage-investigate. MediaTailor is reporting an
 origin it cannot reach, not generating the fault itself.
@@ -194,11 +194,12 @@ plainly and stop; do not run the SSAI path against a non-SSAI complaint.
 
 ```
 aws mediatailor get-playback-configuration --name $CONFIG_NAME \
-  --query '{Name:Name,InsertionMode:InsertionMode,PersonalizationThresholdSeconds:PersonalizationThresholdSeconds,SlateAdUrl:SlateAdUrl,VideoContentSourceUrl:VideoContentSourceUrl,AvailSuppression:AvailSuppression,Bumper:Bumper,LivePreRollMaxDurationSeconds:LivePreRollConfiguration.MaxDurationSeconds,CdnConfiguration:CdnConfiguration,DashConfiguration:DashConfiguration,HlsConfiguration:HlsConfiguration,ManifestProcessingRules:ManifestProcessingRules,AdConditioningConfiguration:AdConditioningConfiguration,LogConfiguration:LogConfiguration,AdsPersonalizationTimeouts:AdsPersonalizationTimeouts,AdsPersonalizationConcurrency:AdsPersonalizationConcurrency,TranscodeProfileName:TranscodeProfileName,ConfigurationAliasKeys:keys(ConfigurationAliases || `{}`)}' \
+  --query '{Name:Name,InsertionMode:InsertionMode,PersonalizationThresholdSeconds:PersonalizationThresholdSeconds,AvailSuppression:AvailSuppression,LivePreRollMaxDurationSeconds:LivePreRollConfiguration.MaxDurationSeconds,CdnConfiguration:CdnConfiguration,DashConfiguration:DashConfiguration,HlsConfiguration:HlsConfiguration,ManifestProcessingRules:ManifestProcessingRules,AdConditioningConfiguration:AdConditioningConfiguration,LogConfiguration:LogConfiguration,AdsPersonalizationTimeouts:AdsPersonalizationTimeouts,AdsPersonalizationConcurrency:AdsPersonalizationConcurrency,TranscodeProfileName:TranscodeProfileName,ConfigurationAliasKeys:keys(ConfigurationAliases || `{}`)}' \
   --no-cli-pager --output json
 aws mediatailor get-playback-configuration --name $CONFIG_NAME \
-  --query '[AdDecisionServerUrl, LivePreRollConfiguration.AdDecisionServerUrl]' \
-  --no-cli-pager --output text | tr '\t' '\n' | sed -E 's/([?&][^=&]+)=[^&]*/\1=<redacted>/g'
+  --query '[AdDecisionServerUrl, LivePreRollConfiguration.AdDecisionServerUrl, VideoContentSourceUrl, SlateAdUrl, Bumper.StartUrl, Bumper.EndUrl]' \
+  --no-cli-pager --output text | tr '\t' '\n' \
+  | sed -E -e 's#://[^/@]*@#://<redacted>@#' -e 's/([?&][^=&]+)=[^&]*/\1=<redacted>/g'
 aws mediatailor get-playback-configuration --name $CONFIG_NAME \
   --query '[AdDecisionServerUrl, LivePreRollConfiguration.AdDecisionServerUrl]' \
   --no-cli-pager --output text | tr '\t' '\n' | grep -o -E '\[[A-Za-z0-9_.]+\]' | sort -u
@@ -209,10 +210,14 @@ means and what is observable. Run the three commands as written. The first
 projects the fields the steps below read and leaves out the ad decision
 server request (`AdDecisionServerConfiguration.HttpRequest`: headers and
 body), the `ConfigurationAliases` values (only the alias keys are listed),
-`YieldOptimizationConfiguration`, `FunctionMapping`, `BeaconingConfiguration`
-and `Tags`. The second prints the two ADS URLs one per line with every query
-value replaced whole by `<redacted>`, including values that mix literal text
-and a macro; only parameter names stay. The third lists the distinct `[...]`
+`YieldOptimizationConfiguration`, `FunctionMapping`, `BeaconingConfiguration`,
+`Tags`, and every URL field. The second prints six URLs one per line, in
+this order: ADS, pre-roll ADS, content source, slate, bumper start, bumper
+end (`None` means not set). It replaces any `user:password@` credential and
+every query value whole by `<redacted>`, including values that mix literal
+text and a macro; only hosts, paths and parameter names stay. A path segment
+can still carry a key or token: quote the host and parameter names, never
+the path. The third lists the distinct `[...]`
 template macro names in the two URLs. Together they are all the macro and 502
 checks need. Never run
 `get-playback-configuration` without a projection, and never reproduce a
@@ -309,7 +314,8 @@ from 250 to 6,000 ms: read `AdsPersonalizationTimeouts.AdsRequestTimeoutMillisec
 from Step S1 (absent means the default) before comparing latency against it.
 
 **Stale manifests.** Decompose `GetManifest.Age` into `Origin.Age` (origin held
-the manifest; not emitted on CDN-cached responses) versus
+the manifest; not emitted for origin responses MediaTailor served from its
+cache) versus
 `GetManifest.MediaTailorAge` plus `GetManifest.Latency` (MediaTailor side). High
 `GetManifest.Age` with low MediaTailor-side components points upstream.
 

@@ -6,7 +6,8 @@ investigation. Each finding inside a section keeps the Observed / Expected /
 Question structure and its confidence tag.
 
 ## SSAI
-1. Configuration identity: name, ADS URL, content source, insertion mode, slate,
+1. Configuration identity: name, ADS host and parameter names (as printed by
+   Step S1), content source host, insertion mode, slate,
    suppression, threshold, DASH settings.
 2. Observability state: `PercentEnabled`, delivery strategy and vended chain,
    IAM role presence, excluded event types, what is and is not observable (set
