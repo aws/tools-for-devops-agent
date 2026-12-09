@@ -56,14 +56,27 @@ CloudShell itself, not on the instance.
 
 ```bash
 # --- Setup (run once) ---
+export START_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)   # for the audit at the end
 export AWS_REGION=<region>
 export INSTANCE_ID=<instance_id>
 export TIMEOUT=600
-run_step() {  # run_step <document> <comment> <file>
-  local params cmd
+# The SOP manifest: SHA-256 of every SOP code block. run_step refuses any file that isn't the
+# unedited block its label names. (Or copy references/sop-manifest.json from your copy of the skill.)
+curl -fsSL -o sop-manifest.json https://raw.githubusercontent.com/aws/tools-for-devops-agent/main/skills/patch-failure-remediation/references/sop-manifest.json
+run_step() {  # run_step <document> "<SOP-ID> <key>" <file>
+  local params cmd comment
+  comment=$(python3 -c '
+import hashlib, json, sys
+doc, label, path = sys.argv[1:4]
+platform = {"AWS-RunShellScript": "linux", "AWS-RunPowerShellScript": "windows"}[doc]
+sop, _, key = label.partition(" ")
+h = hashlib.sha256(open(path).read().replace("\r", "").rstrip("\n").encode()).hexdigest()
+if json.load(open("sop-manifest.json"))["sops"].get(sop, {}).get(key, {}).get(platform) != h:
+    sys.exit(f"refusing: {path} is not {label} ({platform}) as listed in sop-manifest.json")
+print(f"{label} sha256:{h[:16]}")' "$1" "$2" "$3") || return 1
   params=$(python3 -c 'import json,sys; print(json.dumps({"commands":[open(sys.argv[1]).read()],"executionTimeout":[sys.argv[2]]}))' "$3" "$TIMEOUT")
   cmd=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name "$1" \
-        --comment "$2" --timeout-seconds "$TIMEOUT" --parameters "$params" \
+        --comment "$comment" --timeout-seconds "$TIMEOUT" --parameters "$params" \
         --query Command.CommandId --output text) || return 1
   echo "CommandId: $cmd"
   aws ssm wait command-executed --command-id "$cmd" --instance-id "$INSTANCE_ID" 2>/dev/null
@@ -97,12 +110,12 @@ run_step AWS-RunShellScript "<SOP-ID> step <n>" step<n>.sh
 ```
 
 ```bash
-# --- <SOP-ID> validation ---
+# --- <SOP-ID> validation <k> ---
 # Expected: <SOP validation expected result>
 cat > validation.sh <<'SOP_STEP'
 <validation code block, verbatim>
 SOP_STEP
-run_step AWS-RunShellScript "<SOP-ID> validation" validation.sh
+run_step AWS-RunShellScript "<SOP-ID> validation <k>" validation.sh
 ```
 
 ```bash
@@ -182,8 +195,18 @@ the SOP has no Restore After Patching section; then write `# Restore: none - thi
 temporary changes`.
 
 ```bash
+# --- Audit: every script sent to the instance since START_TIME must be an unedited SOP block ---
+# Expected last line: ALL SCRIPTS MATCH THE SOP MANIFEST
+aws ssm list-commands --instance-id "$INSTANCE_ID" \
+  --filters key=InvokedAfter,value="$START_TIME" --output json > commands.json
+<the audit script from references/execution-guide.md, "Audit": the python3 heredoc, verbatim>
+```
+
+The audit block always ends the plan, also after an abort.
+
+```bash
 # --- Operator command (<SOP-ID> step <n>): runs here in CloudShell, not on the instance ---
-<the step's aws-cli block, with <instance-id>, <region>, <ops-item-id>, <role>, <account-id> filled in>
+<the step's aws-cli block, with <instance-id>, <region>, <ops-item-id>, <role>, <account-id>, <start-time> filled in>
 ```
 
 Put each operator command where its step falls in the SOP's order.
@@ -195,7 +218,7 @@ step's `SOP_STEP` block and run it as root.
 ## Windows differences
 
 - Use `AWS-RunPowerShellScript` in `run_step` and name the files `step1.ps1`, `step2.ps1`,
-  `validation.ps1`.
+  `validation.ps1`. `run_step` then checks the block against the manifest's `windows` hash.
 - The script is still run from CloudShell (bash); only the document and the file contents change.
 - For running directly on the instance, paste the block into an elevated PowerShell session.
 

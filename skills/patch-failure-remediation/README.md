@@ -80,11 +80,30 @@ Safety rules the skill enforces:
    - That script runs on the instance with the **instance profile's AWS credentials**, so it can
      do anything the instance profile allows.
    - What keeps the commands to the reviewed SOPs is the skill's rules (copy SOP code blocks
-     verbatim, one step per command) and your approval of each action, which shows the command.
-     The role itself doesn't enforce it.
+     verbatim, one step per command), your approval of each action, which shows the command, and
+     the audit below. The role itself doesn't enforce it.
 
-   Only tag instances you're willing to have remediated this way, and keep their instance
-   profiles narrow.
+   **Guard rails on the commands.**
+   - [`references/sop-manifest.json`](references/sop-manifest.json) holds the SHA-256 of every
+     SOP code block that may be sent to an instance. It is generated from the SOPs and CI fails
+     if it is out of date.
+   - Every command's `Comment` names the block and its hash, for example
+     `SOP-002 step 2 sha256:8b07ff3df275a5ad`, and the confirmation shows it.
+   - The Command plan's `run_step` refuses to send a file that isn't the unedited block its label
+     names.
+   - At the end of every run (also after an abort) the skill gives you an **audit** command for
+     CloudShell. It reads the instance's Run Command history, hashes every script that was sent
+     and checks it against the manifest from this repository, so it doesn't rely on anything the
+     agent says. Anything but `ALL SCRIPTS MATCH THE SOP MANIFEST` needs review.
+
+   The audit detects an off-SOP command after it ran; it doesn't block it. Reduce what such a
+   command could do:
+   - Only tag instances you're willing to have remediated this way, and give them a minimal
+     instance profile (for example only `AmazonSSMManagedInstanceCore`), since the script runs
+     with its credentials.
+   - Restrict who can set the `DevOpsAgentPatchRemediation` tag, with a service control policy
+     or IAM condition on `ec2:CreateTags` / `ec2:DeleteTags` for `aws:TagKeys`, and a tag
+     policy. Anyone who can add the tag can bring an instance into scope.
 
    **Approve every step single-use.** A directed-action approval with a reuse window covers the
    operation and the instance, not the script: in testing, a different SOP step on the same
@@ -113,11 +132,14 @@ in the instance's account and Region, with permission to call `ssm:SendCommand` 
 | `references/execution-guide.md` | The exact Systems Manager calls for each step and the patch re-run. |
 | `references/remediation-plan-template.md` | The format of the Remediation plan. |
 | `references/command-plan-template.md` | The template for the ready-to-run Command plan. |
+| `references/sop-manifest.json` | SHA-256 of every SOP code block, for the `Comment` and the audit (generated). |
 | `assets/devops-agent-patch-elevated-role.yaml` | CloudFormation for the scoped elevated role. |
 
 ## Limitations
 
 - Approval for directed actions happens only in chat, so remediation is never fully unattended.
+- The SOP manifest and audit detect an off-SOP command after it ran; nothing on the platform
+  blocks one before it runs.
 - The skill doesn't take EBS snapshots. If an SOP recommends one, take it before running the plan.
 - Patch runs started by an automation that passes an IAM role aren't re-run by the agent;
   re-run them yourself.

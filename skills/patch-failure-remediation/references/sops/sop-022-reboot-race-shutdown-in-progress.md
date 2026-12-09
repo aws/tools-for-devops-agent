@@ -58,7 +58,7 @@ $pending = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component 
 
 **Decision rule (evaluate once):**
 - `PingStatus != Online` OR uptime very low / a shutdown is active → the reboot is in progress → **Step 1** (bounded wait).
-- `PingStatus = Online`, healthy uptime, no pending reboot → the race already cleared → **Step 2** (confirm readiness).
+- `PingStatus = Online`, healthy uptime, no pending reboot → the race already cleared → **Step 3** (confirm readiness).
 
 ## Remediation Steps
 
@@ -84,10 +84,10 @@ echo "ONLINE=$ok after $i poll(s)"
 ```
 
 Expected: `ONLINE=true` within 10 polls.
-- If `ONLINE=true` → confirm no shutdown in progress, then Step 2.
+- If `ONLINE=true` → go to Step 2 to confirm no shutdown is in progress.
 - If still not Online after 10 polls → **STOP**. Do not loop further. The instance is not simply rebooting (it may be impaired/stuck) → route to SOP-020 (connectivity) and Escalation.
 
-### Validation (after wait, before retry)
+### Step 2: Confirm the reboot finished (after the wait, before any retry)
 
 Before issuing the single retry, confirm the instance is genuinely back and not still finalizing a reboot — so the retry does not race the tail of the same reboot:
 
@@ -106,10 +106,10 @@ $pending = Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component 
 ```
 
 Expected: `PingStatus=Online` **and** `RebootPending=False`.
-- If both hold → proceed to Step 2.
+- If both hold → proceed to Step 3.
 - If `RebootPending=True` or still not Online → the host is still finalizing the reboot; **do not** issue the retry into a rebooting instance. STOP and route to Escalation (do not loop — Step 1's wait was already bounded).
 
-### Step 2: Confirm instance is ready for next patch cycle
+### Step 3: Confirm instance is ready for next patch cycle
 
 The reboot race has cleared. The patch will be retried automatically by the next scheduled maintenance window run.
 
