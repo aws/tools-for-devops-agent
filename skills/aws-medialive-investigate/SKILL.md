@@ -68,27 +68,24 @@ Table: [Step 1: Channel state analysis](references/lookup-tables.md#step-1-chann
 
 Table: [Step 1: Channel state analysis: State interpretation](references/lookup-tables.md#step-1-channel-state-analysis-state-interpretation). Load it when you run this step.
 
-**Note:** UPDATING is captured in the console but is NOT emitted via
-EventBridge. Do not rely on EventBridge state-change events to detect
-config updates in progress.
+**Note:** UPDATING means the channel class is being changed (the states page:
+"You changed the channel class for a channel"). It is captured in the console
+but not emitted via EventBridge.
 
-**EventBridge delivery caveat:** MediaLive state-change events are
-delivered on a best-effort basis. STARTING/RUNNING events are less
-reliable than STOPPING/CREATED/DELETED. For deterministic state checks,
-always poll `describe-channel.State` rather than relying on EventBridge
-events alone.
+For deterministic state checks, poll `describe-channel.State` rather than
+relying on EventBridge state-change events alone.
 
 ### RECOVERING state handling
 
 RECOVERING means MediaLive detected a pipeline failure and is automatically
-restarting. During RECOVERING:
-- Metrics may gap for 30–120 seconds
-- Transient ActiveAlerts are expected
-- If RECOVERING persists > 5 minutes → likely stuck; escalate
+restarting. During RECOVERING, metric gaps and transient ActiveAlerts are
+expected. AWS publishes no duration for RECOVERING; treat a channel that stays
+in it well beyond its own previous recoveries as stuck, and label that judgment
+as an operator heuristic, not documented behavior.
 
 ```
-Observed: Channel $ID in RECOVERING state for > 5 minutes.
-Expected: RECOVERING typically resolves within 2 minutes.
+Observed: Channel $ID in RECOVERING state since $START ($DURATION).
+Expected: no published duration; this channel's previous recoveries took $BASELINE (heuristic).
 Question: Is there an underlying resource or configuration issue
 preventing successful pipeline restart?
 ```
@@ -153,18 +150,26 @@ Query with dimensions `ChannelId` + `Pipeline` ("0" and "1" for STANDARD):
 Table: [Step 2: Input diagnosis: Input metric collection (per-pipeline)](references/lookup-tables.md#step-2-input-diagnosis-input-metric-collection-per-pipeline). Load it when you run this step.
 
 **Note:** `InputLossSeconds` only applies to RTP Push and MediaConnect
-inputs. For other input types, use `NetworkIn = 0` and
-`InputVideoFrameRate = 0` as the input-loss indicators.
+inputs. For every input type, `InputVideoFrameRate` Maximum = 0 is the primary
+input-loss signal (the metrics page: input received at some point, but no frames
+in the current period). `NetworkIn` is never 0 on a running channel: it counts all
+traffic into MediaLive, including output responses, DNS and NTP. Use a drop in
+`NetworkIn` against the channel's own baseline as a secondary signal only.
 
 ### Input diagnosis decision tree
 
 ```
-InputLossSeconds > 0?
+InputLossSeconds > 0?  (RTP_PUSH and MEDIACONNECT inputs only)
   ├─ YES, with upstream MC issues → PROPAGATED from MediaConnect
   ├─ YES, MEDIACONNECT input, MC healthy → MC output → ML input path issue
-  ├─ YES, RTP_PUSH input → Source not sending or blocked by security group
-  ├─ YES, PULL input → Source URL unreachable or auth failure
-  └─ YES, INPUT_DEVICE → Link device disconnected or misconfigured
+  └─ YES, RTP_PUSH input → Source not sending or blocked by security group
+
+InputVideoFrameRate Maximum = 0?  (all input types)
+  ├─ PULL input (RTMP_PULL, URL_PULL) → Source URL unreachable or auth failure;
+  │   confirm with the input loss alert (5302) and the HTTP Get alerts
+  ├─ SRT input → confirm with ChannelInputErrorSeconds and the input loss alert
+  ├─ RTMP_PUSH input → source not publishing; confirm with the input loss alert
+  └─ INPUT_DEVICE → describe-input-device ConnectionState and DeviceState
 
 ChannelInputErrorSeconds > 0?
   → Seconds with unrecoverable packets in the input (RTP push, SRT, MediaConnect)
@@ -172,11 +177,12 @@ ChannelInputErrorSeconds > 0?
   │   its Step 3 loss counters are the upstream evidence
   └─ Other push input → loss on the path to the channel or a malformed source
 
-NetworkIn = 0?
-  → No data reaching channel at all — upstream delivery failure
+NetworkIn well below the channel's own baseline?
+  → Secondary sign of reduced input delivery; never read NetworkIn > 0 as
+    "input arriving", since it includes non-input traffic
 
-InputVideoFrameRate unstable or zero?
-  → Source signal quality issue (variable frame rate, no video in stream)
+InputVideoFrameRate unstable (nonzero)?
+  → Source signal quality issue (variable frame rate)
 ```
 
 ## Step 3: Encoding diagnosis
@@ -225,11 +231,10 @@ FillMsec > 0 on only ONE pipeline of a STANDARD channel:
 ### SvqTime analysis
 
 SvqTime measures the percentage of time MediaLive has reduced quality
-optimizations to maintain real-time output (SVQ = speed versus quality):
-- < 50% → comfortable headroom
-- 50–80% → normal operation
-- > 80% sustained → encoder approaching capacity; quality degradation (ABR ladder affected)
-- Near 100% → frames will be dropped imminently; DroppedFrames expected
+optimizations to maintain real-time output (SVQ = speed versus quality). AWS
+recommends the Maximum statistic and publishes no healthy bands. Compare it
+against the channel's own baseline; a sustained rise together with
+DroppedFrames > 0 is the finding.
 
 ### Alert detail retrieval
 
@@ -286,7 +291,7 @@ Output5xxErrors > 0?
 Output4xxErrors > 0?
   ├─ 401/403 pattern → Authentication/authorization failure at destination
   ├─ 404 pattern → Destination endpoint doesn't exist or wrong URL
-  └─ 409 pattern → MediaPackage channel ID conflict or duplicate push
+  └─ Other codes → read the destination's own logs for the exact code and cause
 
 ActiveOutputs = 0 (unexpected)?
   ├─ Check per-output-group InputLossAction setting:
@@ -322,12 +327,15 @@ Where it applies, 1 means all eligible pipeline pairs are synchronized and 0
 means at least one eligible pair is not. Eligible outputs: HLS (live),
 MediaPackage, CMAF Ingest, UDP and SRT with segmented output, and Microsoft
 Smooth with source timecode locking. Locking is best effort; losing it is not a
-fault on its own.
+fault on its own. PipelinesLocked reports the same status under video aligned
+locking (visual signature comparison instead of embedded timecodes); there,
+`InputVideoAligned` (Minimum, per pipeline) shows whether each pipeline aligned
+with the reference pipeline.
 
 Causes of sync loss:
 - One pipeline experienced transient input loss while the other didn't
 - One pipeline is processing more slowly (resource contention)
-- After a pipeline restart (RECOVERING), sync may take 30–60 seconds to re-establish
+- After a pipeline restart (RECOVERING), sync takes time to re-establish (no published duration)
 
 ### MQCS quality score (CMAF Ingest output groups)
 
@@ -414,15 +422,16 @@ aligns with a scheduled action timestamp:
 
 MediaLive always writes as-run logs, at any LogLevel including DISABLED, to a
 log stream named after the channel ARN and pipeline with `_as_run` appended.
-Search them for schedule execution entries:
+Read the as-run stream for the window without a text filter (AWS documents no
+fixed wording to match on, and an empty filtered result does not prove that no
+action ran):
 
 ```
 aws logs filter-log-events \
   --log-group-name ElementalMediaLive \
   --log-stream-name-prefix "arn_aws_medialive_${REGION}_${ACCOUNT}_channel_${CHANNEL_ID}" \
   --start-time $START_MS --end-time $END_MS \
-  --filter-pattern '"ActionTriggered"' \
-  --limit 50 --no-cli-pager --output json
+  --limit 200 --no-cli-pager --output json
 ```
 
 See [references/encoder-log-parsing.md](references/encoder-log-parsing.md)

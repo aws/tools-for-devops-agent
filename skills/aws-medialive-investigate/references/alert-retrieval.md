@@ -185,7 +185,7 @@ Once alert descriptions are retrieved, correlate with metrics:
 | "Output error to ..." | Output4xxErrors or Output5xxErrors on that output group |
 | "CC error count exceeds threshold" | ContinuityCounter rising (upstream MC) |
 | "Network output error" | NetworkOut drop, Output5xxErrors |
-| "Encoder resource constraint" | DroppedFrames, SvqTime near 100% |
+| "Encoder resource constraint" | DroppedFrames > 0 with SvqTime risen against baseline |
 | "Pipeline X not locked" | PipelinesLocked = 0 on that pipeline |
 
 ## Alert lifecycle

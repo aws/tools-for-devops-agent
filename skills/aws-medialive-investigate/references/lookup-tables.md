@@ -33,8 +33,8 @@ subsection the table belongs to; the surrounding instructions stay in SKILL.md.
 |---|---|---|
 | InputLossSeconds | Sum | Any > 0 = input not received for that duration |
 | ChannelInputErrorSeconds | Sum | Any > 0 = seconds with unrecoverable packets in the input (RTP push, SRT, MediaConnect) |
-| NetworkIn | Average | Should match source output bitrate |
-| InputVideoFrameRate | Average, Minimum | Should be stable at source frame rate |
+| NetworkIn | Average | All traffic into MediaLive, not only input; compare against baseline, never read as 0 = loss |
+| InputVideoFrameRate | Maximum, Average | Maximum = 0 = no frames received in the period (primary loss signal, all input types) |
 | RtpPacketsReceived | Sum | RTP inputs only — packet count baseline |
 | RtpPacketsLost | Sum | RTP inputs only — any > 0 = network loss |
 | RtpPacketsRecoveredViaFec | Sum | RTP inputs only — FEC working (not an error) |
@@ -46,7 +46,8 @@ subsection the table belongs to; the surrounding instructions stay in SKILL.md.
 | ActiveAlerts | Maximum | 0 | > 0 | Critical |
 | DroppedFrames | Sum | 0 | > 0 | High — encoder exhaustion |
 | FillMsec | Maximum | 0 | > 0 | High — content gap in output |
-| SvqTime | Maximum | < 80% of period | Sustained near 100% | Medium — quality at risk |
+| SvqTime | Maximum | Near the channel's own baseline | Sustained rise with DroppedFrames > 0 | Medium — quality at risk (no published bands) |
+| NetworkOut | Average | Near the sum of the configured output bitrates | Drop or zero | High — query with `ChannelId` + `Pipeline` only; it has no `OutputGroupName` dimension |
 
 ## Step 4: Output diagnosis: Per-output-group metrics
 
@@ -55,15 +56,18 @@ subsection the table belongs to; the surrounding instructions stay in SKILL.md.
 | Output4xxErrors | Sum | Destination rejecting pushes (auth, config, not found) |
 | Output5xxErrors | Sum | Destination server errors (downstream overloaded/down) |
 | ActiveOutputs | Minimum | Below expected = output delivery failing |
-| NetworkOut | Average | Should match encoding config sum |
 
 ## Step 5: Schedule verification: Check for a schedule
 
 | Action type | What it does | Metric impact |
 |---|---|---|
-| `INPUT_SWITCH` | Switches active input | Brief FillMsec spike during switch (normal) |
-| `PAUSE` | Pauses output pipeline(s) | ActiveOutputs → 0 (deliberate) |
-| `UNPAUSE` | Resumes output pipeline(s) | ActiveOutputs resumes |
-| `SCTE35_SPLICE_INSERT` | Ad insertion signal | No metric impact (signal only) |
-| `SCTE35_RETURN_TO_NETWORK` | Return from ad | No metric impact |
-| `INPUT_PREPARE` | Pre-loads next input | No metric impact |
+| `InputSwitchSettings` | Switches active input | Brief FillMsec spike during switch (normal) |
+| `InputPrepareSettings` | Pre-loads next input | No metric impact |
+| `PauseStateSettings` | Pauses or resumes pipelines (the listed pipelines are paused) | ActiveOutputs → 0 while paused (deliberate) |
+| `Scte35TimeSignalSettings` | SCTE-35 time_signal (segmentation descriptors), the most common SCTE-35 action | No metric impact (signal only) |
+| `Scte35SpliceInsertSettings` | SCTE-35 splice_insert | No metric impact (signal only) |
+| `Scte35ReturnToNetworkSettings` | Return from a splice_insert break | No metric impact |
+| `Scte35InputSettings` | Selects the input whose SCTE-35 messages pass through | No metric impact |
+| `StaticImageActivateSettings` / `StaticImageDeactivateSettings` | Overlay on or off | No metric impact |
+
+`describe-schedule` returns each action's `ScheduleActionSettings` under one of these keys; search the response for the key, not an action-type name.

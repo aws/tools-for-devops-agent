@@ -177,17 +177,11 @@ always available if the channel has run. They use a separate log stream
 with the `_as_run` suffix.
 
 They are also the only record of actions that started more than about an hour
-ago, because MediaLive removes those from `describe-schedule`. When a scheduled
-action executes (also visible in encoder logs at LogLevel ≥ INFO):
-
-```
-"message": "ActionTriggered: <ACTION_TYPE> at <TIMESTAMP>"
-```
-
-Or for input switches:
-```
-"message": "Input switch to <INPUT_ATTACHMENT_NAME> completed"
-```
+ago, because MediaLive removes those from `describe-schedule`. AWS documents
+no fixed message wording for these entries (and says not to automate on the
+wording of encoder logs), so read the `_as_run` stream for the window rather
+than filtering on a phrase. An empty result from a text filter does not prove
+that no action ran.
 
 ### Query for schedule execution
 
@@ -196,8 +190,7 @@ aws logs filter-log-events \
   --log-group-name ElementalMediaLive \
   --log-stream-name-prefix "arn_aws_medialive_${REGION}_${ACCOUNT}_channel_${CHANNEL_ID}" \
   --start-time $START_MS --end-time $END_MS \
-  --filter-pattern '?"ActionTriggered" ?"Input switch"' \
-  --limit 50 --no-cli-pager --output json
+  --limit 200 --no-cli-pager --output json
 ```
 
 ### SCTE-35 entries
@@ -266,10 +259,8 @@ when `LogLevel = ERROR` or higher.
    --filter-pattern '{ $.severity = "E" || $.severity = "F" }'
    ```
 
-5. **Fifth** (if relevant): Get schedule execution and input switches
-   ```
-   --filter-pattern '?"ActionTriggered" ?"Input switch" ?"SCTE-35"'
-   ```
+5. **Fifth** (if relevant): Read the `_as_run` stream for the window, unfiltered,
+   for schedule execution and input switches
 
 ## Time format conversion
 

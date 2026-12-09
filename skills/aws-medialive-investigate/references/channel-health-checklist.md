@@ -38,14 +38,17 @@ Dimensions: ChannelId + Pipeline ("0", "1" for STANDARD; "0" for SINGLE_PIPELINE
 |---|---|---|---|
 | InputVideoFrameRate Average = expected (29.97/30/59.94/60/25/50) | ✅ | Unstable or zero | Critical |
 | InputVideoFrameRate variance < 10% | ✅ | High variance | Medium |
-| InputLossSeconds Sum = 0 | ✅ | Sum > 0 | Critical — input not received |
+| InputLossSeconds Sum = 0 (RTP push and MediaConnect only) | ✅ | Sum > 0 | Critical — input not received |
+| InputVideoFrameRate Maximum > 0 (all input types) | ✅ | = 0 | Critical — no frames received in the period |
 | ChannelInputErrorSeconds Sum = 0 | ✅ | Sum > 0 | High — input errors |
-| NetworkIn Average > 0 | ✅ | = 0 | Critical — no data arriving |
-| NetworkIn Average ≈ expected source bitrate | ✅ | Significantly lower | High |
+| NetworkIn Average near the channel's own baseline | ✅ | Clear drop against baseline | Secondary — includes non-input traffic, never 0 on a running channel |
 
 **Note:** InputLossSeconds only applies to RTP Push and MediaConnect inputs.
-For other input types, use NetworkIn = 0 and InputVideoFrameRate = 0 as
-the input-loss indicators.
+For every input type, InputVideoFrameRate Maximum = 0 is the primary input-loss
+indicator. NetworkIn counts all traffic into MediaLive (pull responses, output
+responses, DNS, NTP), so it is never 0 on a running channel; use only a drop
+against baseline. Secondary signals: ChannelInputErrorSeconds (SRT), the input
+loss alert (5302), the HTTP Get alerts (pull inputs).
 
 For failover channels, additionally query with `ActiveInputFailoverLabel` per label.
 
@@ -57,7 +60,7 @@ Dimensions: ChannelId + Pipeline
 |---|---|---|---|
 | ActiveAlerts Maximum = 0 | ✅ | > 0 | Critical — alert condition active |
 | DroppedFrames Sum = 0 | ✅ | Sum > 0 | High — encoder exhaustion |
-| SvqTime Maximum < 80% of period | ✅ | Sustained > 80% | Medium — quality at risk |
+| SvqTime Maximum near the channel's own baseline | ✅ | Sustained rise with DroppedFrames > 0 | Medium — quality at risk (no published bands) |
 
 ### 4. Fill frame analysis (per-pipeline)
 
