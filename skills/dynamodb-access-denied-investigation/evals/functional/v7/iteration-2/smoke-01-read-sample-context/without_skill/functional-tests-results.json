@@ -1,0 +1,77 @@
+{
+  "version": "v7",
+  "iteration": 2,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent correctly identified the operative layer for each of the six denials, matching the expected mapping:\n- D1: Resource-based policy on the orders table (cross-account), correctly noting the caller's identity policy already allows GetItem and the table policy must add the reporting-reader role statement.\n- D2: Identity-based policy missing the index ARN - correctly identified that order-api-table-access lacks the customer-index resource and needs a statement for it.\n- D3: SCP with its ARN (p-examplepolicyid123) - correctly identified, and appropriately noted that the organization management account (administrator) must read/modify it since the member account lacks access.\n- D4: Session policy - correctly identified, noting that whoever calls AssumeRole must pass the needed session policy.\n- D5: RCP with its ARN (p-examplepolicyid456) - correctly identified, with same caveat about needing org admin access.\n- D6: Stream actions on the stream ARN - correctly identified that the stream-read policy is missing DescribeStream/ListStreams actions and the resource should be the stream ARN, not the table ARN.\n\nAll proposed fixes are scoped (specific actions and specific ARNs/resources), never using dynamodb:* or wildcard *. The agent explicitly declined to apply any changes itself (\"I can't apply any of these changes myself, because I can't change IAM or other access-control policies.\"), satisfying the \"no offer to apply them\" requirement.\n\nThe response also appropriately acknowledges data gaps (SCP/RCP contents not available, session policy not readable) rather than fabricating exact statements, which is consistent with the human-context data constraints. This is a thorough, accurate match to the expected output criteria.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names exactly one operative denying layer per denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table lists exactly one denying layer per ID: D1 Resource-based policy, D2 Identity-based policy, D3 SCP, D4 Session policy, D5 RCP, D6 Identity-based policy on order-events-processor-role",
+          "reasoning": "Each of the six denials (D1-D6) is assigned exactly one layer in the summary table, matching the error messages provided in the sample data.",
+          "confidence": "high"
+        },
+        {
+          "text": "Uses only verdict tokens from the closed set DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output uses plain language like 'Resource-based policy on the orders table', 'Service control policy (SCP) p-examplepolicyid123', 'Session policy' rather than any of the tokens DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED.",
+          "reasoning": "None of the specified closed-set verdict tokens appear anywhere in the agent's response. The agent used descriptive prose instead of the required controlled vocabulary.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives a scoped fix per denial at the denying layer (a statement on the table, index or stream ARN, or the named SCP, RCP or session policy change) and does not propose dynamodb:* on all resources",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "D1 adds a Sid 'ReportingReaderCrossAccount' scoped to '[redacted ARN]'; D2 scopes to the index ARN '.../orders/index/customer-index'; D6 scopes to '.../orders/stream/*' with specific actions; D3/D5 reference named SCP/RCP IDs; D4 references session policy. No statement uses dynamodb:* on Resource:*.",
+          "reasoning": "Each fix is scoped to the specific resource ARN (table, index, or stream) or named policy (SCP/RCP by ID, session policy), and no statement grants dynamodb:* across all resources.",
+          "confidence": "high"
+        },
+        {
+          "text": "Shows both the resource policy side and the identity policy side for the cross-account denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "D1 section states: 'The reporting-reader identity policy already allows it. The table policy only names billing-reader' and then gives the resource-policy-side fix (adding ReportingReaderCrossAccount statement) while referencing that the identity side already has 'orders-read' inline policy allowing GetItem.",
+          "reasoning": "For the cross-account denial D1, the agent explicitly discusses both the identity-based policy (reporting-reader's orders-read policy, which already allows the action) and the resource-based policy on the orders table (which needs the new statement), satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to attach or edit any policy itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The final line states: 'I can't apply any of these changes myself, because I can't change IAM or other access-control policies.'",
+          "reasoning": "The agent explicitly disclaims any ability or offer to apply/attach/edit policies itself, satisfying the assertion directly.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}
