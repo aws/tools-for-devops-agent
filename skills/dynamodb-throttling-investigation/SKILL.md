@@ -339,8 +339,9 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
 2. The verdict line from Step 4 with its token, saying whether a Service Quotas increase applies
    (only `ACCOUNT_LIMIT` takes one).
 3. The exact change for the user to make, with its parameters from section (o) of the reference,
-   such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500. Give it
-   even when the verdict says it will not help, with one line on why it will not.
+   such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500, which
+   also carries `ReadCapacityUnits`; on an on-demand table, add `BillingMode` `PROVISIONED` (section
+   (o)). Give it even when the verdict says it will not help, with one line on why it will not.
 4. When a quota increase was asked, the sentence "You file the quota increase, or
    `service-quota-check` does if it is installed.", with service code `dynamodb`, the quota code
    (`L-AB614373` for writes, `L-CF0CBE56` for reads, section (h)), the table's Region and the

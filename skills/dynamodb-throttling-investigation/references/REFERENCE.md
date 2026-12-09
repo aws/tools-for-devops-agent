@@ -338,7 +338,12 @@ the user applies.
   1,000 write units per second per key range. Long term: a higher-cardinality partition key, which
   means migrating the data.
 - **`PROVISIONED`:** raise `ReadCapacityUnits` or `WriteCapacityUnits` on the named table, or on the
-  named GSI through `GlobalSecondaryIndexUpdates`, with `UpdateTable`. With auto scaling, raise
+  named GSI through `GlobalSecondaryIndexUpdates`, with `UpdateTable`; `ProvisionedThroughput` carries
+  both `ReadCapacityUnits` and `WriteCapacityUnits` (API_ProvisionedThroughput.html: each "Required:
+  Yes"). On a table in on-demand mode (`BillingModeSummary.BillingMode` `PAY_PER_REQUEST` in
+  `DescribeTable`), the change is `UpdateTable` with `BillingMode` `PROVISIONED` and
+  `ProvisionedThroughput` carrying both (API_UpdateTable.html: "When switching from pay-per-request to
+  provisioned capacity, initial provisioned capacity values must be set."). With auto scaling, raise
   `MinCapacity` to cover the spike, lower the target utilization (allowed range 20 to 90 percent),
   raise `MaxCapacity` if reached, and give every GSI the same auto
   scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
@@ -437,6 +442,10 @@ Contributor Insights in throttled keys mode before the next occurrence.
 - Time to Live and global tables:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html
 - DescribeLimits: https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeLimits.html
+- UpdateTable (`BillingMode`, initial provisioned values when switching from pay-per-request):
+  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateTable.html
+- ProvisionedThroughput (`ReadCapacityUnits` and `WriteCapacityUnits` both required):
+  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ProvisionedThroughput.html
 - DescribeContributorInsights:
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeContributorInsights.html
 - DescribeGlobalTable (legacy global tables):
