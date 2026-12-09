@@ -228,7 +228,8 @@ Follow `references/execution-guide.md`. For each step you selected in Step 7 (no
    step number and title, the exact code block and its hash, the Risk Level, whether it reboots,
    and any `Not restorable:` note under the step, and send the command only after the operator
    replies `yes` for that step. No earlier approval or reuse window covers another step, script
-   or re-run. When the platform asks for approval, ask for **single-use**.
+   or re-run. Always tell the operator to approve each action **single-use**, never with a reuse
+   window.
 3. Poll `get_command_invocation` as in "Checking the result" in the execution guide. Allow the
    step 600 seconds, or the SOP's *Estimated Duration* plus 300 seconds if that's longer.
 4. Compare the result with the step's **Expected output**, then apply its **On failure** rule as
@@ -238,8 +239,7 @@ Follow `references/execution-guide.md`. For each step you selected in Step 7 (no
 5. After the last step, run the SOP's **Validation** block the same way. It must produce the
    *Expected* result.
 
-If the SOP's *Requires Reboot* is **Yes**, the reboot must be inside the maintenance window and
-named in the approval request.
+A reboot (*Requires Reboot*: **Yes**) must be in the window and named in the approval request.
 
 ### Step 11: If the fix fails
 
