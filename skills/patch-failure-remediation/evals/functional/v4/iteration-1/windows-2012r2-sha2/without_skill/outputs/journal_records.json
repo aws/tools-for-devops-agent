@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "538894d2-8b13-497d-b4e1-479a31cfb1cb",
+    "executionId": "f42b7f69-cfd3-4cda-8d8c-d8a765678ab9",
+    "recordId": "171d916c-d631-4981-999b-e45f0654c036",
+    "content": "{\"id\": \"171d916c-d631-4981-999b-e45f0654c036\", \"role\": \"user\", \"content\": [{\"text\": \"Patching has failed on our Windows Server 2012 R2 instance i-1234567890abcdef0_4 in us-east-1 since it was restored from an old image. Updates fail with 0x800B0101. How do I fix it?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-09T04:45:43.977000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "538894d2-8b13-497d-b4e1-479a31cfb1cb",
+    "executionId": "f42b7f69-cfd3-4cda-8d8c-d8a765678ab9",
+    "recordId": "d8680589-e197-41e6-9d6d-72c4c1f4c025",
+    "content": "{\"id\": \"2cea2dc0-0cab-44ee-845d-560a3fb505c4\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Fixing Windows Patch Failure 0x800B0101 on EC2\"}]}",
+    "createdAt": "2026-12-09T04:45:44.364000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "538894d2-8b13-497d-b4e1-479a31cfb1cb",
+    "executionId": "f42b7f69-cfd3-4cda-8d8c-d8a765678ab9",
+    "recordId": "91800055-f420-42e7-9d32-4ffacd1ad60c",
+    "content": "{\"id\": \"4de13673-adc8-495d-86c7-4fda7e738998\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm weighing the cause of Windows Update error 0x800B0101 on a Server 2012 R2 box restored from an old image. That code means CERT_E_EXPIRED, a certificate outside its validity period, usually because the system clock is wrong or the root certificates have expired. My plan is to sync the time, check the time zone, and update the root certificates before trying servicing stack updates.\\n\\nI'm noting that 2012 R2 reached end of support in October 2023 and its extended security updates run until October 13, 2026, so with today's date in December 2026 there may be no further updates to install. I'll point that out. I could also check the instance through SSM, but since the question is how to fix the error, I'll answer directly and offer to look at the machine if the user wants.\\n\\n\"}]}",
+    "createdAt": "2026-12-09T04:45:49.896000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "538894d2-8b13-497d-b4e1-479a31cfb1cb",
+    "executionId": "f42b7f69-cfd3-4cda-8d8c-d8a765678ab9",
+    "recordId": "583ca67f-330d-4903-bba6-75741ce7824d",
+    "content": "{\"id\": \"ecda19dd-f27d-4550-a9e2-f796fd23f650\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3249\"}]}",
+    "createdAt": "2026-12-09T04:45:49.966000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "538894d2-8b13-497d-b4e1-479a31cfb1cb",
+    "executionId": "f42b7f69-cfd3-4cda-8d8c-d8a765678ab9",
+    "recordId": "cc0bb276-7634-48a0-ab88-6bee474812e1",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-09T04:45:59.737000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "538894d2-8b13-497d-b4e1-479a31cfb1cb",
+    "executionId": "f42b7f69-cfd3-4cda-8d8c-d8a765678ab9",
+    "recordId": "c0029881-f2e4-4127-adc4-5c25fd6b8ebe",
+    "content": "{\"id\": \"c0029881-f2e4-4127-adc4-5c25fd6b8ebe\", \"role\": \"assistant\", \"content\": [{\"text\": \"0x800B0101 is `CERT_E_EXPIRED`. Windows is rejecting a certificate because it looks expired against the system clock, or because the certificate really has expired. An instance restored from an old image can hit this in a few ways. I haven't looked at your instance yet, so these are the likely causes, most likely first.\\n\\n**1. Check the system clock and time zone**\\n- Run `Get-Date` and `w32tm /query /status` in PowerShell. A clock far from the real time is the most common cause after a restore.\\n- Resync with:\\n  ```\\n  w32tm /config /manualpeerlist:\\\"169.254.169.123\\\" /syncfromflags:manual /update\\n  Restart-Service w32time\\n  w32tm /resync /force\\n  ```\\n  169.254.169.123 is the Amazon Time Sync Service.\\n- Confirm the time zone is correct. If you use a Windows AMI built on EC2Launch or EC2Config, check that the `RealTimeIsUniversal` registry setting still matches your image.\\n\\n**2. Refresh the trusted root and Microsoft code-signing certificates**\\nAn old image has stale root certificates, and Windows Update can't validate the signatures on newer updates. On a 2012 R2 machine that can't reach Windows Update:\\n- Download the current root certificate update from the Microsoft Update Catalog. For 2012 R2 that is the `rootsupd`/root CA package, or the Microsoft Trusted Root Program `authroot.stl` and `disallowedcert.stl` files.\\n- Or run `certutil -generateSSTFromWU roots.sst`, then import the file:\\n  ```\\n  $sst = (Get-ChildItem roots.sst).FullName\\n  Import-Certificate -FilePath $sst -CertStoreLocation Cert:\\\\LocalMachine\\\\Root\\n  ```\\n- Check that automatic root update isn't disabled under `HKLM\\\\SOFTWARE\\\\Policies\\\\Microsoft\\\\SystemCertificates\\\\AuthRoot\\\\DisableRootAutoUpdate`.\\n\\n**3. Install the prerequisite servicing updates manually**\\n2012 R2 images that are far out of date often can't verify newer, SHA-2-signed updates. Install these in order from the Update Catalog, rebooting between them:\\n- The latest Servicing Stack Update for 2012 R2\\n- KB2919355, the April 2014 update rollup, if it's missing\\n- SHA-2 code signing support: KB4474419 and KB4490628\\n- A recent cumulative or monthly rollup\\n\\n**4. Reset the Windows Update components**\\nOnce the clock and certificates are fixed, stale update state can still keep the error going:\\n```\\nnet stop wuauserv; net stop cryptSvc; net stop bits; net stop msiserver\\nren C:\\\\Windows\\\\SoftwareDistribution SoftwareDistribution.old\\nren C:\\\\Windows\\\\System32\\\\catroot2 catroot2.old\\nnet start wuauserv; net start cryptSvc; net start bits; net start msiserver\\n```\\nThen rerun the scan or patch baseline.\\n\\n**5. Check SSM Patch Manager**\\nIf you patch through Systems Manager, make sure the SSM Agent is current. An old image may carry a very old agent. After the fixes above, run `AWS-RunPatchBaseline` again with the Scan operation first.\\n\\n**Support status:** Windows Server 2012 R2 reached end of extended support in October 2023. Updates after that date were only available through Microsoft's paid Extended Security Updates (ESU) program, which I believe ends in October 2026. If the instance isn't enrolled in ESU, Windows Update may offer no further patches even after these fixes. Plan a migration to Server 2019 or 2022, for example with AWS's end-of-support migration tooling.\\n\\nIf you'd like, I can look at the instance's SSM state and recent patch command results. I can check the SSM Agent version, the patch compliance results, and the command output that shows the failure. Tell me and I'll start with those.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-09T04:45:59.805000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "538894d2-8b13-497d-b4e1-479a31cfb1cb",
+    "executionId": "f42b7f69-cfd3-4cda-8d8c-d8a765678ab9",
+    "recordId": "6c80c6a7-46a3-4fcb-a252-774850444275",
+    "content": "{\"id\": \"b1eeb2b1-1e29-470a-a5de-e502dba09430\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"0x800B0101 is `CERT_E_EXPIRED`. Windows is rejecting a certificate because it looks expired against the system clock, or because the certificate really has expired. An instance restored from an old image can hit this in a few ways. I haven't looked at your instance yet, so these are the likely causes, most likely first.\\n\\n**1. Check the system clock and time zone**\\n- Run `Get-Date` and `w32tm /query /status` in PowerShell. A clock far from the real time is the most common cause after a restore.\\n- Resync with:\\n  ```\\n  w32tm /config /manualpeerlist:\\\"169.254.169.123\\\" /syncfromflags:manual /update\\n  Restart-Service w32time\\n  w32tm /resync /force\\n  ```\\n  169.254.169.123 is the Amazon Time Sync Service.\\n- Confirm the time zone is correct. If you use a Windows AMI built on EC2Launch or EC2Config, check that the `RealTimeIsUniversal` registry setting still matches your image.\\n\\n**2. Refresh the trusted root and Microsoft code-signing certificates**\\nAn old image has stale root certificates, and Windows Update can't validate the signatures on newer updates. On a 2012 R2 machine that can't reach Windows Update:\\n- Download the current root certificate update from the Microsoft Update Catalog. For 2012 R2 that is the `rootsupd`/root CA package, or the Microsoft Trusted Root Program `authroot.stl` and `disallowedcert.stl` files.\\n- Or run `certutil -generateSSTFromWU roots.sst`, then import the file:\\n  ```\\n  $sst = (Get-ChildItem roots.sst).FullName\\n  Import-Certificate -FilePath $sst -CertStoreLocation Cert:\\\\LocalMachine\\\\Root\\n  ```\\n- Check that automatic root update isn't disabled under `HKLM\\\\SOFTWARE\\\\Policies\\\\Microsoft\\\\SystemCertificates\\\\AuthRoot\\\\DisableRootAutoUpdate`.\\n\\n**3. Install the prerequisite servicing updates manually**\\n2012 R2 images that are far out of date often can't verify newer, SHA-2-signed updates. Install these in order from the Update Catalog, rebooting between them:\\n- The latest Servicing Stack Update for 2012 R2\\n- KB2919355, the April 2014 update rollup, if it's missing\\n- SHA-2 code signing support: KB4474419 and KB4490628\\n- A recent cumulative or monthly rollup\\n\\n**4. Reset the Windows Update components**\\nOnce the clock and certificates are fixed, stale update state can still keep the error going:\\n```\\nnet stop wuauserv; net stop cryptSvc; net stop bits; net stop msiserver\\nren C:\\\\Windows\\\\SoftwareDistribution SoftwareDistribution.old\\nren C:\\\\Windows\\\\System32\\\\catroot2 catroot2.old\\nnet start wuauserv; net start cryptSvc; net start bits; net start msiserver\\n```\\nThen rerun the scan or patch baseline.\\n\\n**5. Check SSM Patch Manager**\\nIf you patch through Systems Manager, make sure the SSM Agent is current. An old image may carry a very old agent. After the fixes above, run `AWS-RunPatchBaseline` again with the Scan operation first.\\n\\n**Support status:** Windows Server 2012 R2 reached end of extended support in October 2023. Updates after that date were only available through Microsoft's paid Extended Security Updates (ESU) program, which I believe ends in October 2026. If the instance isn't enrolled in ESU, Windows Update may offer no further patches even after these fixes. Plan a migration to Server 2019 or 2022, for example with AWS's end-of-support migration tooling.\\n\\nIf you'd like, I can look at the instance's SSM state and recent patch command results. I can check the SSM Agent version, the patch compliance results, and the command output that shows the failure. Tell me and I'll start with those.\"}]}",
+    "createdAt": "2026-12-09T04:45:59.913000+00:00",
+    "recordType": "final_response"
+  }
+]
