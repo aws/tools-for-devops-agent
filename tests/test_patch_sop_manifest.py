@@ -28,6 +28,15 @@ class ManifestIsCurrent(unittest.TestCase):
         self.assertEqual(sorted(manifest["sops"]), files)
 
 
+class SkillSize(unittest.TestCase):
+    # A larger SKILL.md failed to load in the Agent Space before; detail belongs in references/.
+    LIMIT = 24_000
+
+    def test_skill_md_stays_under_the_limit(self):
+        size = len((psm.SKILL_DIR / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertLessEqual(size, self.LIMIT, f"SKILL.md is {size} characters; move detail into references/")
+
+
 class BlockHash(unittest.TestCase):
     def test_canonical_form(self):
         self.assertEqual(psm.block_hash("a\nb"), psm.block_hash("a\r\nb\n\n"))

@@ -90,7 +90,7 @@ On failure: go to Step 4
 ### Step 4: Manual RPM install from cache or download
 
 ```bash
-ARCH=$(uname -m); dnf download --destdir /tmp zstd libzstd 2>/dev/null && rpm -ivh --force /tmp/zstd*.rpm /tmp/libzstd*.rpm 2>/dev/null; ldconfig; echo "Manual install done"
+D=$(mktemp -d) || exit 1; dnf download --destdir "$D" zstd libzstd 2>/dev/null && rpm -ivh --force "$D"/zstd*.rpm "$D"/libzstd*.rpm 2>/dev/null; rm -rf "$D"; ldconfig; echo "Manual install done"
 ```
 
 Expected output: "Manual install done"

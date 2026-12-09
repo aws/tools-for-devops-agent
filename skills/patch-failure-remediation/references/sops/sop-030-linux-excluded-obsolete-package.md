@@ -74,13 +74,14 @@ On failure: continue
 ### Step 3: Temporarily clear versionlock for patching
 
 ```bash
-T=/var/tmp/sop030-versionlock.txt; if command -v dnf >/dev/null 2>&1; then L=/etc/dnf/plugins/versionlock.list; TOOL=dnf; elif command -v yum >/dev/null 2>&1; then L=/etc/yum/pluginconf.d/versionlock.list; TOOL=yum; else L=""; TOOL=""; fi; if [ -n "$TOOL" ]; then if [ -f "$L" ] && ! grep -qxF "$L" "$T" 2>/dev/null; then cp -p "$L" "$L.bak" && echo "$L" >> "$T" || { echo "ERROR: could not back up $L - NOT clearing versionlock"; exit 1; }; fi; $TOOL versionlock clear 2>&1; echo "Versionlock cleared"; elif command -v zypper >/dev/null 2>&1; then Z=/var/tmp/sop030-zypp-locks.txt; if [ -f /etc/zypp/locks ] && [ ! -f "$Z" ]; then cp -p /etc/zypp/locks "$Z" || { echo "ERROR: could not back up /etc/zypp/locks - NOT clearing zypper locks"; exit 1; }; fi; zypper rl '*' 2>/dev/null; echo "Zypper locks cleared"; fi
+install -d -m 0700 -o root -g root /var/lib/patch-remediation || exit 1
+T=/var/lib/patch-remediation/sop030-versionlock.txt; if command -v dnf >/dev/null 2>&1; then L=/etc/dnf/plugins/versionlock.list; TOOL=dnf; elif command -v yum >/dev/null 2>&1; then L=/etc/yum/pluginconf.d/versionlock.list; TOOL=yum; else L=""; TOOL=""; fi; if [ -n "$TOOL" ]; then if [ -f "$L" ] && ! grep -qxF "$L" "$T" 2>/dev/null; then cp -p "$L" "$L.bak" && echo "$L" >> "$T" || { echo "ERROR: could not back up $L - NOT clearing versionlock"; exit 1; }; fi; $TOOL versionlock clear 2>&1; echo "Versionlock cleared"; elif command -v zypper >/dev/null 2>&1; then Z=/var/lib/patch-remediation/sop030-zypp-locks.txt; if [ -f /etc/zypp/locks ] && [ ! -f "$Z" ]; then cp -p /etc/zypp/locks "$Z" || { echo "ERROR: could not back up /etc/zypp/locks - NOT clearing zypper locks"; exit 1; }; fi; zypper rl '*' 2>/dev/null; echo "Zypper locks cleared"; fi
 ```
 
 Expected output: "Versionlock cleared" or "Zypper locks cleared"
 On failure: continue
 
-The original versionlock list is copied to `versionlock.list.bak` (and its path recorded in `/var/tmp/sop030-versionlock.txt`) only on the first run, so a retry of this step cannot overwrite the backup with the already-cleared list. On SLES the original `/etc/zypp/locks` file is copied to `/var/tmp/sop030-zypp-locks.txt`. Nothing is cleared if the backup cannot be written.
+The original versionlock list is copied to `versionlock.list.bak` (and its path recorded in `/var/lib/patch-remediation/sop030-versionlock.txt`) only on the first run, so a retry of this step cannot overwrite the backup with the already-cleared list. On SLES the original `/etc/zypp/locks` file is copied to `/var/lib/patch-remediation/sop030-zypp-locks.txt`. Nothing is cleared if the backup cannot be written.
 
 ### Step 4: Resolve modular filtering issues (RHEL 8/9)
 
@@ -115,8 +116,9 @@ Run these steps after the patch Install has finished — whether it succeeded or
 ### Restore Step 1: Restore versionlock / zypper locks cleared in Step 3
 
 ```bash
-T=/var/tmp/sop030-versionlock.txt; Z=/var/tmp/sop030-zypp-locks.txt
+T=/var/lib/patch-remediation/sop030-versionlock.txt; Z=/var/lib/patch-remediation/sop030-zypp-locks.txt
 if [ ! -f "$T" ] && [ ! -f "$Z" ]; then echo "Nothing to restore: no SOP-030 tracking files found"; exit 0; fi
+for V in "$T" "$Z"; do if [ -e "$V" ] || [ -L "$V" ]; then if [ -L "$V" ] || [ ! -f "$V" ] || [ "$(stat -c %u "$V")" != 0 ]; then echo "NOT RESTORED: $V is not a root-owned file - not trusting it; check by hand"; exit 1; fi; fi; done
 FAIL=0
 if [ -f "$T" ]; then
   for L in $(sort -u "$T"); do
@@ -131,7 +133,7 @@ fi
 if [ -f "$Z" ]; then
   if cp -p "$Z" /etc/zypp/locks; then rm -f "$Z"; echo "Zypper locks restored"; else echo "WARNING: could not restore /etc/zypp/locks (backup kept at $Z)"; FAIL=1; fi
 fi
-if [ "$FAIL" -eq 0 ]; then echo "Locks restored"; else echo "WARNING: locks only partially restored - tracking files kept for retry"; fi
+if [ "$FAIL" -eq 0 ]; then echo "Locks restored"; else echo "NOT RESTORED: locks only partially restored - tracking files kept for retry"; exit 1; fi
 ```
 
 Expected output: "Locks restored" or "Nothing to restore"

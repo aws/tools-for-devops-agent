@@ -68,7 +68,8 @@ On failure: continue
 ### Step 2: Reduce repository metadata overhead
 
 ```bash
-DISABLED_FILE=/var/tmp/sop048-disabled-repos.txt; if command -v dnf &>/dev/null; then dnf config-manager --save --setopt=metadata_expire=86400 2>/dev/null; : > "$DISABLED_FILE"; for repo in $(dnf repolist --enabled 2>/dev/null | grep -iE "debug|source|media" | awk '{print $1}'); do dnf config-manager --set-disabled "$repo" 2>/dev/null && echo "$repo" >> "$DISABLED_FILE"; done; echo "Disabled $(wc -l < "$DISABLED_FILE" 2>/dev/null) unnecessary repos (recorded in $DISABLED_FILE for rollback)"; fi; echo "Metadata optimization done"
+install -d -m 0700 -o root -g root /var/lib/patch-remediation || exit 1
+DISABLED_FILE=/var/lib/patch-remediation/sop048-disabled-repos.txt; if command -v dnf &>/dev/null; then dnf config-manager --save --setopt=metadata_expire=86400 2>/dev/null; : > "$DISABLED_FILE"; for repo in $(dnf repolist --enabled 2>/dev/null | grep -iE "debug|source|media" | awk '{print $1}'); do dnf config-manager --set-disabled "$repo" 2>/dev/null && echo "$repo" >> "$DISABLED_FILE"; done; echo "Disabled $(wc -l < "$DISABLED_FILE" 2>/dev/null) unnecessary repos (recorded in $DISABLED_FILE for rollback)"; fi; echo "Metadata optimization done"
 ```
 
 Expected output: "Metadata optimization done"
@@ -115,7 +116,7 @@ Expected: Recommendation output
 rm -f /etc/apt/apt.conf.d/99parallel 2>/dev/null
 if [ -f /etc/dnf/dnf.conf ]; then sed -i '/^max_parallel_downloads/d; /^fastestmirror/d' /etc/dnf/dnf.conf; fi
 # Re-enable ONLY the repos this SOP disabled in Step 2 (recorded in the tracking file) - never blindly re-enable every debug/source/media repo, which would clobber repos the customer had already disabled
-DISABLED_FILE=/var/tmp/sop048-disabled-repos.txt
+DISABLED_FILE=/var/lib/patch-remediation/sop048-disabled-repos.txt
 if command -v dnf &>/dev/null && [ -f "$DISABLED_FILE" ]; then while read -r repo; do [ -n "$repo" ] && dnf config-manager --set-enabled "$repo" 2>/dev/null; done < "$DISABLED_FILE"; rm -f "$DISABLED_FILE"; fi
 echo "Optimizations removed"
 ```

@@ -95,6 +95,14 @@ On failure / still `CIM_FAIL`: Step 3 (requires approval).
 # Record the backup's real name BEFORE renaming, so Rollback can find it.
 $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
 if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+# Restore trusts what this folder holds, so only SYSTEM and Administrators may own or change it
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if (-not (Test-Trusted $trackDir)) { throw "$trackDir is not owned by SYSTEM or Administrators - not using it; check it by hand" }
+$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false)
+foreach ($sid in $trusted) { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+Set-Acl -LiteralPath $trackDir -AclObject $acl
+Get-ChildItem -LiteralPath $trackDir -Recurse -Force | Where-Object { -not (Test-Trusted $_.FullName) } | ForEach-Object { throw "$($_.FullName) is not owned by SYSTEM or Administrators - not using $trackDir; check it by hand" }
 $backupName = "Repository.bak_$(Get-Date -Format yyyyMMddHHmmss)"
 $backupPath = Join-Path "$env:WINDIR\System32\wbem" $backupName
 @{ Backup = $backupPath } | ConvertTo-Json | Set-Content -Path (Join-Path $trackDir 'sop023-wmi-backup.json') -Encoding UTF8
@@ -136,6 +144,9 @@ Expected: "WMI repository is consistent" followed by "WMI REMEDIATION OK"
 ```powershell
 $wbem = "$env:WINDIR\System32\wbem"
 $trackFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop023-wmi-backup.json'
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if ((Test-Path $trackFile) -and -not ((Test-Trusted (Split-Path $trackFile)) -and (Test-Trusted $trackFile))) { Write-Output "NOT RESTORED: $trackFile is not owned by SYSTEM or Administrators - not trusting it; check by hand"; exit 1 }
 $backup = if (Test-Path $trackFile) { (Get-Content -Raw $trackFile | ConvertFrom-Json).Backup } else { $null }
 if (-not $backup -or -not (Test-Path $backup)) {
     Write-Output "ROLLBACK REFUSED: no recorded repository backup found; nothing was changed"

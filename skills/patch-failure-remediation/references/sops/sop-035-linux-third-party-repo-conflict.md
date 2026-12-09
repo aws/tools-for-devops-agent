@@ -66,13 +66,14 @@ On failure: continue
 ### Step 2: Disable problematic third-party repos temporarily
 
 ```bash
-DISABLED_FILE="/var/tmp/sop035-repos.txt"; touch "$DISABLED_FILE"; if command -v dnf &>/dev/null; then THIRD_PARTY=$(dnf repolist --enabled 2>/dev/null | grep -iv "baseos\|appstream\|base\|updates\|extras\|oracle\|rhui\|amzn" | awk '{print $1}' | grep -v "^repo"); for repo in $THIRD_PARTY; do dnf config-manager --set-disabled "$repo" 2>/dev/null && { grep -qxF "$repo" "$DISABLED_FILE" || echo "$repo" >> "$DISABLED_FILE"; } && echo "Disabled: $repo"; done; elif command -v apt-get &>/dev/null; then find /etc/apt/sources.list.d/ -name "*.list" -not -name "*.disabled" | while read f; do if ! grep -qi "ubuntu\|debian\|canonical" "$f"; then mv "$f" "${f}.disabled" && { grep -qxF "$f" "$DISABLED_FILE" || echo "$f" >> "$DISABLED_FILE"; } && echo "Disabled: $f"; fi; done; fi; echo "Third-party repos disabled ($(wc -l < "$DISABLED_FILE") tracked)"
+install -d -m 0700 -o root -g root /var/lib/patch-remediation || exit 1
+DISABLED_FILE="/var/lib/patch-remediation/sop035-repos.txt"; touch "$DISABLED_FILE"; if command -v dnf &>/dev/null; then THIRD_PARTY=$(dnf repolist --enabled 2>/dev/null | grep -iv "baseos\|appstream\|base\|updates\|extras\|oracle\|rhui\|amzn" | awk '{print $1}' | grep -v "^repo"); for repo in $THIRD_PARTY; do dnf config-manager --set-disabled "$repo" 2>/dev/null && { grep -qxF "$repo" "$DISABLED_FILE" || echo "$repo" >> "$DISABLED_FILE"; } && echo "Disabled: $repo"; done; elif command -v apt-get &>/dev/null; then find /etc/apt/sources.list.d/ -name "*.list" -not -name "*.disabled" | while read f; do if ! grep -qi "ubuntu\|debian\|canonical" "$f"; then mv "$f" "${f}.disabled" && { grep -qxF "$f" "$DISABLED_FILE" || echo "$f" >> "$DISABLED_FILE"; } && echo "Disabled: $f"; fi; done; fi; echo "Third-party repos disabled ($(wc -l < "$DISABLED_FILE") tracked)"
 ```
 
 Expected output: List of disabled repos
 On failure: continue
 
-Only repos that were enabled are disabled, and each one disabled is recorded in `/var/tmp/sop035-repos.txt` (a dnf repo id, or the full path of an apt `.list` file). The file lives under `/var/tmp` so it survives a reboot, and a re-run of this step appends to it rather than truncating it. The repos stay disabled through the patch Scan and Install.
+Only repos that were enabled are disabled, and each one disabled is recorded in `/var/lib/patch-remediation/sop035-repos.txt` (a dnf repo id, or the full path of an apt `.list` file). The file is in `/var/lib/patch-remediation`, which only root can write and which survives a reboot, and a re-run of this step appends to it rather than truncating it. The repos stay disabled through the patch Scan and Install.
 
 ### Step 3: Attempt update with only base repos
 
@@ -107,8 +108,9 @@ Run these steps after the patch Install has finished — whether it succeeded or
 ### Restore Step 1: Re-enable the third-party repos disabled in Step 2
 
 ```bash
-T=/var/tmp/sop035-repos.txt
-if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+T=/var/lib/patch-remediation/sop035-repos.txt
+if [ ! -e "$T" ] && [ ! -L "$T" ]; then echo "Nothing to restore: no change recorded ($T not found)"; exit 0; fi
+if [ -L "$T" ] || [ ! -f "$T" ] || [ "$(stat -c %u "$T")" != 0 ]; then echo "NOT RESTORED: $T is not a root-owned file - not trusting it; check by hand"; exit 1; fi
 FAIL=0; APT_CHANGED=0
 while read -r r; do
   [ -z "$r" ] && continue
@@ -125,7 +127,7 @@ while read -r r; do
   esac
 done < "$T"
 if [ "$APT_CHANGED" -eq 1 ]; then apt-get update >/dev/null 2>&1 || echo "WARNING: apt-get update reported errors after re-enabling sources"; fi
-if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Repos restored"; else echo "WARNING: some repos not restored - $T kept for retry"; fi
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Repos restored"; else echo "NOT RESTORED: some repos not restored - $T kept for retry"; exit 1; fi
 ```
 
 Expected output: "Repos restored" or "Nothing to restore"

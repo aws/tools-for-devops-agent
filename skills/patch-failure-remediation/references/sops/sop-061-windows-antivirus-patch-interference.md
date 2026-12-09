@@ -98,6 +98,14 @@ if ($defenderActive) {
     # Record the exclusions that already existed and the ones this step adds; only the added ones are removed by Restore After Patching
     $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
     if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+    # Restore trusts what this folder holds, so only SYSTEM and Administrators may own or change it
+    $trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+    function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+    if (-not (Test-Trusted $trackDir)) { throw "$trackDir is not owned by SYSTEM or Administrators - not using it; check it by hand" }
+    $acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false)
+    foreach ($sid in $trusted) { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+    Set-Acl -LiteralPath $trackDir -AclObject $acl
+    Get-ChildItem -LiteralPath $trackDir -Recurse -Force | Where-Object { -not (Test-Trusted $_.FullName) } | ForEach-Object { throw "$($_.FullName) is not owned by SYSTEM or Administrators - not using $trackDir; check it by hand" }
     $trackFile = Join-Path $trackDir 'sop061-defender-exclusions.json'
     $current = @((Get-MpPreference -ErrorAction Stop).ExclusionPath | Where-Object { $_ })
     $toAdd = @($exclusions | Where-Object { $current -notcontains $_ })
@@ -127,6 +135,14 @@ if ($defenderActive) {
     # Record the original real-time monitoring preference first (never overwrite an earlier record)
     $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
     if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+    # Restore trusts what this folder holds, so only SYSTEM and Administrators may own or change it
+    $trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+    function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+    if (-not (Test-Trusted $trackDir)) { throw "$trackDir is not owned by SYSTEM or Administrators - not using it; check it by hand" }
+    $acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false)
+    foreach ($sid in $trusted) { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+    Set-Acl -LiteralPath $trackDir -AclObject $acl
+    Get-ChildItem -LiteralPath $trackDir -Recurse -Force | Where-Object { -not (Test-Trusted $_.FullName) } | ForEach-Object { throw "$($_.FullName) is not owned by SYSTEM or Administrators - not using $trackDir; check it by hand" }
     $trackFile = Join-Path $trackDir 'sop061-defender-realtime.json'
     if (-not (Test-Path $trackFile)) {
         $orig = [bool](Get-MpPreference -ErrorAction Stop).DisableRealtimeMonitoring
@@ -181,6 +197,9 @@ Run these steps after the patch Install has finished — whether it succeeded or
 
 ```powershell
 $trackFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop061-defender-realtime.json'
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if ((Test-Path $trackFile) -and -not ((Test-Trusted (Split-Path $trackFile)) -and (Test-Trusted $trackFile))) { Write-Output "NOT RESTORED: $trackFile is not owned by SYSTEM or Administrators - not trusting it; check by hand"; exit 1 }
 if (-not (Test-Path $trackFile)) {
     Write-Output "NOTHING TO RESTORE: no SOP-061 real-time monitoring tracking file found (Defender real-time monitoring was not changed)"
     Write-Output "MANUAL ACTION: if third-party AV real-time scanning was disabled by hand for Step 4, re-enable it now"
@@ -206,6 +225,9 @@ On failure: continue
 
 ```powershell
 $trackFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop061-defender-exclusions.json'
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if ((Test-Path $trackFile) -and -not ((Test-Trusted (Split-Path $trackFile)) -and (Test-Trusted $trackFile))) { Write-Output "NOT RESTORED: $trackFile is not owned by SYSTEM or Administrators - not trusting it; check by hand"; exit 1 }
 if (-not (Test-Path $trackFile)) {
     Write-Output "NOTHING TO RESTORE: no SOP-061 exclusions tracking file found (no Defender exclusions were added)"
 } else {

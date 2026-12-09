@@ -75,24 +75,26 @@ On failure: continue
 ### Step 3: Create temporary swap if none exists and memory is low
 
 ```bash
-T=/var/tmp/sop034-swapfile.txt; AVAIL=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo); SWAP=$(awk '/SwapTotal/{print int($2/1024)}' /proc/meminfo); if [ "$AVAIL" -lt 512 ] && [ "$SWAP" -lt 100 ]; then if [ -e /var/swapfile ] && ! grep -qxF /var/swapfile "$T" 2>/dev/null; then echo "Swap creation skipped: /var/swapfile already exists and was not created by this SOP - not overwriting it"; else grep -qxF /var/swapfile "$T" 2>/dev/null || echo /var/swapfile >> "$T"; dd if=/dev/zero of=/var/swapfile bs=1M count=1024 2>/dev/null && chmod 600 /var/swapfile && mkswap /var/swapfile >/dev/null 2>&1 && swapon /var/swapfile 2>&1 && echo "Swap created: 1GB (recorded in $T)" || echo "Swap creation failed"; fi; else echo "Sufficient memory ($AVAIL MB) or swap already exists ($SWAP MB)"; fi
+install -d -m 0700 -o root -g root /var/lib/patch-remediation || exit 1
+T=/var/lib/patch-remediation/sop034-swapfile.txt; AVAIL=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo); SWAP=$(awk '/SwapTotal/{print int($2/1024)}' /proc/meminfo); if [ "$AVAIL" -lt 512 ] && [ "$SWAP" -lt 100 ]; then if [ -e /var/swapfile ] && ! grep -qxF /var/swapfile "$T" 2>/dev/null; then echo "Swap creation skipped: /var/swapfile already exists and was not created by this SOP - not overwriting it"; else grep -qxF /var/swapfile "$T" 2>/dev/null || echo /var/swapfile >> "$T"; dd if=/dev/zero of=/var/swapfile bs=1M count=1024 2>/dev/null && chmod 600 /var/swapfile && mkswap /var/swapfile >/dev/null 2>&1 && swapon /var/swapfile 2>&1 && echo "Swap created: 1GB (recorded in $T)" || echo "Swap creation failed"; fi; else echo "Sufficient memory ($AVAIL MB) or swap already exists ($SWAP MB)"; fi
 ```
 
 Expected output: "Swap created: 1GB" or "Sufficient memory"
 On failure: continue
 
-The swapfile path is recorded in `/var/tmp/sop034-swapfile.txt` only when this step creates it, so Restore After Patching never removes a swapfile the instance already had. An existing `/var/swapfile` that this SOP did not create is left untouched.
+The swapfile path is recorded in `/var/lib/patch-remediation/sop034-swapfile.txt` only when this step creates it, so Restore After Patching never removes a swapfile the instance already had. An existing `/var/swapfile` that this SOP did not create is left untouched.
 
 ### Step 4: Stop non-essential services temporarily
 
 ```bash
-T=/var/tmp/sop034-services.txt; touch "$T"; FREED=0; for svc in prometheus grafana-server elasticsearch splunkd; do if systemctl is-active --quiet $svc 2>/dev/null; then grep -qxF "$svc" "$T" || echo "$svc" >> "$T"; systemctl stop $svc 2>/dev/null && FREED=$((FREED+1)); fi; done; echo "Stopped $FREED non-essential services (recorded in $T)"; free -m | awk '/Mem:/{printf "Available now: %dMB\n", $7}'
+install -d -m 0700 -o root -g root /var/lib/patch-remediation || exit 1
+T=/var/lib/patch-remediation/sop034-services.txt; touch "$T"; FREED=0; for svc in prometheus grafana-server elasticsearch splunkd; do if systemctl is-active --quiet $svc 2>/dev/null; then grep -qxF "$svc" "$T" || echo "$svc" >> "$T"; systemctl stop $svc 2>/dev/null && FREED=$((FREED+1)); fi; done; echo "Stopped $FREED non-essential services (recorded in $T)"; free -m | awk '/Mem:/{printf "Available now: %dMB\n", $7}'
 ```
 
 Expected output: Services stopped and available memory
 On failure: continue
 
-Only services that were active are stopped. Each one is recorded in `/var/tmp/sop034-services.txt` before it is stopped, so Restore After Patching restarts exactly those. The services stay stopped through the patch Scan and Install.
+Only services that were active are stopped. Each one is recorded in `/var/lib/patch-remediation/sop034-services.txt` before it is stopped, so Restore After Patching restarts exactly those. The services stay stopped through the patch Scan and Install.
 
 ### Step 5: Verify sufficient memory for patching (need at least 256MB free)
 
@@ -118,8 +120,9 @@ Run these steps after the patch Install has finished — whether it succeeded or
 ### Restore Step 1: Remove the temporary swapfile created in Step 3
 
 ```bash
-T=/var/tmp/sop034-swapfile.txt
-if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found (this SOP created no swapfile)"; exit 0; fi
+T=/var/lib/patch-remediation/sop034-swapfile.txt
+if [ ! -e "$T" ] && [ ! -L "$T" ]; then echo "Nothing to restore: no change recorded ($T not found; this SOP created no swapfile)"; exit 0; fi
+if [ -L "$T" ] || [ ! -f "$T" ] || [ "$(stat -c %u "$T")" != 0 ]; then echo "NOT RESTORED: $T is not a root-owned file - not trusting it; check by hand"; exit 1; fi
 FAIL=0
 for F in $(sort -u "$T"); do
   if awk -v f="$F" '$1==f{found=1} END{exit !found}' /proc/swaps; then
@@ -127,7 +130,7 @@ for F in $(sort -u "$T"); do
   fi
   rm -f "$F" && echo "Temporary swap removed: $F"
 done
-if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Swap restored"; else echo "WARNING: swap not fully removed - $T kept for retry"; fi
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Swap restored"; else echo "NOT RESTORED: swap not fully removed - $T kept for retry"; exit 1; fi
 ```
 
 Expected output: "Swap restored" or "Nothing to restore"
@@ -136,15 +139,16 @@ On failure: continue
 ### Restore Step 2: Restart the services stopped in Step 4
 
 ```bash
-T=/var/tmp/sop034-services.txt
-if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+T=/var/lib/patch-remediation/sop034-services.txt
+if [ ! -e "$T" ] && [ ! -L "$T" ]; then echo "Nothing to restore: no change recorded ($T not found)"; exit 0; fi
+if [ -L "$T" ] || [ ! -f "$T" ] || [ "$(stat -c %u "$T")" != 0 ]; then echo "NOT RESTORED: $T is not a root-owned file - not trusting it; check by hand"; exit 1; fi
 FAIL=0
 for u in $(sort -u "$T"); do
   if systemctl is-active --quiet "$u" 2>/dev/null; then echo "Already active: $u"
   elif systemctl start "$u" 2>/dev/null; then echo "Started: $u"
   else echo "WARNING: could not start $u"; FAIL=1; fi
 done
-if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Services restored"; else echo "WARNING: some services not restored - $T kept for retry"; fi
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Services restored"; else echo "NOT RESTORED: some services not restored - $T kept for retry"; exit 1; fi
 ```
 
 Expected output: "Services restored" or "Nothing to restore"

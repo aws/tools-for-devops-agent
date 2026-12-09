@@ -113,11 +113,16 @@ On any abort, also run the SOP's **Restore After Patching** steps straight away 
 }
 ```
 
-- `Status` `InProgress` or `Pending`: wait 30-60 seconds and check again, until a terminal status or
-  the step's timeout (the `TimeoutSeconds` you sent) has passed. A command still running within its
-  timeout hasn't failed.
+- `Status` `InProgress`, `Pending` or `Delayed`: wait 30-60 seconds and check again, until a
+  terminal status or the step's timeout (the `TimeoutSeconds` you sent) has passed. A command still
+  running within its timeout hasn't failed.
 - `Success`: compare `StandardOutputContent` with the step's **Expected output**.
-- `Failed`, `TimedOut` or `Cancelled`: apply the step's **On failure** rule.
+- `Failed`, `TimedOut` or `Cancelled`: apply the step's **On failure** rule. Read `StatusDetails`
+  too: `Delivery Timed Out` or `Undeliverable` means the script never reached the instance, so
+  nothing ran; check `PingStatus` and don't re-send it without the operator.
+- Output is cut at 24,000 characters (standard output) and 8,000 (standard error). If the
+  output you need was cut off, ask the operator for the full output; never conclude from cut-off
+  output that there was no error.
 
 ## Diagnosis and Validation blocks
 
@@ -210,13 +215,31 @@ Remove every parameter the failed run didn't have; don't send placeholder values
 Poll `get_command_invocation` for the Install command every 60 seconds until its status is
 `Success`, `Failed`, `TimedOut` or `Cancelled`. Allow the failed run's `StepTimeoutSeconds` if it
 had one, otherwise up to 2 hours. If a restore step's note says a reboot is needed, tell the
-operator; don't reboot. During a reboot the instance's SSM `PingStatus` goes offline for
-a few minutes; keep polling.
+operator; don't reboot.
+
+- **Reboot during the Install** (`RebootIfNeeded`): the instance's `PingStatus` goes offline for
+  a few minutes and the invocation stays `InProgress` across the reboot. Keep polling.
+- **`Delivery Timed Out` / `Undeliverable`**: the Install never ran. Report it; it isn't a new
+  failure to diagnose.
+- **No terminal status within the time allowed**: report the Install result as unknown. Don't
+  start another patch run.
 
 Then run each **Restore After Patching** step of the SOP the same way as a remediation step (one
 `send_command` per step, verbatim, `Comment` `<SOP-ID> restore <N> sha256:<hash>`), whatever the Install's
-result. Do the same straight away if remediation aborted. A restore step does nothing when the
-change it undoes was never made.
+result. Do the same straight away if remediation aborted. Before the first restore step, check
+that `PingStatus` is `Online` (`describe_instance_information`); wait up to 15 minutes for it.
+
+A restore step **restored** its change only when its status is `Success`, its output shows its
+Expected output, and no line starts with `NOT RESTORED` or `WARNING`. Report every other restore
+step, including one you couldn't send because the instance was offline or whose delivery timed
+out, as `NOT RESTORED: <SOP-ID> restore <N> - <reason>`, and give the operator its code block to
+run when the instance is back. Never say the instance is back to how it was unless every restore
+step restored.
+
+A restore step does nothing when the change it undoes was never made. It trusts only tracking
+files that the step itself wrote: on Linux in `/var/lib/patch-remediation` (root only, mode 0700),
+on Windows in `%ProgramData%\PatchRemediation`, which the step locks to SYSTEM and
+Administrators. A tracking file owned by anyone else is reported as `NOT RESTORED` and not used.
 
 ## Operator commands
 

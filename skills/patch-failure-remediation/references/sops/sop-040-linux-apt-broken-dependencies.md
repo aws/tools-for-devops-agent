@@ -87,7 +87,8 @@ On failure: continue
 ### Step 4: Remove held packages that block updates
 
 ```bash
-HELD_FILE=/var/tmp/sop040-held.txt; : > "$HELD_FILE"; HELD=$(apt-mark showhold 2>/dev/null); if [ -n "$HELD" ]; then echo "Held packages: $HELD"; apt-get update -qq 2>/dev/null; UPG=$(apt list --upgradable 2>/dev/null | awk -F/ '/\//{print $1}'); BLOCKING=$(comm -12 <(printf '%s\n' $HELD | sort -u) <(printf '%s\n' $UPG | sort -u)); if [ -n "$BLOCKING" ]; then printf '%s\n' $BLOCKING > "$HELD_FILE"; echo "Held packages withholding an available upgrade: $BLOCKING (recorded in $HELD_FILE for Rollback re-hold)"; apt-mark unhold $BLOCKING 2>&1; echo "Holds removed (were blocking updates)"; else echo "No held package has a pending upgrade - holds are not blocking updates; leaving them intact (holds are often intentional)"; fi; else echo "No held packages"; fi
+install -d -m 0700 -o root -g root /var/lib/patch-remediation || exit 1
+HELD_FILE=/var/lib/patch-remediation/sop040-held.txt; : > "$HELD_FILE"; HELD=$(apt-mark showhold 2>/dev/null); if [ -n "$HELD" ]; then echo "Held packages: $HELD"; apt-get update -qq 2>/dev/null; UPG=$(apt list --upgradable 2>/dev/null | awk -F/ '/\//{print $1}'); BLOCKING=$(comm -12 <(printf '%s\n' $HELD | sort -u) <(printf '%s\n' $UPG | sort -u)); if [ -n "$BLOCKING" ]; then printf '%s\n' $BLOCKING > "$HELD_FILE"; echo "Held packages withholding an available upgrade: $BLOCKING (recorded in $HELD_FILE for Rollback re-hold)"; apt-mark unhold $BLOCKING 2>&1; echo "Holds removed (were blocking updates)"; else echo "No held package has a pending upgrade - holds are not blocking updates; leaving them intact (holds are often intentional)"; fi; else echo "No held packages"; fi
 ```
 
 Expected output: "No held packages", "Holds removed (were blocking updates)", or "No held package has a pending upgrade - ... leaving them intact"
@@ -133,7 +134,7 @@ Expected: "APT DEPENDENCIES OK"
 ## Rollback
 
 ```bash
-HELD_FILE=/var/tmp/sop040-held.txt; if [ -s "$HELD_FILE" ]; then apt-mark hold $(cat "$HELD_FILE") 2>/dev/null; echo "Package holds restored from $HELD_FILE"; else echo "No persisted holds to restore"; fi
+HELD_FILE=/var/lib/patch-remediation/sop040-held.txt; if [ -s "$HELD_FILE" ]; then apt-mark hold $(cat "$HELD_FILE") 2>/dev/null; echo "Package holds restored from $HELD_FILE"; else echo "No persisted holds to restore"; fi
 echo "For deeper rollback, check /var/log/apt/history.log for recent transactions"
 ```
 

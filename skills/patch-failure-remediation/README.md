@@ -96,6 +96,11 @@ Safety rules the skill enforces:
      and checks it against the manifest from this repository, so it doesn't rely on anything the
      agent says. Anything but `ALL SCRIPTS MATCH THE SOP MANIFEST` needs review.
 
+   - SOPs that make temporary changes record them in `/var/lib/patch-remediation` (root only) or
+     `%ProgramData%\PatchRemediation` (locked to SYSTEM and Administrators). Restore steps refuse
+     a tracking file anyone else owns, and the skill reports each restore step that didn't restore
+     as `NOT RESTORED`, with the block for you to run.
+
    The audit detects an off-SOP command after it ran; it doesn't block it. Reduce what such a
    command could do:
    - Only tag instances you're willing to have remediated this way, and give them a minimal

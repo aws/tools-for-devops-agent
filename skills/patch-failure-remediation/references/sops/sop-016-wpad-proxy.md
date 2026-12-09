@@ -86,6 +86,14 @@ On failure: continue
 ```powershell
 $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
 if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+# Restore trusts what this folder holds, so only SYSTEM and Administrators may own or change it
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if (-not (Test-Trusted $trackDir)) { throw "$trackDir is not owned by SYSTEM or Administrators - not using it; check it by hand" }
+$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false)
+foreach ($sid in $trusted) { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+Set-Acl -LiteralPath $trackDir -AclObject $acl
+Get-ChildItem -LiteralPath $trackDir -Recurse -Force | Where-Object { -not (Test-Trusted $_.FullName) } | ForEach-Object { throw "$($_.FullName) is not owned by SYSTEM or Administrators - not using $trackDir; check it by hand" }
 $trackFile = Join-Path $trackDir 'sop016-winhttp-proxy.json'
 function Save-RegState([string]$File, [string]$Path, [string]$Name) {
     # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
@@ -149,10 +157,13 @@ Run these steps after the patch Install has finished — whether it succeeded or
 
 ```powershell
 $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
 $found = 0; $failed = 0
 foreach ($n in @('sop016-winhttp-proxy.json')) {
     $trackFile = Join-Path $trackDir $n
     if (-not (Test-Path $trackFile)) { Write-Output "No tracking file $n - nothing to restore for it"; continue }
+    if (-not ((Test-Trusted $trackDir) -and (Test-Trusted $trackFile))) { $found++; $failed++; Write-Output "NOT RESTORED: $trackFile is not owned by SYSTEM or Administrators - not trusting it; check by hand"; continue }
     $found++; $fileFailed = $false
     foreach ($e in @((Get-Content -Raw $trackFile | ConvertFrom-Json).Entries)) {
         try {
@@ -184,7 +195,7 @@ foreach ($n in @('sop016-winhttp-proxy.json')) {
 }
 if ($found -eq 0) { Write-Output "NOTHING TO RESTORE: no SOP-016 WinHTTP proxy tracking file found (proxy settings were not changed)" }
 elseif ($failed -eq 0) { Write-Output "SOP-016 WINHTTP PROXY RESTORED" }
-else { Write-Output "SOP-016 WINHTTP PROXY RESTORE INCOMPLETE: tracking file kept" }
+else { Write-Output "NOT RESTORED: SOP-016 WINHTTP PROXY RESTORE INCOMPLETE: tracking file kept"; exit 1 }
 ```
 
 Expected output: "SOP-016 WINHTTP PROXY RESTORED"
@@ -194,6 +205,9 @@ On failure: continue
 
 ```powershell
 $svcFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop016-winhttpautoproxysvc.json'
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if ((Test-Path $svcFile) -and -not ((Test-Trusted (Split-Path $svcFile)) -and (Test-Trusted $svcFile))) { Write-Output "NOT RESTORED: $svcFile is not owned by SYSTEM or Administrators - not trusting it; check by hand"; exit 1 }
 if (-not (Test-Path $svcFile)) {
     Write-Output "NOTHING TO RESTORE: no SOP-016 WinHttpAutoProxySvc tracking file found (service was not changed)"
 } else {

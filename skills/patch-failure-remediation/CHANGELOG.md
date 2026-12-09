@@ -19,5 +19,10 @@
   `.github/scripts/patch_sop_manifest.py` and checked in CI. Every command's `Comment` carries
   the block's hash, the Command plan refuses edited blocks, and every run ends with an operator
   audit that checks each script sent to the instance against the manifest.
+- Restore tracking files are kept where only root (Linux, `/var/lib/patch-remediation`) or SYSTEM and
+  Administrators (Windows, `%ProgramData%\PatchRemediation`, locked by the step) can write them;
+  restore steps refuse a file anyone else owns, and print `NOT RESTORED` and fail when they can't
+  undo a change. The skill reports every restore step that didn't restore, including when the
+  instance was unreachable or the command was never delivered.
 - Scoped elevated-role CloudFormation template (Run Command on three AWS-owned documents, only on
   instances tagged DevOpsAgentPatchRemediation=true, one Agent Space).

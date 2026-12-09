@@ -77,7 +77,8 @@ On failure: continue
 ### Step 3: List and remove package locks
 
 ```bash
-LOCK_FILE=/var/tmp/sop041-locks.txt; : > "$LOCK_FILE"; LOCKS=$(zypper locks 2>/dev/null | grep -c "^[0-9]"); if [ "$LOCKS" -gt 0 ]; then echo "Found $LOCKS package locks:"; zypper locks; zypper locks 2>/dev/null | awk -F'|' '$1 ~ /^[[:space:]]*[0-9]+[[:space:]]*$/ {gsub(/^[[:space:]]+|[[:space:]]+$/,"",$2); print $2}' > "$LOCK_FILE"; echo "Lock names saved to $LOCK_FILE (for Rollback restore)"; while IFS= read -r lk; do [ -n "$lk" ] && zypper rl "$lk" 2>&1; done < "$LOCK_FILE"; echo "Removed the captured package-name locks (pattern/repository locks, if any, are left intact - they cannot be faithfully restored by name, so a blanket 'zypper rl *' would destroy them irrecoverably)"; else echo "No package locks"; fi
+install -d -m 0700 -o root -g root /var/lib/patch-remediation || exit 1
+LOCK_FILE=/var/lib/patch-remediation/sop041-locks.txt; : > "$LOCK_FILE"; LOCKS=$(zypper locks 2>/dev/null | grep -c "^[0-9]"); if [ "$LOCKS" -gt 0 ]; then echo "Found $LOCKS package locks:"; zypper locks; zypper locks 2>/dev/null | awk -F'|' '$1 ~ /^[[:space:]]*[0-9]+[[:space:]]*$/ {gsub(/^[[:space:]]+|[[:space:]]+$/,"",$2); print $2}' > "$LOCK_FILE"; echo "Lock names saved to $LOCK_FILE (for Rollback restore)"; while IFS= read -r lk; do [ -n "$lk" ] && zypper rl "$lk" 2>&1; done < "$LOCK_FILE"; echo "Removed the captured package-name locks (pattern/repository locks, if any, are left intact - they cannot be faithfully restored by name, so a blanket 'zypper rl *' would destroy them irrecoverably)"; else echo "No package locks"; fi
 ```
 
 Expected output: "No package locks" or "Removed the captured package-name locks (...)"
@@ -123,7 +124,7 @@ Expected: "ZYPPER STATE OK"
 ## Rollback
 
 ```bash
-LOCK_FILE=/var/tmp/sop041-locks.txt
+LOCK_FILE=/var/lib/patch-remediation/sop041-locks.txt
 if [ -s "$LOCK_FILE" ]; then while read -r pkg; do [ -n "$pkg" ] && zypper al "$pkg" 2>/dev/null && echo "Lock restored: $pkg"; done < "$LOCK_FILE"; echo "Package locks restored from $LOCK_FILE"; else echo "No saved locks to restore (Step 3 records removed locks to $LOCK_FILE)"; fi
 echo "Check /var/log/zypp/history for recent changes"
 ```

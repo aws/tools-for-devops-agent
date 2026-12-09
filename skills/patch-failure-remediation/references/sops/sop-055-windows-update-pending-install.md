@@ -100,9 +100,19 @@ $cbsKeys = @{
 # a reboot/cleanup is then genuinely required and wiping these keys would corrupt servicing.
 $servicingActive = (Get-Process TiWorker,TrustedInstaller -ErrorAction SilentlyContinue) -or ((Get-Service TrustedInstaller -ErrorAction SilentlyContinue).Status -eq 'Running')
 # Recreate the backup dir fresh per run, BEFORE the servicingActive check, so Rollback never restores stale .reg files left by a previous run that took the skip branch
-$backupDir = "$env:SystemRoot\Temp\PatchRemediation-Backup"
+$trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+# Restore trusts what this folder holds, so only SYSTEM and Administrators may own or change it
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if (-not (Test-Trusted $trackDir)) { throw "$trackDir is not owned by SYSTEM or Administrators - not using it; check it by hand" }
+$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false)
+foreach ($sid in $trusted) { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+Set-Acl -LiteralPath $trackDir -AclObject $acl
+Get-ChildItem -LiteralPath $trackDir -Recurse -Force | Where-Object { -not (Test-Trusted $_.FullName) } | ForEach-Object { throw "$($_.FullName) is not owned by SYSTEM or Administrators - not using $trackDir; check it by hand" }
+$backupDir = Join-Path $trackDir 'sop055-cbs-backup'
 if (Test-Path $backupDir) { Remove-Item $backupDir -Recurse -Force -ErrorAction SilentlyContinue }
-New-Item -ItemType Directory -Path $backupDir -Force -ErrorAction SilentlyContinue | Out-Null
+New-Item -ItemType Directory -Path $backupDir -Force -ErrorAction Stop | Out-Null
 if ($servicingActive) {
     Write-Output "SKIPPING CBS pending removal - TiWorker/TrustedInstaller servicing is in progress; a reboot is genuinely needed"
 } else {
@@ -171,12 +181,15 @@ Expected: "PENDING STATE REMEDIATION OK"
 
 Reboot indicators are informational flags. If patches truly need a reboot to complete, the next patch scan cycle will re-set the flags appropriately.
 
-To restore the CBS pending keys removed in Step 3, re-import the backups exported to `$env:SystemRoot\Temp\PatchRemediation-Backup`:
+To restore the CBS pending keys removed in Step 3, re-import the backups exported to `$env:ProgramData\PatchRemediation\sop055-cbs-backup`:
 
 ```powershell
-$backupDir = "$env:SystemRoot\Temp\PatchRemediation-Backup"
+$backupDir = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop055-cbs-backup'
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
 foreach ($f in @('CBS-RebootPending.reg','CBS-SessionsPending.reg')) {
     $path = Join-Path $backupDir $f
+    if ((Test-Path $path) -and -not (Test-Trusted $path)) { Write-Output "NOT RESTORED: $path is not owned by SYSTEM or Administrators - not importing it; check by hand"; continue }
     if (Test-Path $path) { & reg.exe import "$path" 2>&1 | Out-Null; Write-Output "Restored $f" }
 }
 ```

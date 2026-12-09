@@ -84,13 +84,14 @@ On failure: continue
 ### Step 3: Disable background package services temporarily
 
 ```bash
-T=/var/tmp/sop012-services.txt; touch "$T"; for u in packagekit dnf-makecache.timer yum-cron dnf-automatic.timer unattended-upgrades; do if systemctl is-active --quiet "$u" 2>/dev/null; then grep -qxF "$u" "$T" || echo "$u" >> "$T"; systemctl stop "$u" 2>/dev/null && echo "Stopped: $u (recorded in $T)"; fi; done; echo "Background services stopped"
+install -d -m 0700 -o root -g root /var/lib/patch-remediation || exit 1
+T=/var/lib/patch-remediation/sop012-services.txt; touch "$T"; for u in packagekit dnf-makecache.timer yum-cron dnf-automatic.timer unattended-upgrades; do if systemctl is-active --quiet "$u" 2>/dev/null; then grep -qxF "$u" "$T" || echo "$u" >> "$T"; systemctl stop "$u" 2>/dev/null && echo "Stopped: $u (recorded in $T)"; fi; done; echo "Background services stopped"
 ```
 
 Expected output: "Background services stopped"
 On failure: continue
 
-Only units that were active are stopped. Each one is recorded in `/var/tmp/sop012-services.txt` before it is stopped, so Restore After Patching restarts exactly those. A re-run of this step appends to the file and never records the same unit twice. The units stay stopped through the patch Scan and Install.
+Only units that were active are stopped. Each one is recorded in `/var/lib/patch-remediation/sop012-services.txt` before it is stopped, so Restore After Patching restarts exactly those. A re-run of this step appends to the file and never records the same unit twice. The units stay stopped through the patch Scan and Install.
 
 ### Step 4: Clean up incomplete transactions
 
@@ -127,15 +128,16 @@ Run these steps after the patch Install has finished — whether it succeeded or
 ### Restore Step 1: Restart background package services stopped in Step 3
 
 ```bash
-T=/var/tmp/sop012-services.txt
-if [ ! -f "$T" ]; then echo "Nothing to restore: $T not found"; exit 0; fi
+T=/var/lib/patch-remediation/sop012-services.txt
+if [ ! -e "$T" ] && [ ! -L "$T" ]; then echo "Nothing to restore: no change recorded ($T not found)"; exit 0; fi
+if [ -L "$T" ] || [ ! -f "$T" ] || [ "$(stat -c %u "$T")" != 0 ]; then echo "NOT RESTORED: $T is not a root-owned file - not trusting it; check by hand"; exit 1; fi
 FAIL=0
 for u in $(sort -u "$T"); do
   if systemctl is-active --quiet "$u" 2>/dev/null; then echo "Already active: $u"
   elif systemctl start "$u" 2>/dev/null; then echo "Started: $u"
   else echo "WARNING: could not start $u"; FAIL=1; fi
 done
-if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Services restored"; else echo "WARNING: some services not restored - $T kept for retry"; fi
+if [ "$FAIL" -eq 0 ]; then rm -f "$T"; echo "Services restored"; else echo "NOT RESTORED: some services not restored - $T kept for retry"; exit 1; fi
 ```
 
 Expected output: "Services restored" or "Nothing to restore"

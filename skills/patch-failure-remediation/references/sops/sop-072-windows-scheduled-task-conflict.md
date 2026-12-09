@@ -72,6 +72,14 @@ On failure: continue
 # Record which task runs this step stops (a stopped run can't be resumed; see the note below).
 $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
 if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+# Restore trusts what this folder holds, so only SYSTEM and Administrators may own or change it
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if (-not (Test-Trusted $trackDir)) { throw "$trackDir is not owned by SYSTEM or Administrators - not using it; check it by hand" }
+$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false)
+foreach ($sid in $trusted) { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+Set-Acl -LiteralPath $trackDir -AclObject $acl
+Get-ChildItem -LiteralPath $trackDir -Recurse -Force | Where-Object { -not (Test-Trusted $_.FullName) } | ForEach-Object { throw "$($_.FullName) is not owned by SYSTEM or Administrators - not using $trackDir; check it by hand" }
 $trackFile = Join-Path $trackDir 'sop072-tasks.json'
 $tasks = @(Get-ScheduledTask | Where-Object { $_.TaskPath -match 'WindowsUpdate|UpdateOrchestrator' -and $_.State -eq 'Running' })
 $stopped = @()
@@ -94,6 +102,14 @@ Not restorable: a scheduled-task run that this step stops can't be resumed. The 
 ```powershell
 $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
 if (-not (Test-Path $trackDir)) { New-Item -ItemType Directory -Path $trackDir -Force | Out-Null }
+# Restore trusts what this folder holds, so only SYSTEM and Administrators may own or change it
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if (-not (Test-Trusted $trackDir)) { throw "$trackDir is not owned by SYSTEM or Administrators - not using it; check it by hand" }
+$acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false)
+foreach ($sid in $trusted) { $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier $sid), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+Set-Acl -LiteralPath $trackDir -AclObject $acl
+Get-ChildItem -LiteralPath $trackDir -Recurse -Force | Where-Object { -not (Test-Trusted $_.FullName) } | ForEach-Object { throw "$($_.FullName) is not owned by SYSTEM or Administrators - not using $trackDir; check it by hand" }
 $trackFile = Join-Path $trackDir 'sop072-maintenance.json'
 function Save-RegState([string]$File, [string]$Path, [string]$Name) {
     # Record whether the value existed, its original value and type. An entry already recorded is never overwritten.
@@ -187,10 +203,13 @@ Run these steps after the patch Install has finished — whether it succeeded or
 # Step 3 disabled Automatic Maintenance for the patch window; put MaintenanceDisabled back exactly as it was
 # (delete it if it did not exist before, otherwise restore its original value and type)
 $trackDir = Join-Path $env:ProgramData 'PatchRemediation'
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
 $found = 0; $failed = 0
 foreach ($n in @('sop072-maintenance.json')) {
     $trackFile = Join-Path $trackDir $n
     if (-not (Test-Path $trackFile)) { Write-Output "No tracking file $n - nothing to restore for it"; continue }
+    if (-not ((Test-Trusted $trackDir) -and (Test-Trusted $trackFile))) { $found++; $failed++; Write-Output "NOT RESTORED: $trackFile is not owned by SYSTEM or Administrators - not trusting it; check by hand"; continue }
     $found++; $fileFailed = $false
     foreach ($e in @((Get-Content -Raw $trackFile | ConvertFrom-Json).Entries)) {
         try {
@@ -222,7 +241,7 @@ foreach ($n in @('sop072-maintenance.json')) {
 }
 if ($found -eq 0) { Write-Output "NOTHING TO RESTORE: no SOP-072 tracking file found (Automatic Maintenance setting was not changed)" }
 elseif ($failed -eq 0) { Write-Output "SOP-072 AUTOMATIC MAINTENANCE SETTING RESTORED" }
-else { Write-Output "SOP-072 RESTORE INCOMPLETE: tracking file kept" }
+else { Write-Output "NOT RESTORED: SOP-072 RESTORE INCOMPLETE: tracking file kept"; exit 1 }
 ```
 
 Expected output: "SOP-072 AUTOMATIC MAINTENANCE SETTING RESTORED"
@@ -234,6 +253,9 @@ On failure: continue
 # These runs can't be resumed (see the note under Step 2). Their tasks are still enabled and
 # run again at their next trigger; this step only reports them and clears the record.
 $trackFile = Join-Path (Join-Path $env:ProgramData 'PatchRemediation') 'sop072-tasks.json'
+$trusted = @('S-1-5-18', 'S-1-5-32-544')  # SYSTEM, Administrators
+function Test-Trusted([string]$Path) { $trusted -contains (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+if ((Test-Path $trackFile) -and -not ((Test-Trusted (Split-Path $trackFile)) -and (Test-Trusted $trackFile))) { Write-Output "NOT RESTORED: $trackFile is not owned by SYSTEM or Administrators - not trusting it; check by hand"; exit 1 }
 if (-not (Test-Path $trackFile)) { Write-Output "NOTHING TO REPORT: Step 2 stopped no task runs" }
 else {
     foreach ($e in @((Get-Content -Raw $trackFile | ConvertFrom-Json).Entries)) {

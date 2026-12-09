@@ -81,7 +81,7 @@ On failure: go to Step 3
 ### Step 3: Install from RPM directly if package manager fails
 
 ```bash
-ARCH=$(uname -m); TOKEN=$(curl -s --noproxy '*' --connect-timeout 2 --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60" 2>/dev/null); REGION=$(curl -s --noproxy '*' --connect-timeout 2 --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/region 2>/dev/null); [ -z "$REGION" ] && { echo "ERROR: region unknown from IMDS - aborting"; exit 1; }; curl -sf --connect-timeout 2 --max-time 10 "https://amazonlinux.${REGION}.amazonaws.com" >/dev/null && dnf download python3 --destdir /tmp 2>/dev/null && rpm -ivh /tmp/python3*.rpm 2>/dev/null; echo "Direct RPM install attempted"
+ARCH=$(uname -m); TOKEN=$(curl -s --noproxy '*' --connect-timeout 2 --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60" 2>/dev/null); REGION=$(curl -s --noproxy '*' --connect-timeout 2 --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/region 2>/dev/null); [ -z "$REGION" ] && { echo "ERROR: region unknown from IMDS - aborting"; exit 1; }; curl -sf --connect-timeout 2 --max-time 10 "https://amazonlinux.${REGION}.amazonaws.com" >/dev/null && D=$(mktemp -d) && dnf download python3 --destdir "$D" 2>/dev/null && rpm -ivh "$D"/python3*.rpm 2>/dev/null; [ -n "$D" ] && rm -rf "$D"; echo "Direct RPM install attempted"
 ```
 
 Expected output: "Direct RPM install attempted"
