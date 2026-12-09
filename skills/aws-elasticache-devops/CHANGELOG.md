@@ -9,9 +9,16 @@
   shard, big keys, buffer overhead, a dataset that outgrows the memory, writes rejected
   with `OOM`, evictions, fragmentation and swap. Serverless caches: their own collect
   table, decision flow and causes (data storage maximum, one slot near its 32 GB limit).
-  Every fix is operator-run. `SKILL.md` routes
-  the reported symptom and the memory alarm metrics to it (Step 2).
+  Every fix is operator-run. `SKILL.md` routes the reported symptom and the memory alarm
+  metrics to it (Step 2).
 - `references/instruction-error-replies.md` points the `OOM` reply to the new runbook.
+- Two fixes of the memory pressure runbook can be applied by the agent after the
+  operator's approval, each with a pre-check, verification and rollback: raising a
+  serverless cache's data storage maximum (`ModifyServerlessCache`) and setting
+  `activedefrag` in a custom parameter group (`ModifyCacheParameterGroup`). Every other
+  fix stays operator-run, and each says why.
+- `README.md`: the non-production disclaimer is now the last section, as in other skills.
+- `SKILL.md`, `README.md`: the product name is AWS Ops Agent (formerly AWS DevOps Agent).
 
 ## 1.0.0
 

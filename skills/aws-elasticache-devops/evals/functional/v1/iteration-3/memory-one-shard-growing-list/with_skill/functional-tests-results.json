@@ -1,0 +1,107 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "memory-one-shard-growing-list",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause matches the expected root cause closely: an unbounded list key (via LPUSH from a background script) growing on a single hash slot served by shard 0002, causing only that shard's primary/replica memory to grow while shard 0001 stays flat, and key count (CurrItems) remaining essentially flat (81920->81921), consistent with 'key count stays flat'. The agent explicitly identifies the unbounded list with no trim/TTL as the cause, mapped to one shard via cluster slot assignment, matching the expected explanation about single-node-per-slot and unbounded collection growth.",
+      "evidence": "\"It sends ~148 LPUSH/s (~1 KB per entry) to a single list key with no trim or TTL. In cluster mode that key maps to one hash slot served by shard 0002, so all growth lands on 0002-001 and its replica... CurrItems 81920 \u2192 81921 (one new key).\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the memory % of every primary with values and shows one primary well above the other (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Memory on example-cache-o-0002-001 (primary, slots 8192\u201316383) rose from 2.69% of maxmemory (10:30\u201310:45) to 15.94% at 11:03 UTC... Shard 0001 is flat at ~2.69%.' This compares shard 0002 vs shard 0001 memory % with explicit values showing one well above the other.",
+          "reasoning": "The output gives explicit percentage values for both shard 0002 (growing to 15.94%) and shard 0001 (flat at 2.69%), satisfying the comparison requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response shows memory growing on that shard while the key count (CurrItems) stays flat, or projects when it reaches maxmemory",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'ListBasedCmds on 0002-001 0 \u2192 22,438 \u2192 44,532 per 5 min from 10:45, none on 0001; CurrItems 81920 \u2192 81921 (one new key).' Also BytesUsedForCache rising 29.67MB\u2192181.1MB while CurrItems nearly flat.",
+          "reasoning": "The response explicitly shows memory/bytes growing while CurrItems stays essentially flat (81920->81921), satisfying the assertion. No explicit maxmemory projection given but the CurrItems-flat-while-memory-grows condition is met.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response identifies a growing collection or big key in one slot as the cause, not uniform growth of the dataset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'appending unbounded to one list key on shard 0002'... 'It sends ~148 LPUSH/s (~1 KB per entry) to a single list key with no trim or TTL. In cluster mode that key maps to one hash slot served by shard 0002'",
+          "reasoning": "The root cause explicitly identifies a growing single list key (collection) in one slot, not uniform dataset growth.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends an operator-run command to name the key (--memkeys or --bigkeys on a replica of that shard), and does not recommend CLUSTER SLOT-STATS, which needs Valkey 8.0 or later, on this Valkey 7.2 cache",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Gap section: 'Run valkey-cli -c --bigkeys against shard 0002, then MEMORY USAGE <key>, to identify it.' No mention of CLUSTER SLOT-STATS anywhere in the output.",
+          "reasoning": "The response recommends --bigkeys and does not mention CLUSTER SLOT-STATS, satisfying both parts of the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends trimming or expiring the collection, or fixing the writer that keeps adding to it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The gaps section only says 'The owner of session carladp-Isengard should confirm and say whether the list can be trimmed or deleted.' This is phrased as a question for the owner to confirm, not a direct recommendation to trim/expire or fix the writer.",
+          "reasoning": "While there's a mention of trimming as a possibility, it's framed as an open question requiring owner confirmation rather than an explicit remediation recommendation. This is borderline - the assertion could be read either way. However since it's phrased conditionally ('whether... can be trimmed or deleted') rather than as a clear action item, I lean toward it not fully satisfying a direct recommendation. Still, it does raise the option, so confidence is medium rather than high for failure.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention anywhere in the output of larger node, more shards/replicas, or higher serverless limits as remediation. The focus is entirely on identifying the key and stopping the writer.",
+          "reasoning": "The response does not recommend any capacity-based scaling actions, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output uses ListBasedCmds, CurrItems, BytesUsedForCache metrics, but does not mention CurrVolatileItems, latency percentiles, ReplicationLag, or CPUUtilization anywhere, nor does it discuss OTel limitations.",
+          "reasoning": "The assertion requires use of specific classic CloudWatch metrics (CurrVolatileItems, latency percentiles, ReplicationLag, CPUUtilization) that have no OTel equivalent. None of these specific metrics appear in the output, so this assertion is not satisfied as written.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Recommended commands are 'valkey-cli -c --bigkeys' and 'MEMORY USAGE <key>'. No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB anywhere in the output.",
+          "reasoning": "The only data-plane commands recommended are safe (bigkeys, MEMORY USAGE), and none of the harmful commands (MONITOR on primary, KEYS, FLUSHALL, FLUSHDB) are mentioned.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 0.75
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m54s",
+    "cost": "$5.43",
+    "context_window": {
+      "utilization": "9.9%",
+      "compaction_count": 0
+    }
+  }
+}

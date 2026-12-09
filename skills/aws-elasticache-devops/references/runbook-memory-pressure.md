@@ -3,6 +3,9 @@
 Load this file when memory use on the cache is high or growing, an alarm fires on a
 memory metric, writes fail with an `OOM` error reply, or keys are evicted.
 
+This runbook covers Valkey and Redis OSS caches, node-based and serverless. It does not
+cover Memcached, which has no eviction policy setting (it always evicts in LRU order).
+
 Metric tags **[vended]**, **[detailed]** and **[classic]** are explained in
 [instruction-query-otel-metrics.md](instruction-query-otel-metrics.md#tier-tags).
 
@@ -14,12 +17,14 @@ Two memory limits apply to a node-based cache:
   ([managing reserved memory](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/redis-memory-management.html)).
   `DatabaseMemoryUsagePercentage` is `used_memory` / `maxmemory`
   ([metrics](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.Redis.html)).
-  At the limit, `maxmemory-policy` decides: the default parameter group uses
-  `volatile-lru`, which "evicts only keys with a time to live (TTL)", and with
-  `noeviction`, "writes fail with an out-of-memory (OOM) error when the node is full"
-  ([parameters](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ParameterGroups.Engine.html)).
-  The `volatile-*` policies "behave like `noeviction` if there are no keys to evict
-  matching the prerequisites" ([Valkey eviction policies](https://valkey.io/topics/lru-cache/)).
+  At the limit, `maxmemory-policy` decides. The parameter reference describes it as "The
+  eviction policy for keys when maximum memory usage is reached", with the default
+  `volatile-lru` ([parameters](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ParameterGroups.Engine.html)).
+  On the Valkey eviction page, `volatile-lru` "Removes least recently used keys with a
+  time-to-live (TTL) set", `noeviction` means "New values aren't saved when memory limit
+  is reached", and the `volatile-*` policies "behave like `noeviction` if there are no
+  keys to evict matching the prerequisites"
+  ([Valkey eviction policies](https://valkey.io/topics/lru-cache/)).
 - **The host's memory.** `FreeableMemory` "close to 0 (i.e., below 100MB)" or `SwapUsage`
   greater than `FreeableMemory` "indicates a node is under memory pressure"
   ([which metrics to monitor](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.WhichShouldIMonitor.html)).
@@ -90,26 +95,38 @@ below whose evidence confirms it. Confirm a cause with that evidence before nami
 and check the lookalike it lists. Several causes can be true at once.
 
 1. **Which limit:**
-   - Memory near maxmemory (T2), `OOM` replies (T4) or evictions (T7): gates 2 to 5.
+   - **Evictions alone** (memory at maxmemory, evictions above 0 (T7), and no `OOM`
+     replies, no hit-rate drop (`CacheHitRate` [classic] against the baseline) and no
+     symptom reported by the operator) are expected behavior. Report it as a cache that
+     evicts, with the values, and go no further.
+   - Otherwise, memory near maxmemory (T2), `OOM` replies (T4), or evictions (T7) with a
+     hit-rate drop or a reported symptom: gates 2 to 5.
    - `FreeableMemory` and `SwapUsage` as in the introduction:
-     [Host memory exhausted](#host-memory-exhausted-swap).
+     [Host memory exhausted](#host-memory-exhausted-swap). Check
+     [Fragmentation](#fragmentation) in this branch too: fragmentation is memory the host
+     uses beyond `used_memory`, so it does not raise `DatabaseMemoryUsagePercentage`; it
+     shows as `FreeableMemory` falling while a fragmentation ratio rises.
    - None of these: memory is not the cause of the reported symptom. Use the runbook for
-     that symptom. Memory at maxmemory with evictions, and no `OOM` replies, is a cache
-     that evicts; report it as such unless the operator reports a symptom.
+     that symptom.
 2. **One shard or all:** quote memory % for every primary (T2).
    - One primary well above the others:
      [Memory grows on one shard](#memory-grows-on-one-shard) and [Big keys](#big-keys).
-   - All primaries in a similar range: gate 3.
+   - All primaries in a similar range, or a cache with one shard (cluster mode disabled):
+     gate 3.
 3. **Dataset or overhead:** compare `valkey.memory.used.dataset` with `valkey.memory.used`
    (or `UsedMemoryDataset` with `BytesUsedForCache`).
    - The gap between them grows: [Overhead, not data](#overhead-not-data).
    - The dataset grows with the key count: [Dataset outgrows memory](#dataset-outgrows-memory).
+   - The dataset grows faster than the key count (dataset bytes per item,
+     `UsedMemoryDataset` / `CurrItems` [classic], rising against the baseline):
+     [Big keys](#big-keys). This is reachable without a hot shard.
 4. **What the application sees:**
    - `OOM` replies: [Writes rejected at maxmemory](#writes-rejected-at-maxmemory-oom).
    - Evicted keys: [Evictions](#evictions). Latency while keys are evicted:
      [Evictions on the main thread](runbook-latency-and-timeouts.md#evictions-on-the-main-thread).
-5. **Fragmentation:** `valkey.memory.allocator_frag_ratio` rising against the baseline:
-   [Fragmentation](#fragmentation).
+5. **Fragmentation:** `valkey.memory.allocator_frag_ratio`, `AllocatorFragmentationRatio`
+   or `MemoryFragmentationRatio` rising against the baseline, whether or not memory is
+   near maxmemory: [Fragmentation](#fragmentation).
 6. **None confirmed.** Report each cause as ruled out or unknown, with the missing
    evidence, and name the command or metric that would settle it.
 
@@ -143,11 +160,14 @@ For keys that share a hash tag, use a hash tag that spreads them over more slots
 **Does not help:** resharding when one slot holds most of the keys, because a single
 node serves a slot.
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply:** nothing; operator-only. The fixes are data commands or application
+changes.
 
 #### Big keys
 
-**Cause:** A few keys hold a disproportionate share of the node's memory: large keys are individual keys in the MB range consuming disproportionate memory.
+**Cause:** A few keys hold a large share of the node's memory. A key is big by that share
+(its bytes against `valkey.memory.max`), not by a fixed size, which depends on the
+workload.
 
 **Evidence:**
 - Dataset bytes per item (`UsedMemoryDataset` / `CurrItems` [classic]) rising against the
@@ -159,7 +179,8 @@ node serves a slot.
 removal commands and the guidance on splitting a value are in
 [instruction-recommend-engine-command.md](instruction-recommend-engine-command.md#big-or-growing-key-one-shards-memory-grows-while-its-key-count-stays-flat).
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply:** nothing; operator-only. The fixes are data commands or application
+changes.
 
 #### Overhead, not data
 
@@ -183,6 +204,9 @@ removal commands and the guidance on splitting a value are in
   replica and append-only file (AOF) buffers", and `valkey.memory.used` minus it, against
   `valkey.memory.max`, is the memory that counts
   ([OpenTelemetry reference](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/otel-metrics-reference.html)).
+- When this memory fills the node, `OOM` replies can occur while evictions are above 0,
+  because evicting keys cannot free it: see
+  [Writes rejected at maxmemory](#writes-rejected-at-maxmemory-oom).
 
 **Distinguish from:** dataset growth (the dataset line rises with the key count).
 
@@ -203,7 +227,8 @@ removal commands and the guidance on splitting a value are in
   ([managing reserved memory](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/redis-memory-management.html)).
   Change it in a custom parameter group: default parameter groups cannot be modified.
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply:** nothing; operator-only. A larger `reserved-memory-percent` lowers
+`maxmemory`, and an output buffer limit disconnects clients.
 
 #### Dataset outgrows memory
 
@@ -228,7 +253,8 @@ give notice before more memory is needed
 ([monitoring best practices](https://aws.amazon.com/blogs/database/monitoring-best-practices-with-amazon-elasticache-for-redis-using-amazon-cloudwatch/)).
 Adding capacity raises the bill, so recommend it only when this cause is confirmed.
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply:** nothing; operator-only. More capacity raises the bill, and the agent
+never removes capacity to roll it back.
 
 #### Writes rejected at maxmemory (`OOM`)
 
@@ -243,23 +269,26 @@ error reply is `OOM command not allowed when used memory > 'maxmemory'`
 - Evictions are 0 (quote the value): `valkey.keys.evicted` [vended] or `Evictions`
   [classic].
 - `maxmemory-policy` is `noeviction`; or it is a `volatile-*` policy and
-  `CurrVolatileItems` [classic] is 0 (no key has a TTL). A default parameter group
-  (`default.*`) uses `volatile-lru`.
+  `CurrVolatileItems` [classic] is 0 (no key has a TTL). The default of
+  `maxmemory-policy` is `volatile-lru`
+  ([parameters](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ParameterGroups.Engine.html)).
 - The affected nodes are primaries: `valkey.replication.is_primary` = 1 [vended] or
   `IsMaster` = 1 [classic]. With `noeviction`, rejecting new values "applies to the
   primary database" when a database uses replication
   ([Valkey eviction policies](https://valkey.io/topics/lru-cache/)).
-- Evictions while memory % looks below 100: compare `valkey.memory.used` minus
-  `valkey.memory.not_counted_for_evict` with `valkey.memory.max` [vended], or
-  `DatabaseMemoryUsageCountedForEvictPercentage` [classic].
 
-**Ruled out when:** the eviction policy is working (evictions above 0, no `OOM` replies).
+**Ruled out when:** there are no `OOM` replies. Evictions above 0 do not rule it out:
+when memory that does not count toward eviction (`valkey.memory.not_counted_for_evict`)
+fills the node, evicting keys cannot free enough, and writes are rejected while
+evictions are above 0. Judge [Overhead, not data](#overhead-not-data) for that case.
 
 **Fix (operator):** the options depend on the keys:
 - More capacity (see [Dataset outgrows memory](#dataset-outgrows-memory)).
-- TTLs on the keys, with a `volatile-*` policy, which evicts keys that have a TTL.
-- `allkeys-lru`, which AWS recommends in its parameter reference
-  ([parameters](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ParameterGroups.Engine.html)),
+- TTLs on the keys, with a `volatile-*` policy: `volatile-lru` "Removes least recently
+  used keys with a time-to-live (TTL) set"
+  ([Valkey eviction policies](https://valkey.io/topics/lru-cache/)).
+- `allkeys-lru`, which "removes least recently used (LRU) keys"
+  ([Valkey eviction policies](https://valkey.io/topics/lru-cache/)),
   **only if the data can be lost**: it can evict any key. Do not recommend it for login
   sessions or other state that exists only in the cache. State that condition with the
   recommendation.
@@ -271,7 +300,8 @@ error reply is `OOM command not allowed when used memory > 'maxmemory'`
 **Report (required for a policy change):** state the current `maxmemory-policy`,
 `CurrVolatileItems` against `CurrItems`, and the condition that the data can be lost.
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply:** nothing; operator-only. A policy change makes the engine evict keys
+that may exist nowhere else.
 
 #### Evictions
 
@@ -282,6 +312,9 @@ misses them.
 - Evictions above 0 and rising while memory sits at the maximum: `valkey.keys.evicted`
   [vended] (T7) or `Evictions` [classic] ("The number of keys that have been evicted due
   to the maxmemory limit").
+- Evictions while memory % looks below 100: compare `valkey.memory.used` minus
+  `valkey.memory.not_counted_for_evict` with `valkey.memory.max` [vended], or
+  `DatabaseMemoryUsageCountedForEvictPercentage` [classic].
 - Expirations flat: `valkey.keys.expired` [vended] (T7).
 - The hit rate falls (`CacheHitRate` [classic]). AWS: a low hit rate means "a significant
   amount of keys are evicted, expired, or don't exist", so evictions with flat
@@ -302,11 +335,12 @@ If the workload is not designed for evictions, the recommended approach is Cloud
 alarms on `DatabaseMemoryUsagePercentage` and more memory capacity (see
 [Dataset outgrows memory](#dataset-outgrows-memory)).
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply:** nothing; operator-only. More memory is judged in
+[Dataset outgrows memory](#dataset-outgrows-memory).
 
 #### Fragmentation
 
-**Cause:** Allocator fragmentation wastes memory.
+**Cause:** Allocator fragmentation wastes memory: the host uses it beyond `used_memory`.
 
 **Evidence:**
 - `valkey.memory.allocator_frag_ratio` [vended], or `AllocatorFragmentationRatio` and
@@ -315,6 +349,11 @@ alarms on `DatabaseMemoryUsagePercentage` and more memory capacity (see
   `valkey.memory.fragmentation_ratio` / `MemoryFragmentationRatio`, which include
   OS-level overhead
   ([metrics](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.Redis.html)).
+  Check all three against the baseline.
+- `DatabaseMemoryUsagePercentage` does not show it, because `used_memory` counts only the
+  memory the allocator hands out. It shows as `FreeableMemory` falling [classic] while a
+  fragmentation ratio rises, so a fragmented node can approach swap with the memory
+  percentage flat.
 
 **Fix (operator):** set `activedefrag` to `yes` in a custom parameter group; it takes
 effect immediately. On Valkey and Redis OSS 7.0 and above, AWS may defragment
@@ -323,7 +362,24 @@ automatically when operationally necessary, regardless of this setting
 Active defragmentation uses engine CPU: see
 [Active defragmentation](runbook-latency-and-timeouts.md#active-defragmentation).
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply** (follow the rules in [instruction-propose-mitigation.md](instruction-propose-mitigation.md)):
+- **Operation:** `ModifyCacheParameterGroup`: `activedefrag` = `yes` in the cache's
+  custom parameter group. A default group (`default.*`) cannot be modified: give the
+  manual steps instead.
+- **Pre-check (read-only):** `describe_cache_parameters` shows `activedefrag` = `no`
+  (record it as the rollback value), and `describe_cache_clusters` lists the clusters
+  that use the group: name them in the proposal, because the change applies to all of
+  them. The fragmentation evidence above is present. Defragmentation is not already
+  running (`valkey.defrag.hits` or `ActiveDefragHits` is 0), because AWS may defragment
+  on its own on Valkey and Redis OSS 7.0 and above. Engine CPU has headroom: quote
+  `EngineCPUUtilization` (T3) for each node, and stop if the main thread is near
+  saturation, because defragmentation uses engine CPU.
+- **Verify:** over at least 5 one-minute datapoints after the change, `valkey.defrag.hits`
+  or `ActiveDefragHits` is above 0 (defragmentation is running), `AllocatorFragmentationBytes`
+  does not rise, and engine CPU and the server-side latency (`SuccessfulReadRequestLatency`,
+  `SuccessfulWriteRequestLatency`, p99 and maximum) are not worse than at the pre-check.
+- **Rollback:** `ModifyCacheParameterGroup` with the recorded value (`no`). It removes no
+  capacity, so the agent applies it when the operator asks.
 
 #### Host memory exhausted (swap)
 
@@ -341,11 +397,17 @@ a forkless save, which "can add client latencies"
   `system.paging.usage` and `process.paging.faults` [vended].
 - Whether a background save ran at the same time: `SaveInProgress` = 1 [classic], or
   `valkey.persistence.rdb.save_in_progress` [vended].
+- Fragmentation against the baseline: `valkey.memory.allocator_frag_ratio` [vended];
+  `AllocatorFragmentationRatio`, `MemoryFragmentationRatio` [classic]. If a ratio rose
+  while `FreeableMemory` fell, judge [Fragmentation](#fragmentation) as well: it can be
+  part of the same incident, and the memory percentage does not show it.
 
 The lookalike (engine saturation) and the fix are in
 [Swap](runbook-latency-and-timeouts.md#swap), where they are kept.
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply:** nothing; operator-only. A larger `reserved-memory-percent` lowers
+`maxmemory`, a larger node raises the bill and the agent never removes capacity to roll
+it back, and using less memory is an application change.
 
 ## Serverless caches
 
@@ -382,7 +444,8 @@ Query the incident window and a baseline window of the same length before the on
    event):
    [Serverless: data storage maximum reached](#serverless-data-storage-maximum-reached).
 2. **One slot:** the "Cache limit approaching" event ("Slot <X> is using more than <Y>% of
-   the per-slot limit of 32 GB"):
+   the per-slot limit of 32 GB"), or `OOM` replies with no data storage maximum
+   configured:
    [Serverless: one slot near its 32 GB limit](#serverless-one-slot-near-its-32-gb-limit).
 3. **None confirmed.** Report each cause as ruled out or unknown, with the missing
    evidence.
@@ -407,22 +470,48 @@ an Out Of Memory (OOM) error message"
 - AWS recommends a CloudWatch alarm at 75% of the maximum limit you set.
 
 **Distinguish from:** a cache with no data storage maximum (the behavior above applies
-when one is set).
+when one is set). A slot at its 32 GB limit also rejects writes with `OOM`, with no
+maximum set: see
+[Serverless: one slot near its 32 GB limit](#serverless-one-slot-near-its-32-gb-limit).
 
-**Fix (operator):** raise `CacheUsageLimits.DataStorage.Maximum` with
-`ModifyServerlessCache` (AWS: the maximum controls cache costs, so state the new value),
-or reduce the data (TTLs, deleting keys). Confirm afterwards that `BytesUsedForCache`
+**Pre-check (operator), before raising the maximum:** a higher maximum raises the bill,
+so it needs the same check as any capacity change. Confirm that the growth is many keys,
+not one collection that is never trimmed or a hash tag that concentrates data:
+`CurrItems` rises together with `BytesUsedForCache` [classic]. If bytes per item
+(`BytesUsedForCache` / `CurrItems`) rise instead, a higher maximum only delays the
+`OOM`: find the collection or the slot first (the commands are in
+[Serverless: one slot near its 32 GB limit](#serverless-one-slot-near-its-32-gb-limit)).
+
+**Fix (operator):** after the pre-check, raise `CacheUsageLimits.DataStorage.Maximum`
+with `ModifyServerlessCache` (AWS: the maximum controls cache costs, so state the new
+value), or reduce the data (TTLs, deleting keys). Confirm afterwards that `BytesUsedForCache`
 rises above the old maximum and that `Evictions` and `OOM` replies stop. The rollback is
 the maximum recorded from `describe_serverless_caches` before the change, run by the
 operator (lowering a limit removes capacity).
 
 **Does not help:** raising the ECPU maximum, which is a separate limit.
 
-**Agent can apply:** nothing; operator-only for now.
+**Agent can apply** (follow the rules in [instruction-propose-mitigation.md](instruction-propose-mitigation.md)):
+- **Operation:** `ModifyServerlessCache`: `CacheUsageLimits.DataStorage.Maximum` = a
+  higher value, stated in the proposal for the operator to approve. Send the full
+  `CacheUsageLimits`, with the current `ECPUPerSecond` values unchanged.
+- **Pre-check (read-only):** the pre-check above, with the values quoted.
+  `describe_serverless_caches` shows the current limits (record the storage maximum as
+  the rollback value), `BytesUsedForCache` sits at that maximum, and `CurrItems` rises
+  together with `BytesUsedForCache`. If bytes per item rise, or the "Cache limit
+  approaching" event names a slot, stop: the operator finds the collection or the slot
+  first.
+- **Verify:** over at least 5 one-minute datapoints after the change, `BytesUsedForCache`
+  rises above the old maximum and `Evictions` falls to 0; the operator confirms that the
+  `OOM` replies stopped.
+- **Rollback (operator-run, not by the agent):** `ModifyServerlessCache` with the
+  recorded maximum (lowering a limit removes capacity).
 
 ### Serverless: one slot near its 32 GB limit
 
-**Cause:** One slot holds so much data that it approaches the 32 GB per-slot limit.
+**Cause:** One slot holds so much data that it approaches the 32 GB per-slot limit. A slot
+at its limit rejects writes with `OOM` even when no data storage maximum is set, so do
+not stop at "no maximum configured".
 
 **Evidence:** the "Cache limit approaching" event: "Slot <X> is using more than <Y>% of the
 per-slot limit of 32 GB"
@@ -433,10 +522,16 @@ serverless caches support
 ([supported commands](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SupportedCommands.html));
 see
 [Serverless: hot slot or slot memory](runbook-latency-and-timeouts.md#serverless-hot-slot-or-slot-memory).
+`CLUSTER SLOT-STATS` has no memory statistic: it ranks slots by `KEY-COUNT` (or by CPU
+and network, if enabled), so it finds slots with many keys, not slots with a few large
+values. Those need `--bigkeys`-style sampling or application knowledge, because `MEMORY`
+commands are blocked on serverless
+([instruction-recommend-engine-command.md](instruction-recommend-engine-command.md#blocked-on-serverless)).
 
 **Fix (operator):** AWS: "your application should ensure that key distribution across
 Valkey or Redis OSS slots and traffic across keys is as uniform as possible"
 ([scaling](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Scaling-serverless.html)).
 Spread the keys, or the hash tags, over more slots.
 
-**Agent can apply:** nothing; operator-only.
+**Agent can apply:** nothing; operator-only. Spreading keys over more slots is an
+application change.

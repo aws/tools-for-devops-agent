@@ -43,11 +43,11 @@ the operator asks and approves, apply one mitigation and verify it.
   (detailed OpenTelemetry metrics are billed). Present every change as a recommendation
   with its impact.
 - **Changes only on request, one at a time.** The operator is accountable for every
-  change, and DevOps Agent requires their approval for each directed action. So apply a
-  change only when the operator asks you in chat to apply a mitigation and approves that
-  one directed action, then follow Step 7. Never delete a resource, never change a
-  production setting the operator did not name, and never batch several changes into one
-  approval.
+  change, and AWS Ops Agent (formerly AWS DevOps Agent) requires their approval for each
+  directed action. So apply a change only when the operator asks you in chat to apply a
+  mitigation and approves that one directed action, then follow Step 7. Never delete a
+  resource, never change a production setting the operator did not name, and never batch
+  several changes into one approval.
 - **No data-plane access.** The cache endpoint is inside the customer's VPC, and you run
   outside it, so do not try to connect. When only engine data can settle the question
   (for example, naming a hot key), recommend an operator-run command from
@@ -111,14 +111,14 @@ references and judge the causes from the evidence.
 | The application reports | Runbook |
 |---|---|
 | Slower responses, command timeouts, serverless throttling | [runbook-latency-and-timeouts.md](references/runbook-latency-and-timeouts.md) |
-| High or growing memory, `OOM` error replies on writes, evicted keys | [runbook-memory-pressure.md](references/runbook-memory-pressure.md) |
+| High or growing memory, `OOM` error replies on writes, evicted keys (Valkey and Redis OSS) | [runbook-memory-pressure.md](references/runbook-memory-pressure.md) |
 
 When the investigation starts from an alarm, start with the runbook for its metric:
 
 | The alarm is on | Runbook |
 |---|---|
 | `EngineCPUUtilization`, `CPUUtilization`, `SuccessfulReadRequestLatency`, `SuccessfulWriteRequestLatency`, `TrafficManagementActive`, `ThrottledCmds`, `SwapUsage`, `FreeableMemory`, `Network*AllowanceExceeded` | [runbook-latency-and-timeouts.md](references/runbook-latency-and-timeouts.md) |
-| `DatabaseMemoryUsagePercentage`, `DatabaseCapacityUsagePercentage`, `DatabaseMemoryUsageCountedForEvictPercentage`, `Evictions`, `BytesUsedForCache` | [runbook-memory-pressure.md](references/runbook-memory-pressure.md) |
+| `DatabaseMemoryUsagePercentage`, `DatabaseCapacityUsagePercentage`, `DatabaseMemoryUsageCountedForEvictPercentage`, `Evictions`, `BytesUsedForCache` (on Valkey and Redis OSS) | [runbook-memory-pressure.md](references/runbook-memory-pressure.md) |
 
 ### Step 3: Collect the evidence once
 
@@ -176,7 +176,8 @@ Always give all five parts, even when the cause looks obvious.
 2. **Evidence:** metric, node/shard, value and time, against the baseline.
 3. **Ruled out:** the lookalike and the evidence that excludes it.
 4. **Remediation:** an immediate mitigation and a durable fix, both for the operator
-   to run.
+   to run. If the cause's runbook entry has an "Agent can apply" operation, say that you
+   can apply it when the operator asks (Step 7).
 5. **Gaps:** what could not be verified, with the command that would verify it.
 
 ### Step 7: Apply an approved mitigation (only when the operator asks)
@@ -205,7 +206,7 @@ Load a reference file when its condition applies:
 
 - [references/instruction-discover-deployment.md](references/instruction-discover-deployment.md): Step 1, for every investigation.
 - [references/runbook-latency-and-timeouts.md](references/runbook-latency-and-timeouts.md): Step 2, when the operator reports slower responses, command timeouts or serverless throttling, or an alarm on a latency or CPU metric.
-- [references/runbook-memory-pressure.md](references/runbook-memory-pressure.md): Step 2, when the operator reports high or growing memory, `OOM` error replies on writes or evicted keys, or an alarm on a memory metric.
+- [references/runbook-memory-pressure.md](references/runbook-memory-pressure.md): Step 2, when the operator reports high or growing memory, `OOM` error replies on writes or evicted keys, or an alarm on a memory metric, on Valkey or Redis OSS (not Memcached).
 - [references/instruction-query-otel-metrics.md](references/instruction-query-otel-metrics.md): Step 3, for the OpenTelemetry metrics of node-based Valkey.
 - [references/instruction-query-classic-metrics.md](references/instruction-query-classic-metrics.md): Step 3, for serverless, Redis OSS and Memcached, and for node-based Valkey next to OpenTelemetry.
 - [references/instruction-check-events-and-changes.md](references/instruction-check-events-and-changes.md): Step 3, for ElastiCache events and CloudTrail changes at the onset.

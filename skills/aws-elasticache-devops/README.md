@@ -1,25 +1,18 @@
 # Amazon ElastiCache troubleshooting
 
-This skill helps AWS DevOps Agent name the root cause of an Amazon ElastiCache
-incident from read-only telemetry. This version has two runbooks. The first is for
-slower responses and command timeouts, with causes such as engine saturation, a hot key
-or slot, expensive commands and big keys, large replies, connection churn, network
-limits, evictions on the main thread, snapshots and resharding, and a client timeout
-below the round trip, with a separate part for serverless caches (throttling, slot
-limits, large values, ports). The second is for memory pressure, with causes such as
-memory concentrated on one shard, big keys, buffer overhead, a dataset that outgrows
-the memory, writes rejected with `OOM`, evictions, fragmentation and swap, with a
-separate part for serverless caches (data storage maximum, slot limit). Runbooks for other symptoms follow in later versions. When the operator asks, it
-can also apply one approved mitigation through DevOps Agent directed actions and
-verify it.
-
-## ⚠️ Important Notice
-
-This skill is sample code, not intended for production use without additional
-review and testing. Users should validate in a non-production environment first.
-Investigations are read-only: every change is a recommendation. The skill applies a
-change only when the operator asks in chat, directed actions are enabled, and the
-operator approves that single action.
+This skill helps AWS Ops Agent (formerly AWS DevOps Agent) name the root cause of an
+Amazon ElastiCache incident from read-only telemetry. This version has two runbooks. The
+first is for slower responses and command timeouts, with causes such as engine
+saturation, a hot key or slot, expensive commands and big keys, large replies,
+connection churn, network limits, evictions on the main thread, snapshots and
+resharding, and a client timeout below the round trip, with a separate part for
+serverless caches (throttling, slot limits, large values, ports). The second is for
+memory pressure, with causes such as memory concentrated on one shard, big keys, buffer
+overhead, a dataset that outgrows the memory, writes rejected with `OOM`, evictions,
+fragmentation and swap, with a separate part for serverless caches (data storage
+maximum, slot limit). Runbooks for other symptoms follow in later versions. When the
+operator asks, it can also apply one approved mitigation through AWS Ops Agent directed
+actions and verify it.
 
 ## Purpose
 
@@ -46,9 +39,9 @@ memory pressure.
 - Rules out the lookalike cause with evidence before naming the root cause
 - Recommends operator-run engine commands (for example `CLUSTER SLOT-STATS`,
   `SLOWLOG GET`) when only engine data can name a key or client
-- On request, applies one approval-gated mitigation from the runbook (for example a
-  higher ECPU maximum for a serverless cache throttled at its limit), with a pre-check,
-  verification and rollback
+- On request, applies one approval-gated mitigation from the runbooks (for example a
+  higher ECPU or data storage maximum for a serverless cache, or `activedefrag` in a
+  custom parameter group), with a pre-check, verification and rollback
 
 ## Prerequisites
 
@@ -76,14 +69,17 @@ To let the agent apply a mitigation after approval
 
 1. Create an actions role that trusts `aidevops.amazonaws.com` with `sts:AssumeRole`,
    `sts:SetSourceIdentity` and `sts:TagSession`, with `aws:SourceAccount` and
-   `aws:SourceArn` conditions for your Agent Spaces. Allow only the action the skill
-   can propose: `elasticache:ModifyServerlessCache`, scoped to your caches (or a tag
-   condition).
+   `aws:SourceArn` conditions for your Agent Spaces. Allow only the actions the skill
+   can propose: `elasticache:ModifyServerlessCache`, scoped to your serverless caches,
+   and `elasticache:ModifyCacheParameterGroup`, scoped to your custom parameter groups
+   (or a tag condition for both).
 
    The agent never removes capacity, and rollbacks that remove capacity are operator-run.
    `ModifyServerlessCache` can also lower a limit, and IAM cannot tell the two
-   directions apart, so for it the rule is enforced by the skill and by the operator's
-   approval of each action, not by the role.
+   directions apart. `ModifyCacheParameterGroup` has no condition key for the parameter
+   name, so the role cannot limit which parameter changes
+   ([IAM actions for ElastiCache](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelasticache.html)). For both, the rule is
+   enforced by the skill and by the operator's approval of each action, not by the role.
 2. Register it as the elevated (actions) role on the Agent Space's AWS account
    (`agentElevatedRoleArn` on the association).
 3. Enable directed actions in the Agent Space settings.
@@ -138,3 +134,11 @@ The skill loads for investigations and chat about ElastiCache. Example prompts:
 | `references/instruction-error-replies.md` | Engine error replies, how to confirm, how to fix |
 | `references/instruction-recommend-engine-command.md` | Operator-run engine commands for keys, slots and clients |
 | `references/instruction-propose-mitigation.md` | General rules for every approval-gated mitigation |
+
+## Non-production disclaimer
+
+> ⚠️ This skill is sample code, not intended for production use without additional
+> review and testing. Users should validate in a non-production environment first.
+> Investigations are read-only: every change is a recommendation. The skill applies a
+> change only when the operator asks in chat, directed actions are enabled, and the
+> operator approves that single action.
