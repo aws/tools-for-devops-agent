@@ -140,15 +140,12 @@ Valid dimensions for source metrics: `SourceARN`, `FlowARN`,
 
 ### Bitrate analysis
 
-```
-SourceBitRate Average vs MaxBitrate from describe-flow → Source.Transport.MaxBitrate
-```
-
-Classification:
-- Within 10% of MaxBitrate → Healthy
-- 50%–90% of MaxBitrate → Possible concern (check protocol)
-- < 50% of MaxBitrate → Investigate (but check Zixi exception below)
-- = 0 → Source not delivering content
+`Source.Transport.MaxBitrate` is a smoothing ceiling for RIST, RTP and RTP-FEC
+only, not an expected rate: a healthy VBR source sits well below it, and SRT and
+Zixi sources have no comparable value. Compare `SourceBitRate` against the same
+flow in a known-good window and the contribution encoder's configured rate. The
+only fixed threshold is `SourceBitRate` = 0 on an ACTIVE flow: source not
+delivering content.
 
 **Zixi/entitled flow exception**: On Zixi and entitled flows, null-packet
 substitution reduces SourceBitRate when content is repetitive (e.g., slate,
@@ -478,7 +475,9 @@ rule whose pattern names `mediaconnect` (`aws events list-rules`); if one
 forwards to CloudWatch Logs, filter that log group for `"aws.mediaconnect"` in
 the window. If no rule exists, report the DATA GAP: state change events are
 emitted but not captured, and only metrics and `Messages.Errors[]` remain.
-Commands, the DATA GAP wording and the event taxonomy are in
+Router inputs and outputs emit their own events (state, route state, health,
+failover, message), which Step 9 can use the same way. Commands, the DATA GAP
+wording and the event taxonomy are in
 [references/eventbridge-events.md](references/eventbridge-events.md). Load it
 when you run this step.
 
@@ -489,7 +488,7 @@ from), Expected (the threshold or benchmark plus its source), and Question:
 why? Do not declare a definitive root cause; surface evidence and the precise
 question that follows from it. Report sections:
 
-1. **Flow identity**: ARN, status, source protocol, source address
+1. **Flow identity**: flow name, status, source protocol
 2. **Source health**: Connected/disconnected, bitrate vs expected, packet loss layers (the Step 3 counters stated with their window, even when zero)
 3. **Transport stream**: TR 101 290 P1/P2 findings (or CDI payload metrics)
 4. **Output health**: Per-output status (connected, bitrate, disconnections, enabled/disabled)

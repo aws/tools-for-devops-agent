@@ -17,7 +17,8 @@ subsection the table belongs to; the surrounding instructions stay in SKILL.md.
 
 | Protocol | SourceConnected | ARQ metrics | FEC metrics | RoundTripTime |
 |---|---|---|---|---|
-| Zixi push/pull | ✅ | ✅ (ARQRequests, ARQRecovered) | ❌ | ✅ |
+| Zixi push/pull | ✅ | ✅ (ARQRequests, ARQRecovered) | ✅ (SourceFECPackets) | ✅ |
+| RTMP push | ✅ | ❌ | ❌ | ❌ |
 | SRT caller/listener | ✅ | ✅ (ARQRequests, ARQRecovered) | ❌ | ✅ |
 | RIST | ❌ (flow-level `Connected` only) | ✅ | ❌ | ✅ |
 | NDI | ✅ (NDI-specific variant¹) | ❌ | ❌ | ❌ |

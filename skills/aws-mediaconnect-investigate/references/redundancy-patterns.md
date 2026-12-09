@@ -169,7 +169,7 @@ bandwidth. The receiver reconstructs the full stream.
 
 ### How it manifests in metrics
 
-- `SourceBitRate` drops significantly below `MaxBitrate`
+- `SourceBitRate` drops significantly below the flow's usual rate
 - This is NORMAL for Zixi — not an error
 
 AWS docs confirm this verbatim: in a 30 Mbps stream with repetitive content,
@@ -180,7 +180,7 @@ fluctuations are normal and don't affect content quality.
 
 | Condition | Zixi null-packet (normal) | Real packet loss |
 |---|---|---|
-| SourceBitRate | < MaxBitrate | < MaxBitrate |
+| SourceBitRate | Below baseline | Below baseline |
 | SourceTotalPackets | Stable or slowly declining | Rapidly declining or zero |
 | NotRecoveredPackets | = 0 | > 0 |
 | SourceRoundTripTime | Stable | Rising |
@@ -190,7 +190,7 @@ fluctuations are normal and don't affect content quality.
 ### Decision rule
 
 ```
-Zixi flow with SourceBitRate < MaxBitrate:
+Zixi flow with SourceBitRate below its baseline:
 
   NotRecoveredPackets = 0 AND SourceTotalPackets stable?
     → NORMAL: Null-packet substitution on repetitive content

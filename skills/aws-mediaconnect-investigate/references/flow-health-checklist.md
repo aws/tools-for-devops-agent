@@ -37,7 +37,7 @@ while the flow is active and ingesting/transmitting data).
 |---|---|---|---|---|
 | SourceConnected Minimum = 1 | ✅ | = 0 at any point | Critical | Zixi/SRT only |
 | SourceDisconnections Sum = 0 | ✅ | Sum > 0 | Critical | Zixi/SRT only |
-| SourceBitRate Average ≈ MaxBitrate (within 10%) | ✅ | < 50% (with evidence) | High | All protocols |
+| SourceBitRate Average near the flow's own known-good baseline and the encoder's configured rate | ✅ | Clear drop (with evidence) | High | All protocols (`MaxBitrate` is a RIST/RTP/RTP-FEC ceiling, not a target) |
 | SourceBitRate Average > 0 | ✅ | = 0 | Critical | All protocols |
 | SourceTotalPackets Sum > 0 | ✅ | = 0 | Critical | All protocols |
 
@@ -51,7 +51,7 @@ while the flow is active and ingesting/transmitting data).
 **Gate**: this section never produces a verdict on its own. Section 3 must be
 evaluated, with datapoints present, before the source is reported as healthy.
 
-**Exception**: For Zixi/entitled flows, SourceBitRate < MaxBitrate is acceptable
+**Exception**: For Zixi/entitled flows, SourceBitRate below baseline is acceptable
 if SourceTotalPackets > 0, NotRecoveredPackets = 0, and no network distress
 metrics are rising. This is null-packet substitution on repetitive content.
 
