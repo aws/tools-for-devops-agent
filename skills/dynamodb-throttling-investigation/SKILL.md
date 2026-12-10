@@ -303,7 +303,7 @@ Skip this step for every other token and say why: their fix is not a quota.
   gsi-throttling.html, TroubleshootingThrottling.html) say the quota applies to any table or any
   individual GSI within that table (per resource), and two pages
   (throttling-account-limit-exceeded-mitigation.html, throttling-diagnosing-workflow.html) say it
-  applies collectively to a table and all its GSIs combined. The account-level throughput quota
+  applies collectively to a table and all its GSIs combined. The account-level provisioned quota
   applies to provisioned tables only (section (j), Quota prerequisite).
 - `servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota` for the same code finds a request
   already in flight (`PENDING` or `CASE_OPENED`), so you never recommend a duplicate. If the call is
@@ -324,15 +324,16 @@ for the parameters, ranges and design shapes of each fix before writing it.
   key-ordered writes below the per-partition ceiling.
 - **`PROVISIONED`:** raise the table's or the GSI's own capacity with `UpdateTable`, or with auto scaling
   raise `MinCapacity`, lower the target utilization, raise `MaxCapacity` and cover every GSI; or switch to
-  on-demand. No Service Quotas increase fixes it (for a value above a quota, the quota prerequisite
-  in section (j)).
+  on-demand. No Service Quotas increase fixes it; when the fix sets provisioned capacity or warm
+  throughput, also state the quota prerequisite of section (j) that applies to it.
 - **`GSI_BACKPRESSURE`:** for `IndexWriteProvisionedThroughputExceeded`, the GSI's own
   `WriteCapacityUnits` or auto scaling; for `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
   partition, in either capacity mode), a higher-cardinality GSI partition key; for either, when the
   GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, fewer projected attributes. Base table
   capacity is not the lever (a requested base table change is still
   written out in part 3 of the four-part answer below, as not the fix). No Service Quotas increase
-  fixes it (for a value above a quota, the quota prerequisite in section (j)).
+  fixes it; when the fix sets provisioned capacity or warm throughput, also state the quota
+  prerequisite of section (j) that applies to it.
 - **`ONDEMAND_MAX`:** raise `MaxReadRequestUnits` or `MaxWriteRequestUnits` in `OnDemandThroughput`, or
   set it to `-1` to remove the user-provided limit; the owner set it on purpose, so confirm first. Not a
   Service Quota.
@@ -340,8 +341,8 @@ for the parameters, ranges and design shapes of each fix before writing it.
   in (h)) in the table's Region, after the pending-request check of Step 6, in every replica Region of a
   global table; the user or `service-quota-check` files it.
 - **`ONDEMAND_RAMP`:** pre-warm with `WarmThroughput` before the next event, or spread the traffic growth
-  over at least 30 minutes. No Service Quotas increase fixes it (for a value above a quota, the quota
-  prerequisite in section (j)).
+  over at least 30 minutes. No Service Quotas increase fixes it; when the fix sets provisioned
+  capacity or warm throughput, also state the quota prerequisite of section (j) that applies to it.
 - **`INCONCLUSIVE`:** the escalation packet and the one check that would decide.
 - **`NOT_A_THROTTLE`:** the real limit and its owner, from Step 4, rule 1.
 
