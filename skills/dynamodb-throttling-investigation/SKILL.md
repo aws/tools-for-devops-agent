@@ -36,7 +36,7 @@ Eight tokens, one per finding: `KEY_RANGE` (a hot or rolling partition at its pe
 `PROVISIONED` (a provisioned table or GSI at its capacity setting, including auto scaling lag),
 `GSI_BACKPRESSURE` (a GSI that cannot absorb base-table writes), `ONDEMAND_MAX` (the owner-set on-demand
 maximum), `ACCOUNT_LIMIT` (the per-table account-level quota, the only ceiling a Service Quotas increase
-moves), `ONDEMAND_RAMP` (an on-demand table that outgrew its scaling), `INCONCLUSIVE` (aggregates only,
+moves), `ONDEMAND_RAMP` (an on-demand table or index that outgrew its scaling), `INCONCLUSIVE` (aggregates only,
 no reason and no cause-specific series) and `NOT_A_THROTTLE` (not a table throughput throttle). Load
 section (j) of the reference (Reference map) before writing any verdict.
 
@@ -237,11 +237,11 @@ finding; quote figures from there, not from memory.
 6. **`KEY_RANGE`**: `KeyRangeThroughputExceeded` on a table, or on reads from an index; one partition
    exceeded its own per-partition ceiling (both figures are in the Report section and in (d)), in either
    capacity mode, however much table capacity is left. Continue with Step 5 unless rule 7 holds.
-7. **`ONDEMAND_RAMP`**: an on-demand table that outgrew its scaling; decide it only when all hold:
+7. **`ONDEMAND_RAMP`**: an on-demand table or index that outgrew its scaling; decide it only when all hold:
    on-demand mode; a key-range reason or metric on a table, or on reads from an index; consumption at
    onset above `WarmThroughput` or above double a peak reached under 30 minutes earlier (or a new
    table above the launch rates in (e)); throttles spread over many keys; and throttling that stopped
-   as the table scaled. A dominant key makes it `KEY_RANGE`.
+   as the table or index scaled. A dominant key makes it `KEY_RANGE`.
 8. **`INCONCLUSIVE`**: nothing above decides; only aggregates show throttling. Never infer the class from
    `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone. Name the likeliest class as a
    candidate with the check that decides it, and emit the escalation packet.

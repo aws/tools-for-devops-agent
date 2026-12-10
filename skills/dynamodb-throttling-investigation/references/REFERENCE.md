@@ -380,7 +380,7 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    capacity can isolate a busy item on its own partition, but that item still tops out at 3,000 read
    units and 1,000 write units per second, and on a table with an LSI it does not split item
    collections. Continue with Step 5 unless rule 7 holds.
-7. **`ONDEMAND_RAMP`: an on-demand table that outgrew its scaling.** `KeyRangeThroughputExceeded`
+7. **`ONDEMAND_RAMP`: an on-demand table or index that outgrew its scaling.** `KeyRangeThroughputExceeded`
    can cover traffic that temporarily exceeded the warm throughput of a table or index (see the
    composition in section (e)). On-demand instantly accommodates up to double the previous
    peak; throttling can occur when traffic exceeds double the previous peak within 30 minutes. A new
@@ -390,7 +390,7 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    hold: on-demand mode; a key-range reason or metric on a table, or on reads from an index;
    per-second consumption at onset above `WarmThroughput` or above double a peak reached under 30
    minutes earlier; throttles spread over many keys; and throttling that stopped as the table
-   scaled. A dominant key makes it `KEY_RANGE`.
+   or index scaled. A dominant key makes it `KEY_RANGE`.
 8. **`INCONCLUSIVE`: nothing above decides.** No reason, and none of the eight cause-specific series
    is nonzero with correct dimensions and an active operation, so only aggregates show throttling. Do
    not infer the class from `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone.
