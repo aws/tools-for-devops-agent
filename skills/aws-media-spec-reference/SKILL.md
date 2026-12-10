@@ -2,16 +2,16 @@
 name: aws-media-spec-reference
 description: >-
   Use this skill when a question asks what a field, value, opID, or header means in one of four
-  streaming standards: the AV1 codec (AOM spec: profiles, tiers, levels, device support), SCTE-35
-  program insertion (ANSI/SCTE 35: splice commands and the full segmentation_type_id and UPID
-  tables behind ad markers and program boundaries), SCTE-104 (ANSI/SCTE 104: the
-  automation-to-encoder API that produces SCTE-35, with opIDs, request types, result codes), and
-  MediaPackage v2 response headers (manifest and segment HTTP headers and CMSD fields for origin
-  and CDN debugging). Use it even when the standard is not named, for example 'what does type_id
-  0x30 mean' or 'which AV1 level covers 4K60'. It explains the standards; it does not inspect a
-  file, analyze a stream, or run a tool. Not for H.264/H.265 stream analysis or HDR10 SEI
-  verification, and not a DRM or encryption reference; DRM questions belong to
-  aws-media-speke-drm-reference.
+  standards: the AV1 codec (AOM spec: profiles, tiers, levels, device support), SCTE-35 program
+  insertion (ANSI/SCTE 35: splice commands and the full segmentation_type_id and UPID type and
+  length tables behind ad markers and program boundaries, and which MediaPackage version takes
+  PASSTHROUGH, SCTE35_ENHANCED or DATERANGE), SCTE-104 (ANSI/SCTE 104: the automation-to-encoder API
+  that produces SCTE-35, with opIDs, request types, result codes), and MediaPackage v2 response
+  headers (manifest and segment HTTP headers and CMSD fields for origin and CDN debugging). Use it
+  even when the standard is not named, for example 'what does type_id 0x30 mean' or 'which AV1 level
+  covers 4K60'. It explains the standards; it does not inspect a file, analyze a stream, or run a
+  tool. Not for H.264/H.265 stream analysis or HDR10 SEI verification, and not a DRM or encryption
+  reference; DRM questions belong to aws-media-speke-drm-reference.
 metadata:
   author: blends
   version: "1.0.0"
