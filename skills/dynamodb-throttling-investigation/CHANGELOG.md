@@ -10,17 +10,20 @@ Initial release.
 - Classifies an Amazon DynamoDB throttle by the ceiling it hit and returns one verdict token per
   finding from a closed set: `KEY_RANGE`, `PROVISIONED`, `GSI_BACKPRESSURE`, `ONDEMAND_MAX`,
   `ACCOUNT_LIMIT`, `ONDEMAND_RAMP`, `INCONCLUSIVE` and `NOT_A_THROTTLE`. Every verdict, chat replies
-  included, states whether a Service Quotas increase applies; only `ACCOUNT_LIMIT` gets one.
+  included, says whether a DynamoDB throughput quota increase applies; only `ACCOUNT_LIMIT` gets one,
+  and for `INCONCLUSIVE` the answer is not known until the one check that would decide.
 - Reads the `ThrottlingReasons` reason and resource ARN first and maps all 16 reasons to a token,
   matching on the reason name rather than the exception class or message. Without the exception it
   reads the eight cause-specific CloudWatch throttle metrics per table and per GSI, with the rules for
   GSI dimensions, empty series and the once-per-request `ThrottledRequests` count.
 - Recognises GSI back pressure from an index ARN on a base-table write, explains auto scaling lag
   (two consecutive minutes, then several minutes for `UpdateTable`), and separates a hot or rolling
-  partition (3,000 read units and 1,000 write units per second per partition) from on-demand growth
-  past double the previous peak within 30 minutes.
-- Uses Contributor Insights throttled-keys reports for key-level evidence and reports the hot key as
-  not determinable when Contributor Insights is off.
+  partition (3,000 read units and 1,000 write units per second per partition) from on-demand ramp
+  growth, whose onset is per-second consumption above the table's or index's own warm throughput or,
+  for a table, double its previous peak within 30 minutes of last reaching it.
+- Uses Contributor Insights reports for key-level evidence: the most throttled keys and, for GSI key
+  skew, the GSI's most accessed keys. Reports the hot key as not determinable when Contributor
+  Insights is off.
 - For the account-level case, reads quota codes L-CF0CBE56 and L-AB614373 (default 40,000 each),
   checks for a pending request, covers global table replica Regions, and hands the filing to the user
   or `service-quota-check`.
