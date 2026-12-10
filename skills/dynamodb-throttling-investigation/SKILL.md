@@ -353,8 +353,8 @@ For a risk review before a peak: 14 days, every table from `ListTables` (or the 
 - throttle events in the 14 days, classified as in Step 4;
 - provisioned: a GSI without auto scaling, `MaxCapacity` below the expected peak, or a `MinCapacity`
   that leaves the spike to auto scaling lag (`PROVISIONED`; `GSI_BACKPRESSURE` for a GSI's writes);
-- on-demand: a maximum below the expected peak (`ONDEMAND_MAX`); `WarmThroughput` below the expected
-  peak, or a new table expecting more than its launch rates in (e) (`ONDEMAND_RAMP`; `GSI_BACKPRESSURE`
+- on-demand: a maximum below the expected peak (`ONDEMAND_MAX`); `WarmThroughput` (on a new table,
+  typically the launch rates in (e)) below the expected peak (`ONDEMAND_RAMP`; `GSI_BACKPRESSURE`
   for a GSI's writes);
   an expected peak of a table or any of its GSIs, or of the table plus all GSIs combined, above the
   per-table quota in any replica Region (AWS documents the quota scope both ways; check both)
