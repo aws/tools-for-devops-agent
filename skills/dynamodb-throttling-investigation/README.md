@@ -25,7 +25,7 @@ token per finding from a closed set, the evidence behind it and the matching fix
 | `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity when it lacks write capacity; a higher-cardinality partition key when a GSI partition is hot (either capacity mode); in the on-demand ramp case of section (o) of the reference, instead a pre-warm of the GSI's warm throughput | No |
 | `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1` | No |
 | `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase, filed by the user or `service-quota-check` | Yes |
-| `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales, on a table or on reads from an index | pre-warm with warm throughput, or, for a table past double its peak of the last 30 minutes, spread growth over at least 30 minutes | No |
+| `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales, on a table or on reads from an index | pre-warm with warm throughput, or, for growth past double a table's previous peak, spread it over at least 30 minutes | No |
 | `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | Not known until that check |
 | `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and its owner (Step 4, rule 1 in SKILL.md) | No DynamoDB throughput quota increase |
 
