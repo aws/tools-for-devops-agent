@@ -33,10 +33,10 @@ first, then the cause-specific CloudWatch metrics; return one verdict token per 
 ## Verdict tokens (closed set)
 
 Eight tokens, one per finding: `KEY_RANGE` (a hot or rolling partition at its per-partition ceiling),
-`PROVISIONED` (a provisioned table or GSI at its capacity setting, including auto scaling lag),
+`PROVISIONED` (provisioned capacity reached on a table, or on reads from an index, including auto scaling lag),
 `GSI_BACKPRESSURE` (a GSI that cannot absorb base-table writes), `ONDEMAND_MAX` (the owner-set on-demand
 maximum), `ACCOUNT_LIMIT` (the per-table account-level quota, the only ceiling a Service Quotas increase
-moves), `ONDEMAND_RAMP` (an on-demand table or index that outgrew its scaling), `INCONCLUSIVE` (aggregates only,
+moves), `ONDEMAND_RAMP` (on-demand growth that outgrew scaling, on a table or on reads from an index), `INCONCLUSIVE` (aggregates only,
 no reason and no cause-specific series) and `NOT_A_THROTTLE` (not a table throughput throttle). Load
 section (j) of the reference (Reference map) before writing any verdict.
 
@@ -237,11 +237,11 @@ finding; quote figures from there, not from memory.
 6. **`KEY_RANGE`**: `KeyRangeThroughputExceeded` on a table, or on reads from an index; one partition
    exceeded its own per-partition ceiling (both figures are in the Report section and in (d)), in either
    capacity mode, however much table capacity is left. Continue with Step 5 unless rule 7 holds.
-7. **`ONDEMAND_RAMP`**: an on-demand table or index that outgrew its scaling; decide it only when all hold:
-   on-demand mode; a key-range reason or metric on a table, or on reads from an index; consumption at
-   onset above `WarmThroughput` or above double a peak reached under 30 minutes earlier (or a new
-   table above the launch rates in (e)); throttles spread over many keys; and throttling that stopped
-   as the table or index scaled. A dominant key makes it `KEY_RANGE`.
+7. **`ONDEMAND_RAMP`**: decide it only when all hold: on-demand mode; a key-range reason or metric on
+   a table, or on reads from an index; the onset condition: per-second consumption at onset above any
+   one of `WarmThroughput`, double a peak reached under 30 minutes earlier, or, for a new table, the
+   launch rates in (e); throttles spread over many keys; and throttling that stopped as the table or
+   index scaled. A dominant key makes it `KEY_RANGE`.
 8. **`INCONCLUSIVE`**: nothing above decides; only aggregates show throttling. Never infer the class from
    `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone. Name the likeliest class as a
    candidate with the check that decides it, and emit the escalation packet.
@@ -351,12 +351,13 @@ For a risk review before a peak: 14 days, every table from `ListTables` (or the 
 
 - throttle events in the 14 days, classified as in Step 4;
 - provisioned: a GSI without auto scaling, `MaxCapacity` below the expected peak, or a `MinCapacity`
-  that leaves the spike to auto scaling lag (`PROVISIONED`);
+  that leaves the spike to auto scaling lag (`PROVISIONED`; `GSI_BACKPRESSURE` for a GSI's writes);
 - on-demand: a maximum below the expected peak (`ONDEMAND_MAX`); `WarmThroughput` below the expected
-  peak, or a new table expecting more than its launch rates in (e) (`ONDEMAND_RAMP`);
+  peak, or a new table expecting more than its launch rates in (e) (`ONDEMAND_RAMP`; `GSI_BACKPRESSURE`
+  for a GSI's writes);
   an expected peak of a table or any of its GSIs, or of the table plus all GSIs combined, above the
   per-table quota in any replica Region (AWS documents the quota scope both ways; check both)
-  (`ACCOUNT_LIMIT`); a low-cardinality GSI partition key (`GSI_BACKPRESSURE`);
+  (`ACCOUNT_LIMIT`); a low-cardinality GSI partition key (`GSI_BACKPRESSURE`; `KEY_RANGE` for the GSI's reads);
 - Contributor Insights off (hot keys not determinable), and no throttle alarm in
   `cloudwatch:DescribeAlarms` (such an alarm should treat missing data as not breaching).
 
