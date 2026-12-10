@@ -169,7 +169,14 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 Only `ACCOUNT_LIMIT` takes a DynamoDB throughput quota increase (codes in (h)). For `INCONCLUSIVE`,
 whether one applies is not known until the one check that would decide. `NOT_A_THROTTLE` takes no
 DynamoDB throughput quota increase and names the real limit and its owner from `SKILL.md` Step 4,
-rule 1 (another service's quota belongs to `service-quota-check`). Every other token takes none.
+rule 1 (another service's quota belongs to `service-quota-check`). Every other token takes none as
+its fix.
+
+**Quota prerequisite.** When a token's own fix sets capacity or warm throughput above the per-table
+quota (40,000 by default, the table and its GSIs together, (h)), or provisioned capacity above the
+account-level provisioned quota (80,000 by default, L-34F6A552 for reads and L-34F8CCC8 for writes,
+(f)), that quota is raised first ((e), (f)). That raise is a prerequisite of the fix, not a fix of
+the throttle.
 
 | Token | Signal | Cause-specific metric | Mode | DynamoDB throughput quota increase? |
 |---|---|---|---|---|
@@ -363,7 +370,8 @@ the user applies.
   `MinCapacity` to cover the spike, lower the target utilization (allowed range 20 to 90 percent),
   raise `MaxCapacity` if reached, and give every GSI the same auto
   scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
-  switch takes several minutes at the previous provisioned throughput). No Service Quotas increase.
+  switch takes several minutes at the previous provisioned throughput). No Service Quotas increase
+  fixes it (for a value above a quota, the quota prerequisite in section (j)).
 - **`GSI_BACKPRESSURE`:** base table capacity is not the lever. For
   `IndexWriteProvisionedThroughputExceeded` (a provisioned GSI that lacks write capacity), raise the
   GSI's own `WriteCapacityUnits` with `UpdateTable`: an `Update` for that GSI's `IndexName` in
@@ -380,7 +388,8 @@ the user applies.
   (`ACTIVE#customer123` instead of `ACTIVE`) or by sharding the base-table attribute that feeds it.
   For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
   attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
-  GSI already projects only its keys. No Service Quotas increase.
+  GSI already projects only its keys. No Service Quotas increase fixes it (for a value above a
+  quota, the quota prerequisite in section (j)).
 - **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
   per-table account quota still applies). The owner set it on purpose, so confirm first. Watch
@@ -395,7 +404,7 @@ the user applies.
   `WarmThroughput`, `ReadUnitsPerSecond` and `WriteUnitsPerSecond`, up to the per-table quota). Warm
   throughput cannot be decreased once raised, and a proactive increase is billed. Or spread the
   traffic growth over at least 30 minutes so it stays within double the previous peak. No Service
-  Quotas increase.
+  Quotas increase fixes it (for a value above a quota, the quota prerequisite in section (j)).
 - **`INCONCLUSIVE`:** the escalation packet and the one check that would decide.
 - **`NOT_A_THROTTLE`:** the real limit and its owner, from Step 4, rule 1.
 

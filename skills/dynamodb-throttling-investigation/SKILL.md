@@ -235,11 +235,15 @@ from Step 3 decides with the same mapping. Report each rule that fires as its ow
 section (n) of the reference for each rule's mechanics, thresholds and wording before writing the
 finding; quote figures from there, not from memory.
 
-1. **`NOT_A_THROTTLE`**: not a table throughput throttle. Control-plane `ThrottlingException` ("Rate of
-   requests exceeds the allowed throughput.") is API rate limiting; `ItemCollectionSizeLimitExceededException`
-   is the 10 GB item collection limit of tables with an LSI; `LimitExceededException` is the control-plane
-   concurrency limit; connection timeouts, slow successful requests and other services' throttling go to
-   the skills named in When to Use. Neither table capacity nor a throughput quota fixes any of these.
+1. **`NOT_A_THROTTLE`**: not a table throughput throttle. Each case and its owner: control-plane
+   `ThrottlingException` ("Rate of requests exceeds the allowed throughput.") is API rate limiting, owned
+   by the calling code (the fix is in the caller, as (n) rule 1 gives it), named in this report;
+   `ItemCollectionSizeLimitExceededException` is the 10 GB item collection limit of tables with an LSI,
+   owned by `dynamodb-data-health-inspection`; `LimitExceededException` is the control-plane concurrency
+   limit, which no skill owns, named in this report; connection timeouts, slow successful requests and
+   other services' throttling go to the skills named in When to Use. An owning skill that is not
+   installed is handled as the companion-skill note says. Neither table capacity nor a throughput quota
+   fixes any of these.
 2. **`ACCOUNT_LIMIT`**: any `AccountLimitExceeded` reason; the per-table account-level quota of the
    Region, including `IndexWriteAccountLimitExceeded` after a base-table write.
 3. **`ONDEMAND_MAX`**: any `MaxOnDemandThroughputExceeded` reason; traffic passed the
@@ -320,13 +324,15 @@ for the parameters, ranges and design shapes of each fix before writing it.
   key-ordered writes below the per-partition ceiling.
 - **`PROVISIONED`:** raise the table's or the GSI's own capacity with `UpdateTable`, or with auto scaling
   raise `MinCapacity`, lower the target utilization, raise `MaxCapacity` and cover every GSI; or switch to
-  on-demand. No Service Quotas increase.
+  on-demand. No Service Quotas increase fixes it (for a value above a quota, the quota prerequisite
+  in section (j)).
 - **`GSI_BACKPRESSURE`:** for `IndexWriteProvisionedThroughputExceeded`, the GSI's own
   `WriteCapacityUnits` or auto scaling; for `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
   partition, in either capacity mode), a higher-cardinality GSI partition key; for either, when the
   GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, fewer projected attributes. Base table
   capacity is not the lever (a requested base table change is still
-  written out in part 3 of the four-part answer below, as not the fix). No Service Quotas increase.
+  written out in part 3 of the four-part answer below, as not the fix). No Service Quotas increase
+  fixes it (for a value above a quota, the quota prerequisite in section (j)).
 - **`ONDEMAND_MAX`:** raise `MaxReadRequestUnits` or `MaxWriteRequestUnits` in `OnDemandThroughput`, or
   set it to `-1` to remove the user-provided limit; the owner set it on purpose, so confirm first. Not a
   Service Quota.
@@ -334,7 +340,8 @@ for the parameters, ranges and design shapes of each fix before writing it.
   in (h)) in the table's Region, after the pending-request check of Step 6, in every replica Region of a
   global table; the user or `service-quota-check` files it.
 - **`ONDEMAND_RAMP`:** pre-warm with `WarmThroughput` before the next event, or spread the traffic growth
-  over at least 30 minutes. No Service Quotas increase.
+  over at least 30 minutes. No Service Quotas increase fixes it (for a value above a quota, the quota
+  prerequisite in section (j)).
 - **`INCONCLUSIVE`:** the escalation packet and the one check that would decide.
 - **`NOT_A_THROTTLE`:** the real limit and its owner, from Step 4, rule 1.
 
@@ -362,13 +369,10 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    token's line in the list above (codes in (h), the pending-request check of Step 6, every replica
    Region of a global table), with the service code and desired value of section (o). For
    `NOT_A_THROTTLE`, one line that it takes no DynamoDB throughput quota increase (section (j)), then
-   the real limit and its owner from Step 4, rule 1. For `LimitExceededException` that is the
-   control-plane concurrency limit as (n) rule 1 gives it, which Step 4, rule 1 hands to no skill, so
-   it stays named in this report; for another service's throttle, it is that service's quota, which
-   belongs to `service-quota-check`. For
-   `INCONCLUSIVE`, one line that whether a DynamoDB throughput quota increase applies is not known
-   until the one check that would decide. For any other verdict, one line that a DynamoDB throughput
-   quota increase does not apply to it.
+   the real limit and its owner from Step 4, rule 1. For `INCONCLUSIVE`, one line that whether a
+   DynamoDB throughput quota increase applies is not known until the one check that would decide. For
+   any other verdict, one line that a DynamoDB throughput quota increase does not fix it, and, when
+   that token's fix sets a value above a quota, the quota prerequisite in section (j).
 
 ### Step 8: Review mode (no incident)
 

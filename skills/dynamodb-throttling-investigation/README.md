@@ -20,7 +20,7 @@ token per finding from a closed set, the evidence behind it and the matching fix
 
 | Token | Ceiling | Fix | DynamoDB throughput quota increase? (section (j) of the reference) |
 |---|---|---|---|
-| `KEY_RANGE` | one partition's key range | write sharding, rate-limited scans and ordered writes, pre-warm | No |
+| `KEY_RANGE` | one partition's key range | write sharding, rate-limited scans and ordered writes | No |
 | `PROVISIONED` | table or GSI provisioned capacity, including auto scaling lag | capacity, auto scaling minimum and target, or on-demand | No |
 | `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity when the GSI lacks write capacity, its partition key when a GSI partition is hot (either capacity mode) | No |
 | `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1` | No |
