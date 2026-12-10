@@ -294,7 +294,8 @@ for the parameters, ranges and design shapes of each fix before writing it.
   throughput, also state the quota prerequisite of section (j) that applies to it.
 - **`GSI_BACKPRESSURE`:** for `IndexWriteProvisionedThroughputExceeded`, the GSI's own
   `WriteCapacityUnits` or auto scaling; for `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
-  partition, in either capacity mode), a higher-cardinality GSI partition key; for either, when the
+  partition, in either capacity mode), a higher-cardinality GSI partition key
+  (the on-demand ramp case of section (o) has its own fix); for either, when the
   GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, fewer projected attributes. Base table
   capacity is not the lever (a requested base table change is still
   written out in part 3 of the four-part answer below, as not the fix). No Service Quotas increase

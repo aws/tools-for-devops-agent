@@ -232,12 +232,12 @@ and "write quota" (the `ACCOUNT_LIMIT` row below).
 
 | Token | Signal | Cause-specific metric | Mode | DynamoDB throughput quota increase? |
 |---|---|---|---|---|
-| `KEY_RANGE` | limit type `KeyRangeThroughputExceeded` on a table, or on reads from an index: a hot or rolling partition | `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | both | No. The per-partition ceiling is 3,000 read units and 1,000 write units per second |
+| `KEY_RANGE` | limit type `KeyRangeThroughputExceeded` on a table, or on reads from an index: a hot or rolling partition, unless the `ONDEMAND_RAMP` row holds | `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | both | No. The per-partition ceiling is 3,000 read units and 1,000 write units per second |
 | `PROVISIONED` | `ProvisionedThroughputExceeded` on a table, or on reads from an index | `ReadProvisionedThroughputThrottleEvents`, `WriteProvisionedThroughputThrottleEvents` | provisioned | No. The table or GSI capacity setting, or auto scaling lag |
-| `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded` |
+| `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded`, or, in the on-demand ramp case of section (o), that case's fix |
 | `ONDEMAND_MAX` | `MaxOnDemandThroughputExceeded` | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | on-demand | No. The owner-set `MaxReadRequestUnits` or `MaxWriteRequestUnits` |
 | `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Per-table read quota L-CF0CBE56 and write quota L-AB614373, default 40,000 each, adjustable |
-| `ONDEMAND_RAMP` | growth past double the previous peak within 30 minutes, or a new table above 4,000 writes or 12,000 reads per second; it surfaces as `KeyRangeThroughputExceeded` on a table, or on reads from an index | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or spread growth over 30 minutes |
+| `ONDEMAND_RAMP` | `KeyRangeThroughputExceeded` on a table, or on reads from an index, when every condition of `SKILL.md` Step 4, rule 7 holds; that rule states the onset conditions in full | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or spread growth over 30 minutes |
 | `INCONCLUSIVE` | no throttling reason and no cause-specific metric in the window | only `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` | any | Not known until the one check that would decide. Escalation packet |
 | `NOT_A_THROTTLE` | not a table throughput throttle (`SKILL.md` Step 4, rule 1) | none | any | No DynamoDB throughput quota increase. Name the real limit and its owner from `SKILL.md` Step 4, rule 1; another service's quota belongs to `service-quota-check` |
 
@@ -361,8 +361,11 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    the updates, DynamoDB throttles the write to the base table. The exception points at the GSI
    through its ARN although the throttled operation is the base-table write, so the base table can
    have plenty of capacity. `IndexWriteProvisionedThroughputExceeded` means the GSI lacks write
-   capacity; `IndexWriteKeyRangeThroughputExceeded` means a hot GSI partition, typically a
-   low-cardinality GSI partition key such as `status` with a few values.
+   capacity; `IndexWriteKeyRangeThroughputExceeded` means a hot GSI partition. Typically the cause
+   is a low-cardinality GSI partition key such as `status` with a few values; on an on-demand GSI
+   whose own writes meet the onset conditions of `SKILL.md` Step 4, rule 7, with throttles spread
+   over many keys that stopped as the GSI scaled, the cause is writes that outgrew the GSI's
+   scaling. Section (o) gives the fix for each cause.
 5. **`PROVISIONED`: `ProvisionedThroughputExceeded` on a table, or on reads from an index.** Consumed
    capacity at the provisioned value without auto scaling is under-provisioning; auto scaling at
    `MaxCapacity` makes the maximum the ceiling; `DynamicScalingOutSuspended` true means scale-out is
@@ -381,16 +384,10 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    units and 1,000 write units per second, and on a table with an LSI it does not split item
    collections. Continue with Step 5 unless rule 7 holds.
 7. **`ONDEMAND_RAMP`: an on-demand table or index that outgrew its scaling.** `KeyRangeThroughputExceeded`
-   can cover traffic that temporarily exceeded the warm throughput of a table or index (see the
-   composition in section (e)). On-demand instantly accommodates up to double the previous
-   peak; throttling can occur when traffic exceeds double the previous peak within 30 minutes. A new
-   on-demand table sustains up to 4,000 writes per second and 12,000 reads per second (a table
-   switched to on-demand for the first time, at least that or its highest earlier provisioned
-   capacity). Decide it when all
-   hold: on-demand mode; a key-range reason or metric on a table, or on reads from an index;
-   per-second consumption at onset above `WarmThroughput` or above double a peak reached under 30
-   minutes earlier; throttles spread over many keys; and throttling that stopped as the table
-   or index scaled. A dominant key makes it `KEY_RANGE`.
+   can cover traffic that temporarily exceeded the warm throughput of a table or index; section (e)
+   gives the composition and the documented on-demand rates. Decide it when every condition of
+   `SKILL.md` Step 4, rule 7 holds; that rule states the onset conditions in full, and its scope is
+   a key-range reason or metric on a table, or on reads from an index.
 8. **`INCONCLUSIVE`: nothing above decides.** No reason, and none of the eight cause-specific series
    is nonzero with correct dimensions and an active operation, so only aggregates show throttling. Do
    not infer the class from `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone.
@@ -448,9 +445,15 @@ the user applies.
   on-demand GSI has no provisioned capacity to raise: by section (j) and the rule order of (n), its
   `GSI_BACKPRESSURE` is `IndexWriteKeyRangeThroughputExceeded`, and its `OnDemandThroughput` maximum
   is the `ONDEMAND_MAX` lever, not this one. For `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
-  partition, in either capacity mode), GSI capacity does not move the per-partition ceiling: redesign
-  the low-cardinality GSI partition key by combining it with a high-cardinality value
-  (`ACTIVE#customer123` instead of `ACTIVE`) or by sharding the base-table attribute that feeds it.
+  partition, in either capacity mode), raising the GSI's provisioned write capacity does not move the
+  per-partition ceiling: redesign the low-cardinality GSI partition key by combining it with a
+  high-cardinality value (`ACTIVE#customer123` instead of `ACTIVE`) or by sharding the base-table
+  attribute that feeds it. On-demand ramp case: on an on-demand GSI whose own writes meet the onset
+  conditions of `SKILL.md` Step 4, rule 7, with throttles spread over many keys that stopped as the
+  GSI scaled, the fix is instead the GSI form of the `ONDEMAND_RAMP` fix below: a pre-warm of the
+  GSI's `WarmThroughput` (its `WriteUnitsPerSecond`), or growth spread over at least 30 minutes,
+  with the quota prerequisite of section (j). When one GSI key dominates, the key redesign stays the
+  fix.
   For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
   attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
   GSI already projects only its keys. No Service Quotas increase fixes it; when the fix sets
@@ -471,7 +474,7 @@ the user applies.
 - **`ONDEMAND_RAMP`:** pre-warm before the next event with warm throughput, "up to the table or index
   quota limit" (warm-throughput.html), the per-table quota of section (j). For the table, the
   top-level `UpdateTable` `WarmThroughput` with `ReadUnitsPerSecond` and `WriteUnitsPerSecond`; for a
-  GSI that outgrew its own warm throughput, an `Update` for its `IndexName` in
+  GSI that outgrew its scaling (`SKILL.md` Step 4, rule 7), an `Update` for its `IndexName` in
   `GlobalSecondaryIndexUpdates` carrying `WarmThroughput` with the same two fields
   (API_UpdateTable.html). Warm throughput cannot be decreased once raised, and a proactive increase
   is billed. Or spread the

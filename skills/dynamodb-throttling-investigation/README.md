@@ -22,7 +22,7 @@ token per finding from a closed set, the evidence behind it and the matching fix
 |---|---|---|---|
 | `KEY_RANGE` | one partition's key range | write sharding, or rate-limiting scans and key-ordered writes | No |
 | `PROVISIONED` | table or GSI provisioned capacity, including auto scaling lag | capacity, auto scaling minimum and target, or on-demand | No |
-| `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity when the GSI lacks write capacity, its partition key when a GSI partition is hot (either capacity mode) | No |
+| `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity when the GSI lacks write capacity, its partition key when a GSI partition is hot (either capacity mode), except a pre-warm of its warm throughput, or growth spread over at least 30 minutes, in the on-demand ramp case (section (o) of the reference) | No |
 | `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1` | No |
 | `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase, filed by the user or `service-quota-check` | Yes |
 | `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales | pre-warm with warm throughput, or spread growth over at least 30 minutes | No |
