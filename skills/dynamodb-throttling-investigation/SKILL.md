@@ -38,8 +38,7 @@ Eight tokens, one per finding: `KEY_RANGE` (a hot or rolling partition at its pe
 maximum), `ACCOUNT_LIMIT` (the per-table account-level quota, the only ceiling a Service Quotas increase
 moves), `ONDEMAND_RAMP` (an on-demand table that outgrew its scaling), `INCONCLUSIVE` (aggregates only,
 no reason and no cause-specific series) and `NOT_A_THROTTLE` (not a table throughput throttle). Load
-[references/REFERENCE.md](references/REFERENCE.md) section (j) for each token's signal, cause-specific
-metrics, capacity mode and whether a DynamoDB throughput quota increase applies, before writing any verdict.
+section (j) of the reference (Reference map) before writing any verdict.
 
 **Verdict discipline.** Every verdict starts with its token, in the report and in every chat reply, for
 example `KEY_RANGE: TableWriteKeyRangeThroughputExceeded on table/orders`. One token per finding, one
@@ -51,13 +50,10 @@ For a described symptom with no live table, give the pattern's token and say it 
 
 ## When to Use
 
-Any DynamoDB throttle, named table or not: throttling while consumed capacity is far below
-provisioned, `ProvisionedThroughputExceededException` ("raise WCU or a hot key?"), `ThrottlingException`
-after a move to on-demand, a GSI ARN in a base-table write error, `ThrottledRequests` climbing, "which
-quota do I raise?", a request to raise table capacity or quota (Step 7), a reason such as
-`TableWriteKeyRangeThroughputExceeded`, throttling at the start of
-every spike despite auto scaling, a new on-demand table throttled at launch, "write sharding or a
-bigger table?", and a throttling risk review before a peak event (Step 8).
+Any DynamoDB throttle, named table or not, with the triggers the description lists, including
+`ThrottlingException` after a move to on-demand and throttling at the start of every spike despite
+auto scaling: a request to raise table capacity or quota goes to Step 7, and a throttling risk review
+before a peak event to Step 8.
 
 Referred out (bidirectional boundary):
 
@@ -73,15 +69,15 @@ Referred out (bidirectional boundary):
   as the companion-skill note below says.
 - `aws-db-connectivity-pathtrace` owns DynamoDB endpoint reachability (gateway endpoint, DNS,
   security groups); connection timeouts with no throttle events go there.
-- `aws-performance-efficiency-review` owns the cross-service performance review of an application:
-  its SKILL.md description takes "why an application is slow, where the latency comes from, what the
-  bottleneck is", with throttling as one investigation symptom among others. Use it when the question
-  is the whole application's performance; which DynamoDB throttle ceiling a request hit stays here.
+- `aws-performance-efficiency-review` owns the cross-service performance review of an application
+  (its SKILL.md description: "why an application is slow, where the latency comes from, what the
+  bottleneck is"), with throttling one symptom among others. Use it for the whole application's
+  performance; which DynamoDB throttle ceiling a request hit stays here.
 - `live-streaming-event-readiness-review` owns "a read-only readiness review of a streaming / OTT
-  platform before a large-scale live event" (its SKILL.md description), graded across nine pillars;
-  its Data & State check DAT1 in that skill's `references/best-practices.md` is
-  "DynamoDB warm throughput vs peak". Use it for that platform-wide event review; a review of
-  DynamoDB tables for throttling risk before a peak (Step 8) stays here.
+  platform before a large-scale live event" (its SKILL.md description), graded across nine pillars,
+  with Data & State check DAT1 "DynamoDB warm throughput vs peak" (its `references/best-practices.md`).
+  Use it for that platform-wide review; a review of DynamoDB tables for throttling risk before a peak
+  (Step 8) stays here.
 
 A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
 or unused indexes goes to `dynamodb-data-health-inspection`, and one about latency to
@@ -104,26 +100,26 @@ modeling or cost reviews with no throttling, for item-level questions, or to app
 
 ## Reference map
 
-The lookup tables, the rule mechanics, the fix parameters and the edge cases live in one file. Load only the section the current step needs:
+The lookup tables, the rule mechanics, the fix parameters and the edge cases live in one file, [references/REFERENCE.md](references/REFERENCE.md) ("the reference"). Load only the section the current step needs:
 
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (j) Verdict tokens when mapping a signal to a token or writing a verdict line: signal, cause-specific metrics, capacity mode, and whether a DynamoDB throughput quota increase applies.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (a) The 16 throttling reasons when the user pasted an exception or a `ThrottlingReasons` value, to map each reason and its resource to the metric and the token (Step 1).
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (b) Exception class versus reason, with the documented messages in (b.1), when only an exception class or message is available, or when the message and the reason seem to disagree.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (c) Batches and transactions when the throttled call is `BatchWriteItem`, `BatchGetItem` or a transaction.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (d) Partition arithmetic when converting request rates or item sizes to read and write units, or explaining the per-partition ceiling.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (e) Warm throughput and the on-demand ramp when the table is on-demand and the verdict may be `ONDEMAND_RAMP`, or when recommending a pre-warm.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (f) Auto scaling details when a provisioned table or GSI uses auto scaling (lag, target utilization, minimum and maximum).
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (g) Global tables when the table has replicas.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (h) Service Quotas details when the token is `ACCOUNT_LIMIT` (quota codes, defaults, request history, replica Regions; Step 6).
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (i) Contributor Insights details when reading or recommending Contributor Insights (Step 5).
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (k) Severity definitions when the severity of a finding is not obvious from its token and evidence.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (l) Configuration reads before Step 2, for the fields and dimensions each Describe call must return.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (m) Metric semantics before interpreting any CloudWatch series in Step 3 (GSI dimensions, empty series, what `ThrottledRequests` counts).
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (n) Classification rules in detail when applying a Step 4 rule, for its mechanics, thresholds and the wording of the finding.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (o) Fixes per token in detail when writing a Step 7 recommendation, for parameters, ranges and sharding shapes.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (p) Escalation packet fields when a finding is High or Critical, the verdict is `INCONCLUSIVE`, or the user asks what to put in a support case.
-- Load [references/REFERENCE.md](references/REFERENCE.md) section Reference Links when the user asks for the AWS documentation behind a fact.
-- Load [assets/sample-throttle-context.json](assets/sample-throttle-context.json) only when the user asks for a worked example or wants the classification tested without a live table; it is fictional data for the smoke test (two on-demand tables throttled during a launch in one account and Region).
+- (j) Verdict tokens: when mapping a signal to a token or writing a verdict line (signal, cause-specific metrics, capacity mode, and whether a DynamoDB throughput quota increase applies).
+- (a) The 16 throttling reasons: when the user pasted an exception or a `ThrottlingReasons` value, to map each reason and its resource to the metric and the token (Step 1).
+- (b) Exception class versus reason, with the documented messages in (b.1): when only an exception class or message is available, or when the message and the reason seem to disagree.
+- (c) Batches and transactions: when the throttled call is `BatchWriteItem`, `BatchGetItem` or a transaction.
+- (d) Partition arithmetic: when converting request rates or item sizes to read and write units, or explaining the per-partition ceiling.
+- (e) Warm throughput and the on-demand ramp: when the table is on-demand and the verdict may be `ONDEMAND_RAMP`, or when recommending a pre-warm.
+- (f) Auto scaling details: when a provisioned table or GSI uses auto scaling (lag, target utilization, minimum and maximum).
+- (g) Global tables: when the table has replicas.
+- (h) Service Quotas details: when the token is `ACCOUNT_LIMIT` (quota codes, defaults, request history, replica Regions; Step 6).
+- (i) Contributor Insights details: when reading or recommending Contributor Insights (Step 5).
+- (k) Severity definitions: before assigning a severity, for what each level means and its examples.
+- (l) Configuration reads: before Step 2, for the fields and dimensions each Describe call must return.
+- (m) Metric semantics: before interpreting any CloudWatch series in Step 3 (GSI dimensions, empty series, what `ThrottledRequests` counts).
+- (n) Classification rules in detail: when applying a Step 4 rule, for its mechanics, thresholds and the wording of the finding.
+- (o) Fixes per token in detail: when writing a Step 7 recommendation, for parameters, ranges and sharding shapes.
+- (p) Escalation packet fields: when a finding is High or Critical, the verdict is `INCONCLUSIVE`, or the user asks what to put in a support case.
+- Reference Links: when the user asks for the AWS documentation behind a fact.
+- Load [assets/sample-throttle-context.json](assets/sample-throttle-context.json) only when the user asks for a worked example or wants the classification tested without a live table; it is fictional data for the smoke test.
 
 ## Inputs and discovery
 
@@ -132,20 +128,18 @@ the time window and its time zone, the operation, the SDK and its version, and w
 incident or a review. Discover the rest before asking:
 
 - **Throttled tables:** `cloudwatch:ListMetrics`, namespace `AWS/DynamoDB`, metrics `ReadThrottleEvents`
-  and `WriteThrottleEvents` (`RecentlyActive` `PT3H` in an incident). Throttle counters publish only when
-  throttling occurs and `ListMetrics` returns only metrics with data in the past two weeks, so each
-  result (a table, or a table and GSI pair) throttled recently. A review uses `dynamodb:ListTables`.
+  and `WriteThrottleEvents` (`RecentlyActive` `PT3H` in an incident; what a result proves is in section
+  (l)). A review uses `dynamodb:ListTables`.
 - **Region:** the agent's default Region, stated in the report; never retry other Regions silently.
 - **Window:** 3 hours ending now for an incident, 14 days for a review, or the user's window in UTC.
 
-The reads run in the connected account with the agent's role. All 20 actions are granted by the AWS
-managed policy `AIDevOpsAgentAccessPolicy`, so the default agent role needs nothing extra. A denied
-read is reported as not checked with the action name.
+The reads run in the connected account with the agent's role (the IAM grant is in section (l)). A
+denied read is reported as not checked with the action name.
 
 Ask only for what the control plane cannot show: the exact exception text, the SDK version and, in a
 review, the expected peak rate. For a described symptom, exception or metric pattern with no request
 for a live check, answer from this file first (token, mechanism, fix) and offer the live check in one
-line. Run Steps 2 to 6 when asked to check, investigate or review, or when an incident is open.
+line.
 
 ## Workflow
 
@@ -176,39 +170,25 @@ request carries `ThrottlingReasons`, a list of `ThrottlingReason` entries with t
   or of the throttled index, `arn:aws:dynamodb:<region>:<account-id>:table/<name>/index/<index>`. An
   index ARN after the application wrote to the base table identifies the GSI that throttled it.
 
-Map each reason to its token with section (a) of the reference: the limit type names the ceiling
-(`KeyRangeThroughputExceeded` is `KEY_RANGE`, or `ONDEMAND_RAMP` when Step 4, rule 7 holds;
-`ProvisionedThroughputExceeded` is `PROVISIONED`; `MaxOnDemandThroughputExceeded` is `ONDEMAND_MAX`;
-`AccountLimitExceeded` is `ACCOUNT_LIMIT`), except that `IndexWriteKeyRangeThroughputExceeded` and
-`IndexWriteProvisionedThroughputExceeded` after a base-table write are `GSI_BACKPRESSURE`.
+Map each reason to its token with section (a) of the reference; where (a) gives two tokens, the
+Step 4 order decides.
 
-Match on the reason name, not on the exception class or its message: DynamoDB keeps the codes and
-messages of `ProvisionedThroughputExceededException`, `ThrottlingException` and `RequestLimitExceeded`
-unchanged for backward compatibility, so they do not map one to one onto reasons (AWS shows
-`TableWriteKeyRangeThroughputExceeded` under the provisioned-throughput message). When only the class or
-the message is available, read section (b) of the reference, which pairs each class with its documented
-messages (b.1) and the reasons it carries.
+Match on the reason name, not on the exception class or its message: the classes do not map one to
+one onto reasons (section (b)). When only the class or the message is available, read section (b),
+which pairs each class with its documented messages (b.1) and the reasons it carries.
 
-- The AWS CLI prints `throttlingReasons: <complex value>` in its default error format; re-run the call with `--cli-error-format json` to read the reason and resource.
-- The list usually holds one entry; batch requests, transactions and writes touching several GSIs can
-  return several. Make one finding per reason and resource.
+- The list can hold several entries (section (c)). Make one finding per reason and resource.
 - `ThrottlingReasons` arrived with the DynamoDB release of 2025-08-15 and appears once the SDK is
-  upgraded; an exception without it proves no class, so continue with Step 3. A .NET application on
-  `AWSSDK.DynamoDBv2` earlier than 3.7.407.29 (v3) or 4.0.1.9 (v4) gets a provisioned-table throttle as
-  a generic `AmazonDynamoDBException` without retries; report that upgrade as a separate finding.
+  upgraded; an exception without it proves no class, so continue with Step 3. An older .NET SDK
+  surfaces a provisioned-table throttle as a generic exception without retries; the versions and the
+  upgrade finding are in section (b).
 
 ### Step 2: Read the table configuration
 
-Read, for the table and every GSI: `dynamodb:DescribeTable` (capacity mode, provisioned or on-demand
-throughput settings, warm throughput, replicas, LSIs, and each GSI's status, key schema, projection and
-throughput), `dynamodb:DescribeContributorInsights` (status, mode, rule list); for provisioned mode the
-`application-autoscaling` reads `DescribeScalableTargets`, `DescribeScalingPolicies` and
-`DescribeScalingActivities` plus `dynamodb:DescribeLimits`; for global tables
-`DescribeTableReplicaAutoScaling`, `DescribeGlobalTable` and `DescribeTimeToLive`. Load section (l) of
-the reference for the fields and dimensions each call must return before reading.
-
-Record which reads succeeded, which found nothing configured and which were denied. A denied read is
-"not checked", never "fine".
+Read, for the table and every GSI, the calls section (l) of the reference lists, with the fields and
+dimensions each must return: `dynamodb:DescribeTable` and `dynamodb:DescribeContributorInsights`
+always, the auto scaling reads and `dynamodb:DescribeLimits` in provisioned mode, the global table
+reads for global tables. Record each read as (l) says; a denied read is "not checked", never "fine".
 
 ### Step 3: Read the cause-specific metrics
 
@@ -246,13 +226,11 @@ finding; quote figures from there, not from memory.
    fixes any of these.
 2. **`ACCOUNT_LIMIT`**: any `AccountLimitExceeded` reason; the per-table account-level quota of the
    Region, including `IndexWriteAccountLimitExceeded` after a base-table write.
-3. **`ONDEMAND_MAX`**: any `MaxOnDemandThroughputExceeded` reason; traffic passed the
-   `MaxReadRequestUnits` or `MaxWriteRequestUnits` the owner set on the table or GSI, a setting, not a
-   Service Quota.
+3. **`ONDEMAND_MAX`**: any `MaxOnDemandThroughputExceeded` reason; traffic passed the maximum the
+   owner set on the table or GSI, a setting, not a Service Quota.
 4. **`GSI_BACKPRESSURE`**: `IndexWriteProvisionedThroughputExceeded` (the GSI lacks write capacity) or
    `IndexWriteKeyRangeThroughputExceeded` (a hot GSI partition) while the application writes to the base
-   table; the exception names the GSI through its ARN although the throttled operation is the base-table
-   write.
+   table; the index ARN in the exception names the GSI (Step 1).
 5. **`PROVISIONED`**: `ProvisionedThroughputExceeded` on a table, or on reads from an index; consumed
    capacity at the provisioned value, auto scaling at `MaxCapacity`, scale-out suspended, or auto scaling
    lag (throttling only in the first minutes of each spike while capacity rises afterwards).
@@ -270,27 +248,19 @@ finding; quote figures from there, not from memory.
 
 ### Step 5: Find the key (KEY_RANGE, ONDEMAND_RAMP, GSI key skew)
 
-Contributor Insights is the only key-level evidence; this skill never reads items.
-
-- **Enabled:** `cloudwatch:GetInsightRuleReport` on the rules in `ContributorInsightsRuleList`:
-  `DynamoDBContributorInsights-PKT-<resource>-<timestamp>` (most throttled partition keys) and
-  `...-SKT-...` (partition and sort keys); `PKC` and `SKC` hold the most accessed keys in accessed and
-  throttled keys mode. Request `MaxContributorValue` and `Maximum`, the only meaningful statistics on
-  these rules, for at most 25 contributors. Rules created after the window cannot show it.
+- **Enabled:** `cloudwatch:GetInsightRuleReport` on the rules in `ContributorInsightsRuleList`; the
+  rule names, statistics and contributor limit are in section (i). Rules created after the window
+  cannot show it.
 - **Disabled:** the hot key is **not determinable**. Say so, never "no hot key", and recommend
   enabling Contributor Insights in throttled keys mode, which processes events only when throttling
   occurs, so it can stay on at little cost. Enabling it is the user's change.
-- Throttled keys does not count write throttling caused by insufficient GSI write capacity; for GSI
-  key skew read the GSI's most accessed keys.
+- For GSI key skew read the GSI's most accessed keys (section (i)).
 - **One key dominates:** a concentrated hot key; fix it in Step 7.
-- **No single key dominates:** suspect unbounded sequential access, a rolling hot partition: writes in
-  key order (sequential timestamps, or items written in the order a `Scan` returned them) or a `Scan`
-  walking the keyspace, so a different key range is hot each minute. Correlate with batch jobs.
-- **Throttling stopped on its own within minutes:** consistent with split-for-heat (DynamoDB splits
-  the hot partition so each new partition serves a smaller part of the keyspace), adaptive capacity,
-  or burst capacity covering a short spike. Confirm the key pattern in Contributor Insights before
-  closing the incident; plan a fix if it recurs.
-- If `dynamodb-data-health-inspection` already named the hot key from the same reports, cite it.
+- **No single key dominates:** suspect unbounded sequential access, a rolling hot partition (the
+  access shapes are in section (i)). Correlate with batch jobs.
+- **Throttling stopped on its own within minutes:** consistent with split-for-heat (section (d)),
+  adaptive capacity, or burst capacity covering a short spike. Confirm the key pattern in Contributor
+  Insights before closing the incident; plan a fix if it recurs.
 
 ### Step 6: Read the quota (ACCOUNT_LIMIT only)
 
@@ -299,18 +269,14 @@ Skip this step for every other token and say why: their fix is not a quota.
 - `servicequotas:GetServiceQuota` for the table-level read and the table-level write throughput limit in
   the table's Region (service code, quota codes, defaults and the CLI service name are in section (h));
   `GetAWSDefaultServiceQuota` for the default; `ListServiceQuotas` for every applied DynamoDB value.
-- AWS documents the per-table quota two ways: four pages (ServiceQuotas.html, general/gr/ddb.html,
-  gsi-throttling.html, TroubleshootingThrottling.html) say the quota applies to any table or any
-  individual GSI within that table (per resource), and two pages
-  (throttling-account-limit-exceeded-mitigation.html, throttling-diagnosing-workflow.html) say it
-  applies collectively to a table and all its GSIs combined. The account-level provisioned quota
-  applies to provisioned tables only (section (j), Quota prerequisite).
+- AWS documents the per-table quota two ways, per resource and for a table and all its GSIs combined
+  (section (a) names the pages). The account-level provisioned quota applies to provisioned tables
+  only (section (j), Quota prerequisite).
 - `servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota` for the same code finds a request
   already in flight (`PENDING` or `CASE_OPENED`), so you never recommend a duplicate. If the call is
   refused or fails, the check was **not performed**: say so, and ask the user to check the request
   history in the Service Quotas console before filing.
-- Global table: the table-level write throughput limit must be the same in every Region that has a
-  replica. Read the quota in each replica Region.
+- Global table: read the quota in each replica Region (the same-value rule is in section (g)).
 
 ### Step 7: The fix for the ceiling (recommend only)
 
@@ -369,8 +335,7 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    the list above).
 4. When a quota increase was asked, the sentence "You file the quota increase, or
    `service-quota-check` does if it is installed." For `ACCOUNT_LIMIT`, then the filing of that
-   token's line in the list above (codes in (h), the pending-request check of Step 6, every replica
-   Region of a global table), with the service code and desired value of section (o). For
+   token's line in the list above, with the service code and desired value of section (o). For
    `NOT_A_THROTTLE`, one line that it takes no DynamoDB throughput quota increase (section (j)), then
    the real limit and its owner from Step 4, rule 1. For `INCONCLUSIVE`, one line that whether a
    DynamoDB throughput quota increase applies is not known until the one check that would decide. For
@@ -403,20 +368,16 @@ For a risk review before a peak: 14 days, every table from `ListTables` (or the 
   details might change in the future. It explains short spikes; never promise it.
 - `ONDEMAND_MAX` events mean the owner's limit works as designed. The maximum is applied on a
   best-effort basis, so burst capacity can briefly let traffic exceed it.
-- Contributor Insights in throttled keys mode with no data means no throttling was recorded while it
-  was on. `UserErrors` never counts `ProvisionedThroughputExceededException`.
+- An empty throttled keys report and the `UserErrors` count: read them as sections (i) and (m) say.
 
 Suppressing a false signal is itself an INFO observation: say what was suppressed and why.
 
 ## Severity Definitions
 
 Severity is assigned per finding; a finding is never downgraded because another is more severe. The
-levels are Critical (production traffic throttled now, and it will not stop without a change only the
-user can make), High (sustained or recurring throttling past the burst window, with a known fix), Medium
-(transient throttling at spike onset, or a dated peak-event risk), Low (retries absorb it, or
-configuration debt without current impact) and Info (suppressed false signals and `NOT_A_THROTTLE`
-hand-offs). Load [references/REFERENCE.md](references/REFERENCE.md) section (k) for the examples that
-anchor each level when a severity is not obvious.
+levels are Critical, High, Medium, Low and Info (suppressed false signals and `NOT_A_THROTTLE`
+hand-offs). Load section (k) of the reference for what each level means and its examples before
+assigning one.
 
 ## Escalation packet and the inconclusive path
 
@@ -426,20 +387,17 @@ chat when asked what to put in a support case: what AWS Support will ask for, pr
 metric sums, Contributor Insights and auto scaling state, what changed before onset) and fill every
 field or mark it "not available".
 
-For `INCONCLUSIVE`, add the check that would decide: capture the exception from an SDK that returns
-`ThrottlingReasons`, read the GSI series with both dimensions, widen the window, or enable
-Contributor Insights in throttled keys mode before the next occurrence.
+For `INCONCLUSIVE`, add the check that would decide, from the list at the end of section (p).
 
 ## Validate before reporting
 
 Before writing the report or the chat answer, check every finding against these lines; a failed check
 means the finding is corrected first, not footnoted.
 
-- [ ] Every verdict line starts with a token from the closed set and cites the reason or a cause-specific metric, never `ThrottledRequests`, `ReadThrottleEvents` or `WriteThrottleEvents` alone.
-- [ ] Every verdict says whether a DynamoDB throughput quota increase applies as section (j) gives it for its token, and only `ACCOUNT_LIMIT` says yes.
-- [ ] The two facts of the Report section are stated in full: the per-partition ceiling as both figures, and the cause-specific metrics as all eight names.
-- [ ] Each severity follows the definitions, and each fix names the exact setting, resource and value from Step 7 as a recommendation.
-- [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, every same-request hand-off by the skill's id in backticks, installed or not, with the sentence "The throttle ceiling classification and its fix stay with `dynamodb-throttling-investigation`.", and every hand-off of this skill's own findings as the companion-skill note says.
+- [ ] Every verdict line follows Verdict discipline: a token from the closed set first, the reason or a cause-specific metric cited (never an aggregate alone), and whether a DynamoDB throughput quota increase applies as section (j) gives it (only `ACCOUNT_LIMIT` says yes).
+- [ ] The two facts of the Report section are stated in full.
+- [ ] Each severity follows section (k), and each fix names the exact setting, resource and value from Step 7 as a recommendation.
+- [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, and every hand-off as When to Use says (the id in backticks, installed or not, the ownership sentence, and the companion-skill note for this skill's own findings).
 - [ ] A request to make a change got the four parts of Step 7's answer, in order.
 
 ## Report

@@ -34,7 +34,10 @@ index's on-demand maximum is that index's own setting.
 
 ## (b) Exception class versus reason
 
-The exception class is not a reliable classifier. Documented pairings differ between AWS pages:
+The exception class is not a reliable classifier. DynamoDB keeps the codes and messages of
+`ProvisionedThroughputExceededException`, `ThrottlingException` and `RequestLimitExceeded` unchanged
+for backward compatibility, so they do not map one to one onto reasons. Documented pairings differ
+between AWS pages:
 
 - `ProvisionedThroughputExceededException` carries provisioned reasons on provisioned tables, and
   AWS also shows it carrying `TableWriteKeyRangeThroughputExceeded`.
@@ -59,6 +62,9 @@ The exception class is not a reliable classifier. Documented pairings differ bet
   release of 2025-08-15; before it, Java surfaced a generic `DynamoDbException` with error code
   `ThrottlingException`. Exception handlers that compare the exact class can stop matching after an
   upgrade. Boto3 and the AWS CLI are not affected by that modelling change.
+- A .NET application on `AWSSDK.DynamoDBv2` earlier than 3.7.407.29 (v3) or 4.0.1.9 (v4) gets a
+  provisioned-table throttle as a generic `AmazonDynamoDBException` without retries; report that
+  upgrade as a separate finding (`SKILL.md` Step 1).
 
 ### (b.1) Documented messages by exception class
 
@@ -79,6 +85,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 - A throttled item inside `BatchWriteItem` is returned in `UnprocessedItems`, not raised; retry those
   items with backoff. If no item in the batch can be processed, the whole call is throttled.
 - A transaction with a throttled item fails with `TransactionCanceledException`.
+- `ThrottlingReasons` usually holds one entry; batch requests, transactions and writes touching
+  several GSIs can return several (`SKILL.md` Step 1: one finding per reason and resource).
 - `ThrottledRequests` increments for a batch only when every item in it is throttled, while
   `ReadThrottleEvents` and `WriteThrottleEvents` count each throttled item.
 
@@ -93,6 +101,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   different access pattern.
 - On a table with an LSI, each item collection lives in one partition and adaptive capacity does not
   split it across partitions.
+- Split-for-heat: DynamoDB splits the hot partition so each new partition serves a smaller part of the
+  keyspace (`SKILL.md` Step 5).
 
 ## (e) Warm throughput and the on-demand ramp
 
@@ -152,6 +162,18 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 
 ## (i) Contributor Insights details
 
+- The rules in `ContributorInsightsRuleList` (read with `cloudwatch:GetInsightRuleReport`, `SKILL.md`
+  Step 5): `DynamoDBContributorInsights-PKT-<resource>-<timestamp>` (most throttled partition keys)
+  and `...-SKT-...` (partition and sort keys); `PKC` and `SKC` hold the most accessed keys in accessed
+  and throttled keys mode. Request `MaxContributorValue` and `Maximum`, the only meaningful statistics
+  on these rules, for at most 25 contributors. Rules created after the window cannot show it.
+- Throttled keys does not count write throttling caused by insufficient GSI write capacity; for GSI
+  key skew read the GSI's most accessed keys.
+- No single key dominates (a rolling hot partition): writes in key order (sequential timestamps, or
+  items written in the order a `Scan` returned them) or a `Scan` walking the keyspace, so a different
+  key range is hot each minute.
+- Contributor Insights in throttled keys mode with no data means no throttling was recorded while it
+  was on (a false signal, `SKILL.md` False-signal rules).
 - Throttled keys mode emits events only for requests that end in `ProvisionedThroughputExceededException`,
   `ThrottlingException` or `RequestLimitExceeded`; accessed and throttled keys mode emits an event for
   every item read or written.
@@ -244,6 +266,10 @@ Severity is assigned per finding; a finding is never downgraded because another 
 | Exception text, SDK version, expected peak rate | Asked | Prompt user; mark not provided if unavailable |
 | Item data, query plans | Never read | Out of scope for this skill |
 
+All 20 actions the skill reads with, the ones `automation/iam-policy.json` lists, are granted by the
+AWS managed policy `AIDevOpsAgentAccessPolicy`, so the default agent role needs nothing extra
+(`SKILL.md` Inputs and discovery).
+
 - `dynamodb:DescribeTable`: `TableStatus`, `CreationDateTime`, `BillingModeSummary` (`PROVISIONED` or
   `PAY_PER_REQUEST`, `LastUpdateToPayPerRequestDateTime`), `ProvisionedThroughput`,
   `OnDemandThroughput` (`MaxReadRequestUnits`, `MaxWriteRequestUnits`), `WarmThroughput`
@@ -260,6 +286,9 @@ Severity is assigned per finding; a finding is never downgraded because another 
   minute) for the provisioned maximums per table and per account.
 - Global tables: `dynamodb:DescribeTableReplicaAutoScaling`, `dynamodb:DescribeGlobalTable` (version
   2017.11.29 Legacy only) and `dynamodb:DescribeTimeToLive` (TTL deletes replicate as replica writes).
+- Discovery (`SKILL.md` Inputs and discovery): throttle counters publish only when throttling occurs
+  and `ListMetrics` returns only metrics with data in the past two weeks, so each `ReadThrottleEvents`
+  or `WriteThrottleEvents` result (a table, or a table and GSI pair) throttled recently.
 
 Record which reads succeeded, which found nothing configured and which were denied. A denied read is
 "not checked", never "fine".
@@ -288,6 +317,8 @@ The Step 3 reads, `cloudwatch:GetMetricData` (or `GetMetricStatistics`), namespa
   active.** Throttle counters publish only when throttling occurs. Prove activity with nonzero
   `ConsumedReadCapacityUnits` or `ConsumedWriteCapacityUnits` in the same window; otherwise the series
   is unknown, not zero.
+- `UserErrors` never counts `ProvisionedThroughputExceededException` (a false signal, `SKILL.md`
+  False-signal rules).
 - **`ThrottledRequests` increments once per request**, however many of its events were throttled: a
   `PutItem` on a table with three GSIs is four events, and one throttled index write adds one to
   `ThrottledRequests`. For `BatchGetItem` and `BatchWriteItem` it increments only when every item is
