@@ -1,15 +1,16 @@
 ---
 name: aws-systems-manager
-description: Use for AWS Systems Manager Automation tasks. Find an AWS-owned or account-owned
-  runbook for an operational problem such as an unreachable EC2 instance, a node missing from
-  Systems Manager, a public S3 bucket or a Config finding; prepare a safe start with rate control
-  and a stopping alarm; explain why an execution failed, was cancelled or is waiting for
-  approval; or review a runbook for security problems. Investigates read-only and prepares
-  commands for a person to run.
+description: Use for AWS Systems Manager Automation, Run Command and State Manager tasks. Find an
+  AWS-owned or account-owned runbook for an operational problem such as an unreachable EC2
+  instance, a node missing from Systems Manager, a public S3 bucket or a Config finding; prepare a
+  safe start with rate control and a stopping alarm; explain why an execution failed, was
+  cancelled or is waiting for approval; explain why a Run Command command or State Manager
+  association failed or reported Success without doing its work; or review a runbook for security
+  problems. Investigates read-only and prepares commands for a person to run.
 metadata:
   author: hejn-amzn
-  version: "1.0.1"
-  summary: "Systems Manager guidance for DevOps Agent: find, run safely, diagnose and harden Automation runbooks."
+  version: "1.1.0"
+  summary: "Systems Manager guidance for Ops Agent: find, run safely, diagnose and harden Automation runbooks; investigate failed Run Command commands and State Manager associations."
   aws-devops-agent-skills.agent-types: "CHAT, INCIDENT_TRIAGE, INCIDENT_RCA, INCIDENT_MITIGATION, PREVENTION, RELEASE_READINESS_REVIEW"
   aws-devops-agent-skills.aws-services: "AWS Systems Manager"
   aws-devops-agent-skills.technical-domains: "Operations, Security"
@@ -34,8 +35,24 @@ Copy this checklist and work through it in order:
 | The request is about | Chapter |
 |---|---|
 | Whether a runbook exists for a symptom, resource type or finding; which runbook to use; the account's own runbooks | [references/automation/runbook-discovery.md](references/automation/runbook-discovery.md) |
-| Starting a known runbook, on one resource or many; rate control, alarms, multi-account runs; the status of an execution; why it failed, timed out, was cancelled or is waiting; stopping or approving one | [references/automation/execution.md](references/automation/execution.md) |
+| Starting a known runbook, on one resource or many; rate control, alarms, multi-account runs; the status of an execution; an execution that timed out, was cancelled or is waiting, or a step failure (other than a denial) that its `FailureDetails` explains, when the failing step is not `aws:executeAutomation` or `aws:runCommand`; stopping or approving one | [references/automation/execution.md](references/automation/execution.md) |
+| A Run Command command or State Manager association that failed, timed out, reached only part of its targets, or reported Success without doing its work; an Automation execution that reported Success without doing its work, whose failure message only names a child execution, whose failing step is `aws:executeAutomation` or `aws:runCommand`, or that failed on an assume-role or permission denial | [references/execution-failure-investigation/investigation.md](references/execution-failure-investigation/investigation.md) |
 | Reviewing, scanning or hardening a runbook's content (schemaVersion 0.3) before it is published or shared | [references/automation/hardening.md](references/automation/hardening.md) |
+
+**Why an Automation execution failed or did nothing.** For every such question, read the
+execution and its steps first (`ssm:DescribeAutomationExecutions`, then
+`ssm:DescribeAutomationStepExecutions`). The failing step's action decides first. Load
+[references/execution-failure-investigation/investigation.md](references/execution-failure-investigation/investigation.md)
+before you answer when any of these holds:
+- the failing step is `aws:executeAutomation` or `aws:runCommand`;
+- the failure message only names a child execution;
+- a step shows `Failed` while the run reports `Success` (`OnFailure: Continue` or
+  `IsCritical: false`), or the user says the run's work didn't happen;
+- a step of the execution failed on an assume-role or permission denial;
+- the execution can't be found, or your own read of it is denied. The chapter reports that as
+  not observable and asks for the ID and Region; never propose a grant for your own role.
+
+Otherwise use the execution chapter.
 
 Each request has one primary chapter. When a task moves on (for example, a runbook has been
 found and the user now wants to run it), load the next chapter then; don't load chapters in
