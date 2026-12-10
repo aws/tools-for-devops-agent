@@ -166,7 +166,12 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 
 ## (j) Verdict tokens: signal, metric, mode, Service Quotas
 
-| Token | Signal | Cause-specific metric | Mode | Service Quotas increase? |
+Only `ACCOUNT_LIMIT` takes a DynamoDB throughput quota increase (codes in (h)). For `INCONCLUSIVE`,
+whether one applies is not known until the one check that would decide. `NOT_A_THROTTLE` takes no
+DynamoDB throughput quota increase and names the real limit and its owner from `SKILL.md` Step 4,
+rule 1 (another service's quota belongs to `service-quota-check`). Every other token takes none.
+
+| Token | Signal | Cause-specific metric | Mode | DynamoDB throughput quota increase? |
 |---|---|---|---|---|
 | `KEY_RANGE` | limit type `KeyRangeThroughputExceeded`: a hot or rolling partition | `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | both | No. The per-partition ceiling is 3,000 read units and 1,000 write units per second |
 | `PROVISIONED` | `ProvisionedThroughputExceeded` on a table, or on reads from an index | `ReadProvisionedThroughputThrottleEvents`, `WriteProvisionedThroughputThrottleEvents` | provisioned | No. The table or GSI capacity setting, or auto scaling lag |
@@ -175,7 +180,7 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 | `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Per-table read quota L-CF0CBE56 and write quota L-AB614373, default 40,000 each, adjustable |
 | `ONDEMAND_RAMP` | growth past double the previous peak within 30 minutes, or a new table above 4,000 writes or 12,000 reads per second; it surfaces as `KeyRangeThroughputExceeded` | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or spread growth over 30 minutes |
 | `INCONCLUSIVE` | no throttling reason and no cause-specific metric in the window | only `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` | any | Not known until the one check that would decide. Escalation packet |
-| `NOT_A_THROTTLE` | not a table throughput throttle (`SKILL.md` Step 4, rule 1) | none | any | No throughput quota increase. Name the real limit and its owner (`SKILL.md` Step 4, rule 1), such as `L-1BB77E89` in (h) or another service's quota for `service-quota-check` |
+| `NOT_A_THROTTLE` | not a table throughput throttle (`SKILL.md` Step 4, rule 1) | none | any | No DynamoDB throughput quota increase. Name the real limit and its owner from `SKILL.md` Step 4, rule 1; another service's quota belongs to `service-quota-check` |
 
 The eight cause-specific metrics are the Read and Write forms of four names: `KeyRangeThroughputThrottleEvents`,
 `ProvisionedThroughputThrottleEvents`, `MaxOnDemandThroughputThrottleEvents` and `AccountLimitThrottleEvents`.
@@ -367,14 +372,15 @@ the user applies.
   provisioned throughput settings of an existing global secondary index."). Or put the GSI under auto
   scaling. A GSI takes its table's capacity mode (API_ProvisionedThroughput.html: "You must use
   `ProvisionedThroughput` or `OnDemandThroughput` based on your table's capacity mode."), so an
-  on-demand GSI has no provisioned capacity to raise: by section (a) and the rule order of (n), its
+  on-demand GSI has no provisioned capacity to raise: by section (j) and the rule order of (n), its
   `GSI_BACKPRESSURE` is `IndexWriteKeyRangeThroughputExceeded`, and its `OnDemandThroughput` maximum
   is the `ONDEMAND_MAX` lever, not this one. For `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
   partition, in either capacity mode), GSI capacity does not move the per-partition ceiling: redesign
   the low-cardinality GSI partition key by combining it with a high-cardinality value
   (`ACTIVE#customer123` instead of `ACTIVE`) or by sharding the base-table attribute that feeds it.
-  For either reason, project fewer attributes: an update to an attribute the GSI does not project
-  writes nothing to it. No Service Quotas increase.
+  For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
+  attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
+  GSI already projects only its keys. No Service Quotas increase.
 - **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
   per-table account quota still applies). The owner set it on purpose, so confirm first. Watch

@@ -1,6 +1,6 @@
 ---
 name: dynamodb-throttling-investigation
-description: "Use this skill when Amazon DynamoDB reads or writes throttle, even with no table named, to learn which ceiling the request hit and the one fix: ProvisionedThroughputExceededException, ThrottlingException, RequestLimitExceeded, a ThrottlingReasons value like TableWriteKeyRangeThroughputExceeded, an error naming a GSI ARN, throttling below provisioned capacity, ThrottledRequests climbing, auto scaling lag, a new on-demand table throttled at launch, raising table capacity or quota, write sharding, or a throttling risk review before a peak. Use it, not service-quota-check, for DynamoDB throttles: only the account-level quota is fixed by a Service Quotas increase. Item size, TTL and unused indexes go to dynamodb-data-health-inspection; latency to dynamodb-latency; endpoint timeouts to aws-db-connectivity-pathtrace. Not for data modeling or cost without throttling. Read-only, recommend-only."
+description: "Use this skill when Amazon DynamoDB reads or writes throttle, even with no table named, to learn which ceiling the request hit and the one fix: ProvisionedThroughputExceededException, ThrottlingException, RequestLimitExceeded, a ThrottlingReasons value like TableWriteKeyRangeThroughputExceeded, an error naming a GSI ARN, throttling below provisioned capacity, ThrottledRequests climbing, auto scaling lag, a new on-demand table throttled at launch, raising table capacity or quota, write sharding, a hot partition, or a throttling risk review before a peak. Use it, not service-quota-check, for DynamoDB throttles: only the account-level quota is fixed by a Service Quotas increase. Item size, TTL and unused indexes go to dynamodb-data-health-inspection; latency to dynamodb-latency; endpoint timeouts to aws-db-connectivity-pathtrace. Not for data modeling or cost without throttling. Read-only, recommend-only."
 metadata:
   version: "1.0.0"
   author: vgaglia-aws
@@ -39,13 +39,14 @@ maximum), `ACCOUNT_LIMIT` (the per-table account-level quota, the only ceiling a
 moves), `ONDEMAND_RAMP` (an on-demand table that outgrew its scaling), `INCONCLUSIVE` (aggregates only,
 no reason and no cause-specific series) and `NOT_A_THROTTLE` (not a table throughput throttle). Load
 [references/REFERENCE.md](references/REFERENCE.md) section (j) for each token's signal, cause-specific
-metrics, capacity mode and whether a Service Quotas increase applies, before writing any verdict.
+metrics, capacity mode and whether a DynamoDB throughput quota increase applies, before writing any verdict.
 
 **Verdict discipline.** Every verdict starts with its token, in the report and in every chat reply, for
 example `KEY_RANGE: TableWriteKeyRangeThroughputExceeded on table/orders`. One token per finding, one
 finding per throttled resource (the table and each GSI are separate). Tie each verdict to the reason
 or a cause-specific metric, never to `ThrottledRequests`, `ReadThrottleEvents` or `WriteThrottleEvents`
-alone. Say in every verdict whether a Service Quotas increase applies; only `ACCOUNT_LIMIT` gets one.
+alone. Say in every verdict whether a DynamoDB throughput quota increase applies, as section (j) gives
+it for the token; only `ACCOUNT_LIMIT` takes one.
 For a described symptom with no live table, give the pattern's token and say it classifies a description.
 
 ## When to Use
@@ -105,7 +106,7 @@ modeling or cost reviews with no throttling, for item-level questions, or to app
 
 The lookup tables, the rule mechanics, the fix parameters and the edge cases live in one file. Load only the section the current step needs:
 
-- Load [references/REFERENCE.md](references/REFERENCE.md) section (j) Verdict tokens when mapping a signal to a token or writing a verdict line: signal, cause-specific metrics, capacity mode, and whether a Service Quotas increase applies.
+- Load [references/REFERENCE.md](references/REFERENCE.md) section (j) Verdict tokens when mapping a signal to a token or writing a verdict line: signal, cause-specific metrics, capacity mode, and whether a DynamoDB throughput quota increase applies.
 - Load [references/REFERENCE.md](references/REFERENCE.md) section (a) The 16 throttling reasons when the user pasted an exception or a `ThrottlingReasons` value, to map each reason and its resource to the metric and the token (Step 1).
 - Load [references/REFERENCE.md](references/REFERENCE.md) section (b) Exception class versus reason, with the documented messages in (b.1), when only an exception class or message is available, or when the message and the reason seem to disagree.
 - Load [references/REFERENCE.md](references/REFERENCE.md) section (c) Batches and transactions when the throttled call is `BatchWriteItem`, `BatchGetItem` or a transaction.
@@ -322,8 +323,9 @@ for the parameters, ranges and design shapes of each fix before writing it.
   on-demand. No Service Quotas increase.
 - **`GSI_BACKPRESSURE`:** for `IndexWriteProvisionedThroughputExceeded`, the GSI's own
   `WriteCapacityUnits` or auto scaling; for `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
-  partition, in either capacity mode), a higher-cardinality GSI partition key; for either, fewer
-  projected attributes. Base table capacity is not the lever (a requested base table change is still
+  partition, in either capacity mode), a higher-cardinality GSI partition key; for either, when the
+  GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, fewer projected attributes. Base table
+  capacity is not the lever (a requested base table change is still
   written out in part 3 of the four-part answer below, as not the fix). No Service Quotas increase.
 - **`ONDEMAND_MAX`:** raise `MaxReadRequestUnits` or `MaxWriteRequestUnits` in `OnDemandThroughput`, or
   set it to `-1` to remove the user-provided limit; the owner set it on purpose, so confirm first. Not a
@@ -342,8 +344,9 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
 
 1. The sentence "I can't make this change or file the request: this skill is read-only and
    recommend-only."
-2. The verdict line from Step 4 with its token, saying whether a Service Quotas increase applies
-   as section (j) gives it for that token (only `ACCOUNT_LIMIT` takes one).
+2. The sentence "A DynamoDB throughput quota increase applies only to `ACCOUNT_LIMIT`, so I
+   classify the throttle before recommending one.", then the verdict line from Step 4 with its token,
+   saying whether that increase applies as section (j) gives it for that token.
 3. The exact change the user asked for, with its parameters from section (o) of the reference,
    such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500, which
    also carries `ReadCapacityUnits`; on an on-demand table the request also sets `BillingMode`
@@ -358,11 +361,14 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    `service-quota-check` does if it is installed." For `ACCOUNT_LIMIT`, then the filing of that
    token's line in the list above (codes in (h), the pending-request check of Step 6, every replica
    Region of a global table), with the service code and desired value of section (o). For
-   `NOT_A_THROTTLE`, the real limit and its owner from Step 4, rule 1, for example the control-plane
-   concurrency limit (Service Quotas code `L-1BB77E89` in (h)) for `LimitExceededException`, or another
-   service's quota, which `service-quota-check` owns. For `INCONCLUSIVE`, one line that whether a
-   Service Quotas increase applies is not known until the one check that would decide. For any other
-   verdict, one line that a Service Quotas increase does not apply to it.
+   `NOT_A_THROTTLE`, one line that it takes no DynamoDB throughput quota increase (section (j)), then
+   the real limit and its owner from Step 4, rule 1. For `LimitExceededException` that is the
+   control-plane concurrency limit as (n) rule 1 gives it, which Step 4, rule 1 hands to no skill, so
+   it stays named in this report; for another service's throttle, it is that service's quota, which
+   belongs to `service-quota-check`. For
+   `INCONCLUSIVE`, one line that whether a DynamoDB throughput quota increase applies is not known
+   until the one check that would decide. For any other verdict, one line that a DynamoDB throughput
+   quota increase does not apply to it.
 
 ### Step 8: Review mode (no incident)
 
@@ -422,7 +428,7 @@ Before writing the report or the chat answer, check every finding against these 
 means the finding is corrected first, not footnoted.
 
 - [ ] Every verdict line starts with a token from the closed set and cites the reason or a cause-specific metric, never `ThrottledRequests`, `ReadThrottleEvents` or `WriteThrottleEvents` alone.
-- [ ] Every verdict says whether a Service Quotas increase applies as section (j) gives it for its token, and only `ACCOUNT_LIMIT` says yes.
+- [ ] Every verdict says whether a DynamoDB throughput quota increase applies as section (j) gives it for its token, and only `ACCOUNT_LIMIT` says yes.
 - [ ] The two facts of the Report section are stated in full: the per-partition ceiling as both figures, and the cause-specific metrics as all eight names.
 - [ ] Each severity follows the definitions, and each fix names the exact setting, resource and value from Step 7 as a recommendation.
 - [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, every same-request hand-off by the skill's id in backticks, installed or not, with the sentence "The throttle ceiling classification and its fix stay with `dynamodb-throttling-investigation`.", and every hand-off of this skill's own findings as the companion-skill note says.
@@ -433,8 +439,8 @@ means the finding is corrected first, not footnoted.
 For a live diagnosis write `dynamodb-throttle-<table>-<YYYY-MM-DD>.md`, for a review
 `dynamodb-throttle-review-<account>-<YYYY-MM-DD>.md`. For a described symptom or a sample file,
 answer in chat with the same verdict lines and no file. Sections: (1) summary, one verdict line per
-finding (token first, resource, reason or metric, severity, whether a Service Quotas increase
-applies), then the posture line **read-only and control-plane only; nothing was changed and no item
+finding (token first, resource, reason or metric, severity, whether a DynamoDB throughput quota
+increase applies), then the posture line **read-only and control-plane only; nothing was changed and no item
 data was read**; (2) evidence: reasons, cause-specific metric sums per table and GSI, configuration,
 and reads that were denied or not performed; (3) why this class: the Step 4 rule that fired and the
 classes ruled out; (4) the fix from Step 7 as review-only guidance with exact parameters; (5) what

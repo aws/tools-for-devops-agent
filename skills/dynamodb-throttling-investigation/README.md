@@ -18,7 +18,7 @@ token per finding from a closed set, the evidence behind it and the matching fix
 
 ## Key Capabilities
 
-| Token | Ceiling | Fix | Service Quotas increase? |
+| Token | Ceiling | Fix | DynamoDB throughput quota increase? (section (j) of the reference) |
 |---|---|---|---|
 | `KEY_RANGE` | one partition's key range | write sharding, rate-limited scans and ordered writes, pre-warm | No |
 | `PROVISIONED` | table or GSI provisioned capacity, including auto scaling lag | capacity, auto scaling minimum and target, or on-demand | No |
@@ -27,7 +27,7 @@ token per finding from a closed set, the evidence behind it and the matching fix
 | `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase, filed by the user or `service-quota-check` | Yes |
 | `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales | pre-warm with warm throughput, or spread growth over at least 30 minutes | No |
 | `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | Not known until that check |
-| `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and the skill that owns it | No throughput quota increase |
+| `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and the skill that owns it | No DynamoDB throughput quota increase |
 
 It also runs a proactive review before a peak event, tagging each risk with the ceiling it would
 hit. It writes a Markdown report for a live diagnosis (`dynamodb-throttle-<table>-<YYYY-MM-DD>.md`)
@@ -62,9 +62,9 @@ Boundary with neighbouring skills:
   events. That skill hands the "which ceiling" question to this one.
 - `service-quota-check`: quotas of every other service, and filing quota increases. Use this skill,
   not that one, for a DynamoDB throttle: only the account-level quota is fixed by a Service Quotas
-  increase. When the verdict is `ACCOUNT_LIMIT`, this skill gives it the DynamoDB quota code and
-  value if it is installed; otherwise they stay in this skill's report (the companion-skill note in
-  SKILL.md).
+  increase. When the verdict is `ACCOUNT_LIMIT`, the DynamoDB quota code and value are always in this
+  skill's report (Step 7 and its four-part answer in SKILL.md), and `service-quota-check` also gets
+  them when it is installed (the companion-skill note in SKILL.md).
 - `aws-db-connectivity-pathtrace`: DynamoDB endpoint reachability and connection timeouts with no
   throttle events.
 - `aws-performance-efficiency-review`: a cross-service performance review of an application ("why an
