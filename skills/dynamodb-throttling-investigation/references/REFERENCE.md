@@ -110,15 +110,16 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   table typically shows `ReadUnitsPerSecond` 12,000 and `WriteUnitsPerSecond` 4,000.
 - `KeyRangeThroughputExceeded` can cover traffic that temporarily exceeded warm throughput (DynamoDB
   then scales and the throttling is temporary) and traffic not spread over the key range (persistent).
-  The first case is `ONDEMAND_RAMP` on an on-demand table. This is the skill's composition of four
+  The first case is `ONDEMAND_RAMP` within the scope and conditions of `SKILL.md` Step 4, rule 7.
+  This is the skill's composition of four
   documented facts: throttling-key-range-limit-exceeded-mitigation.html defines the reason as
   per-partition throughput limits; that page and throttling-diagnosing-workflow.html list pre-warm
   capacity as a remedy; on-demand-capacity-mode.html says on-demand instantly accommodates double the
   previous peak and throttling can occur past double within 30 minutes; new on-demand tables start at
   4,000 writes per second and 12,000 reads per second.
-- Pre-warming is capped by the per-table quota. A launch planned above 40,000 units per second needs
-  the quota raised first and the warm throughput raised second; only the first part is a Service Quotas
-  request.
+- Pre-warming a table or a GSI is capped by the per-table quota. A launch planned above 40,000 units
+  per second needs the quota raised first and the warm throughput raised second; only the first part
+  is a Service Quotas request.
 - A table switched from provisioned to on-demand for the first time sustains at least 4,000 writes and
   12,000 reads per second, or its highest earlier provisioned capacity (AWS examples: 8,000 WCU and
   24,000 RCU stays at least 8,000 and 24,000; a table once provisioned at 10,000 sustains at least
@@ -236,7 +237,7 @@ and "write quota" (the `ACCOUNT_LIMIT` row below).
 | `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded` |
 | `ONDEMAND_MAX` | `MaxOnDemandThroughputExceeded` | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | on-demand | No. The owner-set `MaxReadRequestUnits` or `MaxWriteRequestUnits` |
 | `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Per-table read quota L-CF0CBE56 and write quota L-AB614373, default 40,000 each, adjustable |
-| `ONDEMAND_RAMP` | growth past double the previous peak within 30 minutes, or a new table above 4,000 writes or 12,000 reads per second; it surfaces as `KeyRangeThroughputExceeded` | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or spread growth over 30 minutes |
+| `ONDEMAND_RAMP` | growth past double the previous peak within 30 minutes, or a new table above 4,000 writes or 12,000 reads per second; it surfaces as `KeyRangeThroughputExceeded` on a table, or on reads from an index | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or spread growth over 30 minutes |
 | `INCONCLUSIVE` | no throttling reason and no cause-specific metric in the window | only `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` | any | Not known until the one check that would decide. Escalation packet |
 | `NOT_A_THROTTLE` | not a table throughput throttle (`SKILL.md` Step 4, rule 1) | none | any | No DynamoDB throughput quota increase. Name the real limit and its owner from `SKILL.md` Step 4, rule 1; another service's quota belongs to `service-quota-check` |
 
@@ -381,14 +382,15 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    collections. Continue with Step 5 unless rule 7 holds.
 7. **`ONDEMAND_RAMP`: an on-demand table that outgrew its scaling.** `KeyRangeThroughputExceeded`
    can cover traffic that temporarily exceeded the warm throughput of a table or index (see the
-   composition above in this section). On-demand instantly accommodates up to double the previous
+   composition in section (e)). On-demand instantly accommodates up to double the previous
    peak; throttling can occur when traffic exceeds double the previous peak within 30 minutes. A new
    on-demand table sustains up to 4,000 writes per second and 12,000 reads per second (a table
    switched to on-demand for the first time, at least that or its highest earlier provisioned
    capacity). Decide it when all
-   hold: on-demand mode, a key-range reason or metric, per-second consumption at onset above
-   `WarmThroughput` or above double a peak reached under 30 minutes earlier, throttles spread over
-   many keys, and throttling that stopped as the table scaled. A dominant key makes it `KEY_RANGE`.
+   hold: on-demand mode; a key-range reason or metric on a table, or on reads from an index;
+   per-second consumption at onset above `WarmThroughput` or above double a peak reached under 30
+   minutes earlier; throttles spread over many keys; and throttling that stopped as the table
+   scaled. A dominant key makes it `KEY_RANGE`.
 8. **`INCONCLUSIVE`: nothing above decides.** No reason, and none of the eight cause-specific series
    is nonzero with correct dimensions and an active operation, so only aggregates show throttling. Do
    not infer the class from `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone.
@@ -466,9 +468,13 @@ the user applies.
   projected peak of the table plus its GSIs. Check for a pending request first (Step 6) and request
   the same write limit in every replica Region of a global table. Increases typically take 24 to 48
   hours. The user or `service-quota-check` files it; this skill does not.
-- **`ONDEMAND_RAMP`:** pre-warm before the next event with warm throughput (`UpdateTable`
-  `WarmThroughput`, `ReadUnitsPerSecond` and `WriteUnitsPerSecond`, up to the per-table quota). Warm
-  throughput cannot be decreased once raised, and a proactive increase is billed. Or spread the
+- **`ONDEMAND_RAMP`:** pre-warm before the next event with warm throughput, "up to the table or index
+  quota limit" (warm-throughput.html), the per-table quota of section (j). For the table, the
+  top-level `UpdateTable` `WarmThroughput` with `ReadUnitsPerSecond` and `WriteUnitsPerSecond`; for a
+  GSI that outgrew its own warm throughput, an `Update` for its `IndexName` in
+  `GlobalSecondaryIndexUpdates` carrying `WarmThroughput` with the same two fields
+  (API_UpdateTable.html). Warm throughput cannot be decreased once raised, and a proactive increase
+  is billed. Or spread the
   traffic growth over at least 30 minutes so it stays within double the previous peak. No Service
   Quotas increase fixes it; when the fix sets provisioned capacity or warm throughput, also state
   the quota prerequisite of section (j) that applies to it.

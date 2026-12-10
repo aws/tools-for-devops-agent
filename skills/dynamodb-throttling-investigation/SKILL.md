@@ -238,10 +238,10 @@ finding; quote figures from there, not from memory.
    exceeded its own per-partition ceiling (both figures are in the Report section and in (d)), in either
    capacity mode, however much table capacity is left. Continue with Step 5 unless rule 7 holds.
 7. **`ONDEMAND_RAMP`**: an on-demand table that outgrew its scaling; decide it only when all hold:
-   on-demand mode, a key-range reason or metric, consumption at onset above `WarmThroughput` or above
-   double a peak reached under 30 minutes earlier (or a new table above the launch rates in (e)),
-   throttles spread over many keys, and throttling that stopped as the table scaled. A dominant key
-   makes it `KEY_RANGE`.
+   on-demand mode; a key-range reason or metric on a table, or on reads from an index; consumption at
+   onset above `WarmThroughput` or above double a peak reached under 30 minutes earlier (or a new
+   table above the launch rates in (e)); throttles spread over many keys; and throttling that stopped
+   as the table scaled. A dominant key makes it `KEY_RANGE`.
 8. **`INCONCLUSIVE`**: nothing above decides; only aggregates show throttling. Never infer the class from
    `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone. Name the likeliest class as a
    candidate with the check that decides it, and emit the escalation packet.
