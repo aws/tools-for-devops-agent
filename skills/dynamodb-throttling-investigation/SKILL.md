@@ -304,7 +304,7 @@ Skip this step for every other token and say why: their fix is not a quota.
   individual GSI within that table (per resource), and two pages
   (throttling-account-limit-exceeded-mitigation.html, throttling-diagnosing-workflow.html) say it
   applies collectively to a table and all its GSIs combined. The account-level throughput quota
-  applies to provisioned tables only (h).
+  applies to provisioned tables only (section (j), Quota prerequisite).
 - `servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota` for the same code finds a request
   already in flight (`PENDING` or `CASE_OPENED`), so you never recommend a duplicate. If the call is
   refused or fails, the check was **not performed**: say so, and ask the user to check the request
@@ -358,8 +358,8 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500, which
    also carries `ReadCapacityUnits`; on an on-demand table the request also sets `BillingMode`
    `PROVISIONED` and each GSI's own values (section (o)). Give it even when the verdict says it will
-   not help. When the change written out sets capacity or warm throughput above a quota, as the quota
-   prerequisite in section (j) defines it, also state that prerequisite, whether or not a quota
+   not help. When the change written out sets provisioned capacity or warm throughput, also state the
+   quota prerequisite of section (j) that applies to it, whether or not a quota
    increase was asked. For any token but `INCONCLUSIVE`, when the verdict's token has a different fix in the
    list above, mark the requested change as not the fix, with one line on why it is not, then give
    that token's fix from the list (for `ACCOUNT_LIMIT`, part 4 gives the filing when a quota increase
@@ -374,7 +374,8 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    the real limit and its owner from Step 4, rule 1. For `INCONCLUSIVE`, one line that whether a
    DynamoDB throughput quota increase applies is not known until the one check that would decide. For
    any other verdict, one line that a DynamoDB throughput quota increase does not fix it, and, when
-   that token's fix sets a value above a quota, the quota prerequisite in section (j).
+   that token's fix sets provisioned capacity or warm throughput, the quota prerequisite of section
+   (j) that applies to it.
 
 ### Step 8: Review mode (no incident)
 

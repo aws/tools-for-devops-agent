@@ -124,9 +124,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 - A GSI created on an existing table gets no auto scaling until the backfill finishes and the GSI is
   `ACTIVE`; manage its capacity by hand meanwhile.
 - AWS recommends applying the table's auto scaling settings to its GSIs.
-- When provisioning above the per-table quota (40,000 by default) or above the account-level
-  provisioned quota (80,000 by default, quota codes L-34F6A552 for reads and L-34F8CCC8 for writes),
-  `UpdateTable` is refused; that quota is a prerequisite of a `PROVISIONED` fix, not its cause.
+- Provisioned capacity can not be raised past the quotas in section (j), Quota prerequisite; raising
+  that quota is a prerequisite of a `PROVISIONED` fix, not its cause.
 
 ## (g) Global tables
 
@@ -143,10 +142,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 - Service code `dynamodb`. Table-level read throughput limit `L-CF0CBE56`, table-level write
   throughput limit `L-AB614373`, default 40,000 each, adjustable. Concurrent control plane operations
   `L-1BB77E89`, default 500.
-- The CLI service name is `service-quotas`. The per-table quota applies per Region; AWS documents
-  its scope two ways, each table or GSI alone or the table and all its GSIs combined (section (a)).
-  On-demand tables have no account-level throughput quota; the account-level
-  80,000 (provisioned quota) applies to provisioned tables.
+- The CLI service name is `service-quotas`. Each quota applies per Region. What the table-level
+  quota and the account-level quota count in each capacity mode is in section (j), Quota prerequisite.
 - `ListRequestedServiceQuotaChangeHistoryByQuota` statuses: `PENDING`, `CASE_OPENED`, `APPROVED`,
   `DENIED`, `CASE_CLOSED`, `NOT_APPROVED`, `INVALID_REQUEST`. A request in `PENDING` or `CASE_OPENED`
   is in flight.
@@ -173,12 +170,32 @@ DynamoDB throughput quota increase and names the real limit and its owner from `
 rule 1 (another service's quota belongs to `service-quota-check`). Every other token takes none as
 its fix.
 
-**Quota prerequisite.** When a token's own fix sets capacity or warm throughput above the per-table
-quota (40,000 by default) under either documented scope (each table or GSI alone, or the table and
-all its GSIs combined; section (a), check both as `SKILL.md` Step 8 does), or provisioned capacity above the
-account-level provisioned quota (80,000 by default, L-34F6A552 for reads and L-34F8CCC8 for writes,
-(f)), that quota is raised first ((e), (f)). That raise is a prerequisite of the fix, not a fix of
-the throttle.
+**Quota prerequisite.** When a change this skill writes out (a token's own fix, or a requested change
+in part 3 of `SKILL.md`'s four-part answer) sets provisioned capacity or warm throughput, state the
+lines below that apply to it. A quota the change would pass is raised first; that raise is a
+prerequisite of that change, not a fix of the throttle. ServiceQuotas.html gives the rules per
+capacity mode, and general/gr/ddb.html the names and codes:
+
+- Provisioned mode. The table-level quota (table-level read throughput limit `L-CF0CBE56`, table-level
+  write throughput limit `L-AB614373`, 40,000 each by default) is "the maximum amount of read and
+  write capacity units that can be provisioned for any table or any of its GSIs in the Region": each
+  table and each GSI is compared with it on its own. The account-level quota (account-level read
+  throughput limit `L-34F6A552`, account-level write throughput limit `L-34F8CCC8`, 80,000 each by
+  default) applies to the table plus all its GSIs, and to "the total of all provisioned tables and
+  their GSIs" in the Region. This skill reads only the named table, so before a provisioned change is
+  applied the user compares the Region's provisioned total, this change included, with `DescribeLimits`
+  `AccountMaxReadCapacityUnits` or `AccountMaxWriteCapacityUnits`. A table with DynamoDB Streams enabled
+  (`StreamSpecification` `StreamEnabled`, section (l)) is also held to the write throughput limit for
+  DynamoDB Streams, `L-923BEB7A`, 40,000 write capacity units per table by default.
+- On-demand mode. The table-level quota is "the maximum read and write capacity units that are
+  available for any table, or any individual GSI within that table", so a warm throughput value is
+  compared with it for the table and for each GSI. Two AWS pages describe this quota as the table and
+  all its GSIs combined (section (a)), so check both, as `SKILL.md` Step 8 does. "No account-level read
+  and write throughput quotas are applied to tables in on-demand mode."
+- Global table: the replica-Region rule for the table-level write throughput limit is in section (g).
+
+`ACCOUNT_LIMIT` (`AccountLimitExceeded`) is an on-demand token, so its quota is the table-level quota,
+not the account-level quota; elsewhere this skill calls it the per-table account-level quota.
 
 | Token | Signal | Cause-specific metric | Mode | DynamoDB throughput quota increase? |
 |---|---|---|---|---|
@@ -220,8 +237,9 @@ Severity is assigned per finding; a finding is never downgraded because another 
 - `dynamodb:DescribeTable`: `TableStatus`, `CreationDateTime`, `BillingModeSummary` (`PROVISIONED` or
   `PAY_PER_REQUEST`, `LastUpdateToPayPerRequestDateTime`), `ProvisionedThroughput`,
   `OnDemandThroughput` (`MaxReadRequestUnits`, `MaxWriteRequestUnits`), `WarmThroughput`
-  (`ReadUnitsPerSecond`, `WriteUnitsPerSecond`, `Status`), `Replicas`, `LocalSecondaryIndexes`, and
-  for every GSI its `IndexStatus`, `KeySchema`, `Projection` and its own throughput settings.
+  (`ReadUnitsPerSecond`, `WriteUnitsPerSecond`, `Status`), `Replicas`, `LocalSecondaryIndexes`,
+  `StreamSpecification` (`StreamEnabled`), and for every GSI its `IndexStatus`, `KeySchema`,
+  `Projection` and its own throughput settings.
 - `dynamodb:DescribeContributorInsights` for the table and every GSI: status, mode (`THROTTLED_KEYS`
   or `ACCESSED_AND_THROTTLED_KEYS`) and `ContributorInsightsRuleList`.
 - Provisioned mode: `application-autoscaling:DescribeScalableTargets` (namespace `dynamodb`, resource
@@ -460,7 +478,8 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html
 - Burst and adaptive capacity:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html
-- Quotas in Amazon DynamoDB (throughput quotas, global tables):
+- Quotas in Amazon DynamoDB (throughput quotas per capacity mode, the DynamoDB Streams write limit,
+  global tables):
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html
 - DynamoDB endpoints and quotas (quota names and codes):
   https://docs.aws.amazon.com/general/latest/gr/ddb.html
@@ -482,12 +501,14 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Programming.Errors.html
 - Time to Live and global tables:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html
-- DescribeLimits: https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeLimits.html
+- DescribeLimits (`AccountMaxReadCapacityUnits`, `AccountMaxWriteCapacityUnits`):
+  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeLimits.html
 - UpdateTable (`BillingMode`, initial provisioned values when switching from pay-per-request):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateTable.html
 - ProvisionedThroughput (`ReadCapacityUnits` and `WriteCapacityUnits` both required):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ProvisionedThroughput.html
-- DescribeTable (`Table` in the response, with `BillingModeSummary` and `ProvisionedThroughput`):
+- DescribeTable (`Table` in the response, with `BillingModeSummary`, `ProvisionedThroughput` and
+  `StreamSpecification`):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeTable.html
 - TableDescription (`BillingModeSummary` and `ProvisionedThroughput` of a table):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TableDescription.html
