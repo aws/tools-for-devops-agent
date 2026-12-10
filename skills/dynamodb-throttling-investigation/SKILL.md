@@ -238,10 +238,10 @@ finding; quote figures from there, not from memory.
    exceeded its own per-partition ceiling (both figures are in the Report section and in (d)), in either
    capacity mode, however much table capacity is left. Continue with Step 5 unless rule 7 holds.
 7. **`ONDEMAND_RAMP`**: decide it only when all hold: on-demand mode; a key-range reason or metric on
-   a table, or on reads from an index; the onset condition: per-second consumption at onset above any
-   one of the table's or index's own `WarmThroughput`, double a table peak reached under 30 minutes
-   earlier, or a new table's launch rates in (e); throttles spread over many keys; and throttling that
-   stopped as the table or index scaled. A dominant key makes it `KEY_RANGE`.
+   a table, or on reads from an index; the onset condition: per-second consumption at onset above its
+   own `WarmThroughput` (on a new table, typically the launch rates in (e)) or, for a table, double its
+   peak of the last 30 minutes; throttles spread over many keys; and throttling that stopped as the
+   table or index scaled. A dominant key makes it `KEY_RANGE`.
 8. **`INCONCLUSIVE`**: nothing above decides; only aggregates show throttling. Never infer the class from
    `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone. Name the likeliest class as a
    candidate with the check that decides it, and emit the escalation packet.
@@ -307,9 +307,10 @@ for the parameters, ranges and design shapes of each fix before writing it.
 - **`ACCOUNT_LIMIT`:** a Service Quotas increase of the table-level read or write throughput limit (codes
   in (h)) in the table's Region, after the pending-request check of Step 6, in every replica Region of a
   global table; the user or `service-quota-check` files it.
-- **`ONDEMAND_RAMP`:** pre-warm with `WarmThroughput` before the next event, or, for a table, spread the
-  traffic growth over at least 30 minutes. No Service Quotas increase fixes it; when the fix sets provisioned
-  capacity or warm throughput, also state the quota prerequisite of section (j) that applies to it.
+- **`ONDEMAND_RAMP`:** pre-warm with `WarmThroughput` before the next event, or, for a table past double
+  its peak of the last 30 minutes, spread the traffic growth over at least 30 minutes. No Service Quotas
+  increase fixes it; when the fix sets provisioned capacity or warm throughput, also state the quota
+  prerequisite of section (j) that applies to it.
 - **`INCONCLUSIVE`:** the escalation packet and the one check that would decide.
 - **`NOT_A_THROTTLE`:** the real limit and its owner, from Step 4, rule 1.
 
