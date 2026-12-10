@@ -170,12 +170,12 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 |---|---|---|---|---|
 | `KEY_RANGE` | limit type `KeyRangeThroughputExceeded`: a hot or rolling partition | `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | both | No. The per-partition ceiling is 3,000 read units and 1,000 write units per second |
 | `PROVISIONED` | `ProvisionedThroughputExceeded` on a table, or on reads from an index | `ReadProvisionedThroughputThrottleEvents`, `WriteProvisionedThroughputThrottleEvents` | provisioned | No. The table or GSI capacity setting, or auto scaling lag |
-| `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity or the GSI's partition key |
+| `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded` |
 | `ONDEMAND_MAX` | `MaxOnDemandThroughputExceeded` | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | on-demand | No. The owner-set `MaxReadRequestUnits` or `MaxWriteRequestUnits` |
 | `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Per-table read quota L-CF0CBE56 and write quota L-AB614373, default 40,000 each, adjustable |
 | `ONDEMAND_RAMP` | growth past double the previous peak within 30 minutes, or a new table above 4,000 writes or 12,000 reads per second; it surfaces as `KeyRangeThroughputExceeded` | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or spread growth over 30 minutes |
-| `INCONCLUSIVE` | no throttling reason and no cause-specific metric in the window | only `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` | any | No. Escalation packet |
-| `NOT_A_THROTTLE` | not a table throughput throttle (`SKILL.md` Step 4, rule 1) | none | any | No. Name the real limit and the hand-off |
+| `INCONCLUSIVE` | no throttling reason and no cause-specific metric in the window | only `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` | any | Not known until the one check that would decide. Escalation packet |
+| `NOT_A_THROTTLE` | not a table throughput throttle (`SKILL.md` Step 4, rule 1) | none | any | No throughput quota increase. Name the real limit and its owner (`SKILL.md` Step 4, rule 1), such as `L-1BB77E89` in (h) or another service's quota for `service-quota-check` |
 
 The eight cause-specific metrics are the Read and Write forms of four names: `KeyRangeThroughputThrottleEvents`,
 `ProvisionedThroughputThrottleEvents`, `MaxOnDemandThroughputThrottleEvents` and `AccountLimitThrottleEvents`.
@@ -347,7 +347,8 @@ the user applies.
   (API_UpdateTable.html: "When switching from pay-per-request to provisioned capacity, initial
   provisioned capacity values must be set."), and the switch sets provisioned values for the table
   and for each GSI (an `Update` for each GSI's `IndexName` in `GlobalSecondaryIndexUpdates`, as in
-  the `GSI_BACKPRESSURE` fix). Set each from that resource's consumed capacity:
+  the `GSI_BACKPRESSURE` fix). Set each value the user did not name from that resource's consumed
+  capacity (the side the user named keeps the user's value):
   bp-switching-capacity-modes.html says "choose the right provisioned capacity settings of your table
   and global secondary indexes by using Amazon CloudWatch to look at your historical consumption",
   and for a global table "look at the maximum consumption across all your regional replicas for base
@@ -358,17 +359,22 @@ the user applies.
   raise `MaxCapacity` if reached, and give every GSI the same auto
   scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
   switch takes several minutes at the previous provisioned throughput). No Service Quotas increase.
-- **`GSI_BACKPRESSURE`:** base table capacity is not the lever. For a GSI in provisioned mode, raise
-  the GSI's own `WriteCapacityUnits` with `UpdateTable`; an on-demand GSI takes `OnDemandThroughput`
-  instead (API_ProvisionedThroughput.html: "You must use `ProvisionedThroughput` or
-  `OnDemandThroughput` based on your table's capacity mode."). The provisioned request is an
-  `Update` for that GSI's `IndexName` in `GlobalSecondaryIndexUpdates`, its `ProvisionedThroughput`
-  carrying both `ReadCapacityUnits` and `WriteCapacityUnits` as in the `PROVISIONED` fix
-  (API_UpdateTable.html, `Update`: "modify the provisioned throughput settings of an existing global
-  secondary index."). Or put the GSI under auto scaling. For a hot GSI partition, redesign the
-  low-cardinality GSI partition key: combine it with a high-cardinality value (`ACTIVE#customer123`
-  instead of `ACTIVE`) or shard the base-table attribute that feeds it. Project fewer attributes: an
-  update to an attribute the GSI does not project writes nothing to it. No Service Quotas increase.
+- **`GSI_BACKPRESSURE`:** base table capacity is not the lever. For
+  `IndexWriteProvisionedThroughputExceeded` (a provisioned GSI that lacks write capacity), raise the
+  GSI's own `WriteCapacityUnits` with `UpdateTable`: an `Update` for that GSI's `IndexName` in
+  `GlobalSecondaryIndexUpdates`, its `ProvisionedThroughput` carrying both `ReadCapacityUnits` and
+  `WriteCapacityUnits` as in the `PROVISIONED` fix (API_UpdateTable.html, `Update`: "modify the
+  provisioned throughput settings of an existing global secondary index."). Or put the GSI under auto
+  scaling. A GSI takes its table's capacity mode (API_ProvisionedThroughput.html: "You must use
+  `ProvisionedThroughput` or `OnDemandThroughput` based on your table's capacity mode."), so an
+  on-demand GSI has no provisioned capacity to raise: by section (a) and the rule order of (n), its
+  `GSI_BACKPRESSURE` is `IndexWriteKeyRangeThroughputExceeded`, and its `OnDemandThroughput` maximum
+  is the `ONDEMAND_MAX` lever, not this one. For `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
+  partition, in either capacity mode), GSI capacity does not move the per-partition ceiling: redesign
+  the low-cardinality GSI partition key by combining it with a high-cardinality value
+  (`ACTIVE#customer123` instead of `ACTIVE`) or by sharding the base-table attribute that feeds it.
+  For either reason, project fewer attributes: an update to an attribute the GSI does not project
+  writes nothing to it. No Service Quotas increase.
 - **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
   per-table account quota still applies). The owner set it on purpose, so confirm first. Watch

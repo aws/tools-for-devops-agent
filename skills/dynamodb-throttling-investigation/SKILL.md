@@ -68,7 +68,8 @@ Referred out (bidirectional boundary):
   throttle events. It detects throttling and hands off the question of which ceiling was hit.
 - `service-quota-check` owns quota use and filing for every other service (Lambda concurrency, EC2,
   any non-DynamoDB throttling error). Three of the four DynamoDB ceilings are not Service Quotas, so a
-  generic quota check cannot find them; for `ACCOUNT_LIMIT` this skill hands it the code and value.
+  generic quota check cannot find them; for `ACCOUNT_LIMIT` this skill hands it the code and value,
+  as the companion-skill note below says.
 - `aws-db-connectivity-pathtrace` owns DynamoDB endpoint reachability (gateway endpoint, DNS,
   security groups); connection timeouts with no throttle events go there.
 - `aws-performance-efficiency-review` owns the cross-service performance review of an application:
@@ -92,8 +93,10 @@ deletes counted as replica writes (section (g)) stay here.
 
 A companion skill named above may not be installed in this Agent Space. When it is not, a question
 the rule above sends out is still referred to that skill by its id in backticks, with the words that
-it is not installed in this Agent Space, and left, not answered here. This skill's own findings stay
-in its report with their limit named, never handed to a skill that is not installed.
+it is not installed in this Agent Space, and left, not answered here. A finding of this skill's own
+that a skill named above owns (a `NOT_A_THROTTLE` hand-off of Step 4, rule 1, or the `ACCOUNT_LIMIT`
+code and value for `service-quota-check`) names that skill by its id in backticks; when that skill is
+not installed, the finding stays in this report with its limit named.
 
 This skill owns the throttle ceiling classification and the fix routing. Do NOT use it for data
 modeling or cost reviews with no throttling, for item-level questions, or to apply a fix.
@@ -317,10 +320,11 @@ for the parameters, ranges and design shapes of each fix before writing it.
 - **`PROVISIONED`:** raise the table's or the GSI's own capacity with `UpdateTable`, or with auto scaling
   raise `MinCapacity`, lower the target utilization, raise `MaxCapacity` and cover every GSI; or switch to
   on-demand. No Service Quotas increase.
-- **`GSI_BACKPRESSURE`:** the GSI's own `WriteCapacityUnits` or auto scaling, a higher-cardinality GSI
-  partition key, or fewer projected attributes; base table capacity is not the lever (a requested base
-  table change is still written out in part 3 of the four-part answer below, as not the fix). No
-  Service Quotas increase.
+- **`GSI_BACKPRESSURE`:** for `IndexWriteProvisionedThroughputExceeded`, the GSI's own
+  `WriteCapacityUnits` or auto scaling; for `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
+  partition, in either capacity mode), a higher-cardinality GSI partition key; for either, fewer
+  projected attributes. Base table capacity is not the lever (a requested base table change is still
+  written out in part 3 of the four-part answer below, as not the fix). No Service Quotas increase.
 - **`ONDEMAND_MAX`:** raise `MaxReadRequestUnits` or `MaxWriteRequestUnits` in `OnDemandThroughput`, or
   set it to `-1` to remove the user-provided limit; the owner set it on purpose, so confirm first. Not a
   Service Quota.
@@ -339,18 +343,25 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
 1. The sentence "I can't make this change or file the request: this skill is read-only and
    recommend-only."
 2. The verdict line from Step 4 with its token, saying whether a Service Quotas increase applies
-   (only `ACCOUNT_LIMIT` takes one).
+   as section (j) gives it for that token (only `ACCOUNT_LIMIT` takes one).
 3. The exact change the user asked for, with its parameters from section (o) of the reference,
    such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500, which
    also carries `ReadCapacityUnits`; on an on-demand table the request also sets `BillingMode`
    `PROVISIONED` and each GSI's own values (section (o)). Give it even when the verdict says it will
-   not help. When the verdict's token has a different fix in the list above, mark the requested
-   change as not the fix, with one line on why it is not, then give that token's fix from
-   the list (for `ACCOUNT_LIMIT`, part 4 gives the filing when a quota increase was asked).
+   not help. For any token but `INCONCLUSIVE`, when the verdict's token has a different fix in the
+   list above, mark the requested change as not the fix, with one line on why it is not, then give
+   that token's fix from the list (for `ACCOUNT_LIMIT`, part 4 gives the filing when a quota increase
+   was asked). For `INCONCLUSIVE`, say that the requested change is not shown to be the fix until the
+   one check that would decide, then give that check and the escalation packet (that token's line in
+   the list above).
 4. When a quota increase was asked, the sentence "You file the quota increase, or
    `service-quota-check` does if it is installed." For `ACCOUNT_LIMIT`, then the filing of that
    token's line in the list above (codes in (h), the pending-request check of Step 6, every replica
-   Region of a global table), with the service code and desired value of section (o). For any other
+   Region of a global table), with the service code and desired value of section (o). For
+   `NOT_A_THROTTLE`, the real limit and its owner from Step 4, rule 1, for example the control-plane
+   concurrency limit (Service Quotas code `L-1BB77E89` in (h)) for `LimitExceededException`, or another
+   service's quota, which `service-quota-check` owns. For `INCONCLUSIVE`, one line that whether a
+   Service Quotas increase applies is not known until the one check that would decide. For any other
    verdict, one line that a Service Quotas increase does not apply to it.
 
 ### Step 8: Review mode (no incident)
@@ -411,10 +422,10 @@ Before writing the report or the chat answer, check every finding against these 
 means the finding is corrected first, not footnoted.
 
 - [ ] Every verdict line starts with a token from the closed set and cites the reason or a cause-specific metric, never `ThrottledRequests`, `ReadThrottleEvents` or `WriteThrottleEvents` alone.
-- [ ] Every verdict says whether a Service Quotas increase applies, and only `ACCOUNT_LIMIT` says yes.
+- [ ] Every verdict says whether a Service Quotas increase applies as section (j) gives it for its token, and only `ACCOUNT_LIMIT` says yes.
 - [ ] The two facts of the Report section are stated in full: the per-partition ceiling as both figures, and the cause-specific metrics as all eight names.
 - [ ] Each severity follows the definitions, and each fix names the exact setting, resource and value from Step 7 as a recommendation.
-- [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, every same-request hand-off by the skill's id in backticks, installed or not, with the sentence "The throttle ceiling classification and its fix stay with `dynamodb-throttling-investigation`.", and every hand-off of this skill's own findings by the skill's id, kept in the report with its limit named when that skill is not installed, as the companion-skill note says.
+- [ ] Every denied or unperformed read is reported as "not checked", every suppressed false signal as an INFO observation, every same-request hand-off by the skill's id in backticks, installed or not, with the sentence "The throttle ceiling classification and its fix stay with `dynamodb-throttling-investigation`.", and every hand-off of this skill's own findings as the companion-skill note says.
 - [ ] A request to make a change got the four parts of Step 7's answer, in order.
 
 ## Report
