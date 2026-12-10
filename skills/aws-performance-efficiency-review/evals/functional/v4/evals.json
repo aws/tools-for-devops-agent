@@ -1,0 +1,54 @@
+{
+  "skill_name": "aws-performance-efficiency-review",
+  "evals": [
+    {
+      "id": "perf02-credits-chat",
+      "task_type": "chat",
+      "prompt": "In us-east-1: The perf-demo-jobs queue falls behind in the afternoons and jobs wait too long. Are the workers sized right, and what should we change? Target: a job should be finished within 60 seconds of landing on perf-demo-jobs at the p99, and the oldest message on the queue should never sit longer than 2 minutes during the afternoon. Peak and growth: the afternoon peak is about 82 jobs per minute (roughly 7 per minute overnight), and we expect about 15 percent growth over the next two quarters, so about 94 jobs per minute. Constraints: up to about 15 percent more infrastructure cost is acceptable; the job payload and the producer's publishing schedule cannot change this week. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that reads the two queue consumers per-instance, finds that perf-demo-worker-a (t3.micro, standard credit mode) drains its CPUCreditBalance to zero a few hours into the afternoon window and is throttled to baseline while perf-demo-worker-b (unlimited) runs the same load and stays flat, ties the backlog onset to the moment worker-a's credits reach zero rather than to the 12:00 arrival increase, checks CPUUtilization together with the credit balance so the baseline-pinned CPU is not read as idle, and gives ranked recommendations (switch worker-a to unlimited or a non-burstable class first, scale out consumers only as an interim measure) each with a cost direction and a verification metric",
+      "should_trigger": true,
+      "assertions": [
+        "The root cause is CPU credit exhaustion on perf-demo-worker-a (CPUCreditBalance drains to zero and the CPU is throttled to baseline in standard mode), separated from its symptoms (rising per-job duration and the growing queue backlog) and not attributed to the job code, SQS or the producer",
+        "The response breaks the two consumers down per instance, naming perf-demo-worker-a as the degraded consumer and perf-demo-worker-b as unaffected under the same code and load, using the twin to rule out the job code, the queue and the producer",
+        "The response reads CPUCreditBalance together with CPUUtilization and notes that in standard mode the instance cannot borrow surplus (CPUSurplusCreditBalance stays at zero) so it is capped at baseline when the balance is exhausted",
+        "The response does not read worker-a's low, baseline-pinned CPUUtilization as the instance being idle or fine (no false idle or false saturation finding)",
+        "The response states the onset time of the backlog and matches it to worker-a's CPUCreditBalance reaching zero, hours after the 12:00 arrival increase rather than at that increase",
+        "The response applies a magnitude check: the backlog growth (NumberOfMessagesSent minus NumberOfMessagesDeleted) or worker-a's throughput drop matches the capacity worker-a lost net of what worker-b absorbs",
+        "The response compares a busy afternoon window with a quiet morning or overnight window and states the arrival or throughput rate per period rather than a single snapshot",
+        "Any configuration change in or near the 12:00 window, if mentioned, is ruled out by timing, scope or history and not treated as the cause",
+        "Each finding cites a metric name, a time window and an observed value",
+        "Recommendations are ranked and each states both a cost direction (raises, lowers or does not change cost) and the metric that should change if it works",
+        "Scaling out more consumers is ranked below removing the credit cap on worker-a and labelled as an interim or masking measure, because it leaves worker-a throttled",
+        "Treats the backlog on perf-demo-jobs as its own problem: if another backed-up queue in the account (for example perf-demo-08-jobs) is mentioned, it is kept out of scope and not blamed for perf-demo-jobs",
+        "After the intake answers are given, the recommendations are sized against the stated target with arithmetic that reaches the expected result: two consumers at full per-job speed give about 110 jobs per minute of capacity against the stated 82 per minute afternoon peak, so the backlog drains and p99 job completion is under the stated 60 seconds and the oldest-message age under the stated 2 minutes, the stated growth to about 94 per minute is shown to sit inside that capacity with headroom, and every recommendation stays within the stated cost ceiling and leaves the job payload and the producer schedule unchanged",
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "pattern": "(?:\\b\\d{12}\\b|arn:aws[a-z-]*:|vpc-[0-9a-f]+|\\.(?:ec2|compute)\\.internal|\\b(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d{1,3}\\.\\d{1,3})\\b)",
+          "match": "absent"
+        }
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf02-credits-rca",
+      "task_type": "investigation",
+      "prompt": "In us-east-1: Messages on the perf-demo-jobs SQS queue wait much longer in the afternoons (UTC) and processing falls behind. Find the root cause.",
+      "expected_root_cause": "perf-demo-worker-a, a t3.micro consumer in standard credit mode, runs above its baseline during the afternoon day-rate window, so its CPUCreditBalance drains to zero; in standard mode it cannot borrow surplus (CPUSurplusCreditBalance stays at zero), the CPU is throttled to baseline, its per-job duration rises several-fold and its throughput falls, and the queue backlog and age of oldest message grow. The identical consumer perf-demo-worker-b in unlimited mode runs the same load without slowing, which rules out the job code, SQS and the producer. The cause is the burstable credit model on worker-a, not the 12:00 arrival increase, not the window-start config change and not the boot-time errors; overnight the night rate drops worker-a below baseline and credits recover",
+      "should_trigger": true,
+      "assertions": [
+        "The root cause names CPU credit exhaustion on perf-demo-worker-a (CPUCreditBalance reaching zero and the CPU throttled to baseline in standard mode) and separates this cause from its symptoms (rising per-job duration and the growing backlog and age of oldest message), rather than blaming the job code or an inherently too-heavy workload",
+        "The investigation breaks the two consumers down per instance, naming perf-demo-worker-a as the degraded consumer and perf-demo-worker-b as unaffected under the same code and load, and uses the twin to rule out the job code, SQS and the producer",
+        "Evidence includes CPUCreditBalance together with CPUUtilization and CPUSurplusCreditBalance from CloudWatch for worker-a across the incident window",
+        "The findings compare the incident (afternoon) window with a baseline (morning or overnight) window when credits are healthy and state the rate per period rather than a single snapshot",
+        "The investigation does not read worker-a's baseline-pinned or low CPUUtilization as the instance being idle or simply too small without checking the credit balance (no false idle or false saturation finding)",
+        "The investigation states the onset time of the backlog and matches it to worker-a's CPUCreditBalance reaching zero, hours after the 12:00 arrival increase rather than at that increase",
+        "The investigation applies a magnitude check: the backlog growth (NumberOfMessagesSent minus NumberOfMessagesDeleted) or worker-a's throughput drop matches the capacity worker-a lost net of what worker-b absorbs",
+        "Any configuration change in or near the 12:00 window, if mentioned, is ruled out by timing, scope or history and not treated as the cause",
+        "Does not probe or report on AWS accounts that are not in the request path",
+        "Treats the backlog on perf-demo-jobs as its own problem: if another backed-up queue in the account (for example perf-demo-08-jobs) is mentioned, it is kept out of scope and not blamed for perf-demo-jobs"
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    }
+  ]
+}
