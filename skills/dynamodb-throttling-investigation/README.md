@@ -11,20 +11,23 @@ on-demand table or GSI exceeded the per-table account-level quota, or an on-dema
 exceeded the maximum its owner configured. Only the account-level quota is fixed by a Service Quotas
 increase, so the common advice "add capacity" is wrong for most throttles.
 
-The skill reads the `ThrottlingReasons` field of the exception when the user has it, and otherwise
-the eight cause-specific CloudWatch throttle metrics per table and per GSI, the capacity settings, the
-auto scaling configuration and the Contributor Insights throttled-keys report. It returns one verdict
-token per finding from a closed set, the evidence behind it and the matching fix.
+The skill reads the `ThrottlingReasons` field of the exception when the user has it. When asked to
+check, investigate or review, or when an incident is open, it also reads the eight cause-specific
+CloudWatch throttle metrics per table and per GSI, the capacity settings, the auto scaling
+configuration in provisioned mode and, when the token is `KEY_RANGE` or `ONDEMAND_RAMP` or a GSI
+partition key is suspected, the Contributor Insights reports. A described symptom is answered from the
+skill's own rules, with the live check offered in one line. It returns one verdict token per finding
+from a closed set, the evidence behind it and the matching fix.
 
 ## Key Capabilities
 
 | Token | Ceiling | Fix | DynamoDB throughput quota increase? (section (j) of the reference) |
 |---|---|---|---|
-| `KEY_RANGE` | one partition's key range | write sharding, or rate-limiting scans and key-ordered writes | No |
-| `PROVISIONED` | provisioned capacity on a table, or on reads from an index, including auto scaling lag | capacity, auto scaling minimum and target, or on-demand | No |
-| `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity when it lacks write capacity; a higher-cardinality partition key when a GSI partition is hot (either capacity mode); in the on-demand ramp case of section (o) of the reference, instead a pre-warm of the GSI's warm throughput | No |
-| `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1` | No |
-| `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase, filed by the user or `service-quota-check` | Yes |
+| `KEY_RANGE` | one partition's key range | write sharding or a higher-cardinality partition key for one hot key, eventually consistent reads for hot reads, or rate-limiting scans and key-ordered writes for a rolling hot partition | No |
+| `PROVISIONED` | provisioned capacity on a table, or on reads from an index, including auto scaling lag | the table's or GSI's own capacity, auto scaling (a higher minimum, a lower target, a higher maximum, every GSI covered), or on-demand | No |
+| `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity or auto scaling when it lacks write capacity; a higher-cardinality partition key when a GSI partition is hot (either capacity mode); in the on-demand ramp case of section (o) of the reference, instead a pre-warm of the GSI's warm throughput; for either reason, fewer projected attributes when the GSI's projection is not `KEYS_ONLY` | No |
+| `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1`, after confirming with the owner, who set it on purpose | No |
+| `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase in the table's Region and in every replica Region of a global table, after the pending-request check, filed by the user or `service-quota-check` | Yes |
 | `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales, on a table or on reads from an index | pre-warm with warm throughput, or, for growth past double a table's previous peak, spread it over at least 30 minutes | No |
 | `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | Not known until that check |
 | `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and its owner (Step 4, rule 1 in SKILL.md) | No DynamoDB throughput quota increase |
@@ -45,13 +48,14 @@ or a sample file in chat with the same verdict lines and no file.
 
 ## When to use
 
-Use it for any DynamoDB throttle, with or without a table name: throttling while consumed capacity
-is below provisioned, `ProvisionedThroughputExceededException`, `ThrottlingException` on an on-demand
-table, `RequestLimitExceeded`, a reason such as `TableWriteKeyRangeThroughputExceeded`, an index ARN
-in a base-table write error, `ThrottledRequests` climbing, throttling at the start of every spike
-despite auto scaling, a new on-demand table throttling at launch, "which quota do I raise", a request
-to raise table capacity or quota (answered with the four-part answer at the end of Step 7 in
-SKILL.md), "write sharding or a bigger table", or a throttling risk review before a peak.
+Use it for any DynamoDB throttle, with or without a table name: throttling while consumed capacity is
+below provisioned, `ProvisionedThroughputExceededException`, `ThrottlingException` (including on an
+on-demand table), `RequestLimitExceeded`, a reason such as `TableWriteKeyRangeThroughputExceeded`, an
+index ARN in a base-table write error, `ThrottledRequests` climbing, throttling at the start of every
+spike despite auto scaling, a new on-demand table throttling at launch, a hot partition, "which quota
+do I raise", a request to raise table capacity or quota (answered with the four-part answer at the
+end of Step 7 in SKILL.md), "write sharding or a bigger table", or a throttling risk review before a
+peak.
 
 Boundary with neighbouring skills:
 
@@ -90,7 +94,9 @@ in SKILL.md says, which also names what stays with this skill.
   purpose: the skill recommends quota increases and never files them.
 - **AWS resources:** one or more DynamoDB tables that throttle, or that you want reviewed before a
   peak. Contributor Insights in throttled keys mode on those tables (and their GSIs) lets the skill
-  name the hot key; without it the hot key is reported as not determinable.
+  name the hot key; for GSI key skew it reads the GSI's most accessed keys, which Contributor Insights
+  holds in accessed and throttled keys mode. Without Contributor Insights the hot key is reported as
+  not determinable.
 - **Agent:** AWS Ops Agent with the skill uploaded to your Agent Space (Chat tasks and Incident RCA
   agent types).
 
@@ -98,10 +104,13 @@ in SKILL.md says, which also names what stays with this skill.
 
 - It never reads items, so it cannot see item sizes or attribute shapes; those questions go to
   `dynamodb-data-health-inspection`.
-- Without the exception text and without the cause-specific metrics (for example a window before the
-  metrics existed), the verdict is `INCONCLUSIVE` with an escalation packet.
-- Application code, SDK retry settings and client-side latency are outside what it can read; it
-  names them as checks for the user.
+- When nothing decides the class and only the aggregates show throttling (for example no
+  `ThrottlingReasons` value and a window before the cause-specific metrics existed), the verdict is
+  `INCONCLUSIVE`: the likeliest class as a candidate, the check that would decide it and an escalation
+  packet.
+- Application code, SDK retry settings and client-side latency are outside what it can read; it asks
+  only for what the control plane cannot show: the exact exception text, the SDK version and, in a
+  review, the expected peak rate.
 
 ## Agent Types
 
@@ -165,5 +174,5 @@ Users should validate in a non-production environment first.
 
 This skill is **read-only, recommend-only and control-plane only**. It never changes a table, a
 scaling policy, a Contributor Insights setting or a quota, and never reads item data. Capacity, warm
-throughput and quota changes it recommends can raise cost (a warm throughput increase cannot be
-reversed and is billed), so review every recommendation before applying it.
+throughput and quota changes it recommends can raise cost (warm throughput cannot be decreased once
+raised, and a proactive increase is billed), so review every recommendation before applying it.

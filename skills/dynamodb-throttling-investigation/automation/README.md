@@ -17,9 +17,10 @@ actions in five statements. Attach it to the role AWS Ops Agent (formerly AWS De
   `DescribeScalingPolicies` (target utilization) and `DescribeScalingActivities` (when capacity
   actually changed), for provisioned tables and their GSIs.
 - **`CloudWatchMetricsAndInsightsRead`**: `GetMetricData` and `GetMetricStatistics` (the eight
-  cause-specific throttle metrics, the aggregate throttle metrics, consumed and provisioned capacity),
-  `ListMetrics` (finding the tables and GSIs that throttled recently), `GetInsightRuleReport` (the
-  Contributor Insights most-throttled-keys report) and `DescribeAlarms` (whether a throttle alarm
+  cause-specific throttle metrics, the aggregate throttle metrics, consumed and provisioned capacity,
+  the on-demand and account maximums), `ListMetrics` (finding the tables and GSIs that throttled
+  recently), `GetInsightRuleReport` (the Contributor Insights most-throttled-keys report and, for GSI
+  key skew, the GSI's most-accessed-keys report) and `DescribeAlarms` (whether a throttle alarm
   exists, in a review).
 - **`ServiceQuotasRead`**: `GetServiceQuota`, `ListServiceQuotas` and `GetAWSDefaultServiceQuota` (the
   applied and default per-table read and write throughput limits, quota codes L-CF0CBE56 and
