@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.8
+- Added the approval-gated `aws-gpu-diagnostics-mcp` handoff for node-local GPU evidence.
+
 ## 1.0.7
 - `technical-domains` uses `AI/ML` instead of `Machine Learning` and `GenAI`, so catalogs list every AI skill under one domain.
 
