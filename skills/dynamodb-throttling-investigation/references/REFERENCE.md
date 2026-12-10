@@ -179,7 +179,9 @@ capacity mode, and general/gr/ddb.html the names and codes:
 - Provisioned mode. The table-level quota (table-level read throughput limit `L-CF0CBE56`, table-level
   write throughput limit `L-AB614373`, 40,000 each by default) is "the maximum amount of read and
   write capacity units that can be provisioned for any table or any of its GSIs in the Region": each
-  table and each GSI is compared with it on its own. The account-level quota (account-level read
+  table and each GSI is compared with it on its own. Warm throughput is compared with it too:
+  warm-throughput.html says "You can pre-warm your table up to the table or index quota limit for your
+  account in that Region". The account-level quota (account-level read
   throughput limit `L-34F6A552`, account-level write throughput limit `L-34F8CCC8`, 80,000 each by
   default) applies to the table plus all its GSIs, and to "the total of all provisioned tables and
   their GSIs" in the Region. This skill reads only the named table, so before a provisioned change is
@@ -413,7 +415,9 @@ the user applies.
   quota, the quota prerequisite in section (j)).
 - **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
-  per-table account quota still applies). The owner set it on purpose, so confirm first. Watch
+  per-table account quota still applies). The maximum "must be lower than the default throughput
+  quota that is available for any on-demand table, or individual global secondary index within that
+  table" (on-demand-capacity-mode-max-throughput.html). The owner set it on purpose, so confirm first. Watch
   `OnDemandMaxReadRequestUnits` and `OnDemandMaxWriteRequestUnits`. On a global table the setting
   applies to every replica. It is not a Service Quota.
 - **`ACCOUNT_LIMIT`:** request an increase of `L-CF0CBE56` (reads) or `L-AB614373` (writes) in the
