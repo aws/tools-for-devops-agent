@@ -10,7 +10,7 @@ documentation behind every fact.
 |---|---|---|
 | `TableReadKeyRangeThroughputExceeded` | `ReadKeyRangeThroughputThrottleEvents` | `KEY_RANGE` (or `ONDEMAND_RAMP`) |
 | `TableWriteKeyRangeThroughputExceeded` | `WriteKeyRangeThroughputThrottleEvents` | `KEY_RANGE` (or `ONDEMAND_RAMP`) |
-| `IndexReadKeyRangeThroughputExceeded` | `ReadKeyRangeThroughputThrottleEvents` (GSI) | `KEY_RANGE` |
+| `IndexReadKeyRangeThroughputExceeded` | `ReadKeyRangeThroughputThrottleEvents` (GSI) | `KEY_RANGE` (or `ONDEMAND_RAMP`) |
 | `IndexWriteKeyRangeThroughputExceeded` | `WriteKeyRangeThroughputThrottleEvents` (GSI) | `GSI_BACKPRESSURE` |
 | `TableReadProvisionedThroughputExceeded` | `ReadProvisionedThroughputThrottleEvents` | `PROVISIONED` |
 | `TableWriteProvisionedThroughputExceeded` | `WriteProvisionedThroughputThrottleEvents` | `PROVISIONED` |
@@ -231,7 +231,7 @@ and "write quota" (the `ACCOUNT_LIMIT` row below).
 
 | Token | Signal | Cause-specific metric | Mode | DynamoDB throughput quota increase? |
 |---|---|---|---|---|
-| `KEY_RANGE` | limit type `KeyRangeThroughputExceeded`: a hot or rolling partition | `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | both | No. The per-partition ceiling is 3,000 read units and 1,000 write units per second |
+| `KEY_RANGE` | limit type `KeyRangeThroughputExceeded` on a table, or on reads from an index: a hot or rolling partition | `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | both | No. The per-partition ceiling is 3,000 read units and 1,000 write units per second |
 | `PROVISIONED` | `ProvisionedThroughputExceeded` on a table, or on reads from an index | `ReadProvisionedThroughputThrottleEvents`, `WriteProvisionedThroughputThrottleEvents` | provisioned | No. The table or GSI capacity setting, or auto scaling lag |
 | `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded` |
 | `ONDEMAND_MAX` | `MaxOnDemandThroughputExceeded` | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | on-demand | No. The owner-set `MaxReadRequestUnits` or `MaxWriteRequestUnits` |
