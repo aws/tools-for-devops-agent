@@ -36,13 +36,8 @@ Initial release.
   check, investigate or review, or when an incident is open, it first reads quota codes L-CF0CBE56
   and L-AB614373 (default 40,000 each), checks for a pending request and covers global table replica
   Regions.
-- Gives the exact fix per ceiling (write sharding or a higher-cardinality partition key for one hot
-  key, eventually consistent reads for hot reads, rate-limited scans and key-ordered writes for a
-  rolling hot partition; capacity, auto scaling settings or on-demand; the GSI's own capacity or key,
-  and fewer projected attributes when its projection is not `KEYS_ONLY`; `MaxReadRequestUnits` and
-  `MaxWriteRequestUnits`, after confirming with the owner; the quota request; pre-warming with warm
-  throughput or, for growth past double a table's previous peak, spreading it over at least 30
-  minutes), plus false-signal rules, severity levels, a review mode before a peak event and an
+- Gives the exact fix per ceiling (listed per token in the Key Capabilities table of `README.md`),
+  plus false-signal rules, severity levels, a review mode before a peak event and an
   escalation packet, added to the report when a finding is High or Critical or the verdict is
   `INCONCLUSIVE`, and given in chat when asked what to put in a support case.
 - Names its boundary with `dynamodb-data-health-inspection`, `dynamodb-latency`, `service-quota-check`,
