@@ -475,6 +475,12 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateTable.html
 - ProvisionedThroughput (`ReadCapacityUnits` and `WriteCapacityUnits` both required):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ProvisionedThroughput.html
+- DescribeTable (`Table` in the response, with `BillingModeSummary` and `ProvisionedThroughput`):
+  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeTable.html
+- TableDescription (`BillingModeSummary` and `ProvisionedThroughput` of a table):
+  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TableDescription.html
+- BillingModeSummary (`BillingMode` values `PROVISIONED` and `PAY_PER_REQUEST`):
+  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BillingModeSummary.html
 - DescribeContributorInsights:
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeContributorInsights.html
 - DescribeGlobalTable (legacy global tables):

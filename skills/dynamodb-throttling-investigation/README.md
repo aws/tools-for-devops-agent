@@ -27,7 +27,7 @@ token per finding from a closed set, the evidence behind it and the matching fix
 | `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase, filed by the user or `service-quota-check` | Yes |
 | `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales | pre-warm with warm throughput, or spread growth over at least 30 minutes | No |
 | `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | Not known until that check |
-| `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and the skill that owns it | No DynamoDB throughput quota increase |
+| `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and its owner (Step 4, rule 1 in SKILL.md) | No DynamoDB throughput quota increase |
 
 It also runs a proactive review before a peak event, tagging each risk with the ceiling it would
 hit. It writes a Markdown report for a live diagnosis (`dynamodb-throttle-<table>-<YYYY-MM-DD>.md`)
