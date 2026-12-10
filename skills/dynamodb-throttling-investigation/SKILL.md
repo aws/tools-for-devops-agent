@@ -357,7 +357,9 @@ For a risk review before a peak: 14 days, every table from `ListTables` (or the 
   for a GSI's writes);
   an expected peak of a table or any of its GSIs, or of the table plus all GSIs combined, above the
   per-table quota in any replica Region (AWS documents the quota scope both ways; check both)
-  (`ACCOUNT_LIMIT`); a low-cardinality GSI partition key (`GSI_BACKPRESSURE`; `KEY_RANGE` for the GSI's reads);
+  (`ACCOUNT_LIMIT`);
+- either capacity mode: a low-cardinality GSI partition key (`GSI_BACKPRESSURE`; `KEY_RANGE` for the
+  GSI's reads);
 - Contributor Insights off (hot keys not determinable), and no throttle alarm in
   `cloudwatch:DescribeAlarms` (such an alarm should treat missing data as not breaching).
 
