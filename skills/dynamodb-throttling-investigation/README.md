@@ -12,12 +12,15 @@ exceeded the maximum its owner configured. Only the account-level quota is fixed
 increase, so the common advice "add capacity" is wrong for most throttles.
 
 The skill reads the `ThrottlingReasons` field of the exception when the user has it. When asked to
-check, investigate or review, or when an incident is open, it also reads the eight cause-specific
-CloudWatch throttle metrics per table and per GSI, the capacity settings, the auto scaling
-configuration in provisioned mode and, when the token is `KEY_RANGE` or `ONDEMAND_RAMP` or a GSI
-partition key is suspected, the Contributor Insights reports. A described symptom is answered from the
-skill's own rules, with the live check offered in one line. It returns one verdict token per finding
-from a closed set, the evidence behind it and the matching fix.
+check, investigate or review, or when an incident is open, it also reads the table configuration
+(capacity mode and settings, GSIs, the auto scaling configuration in provisioned mode and the
+Contributor Insights state), the eight cause-specific CloudWatch throttle metrics and the aggregate
+throttle metrics per table and per GSI, the Contributor Insights reports when the token is
+`KEY_RANGE` or `ONDEMAND_RAMP` or a GSI partition key is suspected, and the quota when the token is
+`ACCOUNT_LIMIT`: the applied quota, the default and any pending request, in the table's Region and in
+each replica Region of a global table. A described symptom is answered from the skill's own rules,
+with the live check offered in one line. It returns one verdict token per finding from a closed set,
+the evidence behind it and the matching fix.
 
 ## Key Capabilities
 
