@@ -358,7 +358,9 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500, which
    also carries `ReadCapacityUnits`; on an on-demand table the request also sets `BillingMode`
    `PROVISIONED` and each GSI's own values (section (o)). Give it even when the verdict says it will
-   not help. For any token but `INCONCLUSIVE`, when the verdict's token has a different fix in the
+   not help. When the change written out sets capacity or warm throughput above a quota, as the quota
+   prerequisite in section (j) defines it, also state that prerequisite, whether or not a quota
+   increase was asked. For any token but `INCONCLUSIVE`, when the verdict's token has a different fix in the
    list above, mark the requested change as not the fix, with one line on why it is not, then give
    that token's fix from the list (for `ACCOUNT_LIMIT`, part 4 gives the filing when a quota increase
    was asked). For `INCONCLUSIVE`, say that the requested change is not shown to be the fix until the

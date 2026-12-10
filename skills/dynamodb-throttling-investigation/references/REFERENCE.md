@@ -143,8 +143,9 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 - Service code `dynamodb`. Table-level read throughput limit `L-CF0CBE56`, table-level write
   throughput limit `L-AB614373`, default 40,000 each, adjustable. Concurrent control plane operations
   `L-1BB77E89`, default 500.
-- The CLI service name is `service-quotas`. The per-table quota applies to the table and all its GSIs
-  together, per Region. On-demand tables have no account-level throughput quota; the account-level
+- The CLI service name is `service-quotas`. The per-table quota applies per Region; AWS documents
+  its scope two ways, each table or GSI alone or the table and all its GSIs combined (section (a)).
+  On-demand tables have no account-level throughput quota; the account-level
   80,000 (provisioned quota) applies to provisioned tables.
 - `ListRequestedServiceQuotaChangeHistoryByQuota` statuses: `PENDING`, `CASE_OPENED`, `APPROVED`,
   `DENIED`, `CASE_CLOSED`, `NOT_APPROVED`, `INVALID_REQUEST`. A request in `PENDING` or `CASE_OPENED`
@@ -173,7 +174,8 @@ rule 1 (another service's quota belongs to `service-quota-check`). Every other t
 its fix.
 
 **Quota prerequisite.** When a token's own fix sets capacity or warm throughput above the per-table
-quota (40,000 by default, the table and its GSIs together, (h)), or provisioned capacity above the
+quota (40,000 by default) under either documented scope (each table or GSI alone, or the table and
+all its GSIs combined; section (a), check both as `SKILL.md` Step 8 does), or provisioned capacity above the
 account-level provisioned quota (80,000 by default, L-34F6A552 for reads and L-34F8CCC8 for writes,
 (f)), that quota is raised first ((e), (f)). That raise is a prerequisite of the fix, not a fix of
 the throttle.
@@ -285,8 +287,9 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    - Connection timeouts with no throttle events go to `aws-db-connectivity-pathtrace`, slow
      successful requests to `dynamodb-latency`, throttling from another service to
      `service-quota-check`.
-2. **`ACCOUNT_LIMIT`: any `AccountLimitExceeded` reason.** An on-demand table, or the table and its
-   GSIs together, consumed more than the per-table account-level quota of the Region.
+2. **`ACCOUNT_LIMIT`: any `AccountLimitExceeded` reason.** An on-demand table or GSI alone, or the
+   table and its GSIs combined (the two scopes AWS documents, section (a)), consumed more than the
+   per-table account-level quota of the Region.
    `IndexWriteAccountLimitExceeded` after a base-table write is GSI back pressure from the same quota;
    the token stays `ACCOUNT_LIMIT` because the quota is the lever.
 3. **`ONDEMAND_MAX`: any `MaxOnDemandThroughputExceeded` reason.** Traffic passed the
