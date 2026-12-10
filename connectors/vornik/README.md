@@ -22,7 +22,7 @@ This key lists `recall`, `recent_memory`, `memory_list`, `list_scopes`, `skill_s
 Vornik's daemon serves plain HTTP on its own port, so put TLS in front of it.
 
 - **In your VPC:** create a [private connection](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-to-privately-hosted-tools.html) to the TLS endpoint, with its port in the port ranges, and select it when you connect. If the certificate comes from a private certificate authority, add that authority's certificate to the private connection.
-- **Over the internet:** Vornik's installer can put Caddy in front of the daemon (`VORNIK_PUBLIC_HOSTNAME=<name>`). Allow port 443 only from the DevOps Agent IP addresses on the [security page](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security.html).
+- **Over the internet:** Vornik's installer can put Caddy in front of the daemon (`VORNIK_PUBLIC_HOSTNAME=<name>`). Allow port 443 only from the IP addresses of AWS Ops Agent (formerly AWS DevOps Agent) listed on its [security page](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security.html).
 
 Expose only the TLS port: the daemon's own port (8080 by default) serves plain HTTP, so keep it on loopback or close it in the firewall. Without a valid key, the endpoint answers 401.
 
@@ -34,7 +34,7 @@ Expose only the TLS port: the daemon's own port (8080 by default) serves plain H
 | **Vornik HTTPS port** | Port TLS listens on | `443` |
 | **Vornik companion key** | The `sk-vornik-…` key from the grant | |
 
-When you connect, AWS DevOps Agent lists the tools, so a wrong key fails the connection. In the Agent Space, allowlist the tools your key's profile lists.
+When you connect, AWS Ops Agent lists the tools, so a wrong key fails the connection. In the Agent Space, allowlist the tools your key's profile lists.
 
 ## Try it
 
