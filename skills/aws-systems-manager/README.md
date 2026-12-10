@@ -4,7 +4,7 @@
 
 ## Purpose
 
-One skill for AWS Systems Manager tasks in DevOps Agent. A short description selects the skill; `SKILL.md` routes each request to one task chapter and sets the safety rules every chapter follows; the agent loads only the chapter it needs. New Systems Manager capabilities are added as chapters under `references/<capability>/`, so they share one entry point and one safety contract instead of competing as separate skills.
+One skill for AWS Systems Manager tasks in AWS Ops Agent (formerly AWS DevOps Agent). A short description selects the skill; `SKILL.md` routes each request to one task chapter and sets the safety rules every chapter follows; the agent loads only the chapter it needs. New Systems Manager capabilities are added as chapters under `references/<capability>/`, so they share one entry point and one safety contract instead of competing as separate skills.
 
 The skill currently covers **Automation**, and failure investigation across Automation, **Run Command** and **State Manager**:
 
@@ -51,13 +51,13 @@ This skill is used by the following agent types:
 - **Prevention** (`PREVENTION`) — recommend remediation runbooks and review account-owned runbooks
 - **Release readiness review** (`RELEASE_READINESS_REVIEW`) — review runbooks that ship with a release
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 To deploy this skill to your Agent Space, you can use any of three ways:
 
 **Option A: Import from GitHub (recommended)**
 
-If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, you can import this skill directly from the repository. In the DevOps Agent web app, go to Settings → Add Skill → Import from repository, then point to the `skills/aws-systems-manager` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) for full instructions.
+If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, you can import this skill directly from the repository. In the Ops Agent web app, go to Settings → Add Skill → Import from repository, then point to the `skills/aws-systems-manager` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) for full instructions.
 
 **Option B: Upload as a zip file**
 
@@ -68,7 +68,7 @@ If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsa
    zip -r aws-systems-manager.zip aws-systems-manager/ -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' '*/CHANGELOG.md' '*/evals/*'
    ```
 
-2. In the AWS DevOps Agent web app, navigate to the **Skills** page.
+2. In the AWS Ops Agent web app, navigate to the **Skills** page.
 3. Click **Add skill** → **Upload skill**.
 4. Drag and drop the zip file.
 5. Select the agent types: **Chat tasks**, **Incident triage**, **Incident RCA**, **Incident mitigation**, **Prevention** and **Release readiness review**.
@@ -76,7 +76,7 @@ If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsa
 
 **Option C: Upload via the Asset API**
 
-Use the AWS DevOps Agent Asset API to manage the skill programmatically. Assign it to the `CHAT`, `INCIDENT_TRIAGE`, `INCIDENT_RCA`, `INCIDENT_MITIGATION`, `PREVENTION` and `RELEASE_READINESS_REVIEW` agent types. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end).
+Use the AWS Ops Agent Asset API to manage the skill programmatically. Assign it to the `CHAT`, `INCIDENT_TRIAGE`, `INCIDENT_RCA`, `INCIDENT_MITIGATION`, `PREVENTION` and `RELEASE_READINESS_REVIEW` agent types. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end).
 
 ## How to Use This Skill
 

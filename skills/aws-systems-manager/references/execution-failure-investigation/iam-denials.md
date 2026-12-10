@@ -71,7 +71,7 @@ always apply; this file gives the detail behind them.
   denial comes from another policy (boundary, SCP, resource or session policy):
   report it as a hypothesis, with the row of automation-and-associations.md for "the role's
   policies allow the action", and list no action to add. AWS-managed
-  policies attached to the role can't be read through DevOps Agent: say that
+  policies attached to the role can't be read through Ops Agent: say that
   whether they allow the action is not observable, and keep the candidates.
 - **Not observable:** when no message or event names the action (CloudTrail
   `LookupEvents` holds management events only, so data-plane denials such as S3

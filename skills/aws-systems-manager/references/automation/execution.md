@@ -29,7 +29,7 @@ If the runbook isn't chosen yet, find it first with the runbook discovery chapte
 | Stop an execution | `ssm:StopAutomationExecution` | A person |
 | Approve or reject a waiting step | `ssm:SendAutomationSignal` | A person listed as an approver in the runbook |
 
-The DevOps Agent managed policy grants the read actions and none of the others. Don't ask
+The Ops Agent managed policy grants the read actions and none of the others. Don't ask
 for wider permissions to work around this.
 
 ## Workflow
