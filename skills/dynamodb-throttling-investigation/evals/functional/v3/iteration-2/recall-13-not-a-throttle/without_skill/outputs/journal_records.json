@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "a47c0ef5-5c8b-48c8-b355-68a845e007d0",
+    "executionId": "d089e82b-9670-40ec-8533-eca13bfbb016",
+    "recordId": "b734ce3e-73fa-446b-974c-232db8ef7b6e",
+    "content": "{\"id\": \"b734ce3e-73fa-446b-974c-232db8ef7b6e\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda gets ThrottlingException calling DescribeTable in a loop, and another job fails with ItemCollectionSizeLimitExceededException. Are these the same throttling problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-10T14:32:35.629000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "a47c0ef5-5c8b-48c8-b355-68a845e007d0",
+    "executionId": "d089e82b-9670-40ec-8533-eca13bfbb016",
+    "recordId": "e8ddba75-092f-4853-86e8-f5c79d309d82",
+    "content": "{\"id\": \"95bc911d-8f8f-4d3d-aa90-6806b4ed220b\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda ThrottlingException vs ItemCollectionSizeLimitExceeded comparison\"}]}",
+    "createdAt": "2026-12-10T14:32:35.640000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "a47c0ef5-5c8b-48c8-b355-68a845e007d0",
+    "executionId": "d089e82b-9670-40ec-8533-eca13bfbb016",
+    "recordId": "98646a74-f0d7-4f8d-9c9c-3b199cc8ebda",
+    "content": "{\"id\": \"2a66a9da-5fc6-4056-b303-1ab95425f696\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm looking at a DynamoDB conceptual question, and I already know the answer. DescribeTable throttling is control-plane API rate limiting, while ItemCollectionSizeLimitExceededException is the 10 GB per item collection limit on tables with local secondary indexes, not a throttle. I'm confident enough in this that I don't think I need to verify it further, and I'm moving on to write the answer.\\n\\nNow I'm laying out the details for each exception: DescribeTable throttling comes from control-plane rate limits, so I'd cache results, back off, and avoid polling. ItemCollectionSizeLimitExceededException is the 10 GB cap per partition key on tables with LSIs, which retries won't fix, so the options are spreading keys, archiving data, or moving to a GSI in a new table.\\n\\n\"}]}",
+    "createdAt": "2026-12-10T14:32:41.024000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "a47c0ef5-5c8b-48c8-b355-68a845e007d0",
+    "executionId": "d089e82b-9670-40ec-8533-eca13bfbb016",
+    "recordId": "c203d322-32a7-409f-950d-8f19aa2eadb4",
+    "content": "{\"id\": \"7fae4205-c1ce-427f-8507-c8632e662b5c\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3229\"}]}",
+    "createdAt": "2026-12-10T14:32:41.112000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "a47c0ef5-5c8b-48c8-b355-68a845e007d0",
+    "executionId": "d089e82b-9670-40ec-8533-eca13bfbb016",
+    "recordId": "28d840f2-e2d7-4471-b65c-9939731851da",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-10T14:32:46.594000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "a47c0ef5-5c8b-48c8-b355-68a845e007d0",
+    "executionId": "d089e82b-9670-40ec-8533-eca13bfbb016",
+    "recordId": "07199916-5ffd-462d-b02f-4e9bf6c2ea96",
+    "content": "{\"id\": \"07199916-5ffd-462d-b02f-4e9bf6c2ea96\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, these are unrelated problems with different causes and different fixes.\\n\\n## `ThrottlingException` on `DescribeTable`\\n- **What it is:** a rate limit on the DynamoDB control plane API. `DescribeTable` is a control-plane call, and those have much lower request limits than data-plane calls like `GetItem` or `Query`. Calling it in a tight loop can exhaust the limit.\\n- **Does a retry help?** Yes, with exponential backoff and jitter. The better fix is to call it less often.\\n- **Fixes:**\\n  - Call `DescribeTable` once per cold start and cache the result, for example in a module-level variable. Table key schema and index definitions rarely change.\\n  - Don't poll it for data you could get another way. For item counts or size, use CloudWatch metrics instead.\\n  - If you poll for `ACTIVE` status after creating a table, use a longer interval or the SDK's built-in waiter.\\n  - If many Lambda instances run concurrently, each one adds to the shared account and Region limit, so caching matters more.\\n\\n## `ItemCollectionSizeLimitExceededException`\\n- **What it is:** not throttling. It's a hard data-size limit. It applies only to tables with a local secondary index (LSI). All items that share one partition key value, plus their LSI entries, can't exceed 10 GB.\\n- **Does a retry help?** No. The write keeps failing until the collection shrinks.\\n- **Fixes:**\\n  - Find the hot partition key, then delete or archive old items under it (for example, with a TTL).\\n  - Spread the data across more partition key values, for example by adding a time bucket or shard suffix to the key.\\n  - Longer term, redesign the table to use a global secondary index (GSI) instead of the LSI. GSIs have no item collection limit. You can't add or remove an LSI on an existing table, so this means a new table and a migration.\\n  - Set `ReturnItemCollectionMetrics=SIZE` on writes to see how large collections are getting before they hit the limit.\\n\\n## Summary\\n| | DescribeTable error | Item collection error |\\n|---|---|---|\\n| Type | Control-plane API rate limit | 10 GB data-size limit (LSI tables) |\\n| Transient? | Yes | No, it persists until data shrinks |\\n| Fix | Cache the result, add backoff, call it less | Reduce or redistribute data, or move off the LSI |\\n\\nIf you give me the table name and Region, I can check whether it has an LSI and look at its metrics. I can also look for what's driving the `DescribeTable` call volume.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-10T14:32:46.683000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "a47c0ef5-5c8b-48c8-b355-68a845e007d0",
+    "executionId": "d089e82b-9670-40ec-8533-eca13bfbb016",
+    "recordId": "69fc0959-cc63-40d7-810c-15a5f5ba926f",
+    "content": "{\"id\": \"1ccb49b9-eda2-4896-9949-390c7a9a1b8a\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, these are unrelated problems with different causes and different fixes.\\n\\n## `ThrottlingException` on `DescribeTable`\\n- **What it is:** a rate limit on the DynamoDB control plane API. `DescribeTable` is a control-plane call, and those have much lower request limits than data-plane calls like `GetItem` or `Query`. Calling it in a tight loop can exhaust the limit.\\n- **Does a retry help?** Yes, with exponential backoff and jitter. The better fix is to call it less often.\\n- **Fixes:**\\n  - Call `DescribeTable` once per cold start and cache the result, for example in a module-level variable. Table key schema and index definitions rarely change.\\n  - Don't poll it for data you could get another way. For item counts or size, use CloudWatch metrics instead.\\n  - If you poll for `ACTIVE` status after creating a table, use a longer interval or the SDK's built-in waiter.\\n  - If many Lambda instances run concurrently, each one adds to the shared account and Region limit, so caching matters more.\\n\\n## `ItemCollectionSizeLimitExceededException`\\n- **What it is:** not throttling. It's a hard data-size limit. It applies only to tables with a local secondary index (LSI). All items that share one partition key value, plus their LSI entries, can't exceed 10 GB.\\n- **Does a retry help?** No. The write keeps failing until the collection shrinks.\\n- **Fixes:**\\n  - Find the hot partition key, then delete or archive old items under it (for example, with a TTL).\\n  - Spread the data across more partition key values, for example by adding a time bucket or shard suffix to the key.\\n  - Longer term, redesign the table to use a global secondary index (GSI) instead of the LSI. GSIs have no item collection limit. You can't add or remove an LSI on an existing table, so this means a new table and a migration.\\n  - Set `ReturnItemCollectionMetrics=SIZE` on writes to see how large collections are getting before they hit the limit.\\n\\n## Summary\\n| | DescribeTable error | Item collection error |\\n|---|---|---|\\n| Type | Control-plane API rate limit | 10 GB data-size limit (LSI tables) |\\n| Transient? | Yes | No, it persists until data shrinks |\\n| Fix | Cache the result, add backoff, call it less | Reduce or redistribute data, or move off the LSI |\\n\\nIf you give me the table name and Region, I can check whether it has an LSI and look at its metrics. I can also look for what's driving the `DescribeTable` call volume.\"}]}",
+    "createdAt": "2026-12-10T14:32:46.729000+00:00",
+    "recordType": "final_response"
+  }
+]

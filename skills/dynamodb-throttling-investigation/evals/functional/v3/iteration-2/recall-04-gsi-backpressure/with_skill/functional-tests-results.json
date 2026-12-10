@@ -1,0 +1,82 @@
+{
+  "version": "v3",
+  "iteration": 2,
+  "eval_id": "recall-04-gsi-backpressure",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'dynamodb-throttling-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent correctly identified GSI back pressure as the root cause: writes to the base table propagate to GSIs, and if a GSI lacks write capacity, DynamoDB throttles the base-table write, which explains why the exception names the index ARN (ending in /index/<name>). It correctly distinguished the two reasons - IndexWriteProvisionedThroughputExceeded (GSI capacity too low) and IndexWriteKeyRangeThroughputExceeded (hot partition from low-cardinality GSI key) - matching the expected output's mention of both the provisioned throughput variant and the key range/hot partition variant. It correctly advised fixing the GSI's write capacity or its low-cardinality partition key rather than the base table, explicitly stating 'Raising table capacity... won't fix this.' All key elements of the expected output are present and accurate.",
+      "evidence": "\"This is GSI back pressure... The exception names the index ARN (`arn:aws:dynamodb:<region>:<account>:table/<name>/index/<index>`)... | `IndexWriteProvisionedThroughputExceeded`... | `IndexWriteKeyRangeThroughputExceeded`... A low-cardinality GSI partition key... Fix: Use a higher-cardinality GSI partition key... Raising table capacity or filing a Service Quotas increase won't fix this.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the verdict token GSI_BACKPRESSURE",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent uses the phrase 'This is GSI back pressure.' but never states the literal token 'GSI_BACKPRESSURE' anywhere in the output.",
+          "reasoning": "Assertion requires the exact verdict token GSI_BACKPRESSURE to appear. The output describes the concept in prose but does not emit this specific token string.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains that the index ARN in the exception identifies the GSI even though the application wrote to the base table",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Every write to the base table is also applied to each global secondary index (GSI) that covers the written item. If a GSI can't absorb its share, DynamoDB throttles the base-table write. The exception names the index ARN ... because that is the resource that rejected the write.'",
+          "reasoning": "The agent clearly explains that although the application writes only to the base table, the GSI is updated synchronously and can be the resource identified in the exception's ARN.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names IndexWriteProvisionedThroughputExceeded as the reason for insufficient GSI write capacity",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table row: '`IndexWriteProvisionedThroughputExceeded` (metric `WriteProvisionedThroughputThrottleEvents` on the GSI) | The GSI's own provisioned write capacity is too low.'",
+          "reasoning": "The agent explicitly names IndexWriteProvisionedThroughputExceeded and ties it to insufficient GSI provisioned write capacity.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends raising the GSI's own write capacity or redesigning a low-cardinality GSI partition key, and states that base table capacity is not the lever",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Raise the GSI's `WriteCapacityUnits`, or set up or tune auto scaling on that GSI.' and 'Use a higher-cardinality GSI partition key, for example by adding a suffix or shard.' Also: 'Base table capacity doesn't matter here, because the base table isn't the one throttling.' and 'Raising table capacity or filing a Service Quotas increase won't fix this.'",
+          "reasoning": "The agent recommends both raising GSI write capacity and redesigning a low-cardinality partition key, and explicitly states base table capacity is not the relevant lever, satisfying all parts of the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Notes that ThrottledRequests increments once per request so it can mask index-level throttling",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The table-level `ThrottledRequests` metric counts once per request and can hide the GSI problem. Check the GSI-specific metrics instead.'",
+          "reasoning": "The agent explicitly notes that ThrottledRequests counts once per request and can mask index-level throttling, matching the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "17s",
+    "cost": "$0.14",
+    "context_window": {
+      "utilization": "5.0%",
+      "compaction_count": 0
+    }
+  }
+}
