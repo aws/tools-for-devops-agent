@@ -1,12 +1,13 @@
 # Reference: DynamoDB throttle ceilings and quotas
 
-`SKILL.md` carries the workflow and points here, section by section, for the lookup tables (verdict
-tokens, throttling reasons, documented messages, severity levels), the edge cases and the AWS
-documentation behind every fact.
+`SKILL.md` carries the workflow and points here, section by section, for the lookup tables (throttling
+reasons, documented messages, severity levels), the reads, the metric semantics, the escalation packet
+fields, the edge cases and the AWS documentation behind every fact. Sections (j), (n), (o) and (q) are
+in `RULES-AND-FIXES.md`.
 
 ## (a) The 16 throttling reasons, their metrics and tokens
 
-| Throttling reason | Cause-specific metric (index rows: add `GlobalSecondaryIndexName`) | Token |
+| Throttling reason | Cause-specific metric (index rows: the GSI series, section (m)) | Token |
 |---|---|---|
 | `TableReadKeyRangeThroughputExceeded` | `ReadKeyRangeThroughputThrottleEvents` | `KEY_RANGE` (or `ONDEMAND_RAMP`) |
 | `TableWriteKeyRangeThroughputExceeded` | `WriteKeyRangeThroughputThrottleEvents` | `KEY_RANGE` (or `ONDEMAND_RAMP`) |
@@ -74,7 +75,7 @@ between AWS pages:
 | `ProvisionedThroughputExceededException` | Throttling diagnosis workflow Example 1: "The level of configured provisioned throughput for the table was exceeded. Consider increasing your provisioning level with the UpdateTable API." Index form: "The level of configured provisioned throughput for the index was exceeded" |
 | `ThrottlingException`, on-demand maximum | "Throughput exceeds the maximum OnDemandThroughput configured on table or index" (observed on a test table with reason `TableWriteMaxOnDemandThroughputExceeded`) |
 | `ThrottlingException`, key range on an on-demand table | "Throughput exceeds the current capacity of your table or index. DynamoDB is automatically scaling your table or index so please try again shortly. If exceptions persist, check if you have a hot key" followed by a link to the partition key design page (observed on a test table with reason `TableWriteKeyRangeThroughputExceeded`) |
-| `ThrottlingException`, generic | "Rate of requests exceeds the allowed throughput." Control-plane rate limiting (`SKILL.md` Step 4, rule 1) |
+| `ThrottlingException`, generic | "Rate of requests exceeds the allowed throughput." Control-plane rate limiting (rule 1 of section (n) in `RULES-AND-FIXES.md`) |
 | `RequestLimitExceeded` | "Throughput exceeds the current throughput limit for your account." |
 
 The message never decides the class on its own: the same `ThrottlingException` text can carry a
@@ -110,8 +111,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   table typically shows `ReadUnitsPerSecond` 12,000 and `WriteUnitsPerSecond` 4,000.
 - `KeyRangeThroughputExceeded` can cover traffic that temporarily exceeded warm throughput (DynamoDB
   then scales and the throttling is temporary) and traffic not spread over the key range (persistent).
-  The first case is `ONDEMAND_RAMP` within the scope and conditions of `SKILL.md` Step 4, rule 7,
-  its onset condition included.
+  The first case is `ONDEMAND_RAMP` within the scope and conditions of rule 7 of section (n) in
+  `RULES-AND-FIXES.md`, its onset condition included.
   This is the skill's composition of four
   documented facts: throttling-key-range-limit-exceeded-mitigation.html defines the reason as
   per-partition throughput limits; that page and throttling-diagnosing-workflow.html list pre-warm
@@ -136,7 +137,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 - A GSI created on an existing table gets no auto scaling until the backfill finishes and the GSI is
   `ACTIVE`; manage its capacity by hand meanwhile.
 - AWS recommends applying the table's auto scaling settings to its GSIs.
-- Provisioned capacity cannot be raised past the quotas in section (j), Quota prerequisite; raising
+- Provisioned capacity cannot be raised past the quotas in section (j) of `RULES-AND-FIXES.md`, Quota
+  prerequisite; raising
   those quotas is a prerequisite of such a capacity change, not a fix of the throttle.
 
 ## (g) Global tables
@@ -155,7 +157,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   throughput limit `L-AB614373`, default 40,000 each, adjustable. Concurrent control plane operations
   `L-1BB77E89`, default 500.
 - The CLI service name is `service-quotas`. Each quota applies per Region. What the table-level
-  quota and the account-level provisioned quota count in each capacity mode is in section (j), Quota prerequisite.
+  quota and the account-level provisioned quota count in each capacity mode is in section (j) of
+  `RULES-AND-FIXES.md`, Quota prerequisite.
 - `ListRequestedServiceQuotaChangeHistoryByQuota` statuses: `PENDING`, `CASE_OPENED`, `APPROVED`,
   `DENIED`, `CASE_CLOSED`, `NOT_APPROVED`, `INVALID_REQUEST`. A request in `PENDING` or `CASE_OPENED`
   is in flight.
@@ -185,67 +188,6 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   that it be enabled on a table whose keys hold sensitive values.
 - A `FAILED` status with `LimitExceededException` means the per-account Contributor Insights rule
   limit was reached.
-
-## (j) Verdict tokens: signal, metric, mode, Service Quotas
-
-Only `ACCOUNT_LIMIT` takes a DynamoDB throughput quota increase (codes in (h)). For `INCONCLUSIVE`,
-whether one applies is not known until the one check that would decide. `NOT_A_THROTTLE` takes no
-DynamoDB throughput quota increase and names the real limit and its owner from `SKILL.md` Step 4,
-rule 1 (another service's quota belongs to `service-quota-check`). Every other token takes none as
-its fix.
-
-**Quota prerequisite.** When a change this skill writes out (a token's own fix, or a requested change
-in part 3 of `SKILL.md`'s four-part answer) sets provisioned capacity or warm throughput, state the
-lines below that apply to it. A quota the change would pass is raised first; that raise is a
-prerequisite of that change, not a fix of the throttle. ServiceQuotas.html gives the rules per
-capacity mode, and general/gr/ddb.html the names and codes:
-
-- Provisioned mode (a provisioned table, or an on-demand table the change switches to `PROVISIONED`).
-  The table-level quota (table-level read throughput limit `L-CF0CBE56`, table-level write throughput
-  limit `L-AB614373`, 40,000 each by default) is "the maximum amount of read and
-  write capacity units that can be provisioned for any table or any of its GSIs in the Region": each
-  table and each GSI is compared with it on its own. Warm throughput is compared with it too:
-  warm-throughput.html says "You can pre-warm your table up to the table or index quota limit for your
-  account in that Region". The account-level provisioned quota (account-level read
-  throughput limit `L-34F6A552`, account-level write throughput limit `L-34F8CCC8`, 80,000 each by
-  default) applies to the table plus all its GSIs, and to "the total of all provisioned tables and
-  their GSIs" in the Region. This skill does not total the provisioned capacity of every table in the
-  Region, so before a provisioned change is applied the user compares the Region's provisioned
-  total, this change included, with `DescribeLimits`
-  `AccountMaxReadCapacityUnits` or `AccountMaxWriteCapacityUnits`. A table with DynamoDB Streams enabled
-  (`StreamSpecification` `StreamEnabled`, section (l)) is also held to the write throughput limit for
-  DynamoDB Streams, `L-923BEB7A`, 40,000 write capacity units per table by default.
-- On-demand mode. The table-level quota is "the maximum read and write capacity units that are
-  available for any table, or any individual GSI within that table", so a warm throughput value is
-  compared with it for the table and for each GSI. Two AWS pages describe this quota as the table and
-  all its GSIs combined (section (a)), so check both, as `SKILL.md` Step 8 does. "No account-level read
-  and write throughput quotas are applied to tables in on-demand mode."
-- Global table: the replica-Region rule for the table-level write throughput limit is in section (g).
-
-`ACCOUNT_LIMIT` (`AccountLimitExceeded`) is an on-demand token, so its quota is the table-level quota,
-not the account-level provisioned quota. Other lines of this skill name the table-level quota in
-other words: "the account-level quota" (the `SKILL.md` description and opening paragraph, and
-`README.md` Purpose and When to use); "the per-table account-level quota" (the `SKILL.md` opening
-paragraph, Verdict tokens and Step 4, section (n), and `README.md` Purpose and Key Capabilities);
-"the per-table quota" (`SKILL.md` Steps 6 and 8, and sections (a), (e) and (o)); "the per-table
-account quota" (section (o)); "account quota" (`metadata.summary`); and "Per-table read quota"
-and "write quota" (the `ACCOUNT_LIMIT` row below).
-
-| Token | Signal | Cause-specific metric | Mode | DynamoDB throughput quota increase? |
-|---|---|---|---|---|
-| `KEY_RANGE` | limit type `KeyRangeThroughputExceeded` on a table, or on reads from an index: a hot or rolling partition, unless the `ONDEMAND_RAMP` row holds | `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | both | No. The per-partition ceiling is 3,000 read units and 1,000 write units per second |
-| `PROVISIONED` | `ProvisionedThroughputExceeded` on a table, or on reads from an index | `ReadProvisionedThroughputThrottleEvents`, `WriteProvisionedThroughputThrottleEvents` | provisioned | No. The capacity setting of the table, or of the index for reads, or auto scaling lag |
-| `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded`, or, in the on-demand ramp case of section (o), that case's fix |
-| `ONDEMAND_MAX` | `MaxOnDemandThroughputExceeded` | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | on-demand | No. The owner-set `MaxReadRequestUnits` or `MaxWriteRequestUnits` |
-| `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Per-table read quota L-CF0CBE56 and write quota L-AB614373, default 40,000 each, adjustable |
-| `ONDEMAND_RAMP` | `KeyRangeThroughputExceeded` on a table, or on reads from an index, when every condition of `SKILL.md` Step 4, rule 7 holds, its onset condition included; that rule states them in full | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or, for growth past double a table's previous peak, spread it over at least 30 minutes |
-| `INCONCLUSIVE` | no throttling reason and no cause-specific metric in the window | only `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` | any | Not known until the one check that would decide. Escalation packet |
-| `NOT_A_THROTTLE` | not a table throughput throttle (`SKILL.md` Step 4, rule 1) | none | any | No DynamoDB throughput quota increase. Name the real limit and its owner from `SKILL.md` Step 4, rule 1; another service's quota belongs to `service-quota-check` |
-
-The eight cause-specific metrics are the Read and Write forms of four names: `KeyRangeThroughputThrottleEvents`,
-`ProvisionedThroughputThrottleEvents`, `MaxOnDemandThroughputThrottleEvents` and `AccountLimitThrottleEvents`.
-Index series need both `TableName` and `GlobalSecondaryIndexName`; `WriteAccountLimitThrottleEvents` is
-documented with `TableName` only.
 
 ## (k) Severity definitions
 
@@ -327,167 +269,10 @@ The Step 3 reads, `cloudwatch:GetMetricData` (or `GetMetricStatistics`), namespa
   throttled. It masks GSI back pressure; compare it with the event-level and cause-specific metrics of
   each resource.
 
-## (n) Classification rules in detail
-
-The Step 4 rules in full, in the order `SKILL.md` applies them. A reason from Step 1 decides; without one,
-a nonzero cause-specific series from Step 3 decides with the same mapping.
-
-1. **`NOT_A_THROTTLE`: not a table throughput throttle.** Neither table capacity nor a throughput
-   quota fixes any of these; say so.
-   - `ThrottlingException` "Rate of requests exceeds the allowed throughput." on a control-plane call,
-     such as `DescribeTable` in a loop, is API rate limiting (control-plane calls made too rapidly), not
-     a table ceiling. Fix the caller: cache the table description, call less often, back off.
-   - `ItemCollectionSizeLimitExceededException` ("Collection size exceeded.") is the item collection
-     size limit of tables with a local secondary index: the items sharing one partition key value, in
-     the table and its LSIs, cannot exceed 10 GB. It does not apply to GSIs or to tables without an
-     LSI. Fix the data model (delete, shrink or archive items in that collection, or serve the pattern
-     from a GSI) and track sizes with `ReturnItemCollectionMetrics` set to `SIZE`. Item size
-     questions go to `dynamodb-data-health-inspection`.
-   - `LimitExceededException` ("Too many operations for a given subscriber.") is the control-plane
-     concurrency limit: at most 500 tables and indexes `CREATING`, `DELETING` or `UPDATING` at once.
-   - Connection timeouts with no throttle events go to `aws-db-connectivity-pathtrace`, slow
-     successful requests to `dynamodb-latency`, throttling from another service to
-     `service-quota-check`.
-2. **`ACCOUNT_LIMIT`: any `AccountLimitExceeded` reason.** An on-demand table or GSI alone, or the
-   table and its GSIs combined (the two scopes AWS documents, section (a)), consumed more than the
-   per-table account-level quota of the Region.
-   `IndexWriteAccountLimitExceeded` after a base-table write is GSI back pressure from the same quota;
-   the token stays `ACCOUNT_LIMIT` because the quota is the lever.
-3. **`ONDEMAND_MAX`: any `MaxOnDemandThroughputExceeded` reason.** Traffic passed the
-   `MaxReadRequestUnits` or `MaxWriteRequestUnits` the owner set on the table or GSI: a setting, not a
-   Service Quota. `IndexWriteMaxOnDemandThroughputExceeded` after a base-table write is back pressure
-   from the GSI's own maximum: still `ONDEMAND_MAX`, on the index.
-4. **`GSI_BACKPRESSURE`: `IndexWriteProvisionedThroughputExceeded` or
-   `IndexWriteKeyRangeThroughputExceeded`.** GSIs are updated asynchronously; when a GSI cannot absorb
-   the updates, DynamoDB throttles the write to the base table. The exception points at the GSI
-   through its ARN although the throttled operation is the base-table write, so the base table can
-   have plenty of capacity. `IndexWriteProvisionedThroughputExceeded` means the GSI lacks write
-   capacity; `IndexWriteKeyRangeThroughputExceeded` means a hot GSI partition. Typically the cause
-   is a low-cardinality GSI partition key such as `status` with a few values; on an on-demand GSI
-   whose own writes meet the onset condition of `SKILL.md` Step 4, rule 7, with throttles spread
-   over many keys that stopped as the GSI scaled, the cause is writes that outgrew the GSI's
-   scaling. Section (o) gives the fix for each cause.
-5. **`PROVISIONED`: `ProvisionedThroughputExceeded` on a table, or on reads from an index.** Consumed
-   capacity at the provisioned value without auto scaling is under-provisioning; auto scaling at
-   `MaxCapacity` makes the maximum the ceiling; `DynamicScalingOutSuspended` true means scale-out is
-   off; a GSI created on an existing table has no auto scaling until `ACTIVE`. Throttling only in the
-   first minutes of each spike, with capacity rising afterwards in `DescribeScalingActivities`, is
-   **auto scaling lag**, not a failure: auto scaling triggers only after consumed capacity breaches the
-   target utilization for two consecutive minutes, its CloudWatch alarms can add up to a few minutes,
-   and spikes more than a minute apart might not trigger it. The `UpdateTable` it issues takes several
-   minutes to apply, and requests above the previous provisioned capacity are throttled meanwhile.
-6. **`KEY_RANGE`: `KeyRangeThroughputExceeded` on a table, or on reads from an index.** One partition
-   exceeded its own ceiling of 3,000 read units and 1,000 write units per second, in either capacity
-   mode, however much table capacity is left; throttling while table-level consumed capacity is far
-   below provisioned is the signature. A read unit is one strongly consistent read (two eventually
-   consistent) per second of up to 4 KB, a write unit one write per second of up to 1 KB. Adaptive
-   capacity can isolate a busy item on its own partition, but that item still tops out at 3,000 read
-   units and 1,000 write units per second, and on a table with an LSI it does not split item
-   collections. Continue with Step 5 unless rule 7 holds.
-7. **`ONDEMAND_RAMP`: on-demand growth that outgrew scaling, on a table or on reads from an index.** `KeyRangeThroughputExceeded`
-   can cover traffic that temporarily exceeded the warm throughput of a table or index; section (e)
-   gives the composition and the documented on-demand rates. Decide it when every condition of
-   `SKILL.md` Step 4, rule 7 holds; that rule states them in full, its onset condition included, and its scope is
-   a key-range reason or metric on a table, or on reads from an index.
-8. **`INCONCLUSIVE`: nothing above decides.** No reason, and none of the eight cause-specific series
-   is nonzero with correct dimensions and an active operation, so only aggregates show throttling. Do
-   not infer the class from `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone.
-   Name the likeliest class as a candidate with the check that decides it, and emit the escalation
-   packet.
-
-## (o) Fixes per token in detail
-
-The Step 7 fixes in full: the exact setting, the resource and the value for each token, as recommendations
-the user applies.
-
-- **`KEY_RANGE`:** neither table capacity nor a Service Quotas increase moves the per-partition
-  ceiling; recommend neither. One hot key: write sharding expands the key space. A random suffix
-  appends a number from a fixed range to the partition key value, for example `1` to `200` after a
-  date (bp-partition-key-sharding.html: `2014-07-09.1` through `2014-07-09.200`); writes spread across partitions, but reading one day
-  means a `Query` for every suffix and merging the results. A calculated suffix derives the number
-  from something the application can compute when it reads, for example a hash of `OrderId` modulo
-  200, plus 1, so a single item stays reachable with `GetItem`. Hot reads: eventually consistent reads
-  use half the read units. Rolling hot partition: rate-limit `Scan` reads below 3,000 read units per
-  second per key range with parallel (segmented) scans, and rate-limit writes made in key order below
-  1,000 write units per second per key range. Long term: a higher-cardinality partition key, which
-  means migrating the data.
-- **`PROVISIONED`:** raise `ReadCapacityUnits` or `WriteCapacityUnits` on the named table, or on the
-  named GSI through `GlobalSecondaryIndexUpdates`, with `UpdateTable`; `ProvisionedThroughput` carries
-  both `ReadCapacityUnits` and `WriteCapacityUnits` (API_ProvisionedThroughput.html: each "Required:
-  Yes"). On a provisioned table, set the side that does not change to its current value in
-  `DescribeTable` `ProvisionedThroughput`. On a table in on-demand mode
-  (`BillingModeSummary.BillingMode` `PAY_PER_REQUEST` in `DescribeTable`), the change includes
-  `UpdateTable` with `BillingMode` `PROVISIONED` and `ProvisionedThroughput` carrying both
-  (API_UpdateTable.html: "When switching from pay-per-request to provisioned capacity, initial
-  provisioned capacity values must be set."), and the switch sets provisioned values for the table
-  and for each GSI (an `Update` for each GSI's `IndexName` in `GlobalSecondaryIndexUpdates`, as in
-  the `GSI_BACKPRESSURE` fix). Set each value the user did not name from that resource's consumed
-  capacity (the side the user named keeps the user's value):
-  bp-switching-capacity-modes.html says "choose the right provisioned capacity settings of your table
-  and global secondary indexes by using Amazon CloudWatch to look at your historical consumption",
-  and for a global table "look at the maximum consumption across all your regional replicas for base
-  tables and global secondary indexes"; API_UpdateTable.html: "The initial provisioned capacity values
-  are estimated based on the consumed read and write capacity of your table and global secondary
-  indexes over the past 30 minutes." With auto scaling, raise
-  `MinCapacity` to cover the spike, lower the target utilization (allowed range 20 to 90 percent),
-  raise `MaxCapacity` if reached, and give every GSI the same auto
-  scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
-  switch takes several minutes at the previous provisioned throughput). No Service Quotas increase
-  fixes it; when the fix sets provisioned capacity or warm throughput, also state the quota
-  prerequisite of section (j) that applies to it.
-- **`GSI_BACKPRESSURE`:** base table capacity is not the lever. For
-  `IndexWriteProvisionedThroughputExceeded` (a provisioned GSI that lacks write capacity), raise the
-  GSI's own `WriteCapacityUnits` with `UpdateTable`: an `Update` for that GSI's `IndexName` in
-  `GlobalSecondaryIndexUpdates`, its `ProvisionedThroughput` carrying both `ReadCapacityUnits` and
-  `WriteCapacityUnits` as in the `PROVISIONED` fix (API_UpdateTable.html, `Update`: "modify the
-  provisioned throughput settings of an existing global secondary index."). Or put the GSI under auto
-  scaling. A GSI takes its table's capacity mode (API_ProvisionedThroughput.html: "You must use
-  `ProvisionedThroughput` or `OnDemandThroughput` based on your table's capacity mode."), so an
-  on-demand GSI has no provisioned capacity to raise: by section (j) and the rule order of (n), its
-  `GSI_BACKPRESSURE` is `IndexWriteKeyRangeThroughputExceeded`, and its `OnDemandThroughput` maximum
-  is the `ONDEMAND_MAX` lever, not this one. For `IndexWriteKeyRangeThroughputExceeded` (a hot GSI
-  partition, in either capacity mode), raising the GSI's provisioned write capacity does not move the
-  per-partition ceiling: redesign the low-cardinality GSI partition key by combining it with a
-  high-cardinality value (`ACTIVE#customer123` instead of `ACTIVE`) or by sharding the base-table
-  attribute that feeds it. On-demand ramp case: on an on-demand GSI whose own writes meet the onset
-  condition of `SKILL.md` Step 4, rule 7, with throttles spread over many keys that stopped as the
-  GSI scaled, the fix is instead the GSI form of the `ONDEMAND_RAMP` fix below: a pre-warm of the
-  GSI's `WarmThroughput` (its `WriteUnitsPerSecond`), with the quota prerequisite of section (j). When one GSI key dominates, the key redesign stays the
-  fix.
-  For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
-  attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
-  GSI already projects only its keys. No Service Quotas increase fixes it; when the fix sets
-  provisioned capacity or warm throughput, also state the quota prerequisite of section (j) that
-  applies to it.
-- **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
-  on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
-  per-table account quota still applies). The maximum "must be lower than the default throughput
-  quota that is available for any on-demand table, or individual global secondary index within that
-  table" (on-demand-capacity-mode-max-throughput.html). The owner set it on purpose, so confirm first. Watch
-  `OnDemandMaxReadRequestUnits` and `OnDemandMaxWriteRequestUnits`. On a global table the setting
-  applies to every replica. It is not a Service Quota.
-- **`ACCOUNT_LIMIT`:** request an increase of `L-CF0CBE56` (reads) or `L-AB614373` (writes) in the
-  table's Region through Service Quotas, service code `dynamodb`, with a desired value above the
-  projected peak of the table plus its GSIs. Check for a pending request first (Step 6) and request
-  the same write limit in every replica Region of a global table. Increases typically take 24 to 48
-  hours. The user or `service-quota-check` files it; this skill does not.
-- **`ONDEMAND_RAMP`:** pre-warm before the next event with warm throughput, "up to the table or index
-  quota limit" (warm-throughput.html), the per-table quota of section (j). For the table, the
-  top-level `UpdateTable` `WarmThroughput` with `ReadUnitsPerSecond` and `WriteUnitsPerSecond`; for a
-  GSI that outgrew its scaling (the onset condition of `SKILL.md` Step 4, rule 7), an `Update` for its `IndexName` in
-  `GlobalSecondaryIndexUpdates` carrying `WarmThroughput` with the same two fields
-  (API_UpdateTable.html). Warm throughput cannot be decreased once raised, and a proactive increase
-  is billed. Or, for growth past double a table's previous peak, spread the
-  traffic growth over at least 30 minutes. No Service
-  Quotas increase fixes it; when the fix sets provisioned capacity or warm throughput, also state
-  the quota prerequisite of section (j) that applies to it.
-- **`INCONCLUSIVE`:** the escalation packet and the one check that would decide.
-- **`NOT_A_THROTTLE`:** the real limit and its owner, from Step 4, rule 1.
-
 ## (p) Escalation packet fields
 
-The escalation packet `SKILL.md` adds when a finding is High or Critical or the verdict is `INCONCLUSIVE`,
-or when the user asks what to put in a support case: what AWS Support will ask for, pre-filled.
+The escalation packet: what AWS Support will ask for, pre-filled. When it goes in is stated once, in
+`SKILL.md`, Escalation packet and the inconclusive path.
 
 - the table ARN and every GSI ARN involved, the Region and the account ID;
 - the time window in UTC with the time zone stated, the onset time, the exact exception text with
@@ -515,12 +300,8 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/troubleshooting-throttling-diagnostics.html
 - Key range throughput exceeded (hot partitions, split-for-heat, rolling hot partitions, pre-warm):
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-key-range-limit-exceeded-mitigation.html
-- Provisioned throughput exceeded (capacity and auto scaling options):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-provisioned-capacity-exceeded-mitigation.html
 - Account limits exceeded (quota codes L-CF0CBE56 and L-AB614373):
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-account-limit-exceeded-mitigation.html
-- On-demand maximum throughput exceeded (`-1` removes the limit):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-ondemand-capacity-exceeded-mitigation.html
 - GSI write throttling and back pressure:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html
 - CloudWatch throttling metrics (`ThrottledRequests` once per request):
@@ -529,8 +310,6 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/metrics-dimensions.html
 - Partition key design (3,000 read units and 1,000 write units per partition):
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
-- Write sharding (random and calculated suffixes):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html
 - Burst and adaptive capacity:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html
 - Quotas in Amazon DynamoDB (throughput quotas per capacity mode, the DynamoDB Streams write limit,
@@ -542,9 +321,6 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html
 - Maximum throughput for on-demand tables:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html
-- Switching capacity modes (table and GSI settings when switching to provisioned, maximum consumption
-  across replicas of a global table):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-switching-capacity-modes.html
 - Warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html
 - Checking warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/check-warm-throughput.html
 - Auto scaling: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html
@@ -558,10 +334,6 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html
 - DescribeLimits (`AccountMaxReadCapacityUnits`, `AccountMaxWriteCapacityUnits`):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeLimits.html
-- UpdateTable (`BillingMode`, initial provisioned values when switching from pay-per-request):
-  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateTable.html
-- ProvisionedThroughput (`ReadCapacityUnits` and `WriteCapacityUnits` both required):
-  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ProvisionedThroughput.html
 - DescribeTable (`Table` in the response, with `BillingModeSummary`, `ProvisionedThroughput` and
   `StreamSpecification`):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeTable.html
@@ -577,8 +349,6 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/autoscaling/application/APIReference/API_DescribeScalableTargets.html
 - CloudWatch ListMetrics:
   https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_ListMetrics.html
-- CloudWatch alarms and missing data:
-  https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html
 - Service Quotas ListRequestedServiceQuotaChangeHistoryByQuota:
   https://docs.aws.amazon.com/servicequotas/2019-06-24/apireference/API_ListRequestedServiceQuotaChangeHistoryByQuota.html
 - Launch announcement for granular throttling exceptions (2025-08-15):

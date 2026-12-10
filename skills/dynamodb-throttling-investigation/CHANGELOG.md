@@ -38,8 +38,8 @@ Initial release.
   Regions.
 - Gives the exact fix per ceiling (listed per token in the Key Capabilities table of `README.md`),
   plus false-signal rules, severity levels, a review mode before a peak event and an
-  escalation packet, added to the report when a finding is High or Critical or the verdict is
-  `INCONCLUSIVE`, and given in chat when asked what to put in a support case.
+  escalation packet for AWS Support, added on the conditions of the "Escalation packet and the
+  inconclusive path" section of `SKILL.md`.
 - Names its boundary with `dynamodb-data-health-inspection`, `dynamodb-latency`, `service-quota-check`,
   `aws-db-connectivity-pathtrace`, `aws-performance-efficiency-review` and
   `live-streaming-event-readiness-review`, and says to use it, not `service-quota-check`, for a

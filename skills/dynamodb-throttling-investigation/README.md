@@ -24,16 +24,21 @@ the evidence behind it and the matching fix.
 
 ## Key Capabilities
 
-| Token | Ceiling | Fix | DynamoDB throughput quota increase? (section (j) of the reference) |
+| Token | Ceiling | Fix | DynamoDB throughput quota increase? (section (j) of `references/RULES-AND-FIXES.md`) |
 |---|---|---|---|
 | `KEY_RANGE` | one partition's key range | write sharding or a higher-cardinality partition key for one hot key, eventually consistent reads for hot reads, or rate-limiting scans and key-ordered writes for a rolling hot partition | No |
 | `PROVISIONED` | provisioned capacity on a table, or on reads from an index, including auto scaling lag | the table's or GSI's own capacity, auto scaling (a higher minimum, a lower target, a higher maximum, every GSI covered), or on-demand | No |
-| `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity or auto scaling when it lacks write capacity; a higher-cardinality partition key when a GSI partition is hot (either capacity mode); in the on-demand ramp case of section (o) of the reference, instead a pre-warm of the GSI's warm throughput; for either reason, fewer projected attributes when the GSI's projection is not `KEYS_ONLY` | No |
+| `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity or auto scaling when it lacks write capacity; a higher-cardinality partition key when a GSI partition is hot (either capacity mode); in the on-demand ramp case of section (o) of `references/RULES-AND-FIXES.md`, instead a pre-warm of the GSI's warm throughput; for either reason, fewer projected attributes when the GSI's projection is not `KEYS_ONLY` | No |
 | `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1`, after confirming with the owner, who set it on purpose | No |
 | `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase in the table's Region and in every replica Region of a global table, after the pending-request check, filed by the user or `service-quota-check` | Yes |
 | `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales, on a table or on reads from an index | pre-warm with warm throughput, or, for growth past double a table's previous peak, spread it over at least 30 minutes | No |
 | `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | Not known until that check |
-| `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and its owner (Step 4, rule 1 in SKILL.md) | No DynamoDB throughput quota increase |
+| `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and its owner (rule 1 of section (n) in `references/RULES-AND-FIXES.md`) | No DynamoDB throughput quota increase |
+
+When a fix sets provisioned capacity or warm throughput (for example a raise of a table's or GSI's
+provisioned capacity, or a pre-warm), and when a requested change written out in the four-part answer
+does, the skill also states the quota prerequisite that applies to it (section (j) of
+`references/RULES-AND-FIXES.md`, Quota prerequisite; each token's fix in section (o) says when it applies).
 
 It also runs a proactive review before a peak event, tagging each risk with the ceiling it would
 hit. It writes a Markdown report for a live diagnosis (`dynamodb-throttle-<table>-<YYYY-MM-DD>.md`)
@@ -70,7 +75,8 @@ Boundary with neighbouring skills:
 - `service-quota-check`: quotas of every other service, and filing quota increases. Use this skill,
   not that one, for a DynamoDB throttle: only the account-level quota is fixed by a Service Quotas
   increase. When the verdict is `ACCOUNT_LIMIT`, the DynamoDB quota code and value are always in this
-  skill's report (Step 7 and its four-part answer in SKILL.md), and `service-quota-check` also gets
+  skill's report (the `ACCOUNT_LIMIT` fix in section (o) of `references/RULES-AND-FIXES.md`, and the four-part answer
+  in Step 7 of SKILL.md), and `service-quota-check` also gets
   them when it is installed (the companion-skill note in SKILL.md).
 - `aws-db-connectivity-pathtrace`: DynamoDB endpoint reachability and connection timeouts with no
   throttle events.
@@ -107,10 +113,11 @@ in SKILL.md says, which also names what stays with this skill.
 
 - It never reads items, so it cannot see item sizes or attribute shapes; those questions go to
   `dynamodb-data-health-inspection`.
-- When nothing decides the class and only the aggregates show throttling (for example no
-  `ThrottlingReasons` value and a window before the cause-specific metrics existed), the verdict is
-  `INCONCLUSIVE`: the likeliest class as a candidate, the check that would decide it and an escalation
-  packet.
+- When nothing decides the class and only the aggregates show throttling (for example an exception
+  from an SDK that does not return `ThrottlingReasons`, and no cause-specific metric nonzero in the
+  window), the verdict is `INCONCLUSIVE`: the likeliest class as a candidate, the check that would
+  decide it and an escalation packet (when the packet goes in: "Escalation packet and the inconclusive
+  path" in SKILL.md).
 - Application code, SDK retry settings and client-side latency are outside what it can read; it asks
   only for what the control plane cannot show: the exact exception text, the SDK version and, in a
   review, the expected peak rate.
@@ -156,8 +163,9 @@ the exception, including its `ThrottlingReasons`, gives the fastest answer.
 
    > Do not zip the parent directory. Running `zip -r` from `skills/` wraps every file in a
    > `dynamodb-throttling-investigation/` prefix; the upload still succeeds and the skill
-   > activates, but reference files are retrieved by their manifest path
-   > (`references/REFERENCE.md`), which no longer matches the stored path. Every reference read then
+   > activates, but reference files are retrieved by their manifest paths
+   > (`references/REFERENCE.md` and `references/RULES-AND-FIXES.md`), which no longer match the
+   > stored paths. Every reference read then
    > fails with `Failed to get skill resource` and the skill runs on `SKILL.md` alone, with no error
    > surfaced at upload time.
 
