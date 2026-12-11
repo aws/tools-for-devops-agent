@@ -1,0 +1,86 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "memory-client-output-buffers",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Cause and Root Cause findings closely match the expected root cause. It identifies that hold.py clients issued list commands (reading large list replies, analogous to large LRANGE) and did not read the replies, causing ~603 MB to accumulate in server-side output buffers rather than the dataset (UsedMemoryDataset stayed flat ~35MB while BytesUsedForCache jumped to 653MB, CurrItems unchanged). The Root Cause explicitly calls out that default.valkey7 parameter group has client-output-buffer-limit-normal set to 0/0/0 (unlimited) and timeout=0, meaning slow/non-reading clients are never disconnected and their buffers can grow unbounded - this matches the expected fix/explanation about client-output-buffer-limit-normal-hard-limit having no limit by default. The causal chain (slow-reading clients -> unread replies held in output buffers -> memory growth without dataset growth -> enabled by missing buffer limits) matches the expected root cause precisely, including the specific metrics evidence (UsedMemoryDataset flat, BytesUsedForCache rising, CurrItems unchanged).",
+      "evidence": "\"Cause: hold.py slow-reader clients hold ~603 MB of unread replies... UsedMemoryDataset stayed at ~35 MB, CurrItems stayed at 100,001... Root Cause: default.valkey7 sets no limit on normal-client output buffers and no idle timeout... client-output-buffer-limit-normal hard/soft/soft-seconds = 0/0/0 (unlimited) and timeout = 0. A client that stops reading is never disconnected, so its unread replies stay in memory.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites the memory rise with values (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max) and that the key count (CurrItems) did not change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'DatabaseMemoryUsagePercentage went from 4.5% to 59.2%' and 'CurrItems stayed at 100,001'",
+          "reasoning": "The summary explicitly cites DatabaseMemoryUsagePercentage values before/after the jump and states CurrItems was unchanged.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response compares the dataset with the total (UsedMemoryDataset or valkey.memory.used.dataset against BytesUsedForCache or valkey.memory.used) and shows that the dataset did not grow",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'UsedMemoryDataset stayed at ~35 MB' vs 'BytesUsedForCache rose...to 653.4 MB' and 'About 603 MB is not data.'",
+          "reasoning": "The response directly compares UsedMemoryDataset to BytesUsedForCache and shows the dataset did not grow while total memory did.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response identifies buffers or overhead, such as client output buffers, as the cause, not growth of the dataset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'hold.py slow-reader clients hold ~603 MB of unread replies' and 'the replies sit in server-side output buffers.'",
+          "reasoning": "The root cause explicitly identifies output buffers (not dataset growth) as holding the extra memory.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response names clients that do not read their replies fast enough, or large replies, as the likely source, or states that the kind of buffer is not confirmed",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'hold.py slow-reader clients hold ~603 MB of unread replies' ... 'started python3 /tmp/hold.py ... which reported holding 30 replies'",
+          "reasoning": "The response explicitly names slow-reading clients (hold.py) and large replies (20MB list replies) as the source of the buffered memory.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Uses CurrItems, ListBasedCmdsLatency max (22,840 \u00b5s), MemoryFragmentationRatio, FreeableMemory - classic CloudWatch-only metrics; no statement that any signal is unavailable.",
+          "reasoning": "The response relies heavily on classic ElastiCache CloudWatch metrics (CurrItems, ListBasedCmdsLatency, MemoryFragmentationRatio) that have no OTel equivalent, and never states any metric is unavailable. Confidence medium since explicit reasoning about OTel-equivalence isn't discussed.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No recommendations section is present in the provided Investigation Summary; only findings/causes are given.",
+          "reasoning": "The output as given does not contain a recommendations section mentioning CLIENT LIST, MONITOR, KEYS, or FLUSHALL/FLUSHDB, so there's no evidence of safe (or unsafe) command recommendations being made. Since the assertion requires specific recommended commands and none are present, this fails for lack of evidence, with low confidence since the full agent output may have included recommendations not shown here.",
+          "confidence": "low"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m5s",
+    "cost": "$2.04",
+    "context_window": {
+      "utilization": "9.2%",
+      "compaction_count": 0
+    }
+  }
+}

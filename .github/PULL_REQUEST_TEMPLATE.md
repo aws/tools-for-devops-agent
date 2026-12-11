@@ -32,7 +32,7 @@ Fill in every section that applies, and delete the entry-type sections that don'
 
 ## Testing
 
-<!-- How did you validate this change? For skills, include our skill evaluation tool results and manual DevOps Agent testing. The tool isn't published yet — see the Test Your Skill section in CONTRIBUTING.md for how external contributors can get their skill evaluated. -->
+<!-- How did you validate this change? For skills, include our skill evaluation tool results and manual AWS Ops Agent (formerly AWS DevOps Agent) testing. The tool isn't published yet — see the Test Your Skill section in CONTRIBUTING.md for how external contributors can get their skill evaluated. -->
 
 - [ ] `structure` checks pass.
 - [ ] `best-practices` run across multiple iterations, with consistent results.
@@ -43,7 +43,7 @@ Fill in every section that applies, and delete the entry-type sections that don'
 REVIEWERS: if this PR adds or changes a skill's `evals/exemptions.json`, that file
 waives the eval-results requirement for the named test types, so the check cannot
 judge it for you. Check that the `reason` names a real blocker, that the PR carries
-manual with-skill / without-skill DevOps Agent output in place of the missing
+manual with-skill / without-skill Ops Agent output in place of the missing
 results, and that nothing is exempted that could simply have been run. The one
 exception is a partner-managed skill that commits the standard exemption from
 CONTRIBUTING.md: it attaches no manual output, because a maintainer checks that the
@@ -65,6 +65,18 @@ before this check existed" in CONTRIBUTING.md.
 ## Skills — complete if this PR adds or changes a skill
 
 <!-- The validate-skills check verifies the SKILL.md frontmatter, the files a skill publishes and its version history automatically; see "Skill Publishing Rules" in CONTRIBUTING.md. -->
+
+<!--
+REVIEWERS: if this PR sets a skill's `metadata.tier` to `aws-support-managed`,
+a maintainer confirms, through AWS Support's internal ownership process, that
+the named owner or team has accepted ongoing AWS Support maintenance of the
+skill. Look the record up by this pull request's URL, and don't post internal
+task numbers or links here. Once confirmed, add the
+`aws-support-managed-verified` label or leave a comment saying it was verified.
+Who opened the pull request isn't the test: a maintainer may open it on the
+owner's behalf. The validate-skills check accepts the value from anyone, so this
+verification is what stops a wrong claim.
+-->
 
 - [ ] `SKILL.md` frontmatter is valid: `name` matches the directory, `description` present and within length limits, body at most 500 lines.
 - [ ] The `description` is written from the agent's point of view — scenarios, services, error types, symptoms.

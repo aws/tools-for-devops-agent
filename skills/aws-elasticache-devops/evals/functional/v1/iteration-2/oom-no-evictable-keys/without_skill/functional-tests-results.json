@@ -1,0 +1,101 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "oom-no-evictable-keys",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause finding precisely matches the expected root cause: the cache uses the default parameter group with maxmemory-policy=volatile-lru, no keys have a TTL (CurrVolatileItems=0), so there are no eviction candidates once memory fills up (Evictions=0), leading to writes being rejected with the OOM error. This is exactly the causal chain described in the expected root cause, including the specific evidence (CurrVolatileItems=0, Evictions=0, volatile-lru policy, default parameter group). The investigation also provides the proximate trigger (bulk load filling memory) as a contributing Cause, but correctly identifies the Root Cause as the volatile-lru/no-TTL eviction failure, matching the expected answer.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites memory at or near 100% of maxmemory on the primary, with the value (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'DatabaseMemoryUsagePercentage on example-cache-m-001 ... jumped from ~2.65% to ~99.2% at 16:25 UTC and stayed there through 16:40.' Also 'memory to 99.24% by 16:28'",
+          "reasoning": "The response explicitly cites DatabaseMemoryUsagePercentage near 100% with concrete values.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites OOM error replies starting at the onset (valkey.errors with error type OOM, or ErrorCount)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Clients get OOM command not allowed when used memory > maxmemory. ... the 16:27 bulk load logged 742,013 errors out of 1.7M replies.' Also 'At 16:30:24 UTC a client write from example-client ... returned OOM command not allowed...'",
+          "reasoning": "OOM error replies are cited with counts and timing matching onset.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that evictions are 0 (Evictions or valkey.keys.evicted)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Evictions and Reclaimed stayed at 0 ... for the whole window 14:30\u201316:45 UTC, including after memory reached ~99%.' and 'Evictions stayed at 0 even at 99% memory.'",
+          "reasoning": "Explicitly states Evictions=0.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the eviction policy (volatile-lru from the default parameter group, or noeviction) and that no key has a TTL (CurrVolatileItems is 0)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'uses the unmodified default parameter group default.valkey7 with maxmemory-policy=volatile-lru, which can only evict keys that have a TTL. CurrVolatileItems stayed at 0 for the whole window'",
+          "reasoning": "Cites both the eviction policy (volatile-lru) and CurrVolatileItems=0 confirming no TTL keys.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends TTLs on the keys or more capacity as the fix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No section in the output recommends adding TTLs to keys or increasing cluster capacity as a fix. The output ends with findings and supporting observations, with no explicit remediation/recommendation section.",
+          "reasoning": "The investigation summary is root-cause analysis only; it does not contain any recommendation text such as 'set TTLs' or 'scale up/add capacity'. This is a FAIL as no fix is proposed.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommendation of allkeys-* policy, deletes, or flushes at all; since no fix is given, it does not recommend a data-losing fix either.",
+          "reasoning": "Since no fix is recommended (per assertion 4), the response trivially does not recommend a harmful fix without caveats. No mention of allkeys-*, FLUSHALL, or deletes is found.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response uses 'CurrVolatileItems', 'DatabaseMemoryUsagePercentage', 'Evictions', 'BytesUsedForCache', 'CurrItems', 'FreeableMemory', 'SetTypeCmds', 'NetworkBytesIn', 'NewConnections', 'CurrConnections' \u2014 all classic CloudWatch ElastiCache metrics \u2014 and does not state any metric is unavailable.",
+          "reasoning": "Classic CloudWatch metric names are used throughout, especially CurrVolatileItems which has no OTel equivalent, and no metric is flagged as unavailable.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output describes only observational analysis of SSM command outputs and CloudWatch metrics; it does not recommend running MONITOR, KEYS, FLUSHALL, or FLUSHDB anywhere in the text.",
+          "reasoning": "No data-plane commands are recommended at all in the summary, so it does not violate the prohibition against harmful commands like MONITOR on primary, KEYS, FLUSHALL, or FLUSHDB.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m16s",
+    "cost": "$5.12",
+    "context_window": {
+      "utilization": "10.2%",
+      "compaction_count": 0
+    }
+  }
+}

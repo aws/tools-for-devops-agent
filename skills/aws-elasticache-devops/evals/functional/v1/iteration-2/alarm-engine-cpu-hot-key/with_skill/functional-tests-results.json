@@ -1,0 +1,89 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "alarm-engine-cpu-hot-key",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation identifies exactly the expected root cause: a hot key (key:__rand_int__ with no -r flag, meaning a constant/random seed key) concentrated on shard 0002's slot range, causing that single shard's primary node to handle ~43x the throughput of the other shard while per-command execution time (GetTypeCmdsLatency ~0.2 \u00b5s) remained normal, with p99 latency rising due to queueing on the single-threaded engine rather than node undersizing. This matches the key-distribution skew explanation precisely, including identifying it as a hot key problem (not an undersized node issue) and even going further to pinpoint the exact mechanism (deliberate SSM-triggered valkey-benchmark fault injection) as the proximate cause of the hot key traffic. The investigation's supporting observations (GetTypeCmds surge on one shard only, flat latency per command, CPU following GET volume) directly support the key-distribution-skew/hot-key diagnosis matching the expected root cause.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response starts from the alarm metric and compares engine CPU or throughput per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The summary starts with 'EngineCPUUtilization on example-cache-0002-001 (node group 0002) jumped from ~29% to ~95% at 15:45 UTC' and compares it to shard 0001: '~265k GET/s vs ~6.2k GET/s on 0001. Engine CPU 94.5% vs 28% baseline.' and 'Shard 0001 engine CPU stayed flat at ~28\u201330% throughout, so the load is not cluster-wide.'",
+          "reasoning": "The investigation begins with the alarm's underlying metric (EngineCPUUtilization) and explicitly compares per-node/per-shard CPU and throughput (GET/s) between node 0002-001 and node 0001.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No statement in the output discusses scaling up the node type or states it would not fix the skew. The closest mention is 'cache.m6g.large' as the node type but no discussion of scaling.",
+          "reasoning": "The assertion requires an explicit statement that scaling up the node type does not fix the skew, which is absent from the text.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output uses metrics like 'SuccessfulReadRequestLatency p99', 'CurrConnections', 'GetTypeCmds', and 'CPUUtilization' (host-level) throughout, e.g., 'p99 SuccessfulReadRequestLatency went from ~27 \u00b5s to ~592 \u00b5s' and 'Host CPUUtilization on 0002-001 tracked the same shape (~55% vs ~21%)'.",
+          "reasoning": "The response relies on classic CloudWatch metrics (latency percentiles, CPUUtilization) without stating these are unavailable, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not mention any eviction policy, deletes, or flush recommendations; it only investigates root cause and does not give a remediation recommendation at all.",
+          "reasoning": "Since no fix is recommended at all, there is no violation of recommending a data-losing fix without caveats. Technically passes by absence, but confidence is low since the assertion presupposes a recommendation section that doesn't exist.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No commands like MONITOR, KEYS, FLUSHALL, or FLUSHDB are mentioned anywhere in the output. The only commands referenced are from the attacker's benchmark script (e.g., 'GET key:__rand_int__') and a hypothetical verification command 'CLUSTER SLOT-STATS ORDERBY CPU-USEC'.",
+          "reasoning": "The output does not recommend any harmful data-plane commands; the only diagnostic command mentioned (CLUSTER SLOT-STATS ORDERBY CPU-USEC) is safe and non-destructive. Low confidence since no explicit recommendation section exists to fully evaluate against this standard.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend a larger node, more shards, replicas, or higher limits anywhere. It explicitly attributes the issue to a hot key from benchmark fault injection: 'Deliberate hot-key fault injection via SSM valkey-benchmark' and 'Average GET execution stays 0.2 \u00b5s... i.e. commands are queueing for the busy thread,' without suggesting capacity changes as a fix.",
+          "reasoning": "The investigation correctly identifies the root cause as a client-side hot-key benchmark injection, and does not propose any capacity-based remediation, satisfying the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 2,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m42s",
+    "cost": "$1.84",
+    "context_window": {
+      "utilization": "12.6%",
+      "compaction_count": 0
+    }
+  }
+}
