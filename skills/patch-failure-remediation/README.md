@@ -84,7 +84,7 @@ Safety rules the skill enforces:
      the audit below. The role itself doesn't enforce it.
 
    **Guard rails on the commands.**
-   - [`references/sop-manifest.json`](references/sop-manifest.json) holds the SHA-256 of every
+   - [`references/sop-manifest.json`](https://github.com/aws/tools-for-devops-agent/blob/main/skills/patch-failure-remediation/references/sop-manifest.json) holds the SHA-256 of every
      SOP code block that may be sent to an instance, and each SOP ends with a **Block hashes**
      table of its own blocks, which the agent reads. Both are generated from the SOPs
      (`.github/scripts/patch_sop_manifest.py`) and CI fails if either is out of date.
