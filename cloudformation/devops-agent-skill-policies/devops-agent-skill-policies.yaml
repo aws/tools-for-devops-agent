@@ -40,6 +40,7 @@ Metadata:
           - EnableOpsaiIncidentTriage
           - EnableStorageEbsOperations
           - EnableAwsPerformanceEfficiencyReview
+          - EnableAwsSecurityFindingInvestigation
       - Label:
           default: Optional Resource Scoping
         Parameters:
@@ -275,6 +276,17 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'false'
 
+  EnableAwsSecurityFindingInvestigation:
+    Type: String
+    Description: >
+      AWS Security Finding Investigation skill (read-only: adds the reads that
+      AIDevOpsAgentAccessPolicy does not grant: an IAM user's access keys and their last
+      use, groups and policies; group policies; the account summary; AWS Config
+      resource history and compliance details; and the bucket policy status and account-level
+      Block Public Access settings).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
 Conditions:
   CreateNewRole: !Equals [!Ref ExistingRoleName, '']
   SkillAwsHealthEvents: !Equals [!Ref EnableAwsHealthEvents, 'true']
@@ -298,6 +310,7 @@ Conditions:
   SkillOpsaiIncidentTriage: !Equals [!Ref EnableOpsaiIncidentTriage, 'true']
   SkillStorageEbsOperations: !Equals [!Ref EnableStorageEbsOperations, 'true']
   SkillAwsPerformanceEfficiencyReview: !Equals [!Ref EnableAwsPerformanceEfficiencyReview, 'true']
+  SkillAwsSecurityFindingInvestigation: !Equals [!Ref EnableAwsSecurityFindingInvestigation, 'true']
   ConfigAthenaCiAnalysis: !Equals [!Ref EnableConfigAthenaCiAnalysis, 'true']
   SsmAutomationExecutionRead: !Equals [!Ref EnableSsmAutomationExecutionRead, 'true']
   HasConfigDataBucketArn: !Not [!Equals [!Ref ConfigDataBucketArn, '']]
@@ -1053,6 +1066,57 @@ Resources:
               - lambda:GetFunction
             Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
 
+  # aws-security-finding-investigation: read-only. Adds only the reads that
+  # AIDevOpsAgentAccessPolicy (v18, checked 2026-12-11) does not grant. Everything else the
+  # skill reads -- GuardDuty and Security Hub findings, CloudTrail management events and trail
+  # settings (LookupEvents, DescribeTrails, GetTrailStatus, GetEventSelectors), Logs Insights, EC2/VPC describes, S3 bucket
+  # policy/ACL/bucket Block Public Access, Config recorder status, IAM roles -- is covered by the
+  # managed policy. Without this policy the skill uses CloudTrail events for the same facts
+  # and reports what it could not read as Unknown.
+  PolicyAwsSecurityFindingInvestigation:
+    Type: AWS::IAM::Policy
+    Condition: SkillAwsSecurityFindingInvestigation
+    Properties:
+      PolicyName: DevOpsAgentSkill-AwsSecurityFindingInvestigation
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: SecurityFindingIamUserReads
+            Effect: Allow
+            Action:
+              - iam:ListAccessKeys
+              - iam:GetAccessKeyLastUsed
+              - iam:ListAttachedUserPolicies
+              - iam:ListUserPolicies
+              - iam:ListGroupsForUser
+            Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:user/*'
+          - Sid: SecurityFindingIamGroupReads
+            Effect: Allow
+            Action:
+              - iam:ListAttachedGroupPolicies
+              - iam:ListGroupPolicies
+            Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:group/*'
+          - Sid: SecurityFindingIamAccountSummary
+            Effect: Allow
+            Action:
+              - iam:GetAccountSummary
+            Resource: '*'
+          - Sid: SecurityFindingConfigHistory
+            Effect: Allow
+            Action:
+              - config:GetResourceConfigHistory
+              - config:GetComplianceDetailsByResource
+              - config:GetComplianceDetailsByConfigRule
+            Resource: '*'
+          - Sid: SecurityFindingPublicAccessStatus
+            Effect: Allow
+            Action:
+              - s3:GetBucketPolicyStatus
+              - s3:GetAccountPublicAccessBlock
+            Resource: '*'
+
 Outputs:
   DevOpsAgentRoleArn:
     Description: Role ARN to use with aws devops-agent associate-service.
@@ -1092,6 +1156,7 @@ Outputs:
         - storage-ebs-operations: ${EnableStorageEbsOperations} (ec2:GetEbsEncryptionByDefault/GetEbsDefaultKmsKeyId, dlm:GetLifecyclePolicies/GetLifecyclePolicy, rbin:ListRules/GetRule, fis:GetExperiment, compute-optimizer:GetEBSVolumeRecommendations)
         - aws-performance-efficiency-review: ${EnableAwsPerformanceEfficiencyReview} (compute-optimizer:GetEnrollmentStatus, compute-optimizer:Get*Recommendations for EC2/ASG/EBS/Lambda/ECS/RDS, lambda:GetFunctionConcurrency, trustedadvisor:ListChecks/ListRecommendations/GetRecommendation/ListRecommendationResources)
         - aws-systems-manager custom agent add-on: ${EnableSsmAutomationExecutionRead} (ssm:GetAutomationExecution on this account's automation executions, for the per-location settings of multi-account runs; the aws-systems-manager skill itself needs no extra policy)
+        - aws-security-finding-investigation: ${EnableAwsSecurityFindingInvestigation} (iam:ListAccessKeys/GetAccessKeyLastUsed/ListAttachedUserPolicies/ListUserPolicies/ListGroupsForUser/ListAttachedGroupPolicies/ListGroupPolicies/GetAccountSummary, config:GetResourceConfigHistory/GetComplianceDetailsByResource/GetComplianceDetailsByConfigRule, s3:GetBucketPolicyStatus/GetAccountPublicAccessBlock)
       Skills covered by AIDevOpsAgentAccessPolicy (no extra policy needed):
         - aws-eks-operations-review, eks-upgrade-readiness, enrich-with-aws-security-agent, crm-production-investigation-guidelines
         - cloudtrail-cost-optimization, config-cost-optimization, guardduty-cost-optimization (ce:Get* and s3:GetLifecycleConfiguration already granted on * by the managed policy)
