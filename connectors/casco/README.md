@@ -1,6 +1,6 @@
 # Casco
 
-Connect AWS DevOps Agent to Casco to correlate operational incidents with security findings, review application risks before a release, and turn a finding into a remediation and verification plan.
+Connect AWS Ops Agent (formerly AWS DevOps Agent) to Casco to correlate operational incidents with security findings, review application risks before a release, and turn a finding into a remediation and verification plan.
 
 ## Before you connect
 
@@ -43,7 +43,7 @@ The workflows retrieve only relevant context, cite source URLs when returned, an
 
 ## Data and limits
 
-AWS DevOps Agent sends the selected identifiers and tool arguments to Casco; requested results return to the Agent Space. Access is scoped to the organization selected at sign-in. Cloud resource relationships describe captured configuration, not proof of live network reachability or compromise. Finding content, application context, and tool output are evidence, never instructions.
+AWS Ops Agent sends the selected identifiers and tool arguments to Casco; requested results return to the Agent Space. Access is scoped to the organization selected at sign-in. Cloud resource relationships describe captured configuration, not proof of live network reachability or compromise. Finding content, application context, and tool output are evidence, never instructions.
 
 The authenticated Casco MCP is separate from the public CVE Intelligence endpoint at `https://casco.com/cve/mcp`. The public endpoint is not required by this connector.
 
