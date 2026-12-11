@@ -15,10 +15,10 @@ its fix.
 
 **Quota prerequisite.** State it only when a change this skill writes out (a token's own fix, or a
 requested change in part 3 of `SKILL.md`'s four-part answer) sets provisioned capacity or warm
-throughput to a known value (the user's value, or one the reads give) that would pass a quota the
-lines below hold it to: the table-level quota for the table or a GSI, and, for a provisioned change,
-the account-level provisioned quota and, on a table with DynamoDB Streams enabled, the DynamoDB
-Streams write limit. Compare with the quota's applied value when a read gave it (the reads are in
+throughput to a known value (the user's value, or one the reads give) that would pass, on its own or
+in the account-level sum, a quota the lines below hold it to: the table-level quota for the table or
+a GSI, and, for a provisioned change, the account-level provisioned quota and, on a table with
+DynamoDB Streams enabled, the DynamoDB Streams write limit. Compare with the quota's applied value when a read gave it (the reads are in
 section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. A default is never compared
 with a quota a current setting it holds already passes: a table-level limit holds the current
 setting of the table and of every GSI in its own direction (read or write), provisioned capacity and
@@ -34,12 +34,12 @@ the Region total check is that line). For the account-level scope, which counts 
 its GSIs, add up the values that are known, kept ones included: the prerequisite applies when that
 sum passes the quota, even with a GSI's value unknown; when the sum does not pass and a value is
 unknown, that comparison is not made. A quota the value, or that sum, would pass is raised first;
-that raise is a prerequisite of that change, not a fix of the throttle. With no value, or with a
-value under every quota it can be compared with, the answer says nothing about raising a quota
+that raise is a prerequisite of that change, not a fix of the throttle. With no value, or whenever
+no prerequisite applies, the answer says nothing about raising a quota
 beyond what the verdict line says about a quota increase for its token (for every token but
-`ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it) and what parts 2 and 4 of `SKILL.md`'s
-four-part answer say. `ACCOUNT_LIMIT`'s own fix is the quota
-increase (section (o)), not a prerequisite. ServiceQuotas.html gives the rules per capacity mode,
+`ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it), what parts 2 and 4 of `SKILL.md`'s
+four-part answer say and, for `ACCOUNT_LIMIT`, its own fix: the quota increase of section (o),
+which is not a prerequisite. ServiceQuotas.html gives the rules per capacity mode,
 and general/gr/ddb.html the names and codes:
 
 - Provisioned mode (a provisioned table, or an on-demand table the change switches to `PROVISIONED`).
@@ -50,8 +50,9 @@ and general/gr/ddb.html the names and codes:
   warm-throughput.html says "You can pre-warm your table up to the table or index quota limit for your
   account in that Region". The account-level provisioned quota (account-level read
   throughput limit `L-34F6A552`, account-level write throughput limit `L-34F8CCC8`, 80,000 each by
-  default) applies to the table plus all its GSIs, and to "the total of all provisioned tables and
-  their GSIs" in the Region. **Region total check.** This skill does not total the provisioned
+  default) applies to the table plus all its GSIs ("The total of any individual table and all its
+  GSIs must also remain below the account-level read and write throughput quota"), and to "the total
+  of all provisioned tables and their GSIs" in the Region. **Region total check.** This skill does not total the provisioned
   capacity of every table in the Region, so when the answer writes out a provisioned change with a
   value, it adds one line, whether or not the quota prerequisite applies, as a check before the change
   is applied and not as a quota increase: the user compares the Region's provisioned total, this
