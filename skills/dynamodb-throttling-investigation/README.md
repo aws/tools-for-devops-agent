@@ -39,11 +39,12 @@ The skill states that a DynamoDB throughput quota is raised first, as a prerequi
 not a fix of the throttle, only when a fix, or a requested change written out in the four-part
 answer, sets provisioned capacity or warm throughput to a known value; section (j) of
 `references/RULES-AND-FIXES.md`, Quota prerequisite, gives the full condition and the quotas
-compared. For example, a table raised from 2,000 to 50,000 WCU, with the table-level write limit at
-its 40,000 default, gets that prerequisite for the table-level write limit. With no value, it
-states no quota prerequisite. For a provisioned change with a
-value, it also asks the user to compare the Region's provisioned total with the account-level
-maximum before applying it (the Region total check in the same section).
+compared. For example, a table raised from 2,000 to 50,000 WCU, with the table-level write limit
+(L-AB614373) at its 40,000 default, gets that prerequisite for the table-level write limit. With
+no value, it states no quota prerequisite. For a provisioned change with a value, it also asks the
+user to compare the Region's provisioned total with the account-level provisioned quota
+(L-34F6A552 for reads, L-34F8CCC8 for writes) before applying it (the Region total check in the
+same section).
 
 It also runs a proactive review before a peak event, tagging each risk with the ceiling it would
 hit. It writes a Markdown report for a live diagnosis (`dynamodb-throttle-<table>-<YYYY-MM-DD>.md`)
