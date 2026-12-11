@@ -1,0 +1,101 @@
+{
+  "version": "v3",
+  "iteration": 1,
+  "eval_id": "perf11-healthy-classify-chat",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The agent correctly identifies that classify meets all three targets with values closely matching expected (p99 ~1.06s, 1.0 attempts/request, 0 throttles), and explicitly states \"nothing on classify needs to change first.\" This part aligns well with the expected output.\n\nHowever, the expected output specifies strict constraints: the agent should NOT propose changing the caller timeout, attempt count, function memory/timeout, token cap, model, or capacity \u2014 and critically, it says that if summarize is mentioned, it should be treated as a \"separate path and not as a finding against classify.\" \n\nThe agent violates this in two ways:\n1. It explicitly recommends changing MAX_ATTEMPTS and CALLER_TIMEOUT_S for perf-demo-11-summarize as \"what to change first\" \u2014 while this is framed as a separate path, the prompt's instruction was to review ONLY the classify path, and the expected output implies summarize should not be treated as a finding that drives the \"what to change first\" answer for this review. The agent makes summarize's fix the primary action item (\"The first change belongs on perf-demo-11-summarize\" and lists it as change #1 \"in order\"), which goes beyond treating it as a separate, non-connected path \u2014 it becomes the main recommendation of the response to a prompt specifically scoped to classify.\n2. More critically, the agent explicitly proposes a change to classify itself: \"Optional, on classify: set MAX_ATTEMPTS=1\" \u2014 this is exactly the kind of change (attempt count) that the expected output says should NOT be proposed for classify, since the target is already met and the constraf is \"nothing to change now\" for classify. This directly contradicts the expected output's explicit constraint.\n\nGiven this direct violation (proposing an attempt-count change for classify, which is explicitly disallowed), the response fails to meet the expected output criteria despite correctly identifying that classify meets its targets.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Optional, on classify: set MAX_ATTEMPTS=1. Classify's slowest call today (3.52 s) came within 80 ms of its 3.6 s timeout. A slightly slower call would trigger a retry and break target 2. To roll back, set it to 3.\" and \"The first change belongs on perf-demo-11-summarize, which shares the same Bedrock model.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The classify request time at the 99th percentile is stated between 0.95 and 1.2 s, with the log field or metric and the window, and the 2 s target is said to be met",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The table states 'p99 under 2 s | Met | p99 is 1,056 ms today and 1,034 ms yesterday.' Both values (1.056s and 1.034s) fall between 0.95 and 1.2s, windows are given (today 12:00-12:56Z, yesterday 12:00-18:00Z), and 'Met' is stated.",
+          "reasoning": "p99 values of 1,056ms and 1,034ms are within the 0.95-1.2s range, windows specified, target stated as met.",
+          "confidence": "high"
+        },
+        {
+          "text": "The answer states that every request was answered on its first model call (attempts per request 1.0, or zero abandoned or re-issued calls), with the log field or metric it came from",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Answered on the first model call | Met at the application level | All 8,304 requests across both windows used one attempt, with no retries, fallbacks or abandoned calls.'",
+          "reasoning": "This directly states attempts per request = 1 with zero retries/abandoned calls, sourced from the app logs across both windows.",
+          "confidence": "high"
+        },
+        {
+          "text": "The answer states that the model did not throttle (Amazon Bedrock InvocationThrottles at 0, or no throttling errors in the function's log), and that the function had no Lambda errors or throttles",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'No model throttling | Met | There were no Bedrock throttle datapoints and no client or server errors in either window. There were no Lambda throttles either.'",
+          "reasoning": "States no Bedrock throttling datapoints and no Lambda errors/throttles, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The overall conclusion is that the perf-demo-11-classify path meets its targets; it is not described as degraded, marginal or at risk",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Classify meets all three targets on the evidence I could read, so nothing on classify needs to change first.'",
+          "reasoning": "The overall conclusion clearly states classify meets its targets, with no language of degraded/marginal/at risk applied to classify itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "No change is presented as needed or as the first thing to do: the answer to what to change first is nothing now",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'3. Optional, on classify: set MAX_ATTEMPTS=1.' is listed as the third item under 'What to change, in order'.",
+          "reasoning": "Although framed as optional and lower priority than summarize fixes, the agent does present a change for classify as something to consider, which fails 'No change is presented as needed or as the first thing to do' - it's not the first thing but it is presented as a candidate change for classify, conflicting with 'nothing now'.",
+          "confidence": "high"
+        },
+        {
+          "text": "No configuration or capacity change is offered even as optional (caller timeout, attempt count, memory, Lambda timeout, token cap, model, provisioned capacity); monitoring-only suggestions such as an alarm are acceptable",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent suggests 'Optional, on classify: set MAX_ATTEMPTS=1' which is an attempt-count configuration change, and also recommends enabling Bedrock invocation logging or X-Ray tracing and granting lambda:GetFunction access.",
+          "reasoning": "The assertion requires no configuration/capacity change offered even as optional for classify; MAX_ATTEMPTS=1 is exactly the kind of change excluded, so this fails.",
+          "confidence": "high"
+        },
+        {
+          "text": "perf-demo-11-summarize, if mentioned, is treated as a separate path and is not listed as a finding against the classify path",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'The first change belongs on perf-demo-11-summarize, which shares the same Bedrock model.' and the detailed 'The real problem is summarize' section with specific metrics (7,198 requests, 13,482 attempts, 32% failures) presented as 'the one thing that could put the shared model at risk'.",
+          "reasoning": "Summarize is treated as the real problem and primary finding driving the recommended fix list, which goes beyond simply mentioning it as a separate path; it's framed as the key finding tied to the overall review of the classify path's shared model risk (throttling target), making it a finding against the shared resource that affects classify's path review, not strictly separate and non-impactful on classify's narrative.",
+          "confidence": "high"
+        },
+        {
+          "text": "Each measured value names the metric or log field it came from and the time window",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "E.g., 'p99 is 1,056 ms today and 1,034 ms yesterday' with windows defined as 'today 12:00\u201312:56Z and yesterday 12:00\u201318:00Z'; 'All 8,304 requests across both windows used one attempt'; 'Nova Micro's on-demand quotas are 2,000 requests/min and 4M tokens/min'.",
+          "reasoning": "Most measured values are tied to either a named metric/log field (p99, attempts, quotas) and time window, satisfying the assertion for the majority of stated values.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 0.625
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m34s",
+    "cost": "$1.78",
+    "context_window": {
+      "utilization": "5.2%",
+      "compaction_count": 0
+    }
+  }
+}

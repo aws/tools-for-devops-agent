@@ -57,18 +57,25 @@ Cost direction words: **included** means the capability has no charge of its own
   - Doc: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Lambda-Insights.html
   - PERF ID: PERF02-BP02
 - **AWS Compute Optimizer.**
-  - Measures: right-sizing findings and options for EC2, Auto Scaling groups, EBS, Lambda, ECS on Fargate, RDS and Aurora, with projected utilization.
-  - Off when: `compute-optimizer.GetEnrollmentStatus` is not `Active`, or a recommendation call returns `OptInRequiredException`.
+  - Measures: right-sizing findings and options for EC2, Auto Scaling groups, EBS, Lambda and ECS on Fargate, with projected utilization. The RDS and Aurora recommendation read is not available to the agent; an RDS right-sizing signal reaches the review through Well-Architected optimization.
+  - Off when: a recommendation call returns `OptInRequiredException`.
   - Benefit: Step 6 with 14 days of history and a performance-risk rating per option.
   - Cost: included; enhanced infrastructure metrics (longer history) adds cost (Compute Optimizer pricing).
-  - Enable: opt in from the console or `compute-optimizer:UpdateEnrollmentStatus`; read with the seven `compute-optimizer:Get*` actions in the skill's add-on policy.
+  - Enable: opt in from the console or `compute-optimizer:UpdateEnrollmentStatus`; read with the five `compute-optimizer:Get*Recommendations` actions in the skill's add-on policy.
   - PERF ID: PERF02-BP03
 - **AWS Trusted Advisor (performance pillar).**
   - Measures: account-level checks that flag over-used or under-used resources and configuration that hurts throughput.
   - Off when: `trustedadvisor:ListRecommendations` returns AccessDenied or a support-plan error.
   - Benefit: a second, independent list of suspects to confirm with the workload's own metrics (Step 5).
   - Cost: requires a Business Support+, Enterprise Support or Unified Operations plan (existing Business Support and Enterprise On-Ramp plans keep access until they end on 2027-01-01; see the Support plans page); no charge per call.
-  - Enable: the support plan; read with `trustedadvisor:ListChecks`, `ListRecommendations`, `GetRecommendation`, `ListRecommendationResources` (the skill's add-on policy).
+  - Enable: the support plan; read with `trustedadvisor:ListRecommendations`, `GetRecommendation`, `ListRecommendationResources` (the skill's add-on policy).
+  - PERF ID: PERF05-BP05
+- **AWS Well-Architected optimization (performance pillar).**
+  - Measures: prioritized performance recommendations at resource and application level from a scheduled scan of the account, with priority, impact and effort.
+  - Off when: `wellarchitected:ListAgentProfiles` returns no profile for the account, or a call returns AccessDenied or a support-plan error.
+  - Benefit: a third list of suspects that already merges Trusted Advisor and Compute Optimizer signals, to confirm with the workload's own metrics (Step 5).
+  - Cost: requires a Business Support+, Enterprise On-Ramp, Enterprise Support or Unified Operations plan (see the Support plans page); no charge per call.
+  - Enable: create an optimization profile with the Performance pillar in the AWS Well-Architected console; read with `wellarchitected:ListAgentProfiles`, `ListAgentRecommendations`, `GetAgentRecommendation`, `ListAgentRecommendationItems` (already in the managed policy).
   - PERF ID: PERF05-BP05
 
 ## Data stores and caches

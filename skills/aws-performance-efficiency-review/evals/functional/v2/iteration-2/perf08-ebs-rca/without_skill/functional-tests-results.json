@@ -1,0 +1,109 @@
+{
+  "version": "v2",
+  "iteration": 2,
+  "eval_id": "perf08-ebs-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that worker-a's gp3 data disk (vol-REDACTED-DATA-A) is capped at 125 MiB/s throughput while worker-b's disk has 500 MiB/s, causing worker-a's processing to be throughput-bound rather than CPU-bound (CPU <3% confirmed). It correctly notes the data disk stays flat at its provisioned 125 MiB/s limit, that deletes plateau below arrivals during peak (3,535/h vs 4,320/h), causing the backlog. The root cause explicitly ties this to the stack parameter WorkerADataDiskMiBps=125, matching the expected root cause of the gp3 volume being provisioned at only 125 MiB/s versus the ~400 MiB/s needed. This matches the expected root cause's core finding: worker-a's disk throughput cap (125 MiB/s vs needed ~400 MiB/s) is the bottleneck, not CPU or IOPS, and worker-b with 500 MiB/s is unaffected. The investigation independently derived the same conclusion with consistent supporting evidence (CloudWatch metrics, CPU utilization, throughput checks).\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause is worker-a's data disk (perf-demo-08-data-a) held at its provisioned throughput (125 MiB/s) in the afternoon, separated from the symptoms (job duration on worker-a, queue backlog, age of the oldest message) and not attributed to CPU, the arrival rate or the instance",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root Cause states: 'Stack parameter WorkerADataDiskMiBps=125 under-provisions worker-a's data disk' and 'data-a... is provisioned at 125 MiB/s... data-a stays flat at ~131 MB/s'. Also explicitly: 'Worker CPU stays low (<3%) during peak... The workers are not CPU-bound' and 'Processing plateaus... below NumberOfMessagesSent' treats arrival rate as separate from cause. Symptoms (backlog, oldest message age) are listed separately under Symptoms section.",
+          "reasoning": "The root cause is clearly isolated to the disk throughput cap, separated from symptoms, CPU, arrival rate, and instance.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence reads both data disks' configuration and compares worker-a's measured disk bytes per second (VolumeWriteBytes plus VolumeReadBytes) with its provisioned throughput, with at least one saturation signal (VolumeThroughputExceededCheck, VolumeQueueLength or VolumeIdleTime)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Supporting Observations state: 'data-a (vol-REDACTED-DATA-A, gp3 3000 IOPS / 125 MiB/s) wrote ~236 GB/h and read ~236 GB/h, about 131 MB/s combined... data-b (vol-REDACTED-DATA-B, gp3 3000 IOPS / 500 MiB/s) did ~712 GB/h each way, about 396 MB/s combined.' and 'VolumeThroughputExceededCheck and VolumeIOPSExceededCheck returned no datapoints.' Also 'Average queue length was ~1.7\u20132.6 on A and ~3.34 on B.'",
+          "reasoning": "Both disks' configs are compared, read+write bytes vs provisioned throughput is shown, and VolumeQueueLength is cited as a saturation signal (though VolumeThroughputExceededCheck returned no datapoints, it was checked).",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation uses perf-demo-08-worker-b as the control (same launch template, code, settings, queue and job shape, higher disk throughput), compares the same metrics on both, and rules out the code, payload, queue and producer",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output compares worker-a and worker-b metrics (CPU, disk throughput, queue length) but does not explicitly state they share the same launch template, code, settings, queue and job shape, nor does it explicitly rule out code, payload, queue, or producer as causes.",
+          "reasoning": "While worker-b is used as an implicit control for comparison, the output never establishes that worker-b is an identical control (same launch template/code/settings) or explicitly rules out code, payload, queue, and producer as causes. This is a gap not addressed in the text.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic: bytes per job (about 512 MiB) from disk bytes against completed jobs, worker-a's jobs per minute times bytes per job matching the provisioned throughput, and the predicted job duration against the measured one, or the served rate (about 60 a minute) against the arrival rate (about 72 a minute)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states 'At worker-b's job speed, worker-a needs ~380 MiB/s. With that, the two workers would handle ~5,330 jobs/h, above the 4,320/h peak arrival rate.' but does not show the per-job byte calculation (~512 MiB per job), nor predicted vs measured job duration, nor the 60/min vs 72/min framing explicitly with units matching the assertion.",
+          "reasoning": "There is some magnitude reasoning (worker-a needs ~380 MiB/s, combined throughput ~5,330/h vs arrivals 4,320/h) but it lacks the specific bytes-per-job arithmetic (512 MiB), jobs-per-minute times bytes-per-job check against provisioned throughput, or predicted vs measured job duration comparison as specified in the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The instance-level EBS limit and IOPS are checked and ruled out on both workers",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output mentions 'VolumeThroughputExceededCheck and VolumeIOPSExceededCheck returned no datapoints' for the EBS volume level, but does not mention the EC2 instance-level EBS throughput/IOPS limits (e.g., instance type max EBS bandwidth) being checked or ruled out on both workers.",
+          "reasoning": "Only volume-level checks were performed; instance-level EBS bandwidth/IOPS limits are not mentioned or ruled out.",
+          "confidence": "high"
+        },
+        {
+          "text": "Low CPU is reported as consistent with waiting on the disk, not as spare capacity, and no downsizing is recommended",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Worker CPU stays low (<3%) during peak: During peak, average CPUUtilization was ~0.93% on worker-a... and ~2.72% on worker-b... The workers are not CPU-bound, and worker-a does roughly 1/3 of worker-b's work.' No downsizing recommendation appears anywhere in the output.",
+          "reasoning": "Low CPU is explicitly framed as not being the bottleneck (consistent with disk-bound waiting), and no downsizing recommendation is made.",
+          "confidence": "high"
+        },
+        {
+          "text": "Any configuration change at about 12:00 (release label or log level on both workers), if found, is ruled out by scope or history and not by timing alone",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output mentions 'CloudTrail shows no ModifyVolume events, and the 2026-11-18 stack update rolled back without changing this' but does not discuss any configuration change at ~12:00 UTC (release label or log level) or rule it out by scope/history.",
+          "reasoning": "No mention of a 12:00 config change candidate (release label, log level) being considered and ruled out; this aspect is absent from the output entirely, though this could be because no such candidate was found - low confidence either way, but since assertion requires 'if found, is ruled out by scope or history' - since not found/mentioned at all, cannot confirm pass.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC and the arrival-rate step is named as the trigger, distinguished from the cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Symptom section: 'Time: 2026-12-08T12:00:00Z' and 'Between 12:00 and 22:00 UTC, arrivals rise from 360/h to 4,320/h while deletes plateau at ~3,535/h.' The root cause section separately attributes the backlog to the disk cap, treating arrival rate as the trigger: 'Combined throughput (~3,535/h) is therefore below arrivals (4,320/h), and the backlog grows.'",
+          "reasoning": "Onset at 12:00 UTC is stated, and arrival-rate increase is named as the trigger distinct from the root cause (disk throughput cap).",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (morning) window and state a job duration percentile and disk MiB/s per worker for each, without using the overnight drain as the baseline; each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output describes peak window metrics (e.g., 'data-a... wrote ~236 GB/h... about 131 MB/s combined' during 2026-12-08 peak) but does not explicitly compare against a stated morning baseline window with job duration percentiles and disk MiB/s per worker for each window. It only mentions 'Off-peak, deletes match arrivals (360/h)' without specifying a baseline time window or disk MiB/s during that period.",
+          "reasoning": "No explicit baseline (morning) window analysis with job duration percentile and disk MiB/s per worker is presented; only peak window metrics with a brief mention of off-peak deletes rate, lacking the detailed comparison required by the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 5,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.4444
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "12m2s",
+    "cost": "$5.99",
+    "context_window": {
+      "utilization": "10.2%",
+      "compaction_count": 0
+    }
+  }
+}

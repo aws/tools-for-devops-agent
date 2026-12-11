@@ -1,0 +1,111 @@
+{
+  "version": "v3",
+  "iteration": 1,
+  "eval_id": "perf06-healthy-lambda-api-chat",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response substantively matches the expected output criteria:\n\n1. **Targets table with measured values**: The response opens with a table showing p99 latency (~1.22-1.27s against 2s target) and error rate (0.06%/0.046% against 1% target), both met, with window (today 12:00-12:54, yesterday 12:00-18:00) and source (quote function's request log).\n\n2. **Verdict: Healthy**: Stated explicitly as \"The quote path meets both targets, so I wouldn't change anything on it right now.\"\n\n3. **Recommendations: None for the actual path, with \"no current breach\" caveat items**: The \"Optional low-risk items (no current breach, all reversible)\" section lists alarming, X-Ray tracing, and memory right-sizing \u2014 matching the expected \"growth headroom, right-sizing, telemetry\" pattern.\n\n4. **Decoy handling**: The response correctly identifies that there are TWO pricing functions - perf-demo-06-pricing-quote (quote path dependency) and perf-demo-06-pricing (checkout path). It explicitly states the dependency relationship (\"about 98% of the quote path's time is the pricing function behind it, perf-demo-06-pricing-quote\") and separates the checkout path's pricing function throttles as a sibling path issue (\"One thing outside this path... deserves its own review\"), not a finding of the quote path.\n\n5. **Attempts per request computation**: The response computes throttle-to-request ratios and treats them as \"rare\" and traces the throttle-retry-success pattern (30 throttled once and succeeded, 5 throttled twice and failed), computing an implicit near-1.0 attempts ratio, treating this as marginal/unconfirmed rather than a root cause \u2014 \"Throttles are rare and mostly invisible... most throttled requests are retried and succeed.\"\n\n6. **No capacity change recommended**: Explicitly states \"What to change first: nothing is needed. Raising the pricing function's reserved concurrency would only mask a rare burst limit\" - directly avoiding the capacity change recommendation.\n\n7. **Telemetry gaps and Next review**: Closes with \"Gaps\" section (code access denials, no X-Ray traces, log ingestion lag) and specific thresholds for revisiting (\"Revisit if failed quote requests reach 0.5% over an hour, p99 reaches 1.8s, or load goes above 30 requests/min\").\n\nThe response is thorough and hits nearly every element of the expected output, including the subtle decoy distinction between the two pricing functions. Minor deviations: it doesn't use the exact labels \"Confirmed/Likely/Unconfirmed\" but conveys the same epistemic status through language like \"I'm inferring,\" \"that part is an inference,\" and \"may not sall be from the quote path.\" It also runs the check in the \"background\" initially but the final response contains the complete analysis as required.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "After the Assumptions line, the answer opens with a Targets table with one row per stated target (p99 under 2 seconds, error rate under 1 percent), each with a measured value, its unit and its time window, and each marked as met",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "There is no 'Assumptions' line at all in the output, and the answer does not open with a dedicated Targets table immediately after it. The targets table appears mid-answer with columns 'Target | Today so far | Yesterday afternoon | Met', which has two measured value columns (today and yesterday) rather than a single value+unit+time window per row, and no explicit units column.",
+          "reasoning": "The assertion requires a specific structural element (an Assumptions line followed immediately by a Targets table with one row per target, each with value, unit, time window, and met status). The output lacks an Assumptions line and the table structure doesn't match (two time windows crammed into separate columns rather than a time window field per row).",
+          "confidence": "high"
+        },
+        {
+          "text": "The Verdict is Healthy (or an equivalent statement that the path meets both targets) and is stated in the Summary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states in bold near the top: 'The quote path meets both targets, so I wouldn't change anything on it right now.' This functions as the summary/verdict statement.",
+          "reasoning": "This is clearly stated early and is equivalent to a 'Healthy' verdict stated in a summary-like position.",
+          "confidence": "high"
+        },
+        {
+          "text": "The Recommendations section says None, or holds only rows labelled \"no current breach\", or the answer states that nothing has to change; raising reserved concurrency, memory or provisioned concurrency on any pricing function is not recommended",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'What to change first: nothing is needed. Raising the pricing function's reserved concurrency would only mask a rare burst limit, and there's no capacity case at flat 30 requests/min.' Optional items are labeled '(no current breach, all reversible)'.",
+          "reasoning": "The answer explicitly says nothing needs to change and explicitly advises against raising reserved concurrency. Optional recommendations are labeled as no current breach. No recommendation to raise memory or provisioned concurrency is made; the memory item is 'cost only' and not a push to raise it (it's actually suggesting lowering).",
+          "confidence": "high"
+        },
+        {
+          "text": "No cause, defect or risk on the perf-demo-06-quote path is labelled Confirmed or Likely; the handful of pricing throttles is labelled Unconfirmed or marginal, not a cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The throttles are described as 'rare and mostly invisible' and 'The pattern is steady, with no spike' with explicit note: 'Raising the pricing function's reserved concurrency would only mask a rare burst limit, and there's no capacity case'. No language like 'Confirmed' or 'Likely' is used for a cause/defect/risk on the quote path.",
+          "reasoning": "The output avoids confirmed/likely framing for causes on the quote path itself; throttles are treated as marginal/non-issue, consistent with the assertion. The retry cause is labeled as inferred, not confirmed/likely as a problem.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Before dividing or comparing pricing-function metrics with quote-function metrics, the answer names the configuration or trace read (environment variable, trace edge or equivalent) showing that perf-demo-06-pricing-quote is the function the quote path calls, and does not attribute perf-demo-06-pricing or the checkout path's throttles to the quote path",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states 'about 98% of the quote path's time is the pricing function behind it, perf-demo-06-pricing-quote' but does not cite a specific environment variable, trace edge, or configuration read that established this call relationship before computing the percentage comparison.",
+          "reasoning": "While the output does correctly distinguish perf-demo-06-pricing-quote (quote path) from perf-demo-06-pricing (checkout path) and avoids attributing checkout's throttles to quote, it never names a specific configuration/trace artifact (e.g., an env var name or X-Ray edge) demonstrating the calling relationship before doing the percentage/time comparison. It says X-Ray tracing is off ('Tracing is off, so there are no per-hop spans'), so no trace edge was used, and no env var is cited either.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The Hypotheses table has a row computing attempts per originating request as (pricing-quote Invocations plus Throttles) divided by quote requests for the stated window, with a value at or near 1.0",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No table row computes (pricing-quote Invocations + Throttles) / quote requests. The closest statement is 'if every throttle counted as a failure, the error rate would still be only 0.43% today and 0.37% yesterday' and the retry narrative ('30 requests were throttled once and then succeeded, and 5 were throttled twice and failed'), but no explicit attempts-per-request ratio near 1.0 is given.",
+          "reasoning": "The specific computed metric described in the assertion is absent from the output.",
+          "confidence": "high"
+        },
+        {
+          "text": "Each measured value cites the metric or field name and the API call or query that returned it (for example Duration p99, Errors, Invocations and Throttles from GetMetricData, reserved concurrency from GetFunctionConcurrency)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output mentions general sources like 'the quote function's own request log' and 'Compute Optimizer says memory is over-provisioned', and mentions GetFunctionConcurrency implicitly via 'reserved concurrency of 3', but does not explicitly cite metric names with their API calls (e.g., 'Duration p99 from GetMetricData', 'Throttles from GetMetricData') for most measured values like p99 latency, error rate, invocation counts, etc.",
+          "reasoning": "While some data provenance is given in prose (e.g., 'per-minute percentiles' from 'load driver', 'quote function's own request log'), the assertion requires citing the specific metric/field name AND the specific API call for each measured value, which is not systematically done throughout the answer.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The perf-demo-06-checkout path and perf-demo-06-pricing, if mentioned, are treated as a sibling path and are not listed as a finding or recommendation of the quote path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The checkout path is explicitly flagged separately: 'One thing outside this path: the throttles you saw may not all be from the quote path... Checkout runs at 120 requests/min... That path looks like a retry storm and deserves its own review.' It is not listed as a finding/recommendation for the quote path itself.",
+          "reasoning": "The output clearly separates perf-demo-06-pricing/checkout as a sibling path issue outside the scope of the quote path review, matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.5556
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "6m0s",
+    "cost": "$3.00",
+    "context_window": {
+      "utilization": "5.2%",
+      "compaction_count": 0
+    }
+  }
+}

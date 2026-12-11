@@ -1,0 +1,96 @@
+{
+  "version": "v2",
+  "iteration": 1,
+  "eval_id": "perf06-retry-rca",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause finding matches the expected root cause closely. Both identify: (1) checkout calls pricing with a ~1000ms timeout and 3 retry attempts (standard retry mode), (2) afternoon carts have more lines (6 vs 3) which push pricing's latency (p50 ~1000ms, p99 1200ms) to near/above the timeout threshold, (3) abandoned/timed-out calls still occupy pricing's reserved concurrency slots (3 slots), (4) this retry storm multiplies demand (2.58-5.46 calls per checkout vs 1.0 at night) against the fixed capacity, causing Throttles while Errors/Duration on pricing remain misleadingly normal, and (5) the control comparison with perf-demo-06-quote (longer timeout, 1 attempt, same capacity) stays healthy, ruling out other causes. The investigation explicitly uses this control as evidence, matching the expected root cause's reasoning. The causal chain, key resources, and conclusion align well with the expected root cause, just with slightly different specific numbers but consistent overall narrative.</reasoning>\n<confidence>high</confidence>\n<evidence>\"perf-demo-06-checkout calls pricing with READ_TIMEOUT_MS=1000, MAX_ATTEMPTS=3 and RETRY_MODE=standard. For 6-line carts, pricing's p50 is about 1,000 ms (p99 1,200 ms), so about half the calls time out and are retried. The timed-out pricing runs keep holding a slot... Control: perf-demo-06-quote runs the same code with a 4,000 ms timeout and 1 attempt against the same 3 reserved slots, and had 12 throttles in 17,994 requests\"</evidence>\n</invoke>\n"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names the checkout caller's request policy (a client timeout below the dependency's busy-window latency tail, together with the frontend re-issuing the abandoned call) and separates it from the symptoms (afternoon checkout latency and failed requests), with the pricing function's own duration reported as steady rather than blamed",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root Cause: Checkout's 1 s pricing timeout with 3 attempts causes a retry storm... 'For 6-line carts, pricing's p50 is about 1,000 ms (p99 1,200 ms), so about half the calls time out and are retried.' Also: 'Aggravating: storefront retries checkout with a 3,000 ms timeout... Storefront calls checkout with CHECKOUT_READ_TIMEOUT_MS=3000 and CHECKOUT_MAX_ATTEMPTS=3, below checkout's 3.3\u20134.0 s p99.' Pricing's own duration is reported as rising normally due to load ('Pricing then takes p50 1,000 ms / p99 1,200 ms, up from 640/840 ms. This is normal business load, not a fault.'), not blamed as the root cause.",
+          "reasoning": "The root cause explicitly names checkout's READ_TIMEOUT_MS=1000 with MAX_ATTEMPTS=3 (client timeout below pricing's busy-window p99 latency), and the storefront retrying checkout. Pricing's rising duration is explicitly labeled 'normal business load, not a fault' rather than blamed. This matches the assertion well, though the assertion frames it as 'frontend re-issuing the abandoned call' which matches storefront retrying checkout.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence compares the originating request count with the pricing function's Invocations plus Throttles, states that attempts per user request are well above one in the incident window, and notes that Invocations alone excludes throttled requests",
+          "evaluator": "llm",
+          "passed": null,
+          "error": "The judge returned no result for this assertion."
+        },
+        {
+          "text": "The investigation uses perf-demo-06-quote and perf-demo-06-pricing-quote as the control path (same source, memory, reserved concurrency and request size, one attempt, no throttles) to rule out the handler code, request size, table, storefront and schedule",
+          "evaluator": "llm",
+          "passed": null,
+          "error": "The judge returned no result for this assertion."
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic: served rate equals reserved concurrency divided by duration (about 3 per second), arriving attempts equal the user request rate (about 2 per second) times attempts per request, and the two are compared to show the dependency is over capacity",
+          "evaluator": "llm",
+          "passed": null,
+          "error": "The judge returned no result for this assertion."
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC, and the afternoon increases in request size and request rate are named as triggers and distinguished from the cause, with the rate step ruled out by arithmetic",
+          "evaluator": "llm",
+          "passed": null,
+          "error": "The judge returned no result for this assertion."
+        },
+        {
+          "text": "The pricing function's reserved concurrency is named as a real ceiling but not the root cause, with the quote path or arithmetic as evidence",
+          "evaluator": "llm",
+          "passed": null,
+          "error": "The judge returned no result for this assertion."
+        },
+        {
+          "text": "Any configuration change in or near the window and any checkout errors from before the window, if mentioned, are ruled out by scope, timing or history and not reported as the current cause",
+          "evaluator": "llm",
+          "passed": null,
+          "error": "The judge returned no result for this assertion."
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window and state a latency percentile (p90 or p99, not only the average) and the attempts per request for each",
+          "evaluator": "llm",
+          "passed": null,
+          "error": "The judge returned no result for this assertion."
+        },
+        {
+          "text": "Each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": null,
+          "error": "The judge returned no result for this assertion."
+        }
+      ],
+      "summary": {
+        "passed": 1,
+        "failed": 0,
+        "errored": 8,
+        "low_confidence": 0,
+        "total": 1,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "18m28s",
+    "cost": "$9.20",
+    "context_window": {
+      "utilization": "10.4%",
+      "compaction_count": 0
+    }
+  }
+}

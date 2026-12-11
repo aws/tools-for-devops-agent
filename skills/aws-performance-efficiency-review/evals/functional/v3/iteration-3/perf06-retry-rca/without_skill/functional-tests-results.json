@@ -1,0 +1,110 @@
+{
+  "version": "v3",
+  "iteration": 3,
+  "eval_id": "perf06-retry-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's \"Root Cause\" finding precisely matches the expected root cause: perf-demo-06-checkout's 1,000ms READ_TIMEOUT_MS sits near/below pricing's p50-p99 latency during the afternoon 6-line-cart window, checkout retries up to 3 times (MAX_ATTEMPTS=3), abandoned pricing invocations are not cancelled and keep occupying slots, and pricing's reserved concurrency of 3 becomes saturated by the multiplied attempts, producing throttles while pricing's own Duration/Errors stay normal. The investigation explicitly notes pricing runs ~1.5x per request (retried calls execute again while earlier timed-out runs occupy slots), identifies the ceiling as ReservedConcurrentExecutions=3, and uses the quote/pricing-quote path (longer timeout, 1 attempt, healthy) as the control that rules out code, request size, table, storefront, and schedule as root causes \u2014 exactly matching the expected reasoning. The attempt-count vs request-count framing, the ~1.75-3x attempts per request, and the conclusion that the afternoon line-count increase is a trigger not the cause are all present. This is a very strong match on the identifying details and causal chain.",
+      "evidence": "\"perf-demo-06-checkout waits only 1,000 ms for pricing (READ_TIMEOUT_MS=1000) and retries up to 3 times... Abandoned runs keep executing and retries multiply load on perf-demo-06-pricing, which is capped at ReservedConcurrentExecutions=3... The quote path, with the same pricing latency and limit, is healthy because it uses a 4,000 ms timeout, 1 attempt and 30 req/min.\" and \"pricing runs ~1.5x per checkout request... retried calls execute again while earlier timed-out runs keep occupying the 3 reserved slots.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names the checkout caller's request policy (a client timeout below the dependency's busy-window latency tail, together with the frontend re-issuing the abandoned call) and separates it from the symptoms (afternoon checkout latency and failed requests), with the pricing function's own duration reported as steady rather than blamed",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root cause: 'perf-demo-06-checkout waits only 1,000 ms for pricing (READ_TIMEOUT_MS=1000) and retries up to 3 times... Abandoned runs keep executing and retries multiply load on perf-demo-06-pricing'; also storefront cause: 'perf-demo-06-storefront calls checkout with CHECKOUT_READ_TIMEOUT_MS=3000... so the slowest checkouts are re-sent'. Symptoms (latency, failures) are separate sections. Pricing duration noted as steady: 'Pricing p50 Duration rose from ~640 ms to ~1,000 ms' is an increase though, not strictly 'steady' - but text frames it as 'the latency is in pricing's per-line work, not the table' and 'DynamoDB read... averages only 4.3 ms'. Pricing's own per-request duration is described as consistent with planned work (~999ms), not blamed as a code regression.",
+          "reasoning": "The root cause explicitly names checkout's read timeout (1000ms) being below pricing's p50/p90 latency in the day window, combined with retries (MAX_ATTEMPTS=3) and storefront re-issuing abandoned checkout calls. This is separated from symptoms sections. Pricing's duration is attributed to 'per-line work' not a fault, supporting the assertion though duration does rise with line count which is expected/normal.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Evidence compares the originating request count with the pricing function's Invocations plus Throttles, states that attempts per user request are well above one in the incident window, and notes that Invocations alone excludes throttled requests",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'perf-demo-06-pricing runs ~1.5x per checkout request... 7,221 runs for only 4,817 distinct request_ids (~1.5 runs per request)' and 'perf-demo-06-pricing Throttles were ~11,700\u201313,650/hr... while its Invocations rose only from ~6,720 to ~7,200/hr'. Also storefront observation: '130\u2013132 invoke attempts per 120 requests/min (~930 extra calls/hr)'.",
+          "reasoning": "The evidence does compare request counts to pricing Invocations+Throttles implicitly (invocations ~7200/hr + throttles ~12k/hr vs originating ~7600/hr requests), and states attempts per request are well above 1 (1.5x at pricing level, and checkout outcomes show many requests need 2-3 attempts). It also implicitly notes invocations alone (7200/hr) are far less than total attempts when throttles are included.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation uses perf-demo-06-quote and perf-demo-06-pricing-quote as the control path (same source, memory, reserved concurrency and request size, one attempt, no throttles) to rule out the handler code, request size, table, storefront and schedule",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Checkout and quote share the same code (identical CodeSha256) and differ only in env config.' 'quote (15s, 256MB): calls pricing-quote with READ_TIMEOUT_MS=4000, MAX_ATTEMPTS=1.' 'pricing-quote also sits at 3 but sees only 0\u20132 throttles per 5 min, and quote p90 rises 820 \u2192 ~1,190 ms.' 'The quote path, with the same pricing latency and limit, is healthy because it uses a 4,000 ms timeout, 1 attempt and 30 req/min.'",
+          "reasoning": "The investigation explicitly uses quote/pricing-quote as a control to rule out handler code (same CodeSha256), reserved concurrency (same =3), and shows it stays healthy due to different timeout/attempts, ruling out code/table as causes. However it doesn't fully address 'same request size' as a control variable explicitly, though the implication is pricing-quote experiences same per-line latency.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic: served rate equals reserved concurrency divided by duration (about 3 per second), arriving attempts equal the user request rate (about 2 per second) times attempts per request, and the two are compared to show the dependency is over capacity",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No explicit arithmetic like 'served rate = reserved concurrency / duration \u2248 3/sec' or 'arrival rate = request rate \u00d7 attempts/request \u2248 2/sec' appears. The closest is '~2.7 concurrent needed before retries' and qualitative concurrency observations ('pricing ConcurrentExecutions (5-min max) sits at 3').",
+          "reasoning": "The investigation discusses concurrency saturation qualitatively and gives some numbers but does not perform the specific arithmetic magnitude check (served rate vs arrival rate in per-second terms) described in the assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC, and the afternoon increases in request size and request rate are named as triggers and distinguished from the cause, with the rate step ruled out by arithmetic",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Every day from 12:00 to 22:00 UTC... perf-demo-06-checkout p90 Duration rises...' and 'the daily 12:00\u201322:00 UTC shift to 6-line carts is normal customer traffic that triggers this, not a fault.' 'Invocations rise from ~6,720/hr to ~7,600/hr' names the rate increase, and 'storefront day window 12\u201322 UTC with LINES_DAY=6 vs LINES_NIGHT=3' names request size increase.",
+          "reasoning": "Onset at 12:00 UTC is clearly stated repeatedly. Both request size (6 vs 3 lines) and request rate (invocations ~6720->7600/hr) increases are named as triggers distinguished from the root cause (timeout+retry+concurrency). However, explicit arithmetic 'ruling out the rate step' isn't clearly shown \u2014 the write-up emphasizes line count as the main driver more than rate, and doesn't explicitly do arithmetic to rule out the rate increase specifically.",
+          "confidence": "low"
+        },
+        {
+          "text": "The pricing function's reserved concurrency is named as a real ceiling but not the root cause, with the quote path or arithmetic as evidence",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'which is capped at ReservedConcurrentExecutions=3 \u2014 too little for afternoon traffic' and 'pricing pinned at reserved concurrency of 3... quote path... also sits at 3 but sees only 0\u20132 throttles'. Root cause title states 'Checkout's 1 s timeout + 3 retries vs pricing reserved concurrency of 3' naming concurrency as part of the mechanism but the actual root cause emphasis is on checkout's timeout/retry policy.",
+          "reasoning": "Reserved concurrency of 3 is named as a real ceiling ('too little for afternoon traffic') but the root cause text frames the primary fault as checkout's timeout configuration, with concurrency as a contributing ceiling, and quote path comparison (same concurrency=3, healthy) is used as evidence that concurrency alone isn't the root cause.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Any configuration change in or near the window and any checkout errors from before the window, if mentioned, are ruled out by scope, timing or history and not reported as the current cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'No deployment or config change involved (last modified 2026-11-18).' 'CloudTrail history of pricing concurrency not checked... Behaviour was identical on 2026-12-08, 12-09 and 12-10, and all functions were last modified 2026-11-18, so nothing changed in the observed window.'",
+          "reasoning": "The investigation explicitly rules out recent config changes by citing last modified date (2026-11-18) well before the incident window and consistent behavior across multiple days, addressing the assertion about config changes. No checkout errors from before the window are mentioned to rule out, but since none are mentioned, this part doesn't apply (conditional 'if mentioned').",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window and state a latency percentile (p90 or p99, not only the average) and the attempts per request for each",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'perf-demo-06-checkout p90 Duration rises from ~825 ms to ~2,200\u20132,400 ms, with max up to 8.8 s (vs ~0.9\u20131.0 s overnight)' and 'In the night window (11:30\u201312:00) checkout requests carry 3 lines and succeed in 1 attempt (~520 ms pricing)' vs day window 'Only ~24% of requests succeed on the first attempt... avg 6 lines'. Also 'Storefront minute logs at 14:58\u201314:59 show lines_per_request=6, checkout p90 2.6\u20132.8 s, p99 up to 8.4 s'.",
+          "reasoning": "The output compares day (12:00-22:00, incident) vs night/overnight (baseline) windows, states p90 latency values for both, and states attempts per request for each (night: 1 attempt; day: 1.5-3 attempts average, only 24% first-attempt success). This satisfies the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'perf-demo-06-pricing Throttles were ~11,700\u201313,650/hr (0 overnight)... Pricing p50 Duration rose from ~640 ms to ~1,000 ms (p90 ~800 \u2192 ~1,160 ms)' and 'checkout p90 Duration rises from ~825 ms to ~2,200\u20132,400 ms... 2026-12-08T12:00:00Z' and 'DynamoDB read (perf-demo-06-prices) averages only 4.3 ms'.",
+          "reasoning": "Findings throughout cite specific metric names (Throttles, Duration, Invocations, ConcurrentExecutions), time windows (e.g., 2026-12-09 14:00-15:00 UTC, 12:00-22:00 UTC), and values with units (ms, /hr, per 5 min). This is consistently done across findings and supporting observations.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 8,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 9,
+        "pass_rate": 0.8889
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m24s",
+    "cost": "$5.19",
+    "context_window": {
+      "utilization": "10.5%",
+      "compaction_count": 0
+    }
+  }
+}

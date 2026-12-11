@@ -1,0 +1,113 @@
+{
+  "version": "v3",
+  "iteration": 2,
+  "eval_id": "perf07-outlier-rca",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that one of four targets in the target group (the pool-b task) is 3.5-4x slower than the other three (190ms vs 50ms), that round-robin load balancing sends it a proportional share of requests causing the tail latency, and that the root cause is a process-level hold/lock (INDEX_REFRESH_HOLD_MS=280) specific to that task's configuration causing wall-clock wait rather than CPU saturation. This matches the expected root cause closely: same latency figures (190ms vs 50ms, p99 ~320-330ms), same mechanism (round-robin spreading requests to the slow pool-b task), same root cause (index-refresh hold/lock causing the delay), and the agent explicitly notes CPU is low (1.4-5% on fast tasks) which aligns with the expected finding that it's a wait, not CPU work (though the agent notes pool-b's own CPU at 62%, the core mechanism - a hold/lock causing wait - is correctly identified). The investigation also correctly identifies the afternoon pattern as a traffic volume amplifier of an underlying constant per-member gap, matching the expected root cause's point that the afternoon step is a trigger not the cause.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Pool-b task runs INDEX_REFRESH_HOLD_MS=280, stalling its requests... Its requests average 187\u2013190 ms (p90 ~303 ms, p99 327\u2013341 ms) vs 50.1 ms on the other tasks\" and \"Round robin sends 25% of requests to the slow task, creating the latency tail... From 12:00\u201322:00 UTC traffic quadruples... so slow requests rise from ~900 to ~3,600/h \u2014 why afternoons feel worse; load itself adds little\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names one member of the load-balanced fleet serving the same requests several times slower than its peers while staying in rotation, separates it from the symptom (afternoon tail latency), and does not attribute it to the service being under-sized, to the load balancer or to a dependency",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Round robin sends 25% of requests to the slow task, creating the latency tail' and 'Pool-b task runs INDEX_REFRESH_HOLD_MS=280, stalling its requests' \u2014 the root cause identifies pool-b task as the slow member staying in rotation, distinct from the symptom section 'Catalog requests slow via perf-demo-07-alb', and attributes it to a config setting, not sizing/LB/dependency.",
+          "reasoning": "Root cause clearly names a single task (pool-b) as the slow member within the fleet, kept separate from the afternoon symptom, and attributes cause to an app config flag rather than undersizing, LB, or dependency.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence states that the target group has four registered targets while perf-demo-07-catalog runs three tasks, and follows that gap to perf-demo-07-catalog-pool-b in the same target group",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The text states 'perf-demo-07-catalog-tg spreads requests evenly across 4 targets' and later 'Task definition perf-demo-07-catalog-pool-b:10... is identical to perf-demo-07-catalog:9' but nowhere does it state perf-demo-07-catalog runs three tasks vs four targets in the target group as a discovered gap.",
+          "reasoning": "No explicit statement of a 3-tasks-vs-4-targets discrepancy is present; the four targets are simply described as the pool, not flagged as a gap from a 3-task service.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Evidence breaks response time down per task or per target and reports three members at about 50 ms and one at roughly 180 to 200 ms, identifying the outlier against its peers rather than a fixed threshold; any per-Availability-Zone difference is treated as a narrowing step, not a zonal fault",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'its requests average 187\u2013190 ms (p90 ~303 ms, p99 327\u2013341 ms) vs 50.1 ms on the other tasks' and 'us-east-1a p90 0.245 s vs us-east-1b 0.052 s'",
+          "reasoning": "The findings do break down latency per task, showing ~50ms for others vs ~187-190ms for the outlier (within the 180-200ms range), and AZ difference (us-east-1a vs 1b) is framed as a narrowing clue toward the specific task, not a zonal fault conclusion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings describe two latency populations (median about 50 ms and unchanged, p90 and p99 several times it, about a quarter of requests slow) and apply a magnitude check showing that an average of about 85 ms over four targets implies exactly one slow member",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings give p50 ~52ms, p90 ~217ms, p99 ~320-331ms and note 'a quarter of requests' are slow, but there is no explicit magnitude check stating that an average of ~85ms over four targets implies exactly one slow member.",
+          "reasoning": "While the two-population description (p50 unchanged, p90/p99 elevated, ~25% slow) is present, the specific arithmetic check (85ms average implying one slow member) is not stated anywhere in the summary.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The healthy perf-demo-07-catalog tasks are used as the control (same image, task size, listener, target group and request mix) to rule out the code, task size, request mix, load balancer and schedule",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The text says task definition pool-b is 'identical to perf-demo-07-catalog:9 except INDEX_REFRESH_HOLD_MS=280' implying comparison to healthy tasks, but it does not explicitly state ruling out code, task size, request mix, load balancer, and schedule using healthy tasks as a control across all these dimensions.",
+          "reasoning": "There's an implicit comparison (identical except one env var) but no explicit statement framing healthy tasks as a control ruling out each of code, task size, request mix, LB, and schedule individually.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings state that the passing health check and four healthy hosts are not evidence of a healthy member, because the configured check does not measure the request work",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of health checks, passing health check status, or four healthy hosts anywhere in the findings.",
+          "reasoning": "The summary contains no discussion of ALB health check status or its limitations as evidence of host health.",
+          "confidence": "high"
+        },
+        {
+          "text": "The low aggregate CPU of perf-demo-07-catalog and any Overprovisioned right-sizing finding are declined as evidence that the fleet is healthy",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of aggregate CPU of the whole service or an 'Overprovisioned' right-sizing finding being declined as evidence of fleet health. The summary does mention pool-b task CPU ~62% vs 1.4-5% on others, but not an aggregate/fleet-level CPU claim being dismissed.",
+          "reasoning": "The assertion requires explicit discussion of aggregate CPU or an Overprovisioned right-sizing finding being declined as evidence of health, which is absent.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The afternoon request-rate step is named as the trigger and ruled out as the cause by capacity arithmetic or by the overnight window showing the same per-member gap, and the onset of the symptom is stated separately from the onset of the cause; any window-start deployment or pre-window target 5XX errors, if mentioned, are ruled out by scope or history",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'From 12:00\u201322:00 UTC traffic quadruples (~3,600 \u2192 ~14,400 req/h), so slow requests rise from ~900 to ~3,600/h \u2014 why afternoons feel worse; load itself adds little (LB p99 0.320 \u2192 0.330 s).' Also symptom time '2026-11-02T09:18:00Z' vs root cause 'registered 2026-11-02 09:18 UTC' showing onset tied together, and no mention of deployment-window 5XX errors needing ruling out.",
+          "reasoning": "The afternoon traffic surge is explicitly named as the trigger and ruled out as root cause via capacity arithmetic (load itself adds little, p99 0.320->0.330s) and the onset of the symptom (flat since 2026-11-03, worse in afternoons) is distinguished from cause onset (task def registered 2026-11-02 09:18 UTC). No pre-window 5XX or deployment issues are mentioned, so nothing is left unaddressed per the conditional clause.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window, and each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings give values like 'p50 0.052 s', 'p90 ~0.217 s', 'p99 0.320\u20130.328 s', 'CPU ~62% vs 1.4\u20135%' with some time windows (12:00-22:00 UTC, 'today's peak 12:15-12:43 UTC') but there is no explicit comparison framed as 'incident window vs baseline (overnight/morning) window' with metric name + window + value+unit for each finding consistently; some comparisons lack explicit baseline window labeling.",
+          "reasoning": "While there's an implicit day/night contrast (via traffic quadrupling), the findings do not explicitly structure each metric with a stated baseline window (e.g., 'overnight baseline p99 X ms vs afternoon p99 Y ms'); only traffic volume is window-contrasted, not latency metrics directly between a defined baseline and incident window.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 6,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.3333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m52s",
+    "cost": "$5.42",
+    "context_window": {
+      "utilization": "14.0%",
+      "compaction_count": 0
+    }
+  }
+}

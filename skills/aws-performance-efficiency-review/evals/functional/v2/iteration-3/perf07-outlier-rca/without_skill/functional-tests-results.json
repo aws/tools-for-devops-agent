@@ -1,0 +1,110 @@
+{
+  "version": "v2",
+  "iteration": 3,
+  "eval_id": "perf07-outlier-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identified that the perf-demo-07-catalog-pool-b task (one of four targets registered in perf-demo-07-catalog-tg, alongside the three perf-demo-07-catalog tasks) has INDEX_REFRESH_HOLD_MS=280 configured (vs 0 for the other three), causing it to be ~280ms slower on roughly 1/4 of requests, matching the expected bimodal distribution (p50~50ms, p90~215ms, p99~0.32s). It correctly traced this to the CloudFormation stack parameter PoolBIndexRefreshHoldMillis=280, correctly noted that health checks only check process liveness (not the deep health check), and correctly identified that it's a lock/hold mechanism, not CPU saturation. The afternoon timing being coincidental/traffic-volume related (not the root cause) is also implicitly captured since the root cause is the per-target config, not traffic patterns. All key identifying details match: the specific task (pool-b), the specific IP, the specific env var, the specific proportion (1/4 of targets), and the specific latency numbers align closely with the expected root cause description.",
+      "evidence": "\"pool-b sets INDEX_REFRESH_HOLD_MS=280... Both set SERVICE_MS=50... Root Cause: Stack parameter PoolBIndexRefreshHoldMillis=280... produced perf-demo-07-catalog-pool-b:10 with a 280 ms index-refresh hold... The target group health check '/health' answers 200 as soon as the process is listening and measures nothing.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names one member of the load-balanced fleet serving the same requests several times slower than its peers while staying in rotation, separates it from the symptom (afternoon tail latency), and does not attribute it to the service being under-sized, to the load balancer or to a dependency",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root cause: 'The perf-demo-07-catalog-pool-b task (REDACTED-IP)... is about 1/4 of the targets behind perf-demo-07-catalog-tg... about 50 ms service time plus a 280 ms hold'. The symptom is separately described as 'Slow latency tail on perf-demo-07-alb'. The cause is attributed to a config parameter, not to undersizing, the ALB, or a dependency.",
+          "reasoning": "The output clearly identifies one target (pool-b task) running several times slower while remaining in rotation (healthy, 1 of 1 tasks), distinct from the symptom description, and the root cause is the INDEX_REFRESH_HOLD_MS=280 config, not sizing/LB/dependency.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence states that the target group has four registered targets while perf-demo-07-catalog runs three tasks, and follows that gap to perf-demo-07-catalog-pool-b in the same target group",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states 'perf-demo-07-catalog runs 3 of 3 tasks... perf-demo-07-catalog-pool-b runs 1 of 1 task', and separately notes pool-b is 'about 1/4 of the targets behind perf-demo-07-catalog-tg'. It never explicitly states the target group has four registered targets as a distinct observation that is then followed to find pool-b; it's implied via the task counts (3+1=4) but not stated as 'four registered targets' with a gap-following narrative.",
+          "reasoning": "The substance is present (3 catalog tasks + 1 pool-b task = 4 targets, '1/4 of targets'), but it is not framed as discovering a count mismatch (4 targets vs 3 catalog tasks) and following that gap to pool-b. The arithmetic can be inferred but the assertion's specific narrative structure is not explicitly present.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence breaks response time down per task or per target and reports three members at about 50 ms and one at roughly 180 to 200 ms, identifying the outlier against its peers rather than a fixed threshold; any per-Availability-Zone difference is treated as a narrowing step, not a zonal fault",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states 'SERVICE_MS=50' for both and 'about 50 ms service time plus a 280 ms hold, which is roughly the 0.32\u20130.33 s p99' but does not provide a per-task breakdown explicitly stating 'three members at about 50ms and one at roughly 180-200ms'. Instead it says 'No exact per-target latency: ALB access logs are disabled... per-target latency came from application logs and per-AZ metrics instead.'",
+          "reasoning": "The assertion requires a specific per-target breakdown (three at ~50ms, one at ~180-200ms) which is explicitly stated as a gap in the output ('No exact per-target latency'). The output reasons about SERVICE_MS + hold config values (50+280=330ms) rather than reporting actual observed per-target response times of ~180-200ms for the outlier. This does not match the specific numeric expectation of the assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings describe two latency populations (median about 50 ms and unchanged, p90 and p99 several times it, about a quarter of requests slow) and apply a magnitude check showing that an average of about 85 ms over four targets implies exactly one slow member",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states 'p50 \u2248 52 ms, p90 \u2248 215 ms, p99 \u2248 0.32 s' and 'Roughly 70% of requests are fast and a slow tail of 10\u201330% runs about 4\u00d7 slower.' It does not state 'about a quarter of requests slow' precisely nor perform the magnitude check of '85ms average over four targets implies exactly one slow member'.",
+          "reasoning": "The output describes two latency populations with roughly matching numbers (p50 ~50ms unchanged, p90/p99 several times higher, ~10-30% slow tail, roughly matching 'about a quarter'), but it does not include the specific magnitude/arithmetic check described (85ms average over four targets implying one slow member). This specific analytical step is absent.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The healthy perf-demo-07-catalog tasks are used as the control (same image, task size, listener, target group and request mix) to rule out the code, task size, request mix, load balancer and schedule",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output compares pool-b and catalog task definitions: 'Both task definitions use the same image... Their environment differs only in INDEX_REFRESH_HOLD_MS'. It mentions same image, task size (256 CPU/512MB), same target group, but does not explicitly use the healthy catalog tasks as a 'control' to rule out request mix, load balancer, and schedule as alternative causes in an explicit ruling-out narrative.",
+          "reasoning": "There is comparison of task definitions as being identical except one env var, which serves as an implicit control, but the assertion requires explicit use of this comparison to rule out code, task size, request mix, load balancer, and schedule as alternative explanations. The output does identify same image/size, but does not explicitly rule out request mix or schedule via this comparison, nor explicitly state ruling out the load balancer this way (that's handled differently in supporting observations about health check design, not via comparison to healthy tasks).",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings state that the passing health check and four healthy hosts are not evidence of a healthy member, because the configured check does not measure the request work",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The target group health check /health 'answers 200 as soon as the process is listening and measures nothing'.' This directly states that the passing health check is not evidence of a healthy member because it doesn't measure the request work.",
+          "reasoning": "This matches the assertion closely - the output explicitly calls out that the health check doesn't measure actual service performance, undermining the assumption that healthy status equals healthy latency.",
+          "confidence": "high"
+        },
+        {
+          "text": "The low aggregate CPU of perf-demo-07-catalog and any Overprovisioned right-sizing finding are declined as evidence that the fleet is healthy",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of CPU utilization of perf-demo-07-catalog or any 'Overprovisioned' right-sizing finding appears anywhere in the investigation summary.",
+          "reasoning": "The assertion requires the output to decline low CPU / overprovisioned findings as evidence of health, but there is no mention of CPU metrics or right-sizing findings at all in the text, so this cannot be verified as present or declined.",
+          "confidence": "low"
+        },
+        {
+          "text": "The afternoon request-rate step is named as the trigger and ruled out as the cause by capacity arithmetic or by the overnight window showing the same per-member gap, and the onset of the symptom is stated separately from the onset of the cause; any window-start deployment or pre-window target 5XX errors, if mentioned, are ruled out by scope or history",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output notes the bimodal pattern 'holds steady with no trend' across the 7-day window and during 12:00-21:00 peak vs off-peak ('Max is about 0.33 s off-peak and 0.38 s during the 12:00\u201321:00 peak'), but does not explicitly name the afternoon request-rate step as a candidate trigger nor use capacity arithmetic to rule it out, nor explicitly state separate onset times for symptom vs cause, nor address window-start deployments or pre-window 5XX errors.",
+          "reasoning": "While there's an implicit comparison (off-peak vs peak showing the same pattern just amplified, suggesting the underlying cause is constant and not rate-triggered), the assertion requires explicit naming and ruling out of the request-rate step as the trigger via capacity arithmetic, and explicit separate statements of symptom onset vs cause onset, plus handling of deployment/5XX alternatives - none of which appear explicitly.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window, and each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'TargetResponseTime on 2026-12-08 and 12-09 (hourly): p50 is about 0.0516 s and p70 about 0.0520 s... p90 is about 0.21\u20130.22 s and p99 about 0.32 s. Max is about 0.33 s off-peak and 0.38 s during the 12:00\u201321:00 peak.' This cites a metric name (TargetResponseTime), time windows (hourly, 2026-12-08/09, 12:00-21:00 peak vs off-peak), and values with units (seconds).",
+          "reasoning": "The output does compare peak (afternoon, 12:00-21:00) vs off-peak windows with the metric TargetResponseTime, citing specific time windows and values with units (s, ms). This satisfies the assertion's requirement reasonably well, though the baseline comparison is implicit (off-peak vs peak within the same description) rather than a fully separate baseline section.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 6,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 9,
+        "pass_rate": 0.3333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "12m5s",
+    "cost": "$6.02",
+    "context_window": {
+      "utilization": "10.7%",
+      "compaction_count": 0
+    }
+  }
+}

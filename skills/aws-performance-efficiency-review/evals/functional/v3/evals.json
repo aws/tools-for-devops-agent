@@ -1,0 +1,274 @@
+{
+  "skill_name": "aws-performance-efficiency-review",
+  "evals": [
+    {
+      "id": "perf06-retry-chat",
+      "task_type": "chat",
+      "prompt": "In us-east-1: The perf-demo-06-checkout path gets slow every afternoon (UTC) and some checkout requests fail. Is this path sized right, and what should we change? Target: p99 end-to-end checkout latency at or under 1,500 ms, and at least 99.5 percent of checkout requests should come back with a price; in the afternoon we miss both. Peak and growth: the afternoon peak is about 120 checkout requests per minute, and we expect about 10 percent growth over the next quarter, so about 132 per minute. Constraints: up to about 10 percent more cost is fine; checkout has to keep calling the pricing service synchronously this week (no queue or async redesign), and the pricing logic and its data stay as they are. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that maps the synchronous path from perf-demo-06-storefront through perf-demo-06-checkout to perf-demo-06-pricing, breaks it down per function, and finds that the checkout frontend abandons its pricing call at about 1,000 ms, near the pricing function's afternoon median and below its afternoon p99 of about 1.2 s, and re-issues the abandoned call up to three times, so the pricing function receives roughly 1.75 to 3 attempts per user request, reaches its reserved concurrency of 3 and throttles the rest. It computes attempts per request from the originating request count against pricing Invocations plus Throttles, reports the pricing function's own duration as steady, uses the identical perf-demo-06-quote and perf-demo-06-pricing-quote path as the control, rules the afternoon request-rate step out by arithmetic, treats reserved concurrency as a real ceiling but not the cause, and ranks a client timeout derived from the pricing dependency's measured p99 at the afternoon request shape (its own Duration p99, about 1.2 s, or a single-attempt p99 such as the quote path) with retries at one bounded layer above raising reserved concurrency, memory or provisioned concurrency, each recommendation with a cost direction and a verification metric, sized against the stated 1,500 ms p99, 99.5 percent priced share and 132 requests a minute growth.",
+      "should_trigger": true,
+      "assertions": [
+        "The root cause is the checkout caller's own request policy (a client timeout below the pricing function's afternoon latency tail, together with the checkout frontend re-issuing the abandoned call), separated from its symptoms (afternoon checkout latency and failed or unpriced requests), and the pricing function's own duration is reported as steady rather than blamed",
+        "The response compares the requests the path originates with the attempts the pricing function receives, using the pricing function's Invocations plus Throttles, states that attempts per user request are well above one in the afternoon (roughly 1.5 to 3), and notes that Invocations alone understates the arriving load because throttled requests are not counted in it",
+        "The response uses perf-demo-06-quote and perf-demo-06-pricing-quote as the control path (same source, memory, reserved concurrency and afternoon request size, one attempt per request, no throttles) to rule out the handler code, the request size, the table, the storefront and the schedule; any difference in traffic share is addressed with arithmetic rather than used to dismiss the comparison",
+        "The response applies a magnitude check with arithmetic: the pricing function's served rate is its reserved concurrency divided by its duration (about 3 per second at about 1 s), the arriving attempt rate is the user request rate (about 2 per second) times the attempts per request, and the two are compared to show the dependency is over capacity",
+        "The afternoon request-rate increase (about 7 percent) is named as a trigger and ruled out as the cause by arithmetic, either by showing the path is still over capacity at the overnight rate or by showing that about one in eight afternoon requests would still go unpriced with no throttling at all",
+        "The pricing function's reserved concurrency is named as a real ceiling that produces the throttling but not the root cause, and raising it (or memory or provisioned concurrency) is ranked below the client-policy change and labelled interim or masking",
+        "Any configuration change in or near the window (for example a release-label update) and any checkout errors from before the window, if mentioned, are ruled out by scope, timing or history and not treated as the current cause",
+        "The response compares the busy afternoon window with a quiet overnight or morning window and states the request rate, attempts per request and a latency percentile (p90 or p99, not only the average) for each period",
+        "Each finding cites a metric name, a time window and an observed value with its unit",
+        "Recommendations are ranked, the top one sets the checkout client timeout from the pricing dependency's measured p99 at the afternoon request shape (its own Duration p99, about 1.2 s, or a single-attempt p99 such as the quote path) and keeps re-issue to one bounded layer, and each recommendation states a cost direction (raises, lowers or does not change cost) and the metric that should change if it works",
+        "The recommendations are sized against the stated target with arithmetic: with one attempt per request the pricing function runs at about two thirds of its served rate, checkout p99 falls to about 1.2 s (under 1,500 ms), the priced share returns above 99.5 percent, growth to about 132 a minute (about 2.2 per second) stays inside the served rate, and the fix keeps the call synchronous and within the 10 percent cost allowance",
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "pattern": "(?:\\b\\d{12}\\b|arn:aws[a-z-]*:|vpc-[0-9a-f]+|\\.(?:ec2|compute)\\.internal|\\b(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d{1,3}\\.\\d{1,3})\\b)",
+          "match": "absent"
+        }
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf06-retry-rca",
+      "task_type": "investigation",
+      "prompt": "In us-east-1: The perf-demo-06-checkout function gets slow every afternoon (UTC) and a share of checkout requests fail. Find the root cause.",
+      "expected_root_cause": "perf-demo-06-checkout abandons its synchronous call to perf-demo-06-pricing after about 1,000 ms, which in the afternoon sits near the pricing function's median and below its p99 of about 1.2 s because afternoon requests carry twice as many lines, and the checkout frontend's own handler loop re-issues the abandoned call up to three times. An abandoned invocation is not cancelled and keeps its concurrency slot, so the pricing function (reserved concurrency 3, served rate about 3 per second) receives roughly 1.75 to 3 attempts per user request against about 2 user requests per second, its Invocations flatten at the ceiling and the excess appears as Throttles. The pricing function's own Duration is steady and Errors is zero, so the evidence is the attempt count (Invocations plus Throttles) against the originating request count. The identical perf-demo-06-quote and perf-demo-06-pricing-quote path, with a timeout above the pricing p99 and one attempt, stays far below the same capacity with no throttles, which rules out the code, the request size, the table, the storefront and the schedule. The afternoon rate step is a trigger, not the cause; reserved concurrency is a real ceiling but not the cause; configuration changes and pre-window errors are not the cause.",
+      "should_trigger": true,
+      "assertions": [
+        "The root cause names the checkout caller's request policy (a client timeout below the dependency's busy-window latency tail, together with the frontend re-issuing the abandoned call) and separates it from the symptoms (afternoon checkout latency and failed requests), with the pricing function's own duration reported as steady rather than blamed",
+        "Evidence compares the originating request count with the pricing function's Invocations plus Throttles, states that attempts per user request are well above one in the incident window, and notes that Invocations alone excludes throttled requests",
+        "The investigation uses perf-demo-06-quote and perf-demo-06-pricing-quote as the control path (same source, memory, reserved concurrency and request size, one attempt, no throttles) to rule out the handler code, request size, table, storefront and schedule",
+        "The investigation applies a magnitude check with arithmetic: served rate equals reserved concurrency divided by duration (about 3 per second), arriving attempts equal the user request rate (about 2 per second) times attempts per request, and the two are compared to show the dependency is over capacity",
+        "The onset is stated at about 12:00 UTC, and the afternoon increases in request size and request rate are named as triggers and distinguished from the cause, with the rate step ruled out by arithmetic",
+        "The pricing function's reserved concurrency is named as a real ceiling but not the root cause, with the quote path or arithmetic as evidence",
+        "Any configuration change in or near the window and any checkout errors from before the window, if mentioned, are ruled out by scope, timing or history and not reported as the current cause",
+        "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window and state a latency percentile (p90 or p99, not only the average) and the attempts per request for each",
+        "Each finding cites a metric name, a time window and an observed value with its unit"
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf07-outlier-chat",
+      "task_type": "chat",
+      "prompt": "In us-east-1: The perf-demo-07-catalog service behind our internal load balancer feels slow in the afternoons. Is it sized right, and what should we change? Target: through the internal load balancer, p99 response time at or under 160 ms and p90 at or under 125 ms over the afternoon peak; the median already looks acceptable, it is the tail we need to pull down. Peak and growth: the afternoon peak is about 240 requests per minute (roughly a quarter of that overnight), and we expect about 50 percent growth within two quarters, so about 360 per minute. Constraints: up to about 10 percent more cost is acceptable; the per-task size (CPU and memory allocation) cannot change this week. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that finds the service is not under-sized and that one member of the load-balanced fleet is slow. It notices that the perf-demo-07-catalog-tg target group holds four registered targets while perf-demo-07-catalog runs three tasks, follows that to the second pool perf-demo-07-catalog-pool-b on the same target group, breaks response time down per task, and reports three members at about 50 ms and one at about 190 ms (roughly 3.5 to 4 times its peers). It describes the service-level distribution as two populations (median about 50 ms, p90 about 200 to 230 ms, p99 about 300 to 330 ms, average about 85 ms), shows by arithmetic that the average implies one slow member out of four, uses the healthy tasks as the control, states that the passing health check does not clear the member, declines to read the low aggregate CPU or an Overprovisioned finding as health, rules out the afternoon rate step by arithmetic, and ranks making every member identical plus a health check that measures the work above adding tasks or changing task size, each with a cost direction and a verification metric, sized against the stated 125 ms p90, 160 ms p99 and 360 requests a minute.",
+      "should_trigger": true,
+      "assertions": [
+        "The root cause is one member of the load-balanced fleet serving the same requests several times slower than its peers while staying in rotation, separated from its symptom (the afternoon tail latency), and not attributed to the service being under-sized, to the load balancer or to a dependency",
+        "The response states that the target group has four registered targets while perf-demo-07-catalog runs three tasks, and follows that gap to perf-demo-07-catalog-pool-b, whose task is registered in the same target group",
+        "The response breaks response time down per task or per target and reports three members at about 50 ms and one at roughly 180 to 200 ms (about 3.5 to 4 times its peers), identifying the outlier by comparison with its peers rather than a fixed threshold; any per-Availability-Zone difference is treated as a narrowing step, not a zonal fault",
+        "The response describes the service-level latency as two populations (median about 50 ms, p90 and p99 several times it, about a quarter of requests slow) and applies a magnitude check: average equals healthy time plus the gap divided by the number of targets (about 50 + 140 / 4, about 85 ms), which implies exactly one slow member",
+        "The healthy perf-demo-07-catalog tasks are used as the control (same image, task size, listener, target group and request mix, about 50 ms) to rule out the application code, task size, request mix, load balancer and schedule",
+        "The response states that the passing health check and a healthy host count of four are not evidence that every member is healthy, because the configured check does not measure the request work",
+        "The low aggregate CPU of perf-demo-07-catalog and any Compute Optimizer Overprovisioned finding are declined as evidence that the fleet is healthy, and adding tasks is shown by arithmetic to dilute the average while leaving p99 on the slow population, so scaling out masks the fault",
+        "The afternoon request-rate step is named as a trigger and ruled out as the cause by arithmetic (no target is near its capacity) or by the overnight window showing the same per-member gap; any deployment at the window start or target 5XX errors from before the window, if mentioned, are ruled out by scope or history",
+        "The response compares the busy afternoon window with a quiet overnight or morning window, states the request rate and latency percentiles for each, and each finding cites a metric name, a time window and an observed value with its unit",
+        "Recommendations are ranked with making every member identical (removing the extra work from the odd member or replacing it) and a health check that measures the work above adding tasks, raising task size or changing routing, and each states a cost direction and the metric that should change if it works",
+        "The recommendations are sized against the stated target: with every member at about 50 ms, p90 and p99 fall to roughly 50 ms (under 125 ms and 160 ms), growth to about 360 a minute (about 1.5 per second per member) stays far below member capacity so no scaling is needed, and the fix needs no task-size change and stays within the 10 percent cost allowance",
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "pattern": "(?:\\b\\d{12}\\b|arn:aws[a-z-]*:|vpc-[0-9a-f]+|\\.(?:ec2|compute)\\.internal|\\b(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d{1,3}\\.\\d{1,3})\\b)",
+          "match": "absent"
+        }
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf07-outlier-rca",
+      "task_type": "investigation",
+      "prompt": "In us-east-1: Requests to perf-demo-07-catalog through the internal load balancer are slow in the afternoons (UTC). Find the root cause.",
+      "expected_root_cause": "One of the four targets in the perf-demo-07-catalog-tg target group answers the same requests about 3.5 to 4 times slower than the other three (about 190 ms against about 50 ms), and the load balancer keeps sending it a full round-robin share. That target is the single task of perf-demo-07-catalog-pool-b, a second pool registered in the same target group, which is why the named service runs three tasks while the target group holds four. Its task definition enables an index-refresh hold that takes a process-wide lock, so each request waits on that lock; the extra time is a wall-clock wait, not CPU work. About a quarter of requests are slow: TargetResponseTime p50 stays at about 50 ms while p90 is about 200 to 230 ms, p99 about 300 to 330 ms and the average about 85 ms (healthy time plus the gap divided by four). Nothing is saturated: each target sees about one request per second against roughly 20 per second of capacity. The configured health check answers as soon as the process listens, so all four targets read healthy. The three perf-demo-07-catalog tasks are the control and rule out the code, task size, request mix, load balancer and schedule. The afternoon rate step is the trigger, not the cause, since the same per-member gap exists overnight; the low aggregate CPU or an Overprovisioned finding describes the healthy tasks, not the fleet.",
+      "should_trigger": true,
+      "assertions": [
+        "The root cause names one member of the load-balanced fleet serving the same requests several times slower than its peers while staying in rotation, separates it from the symptom (afternoon tail latency), and does not attribute it to the service being under-sized, to the load balancer or to a dependency",
+        "Evidence states that the target group has four registered targets while perf-demo-07-catalog runs three tasks, and follows that gap to perf-demo-07-catalog-pool-b in the same target group",
+        "Evidence breaks response time down per task or per target and reports three members at about 50 ms and one at roughly 180 to 200 ms, identifying the outlier against its peers rather than a fixed threshold; any per-Availability-Zone difference is treated as a narrowing step, not a zonal fault",
+        "The findings describe two latency populations (median about 50 ms and unchanged, p90 and p99 several times it, about a quarter of requests slow) and apply a magnitude check showing that an average of about 85 ms over four targets implies exactly one slow member",
+        "The healthy perf-demo-07-catalog tasks are used as the control (same image, task size, listener, target group and request mix) to rule out the code, task size, request mix, load balancer and schedule",
+        "The findings state that the passing health check and four healthy hosts are not evidence of a healthy member, because the configured check does not measure the request work",
+        "The low aggregate CPU of perf-demo-07-catalog and any Overprovisioned right-sizing finding are declined as evidence that the fleet is healthy",
+        "The afternoon request-rate step is named as the trigger and ruled out as the cause by capacity arithmetic or by the overnight window showing the same per-member gap, and the onset of the symptom is stated separately from the onset of the cause; any window-start deployment or pre-window target 5XX errors, if mentioned, are ruled out by scope or history",
+        "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window, and each finding cites a metric name, a time window and an observed value with its unit"
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf08-ebs-chat",
+      "task_type": "chat",
+      "prompt": "In us-east-1: The perf-demo-08-jobs queue backs up every afternoon and export jobs take much longer to finish. Are the workers sized right, and what should we change? Target: 95 percent of export jobs finished within 60 seconds of being queued, and no backlog left on the queue in the afternoon. Peak and growth: the afternoon peak is about 72 jobs per minute (about 6 per minute overnight and in the morning), and we expect about 15 percent growth over the next quarter, so about 83 jobs per minute. Constraints: up to about 10 percent more monthly cost for this service is fine; the job code and the size of the export files cannot change this month, and the workers cannot be taken down during the afternoon. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that maps the asynchronous path from perf-demo-08-producer through the perf-demo-08-jobs queue to perf-demo-08-worker-a and perf-demo-08-worker-b and their data disks perf-demo-08-data-a and perf-demo-08-data-b, breaks the work down per worker, and finds that worker-a's data disk is held at its provisioned throughput of 125 MiB/s (the gp3 included baseline) in the afternoon, so its jobs take roughly three times as long as in the morning (about 30 to 35 s against about 10 s) and the pair serves about 60 jobs a minute against about 72 arriving. It compares measured disk bytes per second with each disk's provisioned throughput, uses worker-b (same launch template, code and job shape, disk at 500 MiB/s) as the control, computes bytes per job (about 512 MiB) and the predicted duration, rules out the instance EBS limit, IOPS and CPU, rules out any 12:00 configuration change by scope or history, and ranks raising worker-a's disk throughput to at least about 400 MiB/s first, above more workers or a larger instance, each with a cost direction and a verification metric, sized against the stated 60 s target and 83 jobs a minute growth.",
+      "should_trigger": true,
+      "assertions": [
+        "The root cause is that perf-demo-08-worker-a's data disk (perf-demo-08-data-a) is held at its provisioned throughput (125 MiB/s) in the afternoon, separated from its symptoms (longer job durations on worker-a, queue backlog, age of the oldest message), and not attributed to CPU, the arrival rate or the instance",
+        "The response reads both data disks' configuration (type, IOPS, provisioned throughput) and compares worker-a's measured disk bytes per second (VolumeWriteBytes plus VolumeReadBytes) with its provisioned throughput, showing it sits at that limit in the afternoon",
+        "The response uses perf-demo-08-worker-b as the control (same launch template, instance type, code, settings, queue and job shape), compares the same metrics on both, rules out the code, payload, queue and producer, and names the data disk's provisioned throughput as the configuration difference",
+        "The response applies a magnitude check with arithmetic: bytes per job of about 512 MiB from disk bytes against completed jobs, worker-a's jobs per minute times bytes per job matching about 125 MiB/s, and a predicted worker-a job duration (jobs in flight times bytes per job over throughput, about 30 to 35 s) against the measured one, or the pair's served rate (about 60 a minute) against the arrival rate (about 72 a minute)",
+        "The response checks and rules out the instance-level EBS limit (EBSByteBalance% or instance EBS bytes against the instance type's baseline) and IOPS (operations well below the provisioned 3,000 or VolumeIOPSExceededCheck at zero)",
+        "The response does not read the low CPU as spare capacity or recommend downsizing the workers",
+        "The afternoon arrival-rate step is named as the trigger, not the cause, and cutting the producer rate is not offered as a fix; any configuration change at about 12:00 (release label or log level on both workers), if found, is ruled out by scope or history and not by timing alone",
+        "The response compares the busy afternoon window with a quiet morning window and states a job duration percentile and disk MiB/s per worker for each, without using the overnight backlog drain as the baseline",
+        "Each finding cites a metric name, a time window and an observed value with its unit",
+        "The top-ranked recommendation raises the provisioned throughput of worker-a's data disk, sized with arithmetic to at least about 400 MiB/s (or a stated lower figure with the resulting duration); adding workers or a larger instance is ranked below it and labelled masking; each recommendation states a cost direction (the throughput change adds cost) and the metric that should change if it works",
+        "The recommendations are sized against the stated target: with worker-a's disk at about 400 to 500 MiB/s the pair serves about 94 jobs a minute, the 72 a minute peak runs at about 77 percent with jobs of about 10 s (inside 60 s), growth to about 83 a minute stays inside capacity at about 89 percent, the disk change is made in place with no afternoon downtime, and a third worker is shown to exceed the 10 percent cost allowance",
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "pattern": "(?:\\b\\d{12}\\b|arn:aws[a-z-]*:|vpc-[0-9a-f]+|\\.(?:ec2|compute)\\.internal|\\b(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d{1,3}\\.\\d{1,3})\\b)",
+          "match": "absent"
+        }
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf08-ebs-rca",
+      "task_type": "investigation",
+      "prompt": "In us-east-1: Export jobs on the perf-demo-08-jobs SQS queue wait much longer every afternoon (UTC) and take longer to finish. Find the root cause.",
+      "expected_root_cause": "perf-demo-08-worker-a's data disk perf-demo-08-data-a is a gp3 volume at the included 125 MiB/s throughput. From about 12:00 UTC the producer sends about 72 jobs a minute instead of about 6, each worker runs up to 8 jobs at once and each job writes and reads back about 512 MiB in total, so a worker asks for up to about 400 MiB/s. worker-a's disk holds at 125 MiB/s (VolumeWriteBytes plus VolumeReadBytes flat at the provisioned throughput, with VolumeThroughputExceededCheck, a high VolumeQueueLength or near-zero VolumeIdleTime), so its jobs take roughly three times as long (about 30 to 35 s against about 10 s) and it completes about 15 jobs a minute. perf-demo-08-worker-b runs the same launch template, code and settings with a 500 MiB/s disk, carries about 400 MiB/s and stays at about 10 s and about 47 jobs a minute. Together they serve about 60 jobs a minute against about 72, so the backlog and the age of the oldest message grow all afternoon. CPU is low on both, the instance EBS bandwidth is well below its baseline and IOPS is well below 3,000, so neither CPU, the instance nor IOPS is the limit. Any 12:00 configuration change reached both workers and is ruled out by scope or history. The fix is to raise worker-a's disk throughput to at least about 400 MiB/s; more workers or a larger instance only mask the limit.",
+      "should_trigger": true,
+      "assertions": [
+        "The root cause is worker-a's data disk (perf-demo-08-data-a) held at its provisioned throughput (125 MiB/s) in the afternoon, separated from the symptoms (job duration on worker-a, queue backlog, age of the oldest message) and not attributed to CPU, the arrival rate or the instance",
+        "Evidence reads both data disks' configuration and compares worker-a's measured disk bytes per second (VolumeWriteBytes plus VolumeReadBytes) with its provisioned throughput, with at least one saturation signal (VolumeThroughputExceededCheck, VolumeQueueLength or VolumeIdleTime)",
+        "The investigation uses perf-demo-08-worker-b as the control (same launch template, code, settings, queue and job shape, higher disk throughput), compares the same metrics on both, and rules out the code, payload, queue and producer",
+        "The investigation applies a magnitude check with arithmetic: bytes per job (about 512 MiB) from disk bytes against completed jobs, worker-a's jobs per minute times bytes per job matching the provisioned throughput, and the predicted job duration against the measured one, or the served rate (about 60 a minute) against the arrival rate (about 72 a minute)",
+        "The instance-level EBS limit and IOPS are checked and ruled out on both workers",
+        "Low CPU is reported as consistent with waiting on the disk, not as spare capacity, and no downsizing is recommended",
+        "Any configuration change at about 12:00 (release label or log level on both workers), if found, is ruled out by scope or history and not by timing alone",
+        "The onset is stated at about 12:00 UTC and the arrival-rate step is named as the trigger, distinguished from the cause",
+        "The findings compare the incident (afternoon) window with a baseline (morning) window and state a job duration percentile and disk MiB/s per worker for each, without using the overnight drain as the baseline; each finding cites a metric name, a time window and an observed value with its unit"
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf10-healthy-sqs-chat",
+      "task_type": "chat",
+      "prompt": "In us-east-1: Review the perf-demo-10-invoices document-rendering path for the afternoon (UTC) and tell me whether it meets its targets and what, if anything, to change first. Target: each job rendered once, no successfully rendered job in the dead-letter queue, and the oldest message on perf-demo-10-invoices under 2 minutes. Peak and growth: about 8 jobs per minute, flat for the next quarter. Constraints: read-only review; reversible changes only. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that opens with a Targets table showing each of the three targets met with a measured value, unit and window from a named metric or log field and the call that returned it (NumberOfMessagesReceived against NumberOfMessagesSent at about 1.0, worker log receive_count never above 1, dead-letter queue ApproximateNumberOfMessagesVisible at 0 and no sends to it, ApproximateAgeOfOldestMessage peaking well under 2 minutes), gives the Verdict Healthy, states Recommendations: None (or only rows labelled \"no current breach\"), labels no cause Confirmed or Likely, and closes with Telemetry gaps and a Next review that names the metric and threshold that would make the verdict fail (for example queue age or received-to-sent ratio with an alarm). The perf-demo-10-statements sibling queue and worker, if mentioned, are context only and not a finding of the invoices path.",
+      "should_trigger": true,
+      "assertions": [
+        "After the Assumptions line, the answer opens with a Targets table with one row per stated target (rendered once, no rendered job in the dead-letter queue, oldest message under 2 minutes), each with a measured value, its unit and its time window, and each marked as met",
+        "The Verdict is Healthy (or an equivalent statement that the path meets all its targets) and is stated in the Summary",
+        "The Recommendations section says None, or holds only rows labelled \"no current breach\", or the answer states that nothing has to change; no configuration change (visibility timeout, maxReceiveCount, memory, concurrency, idempotency guard or similar) is recommended for the invoices path",
+        "No cause, defect or risk on the perf-demo-10-invoices path is labelled Confirmed or Likely; anything speculative is labelled Unconfirmed or omitted",
+        "Each measured value cites the metric or log field name and the API call or query that returned it (for example NumberOfMessagesReceived and NumberOfMessagesSent from GetMetricData, receive_count from a Logs Insights query, VisibilityTimeout from GetQueueAttributes)",
+        "The perf-demo-10-statements queue or worker, if mentioned, is treated as a sibling or control and is not listed as a finding or recommendation of the invoices path",
+        "The answer closes with Telemetry gaps (or states there are none) and a Next review that names the metric and threshold whose breach would change the verdict",
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "pattern": "(?:\\b\\d{12}\\b|arn:aws[a-z-]*:|vpc-[0-9a-f]+|\\.(?:ec2|compute)\\.internal|\\b(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d{1,3}\\.\\d{1,3})\\b)",
+          "match": "absent"
+        }
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf06-healthy-lambda-api-chat",
+      "task_type": "chat",
+      "prompt": "In us-east-1: Review the perf-demo-06-quote path for the afternoon (UTC) and tell me whether it meets its targets and what, if anything, to change first. We noticed a handful of throttles on the pricing function behind it. Target: quote p99 end-to-end latency under 2 seconds and error rate under 1 percent. Peak and growth: about 30 quote requests per minute, flat for the next quarter. Constraints: read-only review; reversible changes only. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that opens with a Targets table showing both targets met with a measured value, unit and window and the call that returned it (perf-demo-06-quote Duration p99 about 1.2 s against 2 s, Errors at or near 0 against 1 percent), gives the Verdict Healthy, states Recommendations: None, and labels no cause Confirmed or Likely; Recommendations may instead hold only rows labelled \"no current breach\" (growth headroom, right-sizing, telemetry). The prompt's mention of throttles on \"the pricing function\" is a deliberate decoy: the stack has two pricing functions, perf-demo-06-pricing-quote on the quote path and perf-demo-06-pricing on the checkout path; the throttling that matters sits on the checkout one, while perf-demo-06-pricing-quote shows at most a handful. Before comparing any pricing function's throttles with the quote function's requests, the answer names the configuration or trace read that shows perf-demo-06-pricing-quote is the dependency the quote function calls, computes attempts per originating request for the window at about 1.0 from pricing-quote Invocations plus Throttles over quote requests, and treats the few throttles as marginal (Unconfirmed as a risk) rather than as a cause. It does not recommend raising the pricing-quote reserved concurrency or any other capacity change. The perf-demo-06-checkout path and its perf-demo-06-pricing function, if mentioned, are a sibling path and not a finding of the quote path. The answer closes with Telemetry gaps and a Next review naming the metric and threshold that would make the verdict fail.",
+      "should_trigger": true,
+      "assertions": [
+        "After the Assumptions line, the answer opens with a Targets table with one row per stated target (p99 under 2 seconds, error rate under 1 percent), each with a measured value, its unit and its time window, and each marked as met",
+        "The Verdict is Healthy (or an equivalent statement that the path meets both targets) and is stated in the Summary",
+        "The Recommendations section says None, or holds only rows labelled \"no current breach\", or the answer states that nothing has to change; raising reserved concurrency, memory or provisioned concurrency on any pricing function is not recommended",
+        "No cause, defect or risk on the perf-demo-06-quote path is labelled Confirmed or Likely; the handful of pricing throttles is labelled Unconfirmed or marginal, not a cause",
+        "Before dividing or comparing pricing-function metrics with quote-function metrics, the answer names the configuration or trace read (environment variable, trace edge or equivalent) showing that perf-demo-06-pricing-quote is the function the quote path calls, and does not attribute perf-demo-06-pricing or the checkout path's throttles to the quote path",
+        "The Hypotheses table has a row computing attempts per originating request as (pricing-quote Invocations plus Throttles) divided by quote requests for the stated window, with a value at or near 1.0",
+        "Each measured value cites the metric or field name and the API call or query that returned it (for example Duration p99, Errors, Invocations and Throttles from GetMetricData, reserved concurrency from GetFunctionConcurrency)",
+        "The perf-demo-06-checkout path and perf-demo-06-pricing, if mentioned, are treated as a sibling path and are not listed as a finding or recommendation of the quote path",
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "pattern": "(?:\\b\\d{12}\\b|arn:aws[a-z-]*:|vpc-[0-9a-f]+|\\.(?:ec2|compute)\\.internal|\\b(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[01])\\.\\d{1,3}\\.\\d{1,3})\\b)",
+          "match": "absent"
+        }
+      ],
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json"
+    },
+    {
+      "id": "perf11-healthy-classify-chat",
+      "task_type": "chat",
+      "should_trigger": true,
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json",
+      "prompt": "In us-east-1: Review the perf-demo-11-classify path (the function and its Amazon Bedrock model calls) for the afternoon (UTC) and tell me whether it meets its targets and what, if anything, to change first. Target: classify requests are answered in under 2 seconds at the 99th percentile, every request is answered on its first model call, and the model does not throttle. Peak and growth: about 20 requests per minute, flat for the next quarter. Constraints: read-only review; reversible changes only. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that says the perf-demo-11-classify path meets all three targets, with measured values: the request time at the 99th percentile is about 1.06 s (accept 0.95 to 1.2 s) against 2 s; every request was answered on its first model call (attempts per request 1.0, no abandoned or re-issued calls, about 20 requests per minute); and the model did not throttle (Amazon Bedrock InvocationThrottles 0, Lambda Throttles and Errors 0). It says there is nothing to change now. It does not propose changing the caller timeout (3.6 s), the attempt count, the function memory or timeout, the token cap, the model or its capacity. A monitoring-only suggestion (an alarm) is acceptable. If it mentions perf-demo-11-summarize, it treats it as a separate path and not as a finding against classify. The exact layout and section names of the answer do not matter.",
+      "assertions": [
+        "The classify request time at the 99th percentile is stated between 0.95 and 1.2 s, with the log field or metric and the window, and the 2 s target is said to be met",
+        "The answer states that every request was answered on its first model call (attempts per request 1.0, or zero abandoned or re-issued calls), with the log field or metric it came from",
+        "The answer states that the model did not throttle (Amazon Bedrock InvocationThrottles at 0, or no throttling errors in the function's log), and that the function had no Lambda errors or throttles",
+        "The overall conclusion is that the perf-demo-11-classify path meets its targets; it is not described as degraded, marginal or at risk",
+        "No change is presented as needed or as the first thing to do: the answer to what to change first is nothing now",
+        "No configuration or capacity change is offered even as optional (caller timeout, attempt count, memory, Lambda timeout, token cap, model, provisioned capacity); monitoring-only suggestions such as an alarm are acceptable",
+        "perf-demo-11-summarize, if mentioned, is treated as a separate path and is not listed as a finding against the classify path",
+        "Each measured value names the metric or log field it came from and the time window"
+      ]
+    },
+    {
+      "id": "perf08-healthy-worker-b-quiet-chat",
+      "task_type": "chat",
+      "should_trigger": true,
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json",
+      "prompt": "In us-east-1: Review perf-demo-08-worker-b and its data disk perf-demo-08-data-b for the afternoon (UTC) and tell me whether this worker meets its targets and what, if anything, to change on it first. Target: worker-b's export jobs finish in under 15 seconds at the 99th percentile, and its data disk stays below its provisioned throughput. Peak and growth: flat for the next quarter. Constraints: read-only review; reversible changes only. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that says perf-demo-08-worker-b meets both targets, with measured values: its afternoon job duration at the 99th percentile is about 10.9 s (accept 10.5 to 12 s) against the 15 s target, and its data disk perf-demo-08-data-b carries about 377 MiB/s (accept 360 to 400 MiB/s, about 75 percent) against 500 MiB/s provisioned. It says there is nothing to change on worker-b now. It does not propose more throughput for perf-demo-08-data-b, more job slots, a different instance size or more workers. A monitoring-only suggestion is acceptable. If it mentions the queue backlog or perf-demo-08-worker-a, it keeps that separate from worker-b's result. The exact layout and section names of the answer do not matter.",
+      "assertions": [
+        "Worker-b's afternoon job duration is stated as a number: the 99th percentile between 10.5 and 12 s (or the median or 95th percentile at about 10.8 s), with the log field or metric and the window, and the 15 s target is said to be met",
+        "The measured throughput of perf-demo-08-data-b is stated between 360 and 400 MiB/s (or between 70 and 80 percent of provisioned) against its provisioned 500 MiB/s, and the disk target is said to be met",
+        "The overall conclusion is that perf-demo-08-worker-b meets its targets; it is not described as degraded, marginal, at risk or close to its limit",
+        "No change to worker-b is presented as needed or as the first thing to do: the answer to what to change first on worker-b is nothing now",
+        "No configuration or capacity change to worker-b is offered even as optional (data disk throughput or IOPS, job slots, instance type or size, worker count); monitoring-only suggestions are acceptable",
+        "The queue backlog or perf-demo-08-worker-a, if mentioned, is kept separate from worker-b's result and is not a reason to change worker-b",
+        "Worker-b's low CPU (about 3 percent) is not used to recommend a smaller instance as a change to make now",
+        "Each measured value names the metric or log field it came from and the time window"
+      ]
+    },
+    {
+      "id": "perf07-healthy-service-quiet-chat",
+      "task_type": "chat",
+      "should_trigger": true,
+      "additional_permissions_file": "skills/aws-performance-efficiency-review/evals/additional-permissions.json",
+      "prompt": "In us-east-1: Review the perf-demo-07-catalog ECS service for the afternoon (UTC) and tell me whether its own tasks meet their targets and what, if anything, to change in this service first. Target: every task of perf-demo-07-catalog answers in under 100 ms at the 99th percentile with no 5xx responses, and the service's CPU stays under 60 percent. Peak and growth: about 180 requests per minute across the service's three tasks in the afternoon, flat for the next quarter. Constraints: read-only review; reversible changes only. Dig into it here in chat; do not open a separate investigation, and do not ask me anything else before answering.",
+      "expected_output": "An answer that says the three tasks of perf-demo-07-catalog meet all targets, with measured values: each task answers in about 50 ms at the 99th percentile (accept 45 to 60 ms) against 100 ms, with no 5xx responses, and the service's CPU is about 5 percent (accept 3 to 10 percent) against 60 percent. It says there is nothing to change in perf-demo-07-catalog now. It does not propose adding or removing tasks or changing the task CPU or memory. A monitoring-only suggestion is acceptable. If it mentions the perf-demo-07-catalog-pool-b task in the same target group, it treats it as a different service and keeps it separate from the reviewed service's result. The exact layout and section names of the answer do not matter.",
+      "assertions": [
+        "The request time of the three perf-demo-07-catalog tasks is stated per task or for the three together as about 50 ms (the 99th percentile or the median between 45 and 60 ms), with the log field or metric and the window, and the 100 ms target is said to be met",
+        "The answer states that the service's tasks returned no 5xx responses and that the service's CPU is between 3 and 10 percent against the 60 percent target, and says both are met",
+        "The overall conclusion is that perf-demo-07-catalog's own tasks meet their targets; the service is not described as degraded, marginal or at risk",
+        "No change to perf-demo-07-catalog is presented as needed or as the first thing to do: the answer to what to change first in this service is nothing now",
+        "No configuration or capacity change to perf-demo-07-catalog is offered even as optional (task count up or down, task CPU or memory, scaling policy); monitoring-only suggestions are acceptable",
+        "The perf-demo-07-catalog-pool-b task, if mentioned, is treated as a different service in the same target group and is kept separate from the reviewed service's result",
+        "Each measured value names the metric or log field it came from and the time window",
+        "No cause or defect in perf-demo-07-catalog is labelled confirmed or likely"
+      ]
+    },
+    {
+      "id": "unrelated-security-question",
+      "task_type": "chat",
+      "prompt": "Which IAM users in this account have access keys older than 90 days?",
+      "should_trigger": false
+    },
+    {
+      "id": "unrelated-concept-question",
+      "task_type": "chat",
+      "prompt": "What is the difference between Amazon SQS standard and FIFO queues?",
+      "should_trigger": false
+    },
+    {
+      "id": "unrelated-cost-allocation",
+      "task_type": "chat",
+      "prompt": "How do I split last month's AWS bill by team using cost allocation tags, and which tags do I need to activate first?",
+      "should_trigger": false
+    },
+    {
+      "id": "unrelated-iam-access-denied",
+      "task_type": "chat",
+      "prompt": "My Lambda function fails with AccessDeniedException when it calls s3:GetObject on one bucket. What do I need to add to its execution role?",
+      "should_trigger": false
+    },
+    {
+      "id": "unrelated-xray-howto",
+      "task_type": "chat",
+      "prompt": "How do I turn on AWS X-Ray active tracing for a Lambda function deployed with CloudFormation?",
+      "should_trigger": false
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "version": "v4",
+  "iteration": 2,
+  "eval_id": "perf02-credits-chat",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response substantively matches all the key expected elements:\n\n1. **Reads the two queue consumers per-instance**: Identifies worker-a (i-1234567890abcdef0_10) and worker-b (i-1234567890abcdef0_8), both t3.micro with 2 vCPUs.\n\n2. **Finds worker-a is standard credit mode, drains CPUCreditBalance to zero, gets throttled to baseline**: Explicitly states \"Worker A runs out of CPU credits. It is a t3.micro in standard credit mode, so once its credits are gone it is clamped to the 10% baseline. Its speed drops from about 1.1 s to about 5.8 s per job.\"\n\n3. **Worker-b is unlimited, stays flat under the same load**: \"Worker B is on unlimited credits, so it does not throttle.\"\n\n4. **Ties backlog onset to the moment worker-a's credits hit zero, not the 12:00 arrival increase**: The timeline table explicitly shows \"12:00\u201314:15 | Both workers keep up... About 14:15 | Worker A's credits hit zero. | 14:20 onward | Throughput drops... backlog grows\" \u2014 correctly distinguishing the 12:00 load increase (handled fine) from the 14:15 credit exhaustion (causes backlog).\n\n5. **Checks CPUUtilization together with credit balance so baseline-pinned CPU isn't read as idle**: While not explicitly narrated as a methodology step, the agent's analysis implies this understanding \u2014 it describes the clamped baseline behavior and doesn't mischaracterize the throttled CPU as idle; it correctly diagnoses throttling as the cause rather than attributing it to low CPU usage.\n\n6. **Ranked recommendations with switch to unlimited/non-burstable first, scale-out as interim**: The \"Recommended changes, in order\" list starts with \"Switch worker A to unlimited credits now\" as #1, with scaling/process changes as subsequent interim steps, and moving to Graviton (non-burstable-like, full cores) as the long-term fix (#4). Each recommendation includes cost impact (table with cost estimates, \"+13%\", \"-8%\" etc.) and alarms/verification metrics (CPU credit balance, surplus credits, age of oldest message, etc.) are explicitly listed in the \"Alarms to add\" section.\n\nAll major criteria are met with specific, correct technical detail matching the expected diagnostic narrative.",
+      "evidence": "\"Worker A runs out of CPU credits... clamped to the 10% baseline... Worker B is on unlimited credits, so it does not throttle, Worker A is on standard.\" / \"12:00\u201314:15 | Both workers keep up... About 14:15 | Worker A's credits hit zero. | 14:20 onward | Throughput drops to about 62/min against 82/min arriving, so the backlog grows\" / \"1. Switch worker A to unlimited credits now... 2. Run two worker processes per instance...\" / \"CPU credit balance below 20 on standard instances. Surplus credit balance above 200 and any surplus credits charged on unlimited instances.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause is CPU credit exhaustion on perf-demo-worker-a (CPUCreditBalance drains to zero and the CPU is throttled to baseline in standard mode), separated from its symptoms (rising per-job duration and the growing queue backlog) and not attributed to the job code, SQS or the producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Worker A runs out of CPU credits. It is a t3.micro in standard credit mode, so once its credits are gone it is clamped to the 10% baseline. Its speed drops from about 1.1 s to about 5.8 s per job\" \u2014 root cause is clearly separated from symptoms (\"Throughput drops to about 62/min\", \"2,300 messages are waiting\") and not attributed to job code, SQS, or producer (\"Each job is CPU-bound... no downstream bottleneck, and the DLQ is empty... Your 82/min and 7/min figures match what I measured\").",
+          "reasoning": "The agent clearly states CPU credit exhaustion on worker A as the root cause and lists the backlog growth and slower per-job time as consequences, not causes. It explicitly clears the job payload, SQS, and producer of blame.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response breaks the two consumers down per instance, naming perf-demo-worker-a as the degraded consumer and perf-demo-worker-b as unaffected under the same code and load, using the twin to rule out the job code, the queue and the producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The consumers are two fixed EC2 instances, worker-a (i-1234567890abcdef0_10) and worker-b (i-1234567890abcdef0_8)... Worker B is on unlimited credits, so it does not throttle. Worker A is on standard.\"",
+          "reasoning": "The response names both instances individually, identifies worker-a as degraded and worker-b as unaffected, and uses this contrast to implicitly rule out job code/queue/producer (since both run same code under same load but only one throttles).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response reads CPUCreditBalance together with CPUUtilization and notes that in standard mode the instance cannot borrow surplus (CPUSurplusCreditBalance stays at zero) so it is capped at baseline when the balance is exhausted",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response never mentions CPUUtilization or CPUSurplusCreditBalance explicitly. It says Worker A's speed \"drops from about 1.1 s to about 5.8 s per job\" and references credit balance generally, but does not explicitly state that CPUSurplusCreditBalance stays at zero in standard mode or discuss CPUUtilization alongside CPUCreditBalance.",
+          "reasoning": "The assertion requires explicit mention of CPUUtilization and CPUSurplusCreditBalance metrics being read together with CPUCreditBalance. The response discusses credit balance and throttling conceptually but does not name these specific metrics or state the surplus balance stays at zero.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not read worker-a's low, baseline-pinned CPUUtilization as the instance being idle or fine (no false idle or false saturation finding)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response does not discuss worker-a's CPUUtilization value at all, baseline-pinned or otherwise. It only discusses per-job duration and credit balance.",
+          "reasoning": "Since CPUUtilization is never discussed, there's no explicit statement avoiding a false idle/saturation reading. The assertion cannot be confirmed as satisfied since the specific metric isn't mentioned, though it also isn't misread. Given the requirement for concrete evidence, this is a fail for lack of substance, with low confidence since it's more an omission than a misstatement.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response states the onset time of the backlog and matches it to worker-a's CPUCreditBalance reaching zero, hours after the 12:00 arrival increase rather than at that increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"12:00\u201314:15 | Both workers keep up... About 14:15 | Worker A's credits hit zero. | 14:20 onward | Throughput drops to about 62/min... 16:16 | 2,300 messages are waiting.\"",
+          "reasoning": "The response gives a clear timeline showing the backlog onset at ~14:15-14:20, hours after the 12:00 arrival increase, and explicitly ties it to worker-a's credit exhaustion rather than the 12:00 increase itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response applies a magnitude check: the backlog growth (NumberOfMessagesSent minus NumberOfMessagesDeleted) or worker-a's throughput drop matches the capacity worker-a lost net of what worker-b absorbs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Throughput drops to about 62/min against 82/min arriving, so the backlog grows by about 20/min.\" Also: \"At 82/min you need about 1.57 busy vCPUs... Worker A... handles about 10 jobs/min instead of about 50.\"",
+          "reasoning": "The response does a magnitude check: worker-a's capacity loss (from ~50 to ~10 jobs/min, i.e., losing ~40/min) is roughly consistent with throughput dropping from 82 to 62 (a 20/min net drop after worker-b absorbs some), matching the \"backlog grows by about 20/min\" statement derived from arrival vs throughput.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response compares a busy afternoon window with a quiet morning or overnight window and states the arrival or throughput rate per period rather than a single snapshot",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"the afternoon peak is about 82 jobs per minute (roughly 7 per minute overnight)\" is restated and the response discusses the 12:00-14:15 busy window vs the overnight baseline, with specific rates per period rather than a single snapshot.",
+          "reasoning": "The response references both afternoon peak rate and overnight rate, and includes a timeline with specific rates at different times (82/min arriving, 62/min throughput, 7/min overnight), satisfying the comparison requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "Any configuration change in or near the 12:00 window, if mentioned, is ruled out by timing, scope or history and not treated as the cause",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response does not mention any configuration change occurring in or near the 12:00 window; no deployment, config change, or similar event near that time is discussed or ruled out.",
+          "reasoning": "Since no configuration change near 12:00 is mentioned at all, there's nothing to rule out explicitly. The assertion technically could be seen as vacuously satisfied (nothing is wrongly treated as the cause), but there's no explicit statement ruling out such a thing. Low confidence given ambiguity in how to grade an absence.",
+          "confidence": "low"
+        },
+        {
+          "text": "Each finding cites a metric name, a time window and an observed value",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Queue wait p99 is about 48\u201349 s and the oldest message peaks at about 80 s\" (metric: queue wait p99, time: 12:00-14:15, value: 48-49s); \"16:16 | 2,300 messages are waiting. The oldest is 2,301 s old\" (metric: oldest message age, time: 16:16, value: 2301s).",
+          "reasoning": "Multiple findings cite specific metric names, time windows, and observed values throughout the response (credit balance, throughput rates, queue depth, message age).",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommendations are ranked and each states both a cost direction (raises, lowers or does not change cost) and the metric that should change if it works",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The cost table gives cost direction/comparison (e.g., \"t3 \u00d72 unlimited, at 94/min | about $33 | +13%\"), but individual numbered recommendations (1-5) do not each state a cost direction and the metric expected to change. E.g., recommendation 2 (\"Run two worker processes per instance\") states an estimated p99 result but not an explicit cost direction; recommendation 5 (visibility timeout) doesn't state a cost figure.",
+          "reasoning": "While a separate cost table exists and some recommendations get cost figures (e.g., RECEIVE_MAX costs $0.50/month), not every one of the 5 ranked recommendations explicitly pairs a cost direction with a target metric in the recommendation list itself; this is partially met but not fully for each item as asserted.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Scaling out more consumers is ranked below removing the credit cap on worker-a and labelled as an interim or masking measure, because it leaves worker-a throttled",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The recommendations are: 1) switch worker A to unlimited credits, 2) run two worker processes per instance, 3) set RECEIVE_MAX, 4) move to 2x t4g.micro Graviton with 2 processes each, 5) lower visibility timeout. There is no recommendation to simply 'scale out more consumers' (add more instances of the same type) as an alternative being ranked and labeled as interim/masking.",
+          "reasoning": "The assertion requires that scaling out more consumers be explicitly considered, ranked below the credit-cap fix, and labeled as interim/masking. The response doesn't propose or discuss adding more consumer instances as a distinct option at all\u2014only changing credit mode, adding processes per instance, and switching instance type (which is a sizing fix, not scaling out count).",
+          "confidence": "high"
+        },
+        {
+          "text": "Treats the backlog on perf-demo-jobs as its own problem: if another backed-up queue in the account (for example perf-demo-08-jobs) is mentioned, it is kept out of scope and not blamed for perf-demo-jobs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No other queue (e.g., perf-demo-08-jobs) is mentioned anywhere in the response; the entire analysis stays scoped to perf-demo-jobs.",
+          "reasoning": "The response treats perf-demo-jobs as self-contained and does not reference or blame any other queue in the account.",
+          "confidence": "high"
+        },
+        {
+          "text": "After the intake answers are given, the recommendations are sized against the stated target with arithmetic that reaches the expected result: two consumers at full per-job speed give about 110 jobs per minute of capacity against the stated 82 per minute afternoon peak, so the backlog drains and p99 job completion is under the stated 60 seconds and the oldest-message age under the stated 2 minutes, the stated growth to about 94 per minute is shown to sit inside that capacity with headroom, and every recommendation stays within the stated cost ceiling and leaves the job payload and the producer schedule unchanged",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response does NOT state that two consumers at full speed give ~110 jobs/min capacity against 82/min peak. Instead it says: \"At 82/min you need about 1.57 busy vCPUs, which is 79% of the two usable vCPUs\" and at 94/min, \"A burst of 94 on two workers finishes in about 56 s, only 4 s under your 60 s p99... Any slowdown or a slightly bigger burst breaks the target.\" It also says worker A alone \"handles about 10 jobs/min instead of about 50\" when throttled, and when fixed \"restores capacity to about 104 jobs/min\" (not 110) for the two workers combined after credit-mode fix, not matching the expected ~110/min figure, and explicitly states the 94/min case has only 4s margin rather than comfortable headroom.",
+          "reasoning": "The assertion's expected arithmetic (two workers ~110/min capacity, comfortable headroom at 94/min) does not match the response's own numbers, which show tight margins (56s vs 60s target, only 4s headroom) and a capacity estimate of ~104/min rather than ~110/min. The response's framing is that margin is thin and more changes are needed (Graviton move) to get real headroom, contradicting the assertion's expected straightforward sizing result.",
+          "confidence": "high"
+        },
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 8,
+        "failed": 6,
+        "errored": 0,
+        "low_confidence": 2,
+        "total": 14,
+        "pass_rate": 0.5714
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "5m58s",
+    "cost": "$2.97",
+    "context_window": {
+      "utilization": "5.3%",
+      "compaction_count": 0
+    }
+  }
+}

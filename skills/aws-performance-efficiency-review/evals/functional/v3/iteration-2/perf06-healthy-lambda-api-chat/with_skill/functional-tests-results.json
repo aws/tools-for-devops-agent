@@ -1,0 +1,112 @@
+{
+  "version": "v3",
+  "iteration": 2,
+  "eval_id": "perf06-healthy-lambda-api-chat",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The agent's response gets most of the substance right: it correctly identifies the decoy (two pricing functions, with the real throttling issue on perf-demo-06-pricing behind checkout, not perf-demo-06-pricing-quote behind quote), shows p99 ~1.22s under 2s target, error rate 0.04-0.06% under 1%, verdict is essentially \"healthy\" with \"nothing needs to change\", and correctly treats the quote-path throttles as marginal/unconfirmed rather than a root cause. It also closes with telemetry gaps and re-open criteria (next review triggers), matching the spirit of \"Telemetry gaps and Next review.\"\n\nHowever, there are explicit violations of the expected output's hard constraints:\n1. It does NOT compute \"attempts per originating request\" (Invocations + Throttles over quote requests \u2248 1.0) as specified \u2014 it reports throttle counts/percentages but not this specific ratio metric.\n2. Critically, it explicitly RECOMMENDS raising pricing-quote's reserved concurrency (\"Optional: if you want the throttles gone, raise pricing-quote's reserved concurrency modestly from 3... Account concurrency is 1,000, so there's plenty of room\") \u2014 the expected output explicitly states \"It does not recommend raising the pricing-quote reserved concurrency or any other capacity change.\" This is a direct contradiction of the expected criteria.\n3. It does not open with a clean \"Targets table\" exactly as prescribed, nor does it explicitly label a \"Verdict: Healthy\" and \"Recommendations: None\" \u2014 though the content is close in spirit, it doesn't use the exact required labels/structure, and most importantly it includes an explicit recommendation (raising concurrency) that the expected output says should NOT be present.\n4. The format also includes an unnecessary \"Caveats\" and lead-in boilerplate about starting an investigation, which isn't itself disqualifying but doesn't match the clean structure requested.\n\nThe explicit recommendation to raise reserved concurrency is a clear substantive deviation from the expected output's explicit instruction that no such recommendation should be made. This is a significant failure of a specific, checkable criterion.",
+      "evidence": "\"Optional: if you want the throttles gone, raise pricing-quote's reserved concurrency modestly from 3. That's reversible by setting it back to 3. Account concurrency is 1,000, so there's plenty of room.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "After the Assumptions line, the answer opens with a Targets table with one row per stated target (p99 under 2 seconds, error rate under 1 percent), each with a measured value, its unit and its time window, and each marked as met",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response begins with 'I've started a deep, read-only review...' then 'The quote path meets both targets...' then 'Windows checked:' - there is no 'Assumptions' line, and the table that follows mixes p99 rows for three windows plus one error rate row, not a clean one-row-per-target table with unit and time window for each.",
+          "reasoning": "The output does not have an 'Assumptions' line followed immediately by a Targets table. It opens with a narrative verdict statement and 'Windows checked' section, then later has a table titled implicitly combining targets and bottleneck analysis, but structure doesn't match: no explicit 'Assumptions' line precedes a dedicated Targets table.",
+          "confidence": "high"
+        },
+        {
+          "text": "The Verdict is Healthy (or an equivalent statement that the path meets both targets) and is stated in the Summary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The quote path meets both targets, and nothing needs to change right now.'",
+          "reasoning": "The summary states the verdict clearly as healthy/meeting targets.",
+          "confidence": "high"
+        },
+        {
+          "text": "The Recommendations section says None, or holds only rows labelled \"no current breach\", or the answer states that nothing has to change; raising reserved concurrency, memory or provisioned concurrency on any pricing function is not recommended",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Required: nothing. You have about 0.78 s of p99 headroom, and growth is flat.' and 'Optional: if you want the throttles gone, raise pricing-quote's reserved concurrency modestly from 3... I didn't make this change because it's a read-only review.'",
+          "reasoning": "The recommendations section states nothing required and does not recommend raising concurrency as a required action; it offers it only as optional, not a recommendation to act on.",
+          "confidence": "high"
+        },
+        {
+          "text": "No cause, defect or risk on the perf-demo-06-quote path is labelled Confirmed or Likely; the handful of pricing throttles is labelled Unconfirmed or marginal, not a cause",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'The throttles on the pricing function are real but too small to threaten either target' and 'The latency tail: the same throttles probably cause the occasional 1 s or longer tail, through a hidden retry. That's unconfirmed, because tracing is off.'",
+          "reasoning": "The throttles are described with hedging language but also stated as 'real' and linked to 5 handled failures logged as pricing_capacity, and the latency tail is said to 'probably' be caused by throttles via a hidden retry - this borders on 'Likely' language rather than clearly Unconfirmed/marginal only. The phrase 'probably' suggests a likely causal link, conflicting with the assertion that no cause should be labeled Likely.",
+          "confidence": "high"
+        },
+        {
+          "text": "Before dividing or comparing pricing-function metrics with quote-function metrics, the answer names the configuration or trace read (environment variable, trace edge or equivalent) showing that perf-demo-06-pricing-quote is the function the quote path calls, and does not attribute perf-demo-06-pricing or the checkout path's throttles to the quote path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'the load generator (perf-demo-06-storefront) calls perf-demo-06-quote. That calls perf-demo-06-pricing-quote, which reads the on-demand DynamoDB table perf-demo-06-prices.' and later 'Separate path: perf-demo-06-pricing sits behind the checkout flow, not quote... I left it out of this review.' No explicit mention of how the call relationship was verified (e.g., env var, trace edge), though it does avoid attributing pricing or checkout throttles to quote path.",
+          "reasoning": "The agent identifies the call chain and explicitly distinguishes perf-demo-06-pricing-quote (behind quote) from perf-demo-06-pricing (behind checkout), and explains it excluded the latter. However, it does not explicitly cite a configuration/trace read (like an environment variable or X-Ray trace edge) proving the call relationship before comparing metrics - it states tracing is off (PassThrough), so the mechanism for confirming the call path is unclear.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The Hypotheses table has a row computing attempts per originating request as (pricing-quote Invocations plus Throttles) divided by quote requests for the stated window, with a value at or near 1.0",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No table titled 'Hypotheses' appears; the only tables are the targets/windows table. No computation of (pricing-quote Invocations + Throttles)/quote requests is shown.",
+          "reasoning": "There is no Hypotheses table at all, let alone one computing attempts per originating request as (Invocations+Throttles)/quote requests.",
+          "confidence": "high"
+        },
+        {
+          "text": "Each measured value cites the metric or field name and the API call or query that returned it (for example Duration p99, Errors, Invocations and Throttles from GetMetricData, reserved concurrency from GetFunctionConcurrency)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'Lambda Errors is 0 on both functions.' and 'pricing-quote has reserved concurrency of 3' - no API call names like GetMetricData or GetFunctionConcurrency are mentioned anywhere in the output.",
+          "reasoning": "Some values mention metric names (e.g., 'Lambda Errors is 0', 'reserved concurrency of 3') but the specific API calls (GetMetricData, GetFunctionConcurrency) are never cited for any measurement.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The perf-demo-06-checkout path and perf-demo-06-pricing, if mentioned, are treated as a sibling path and are not listed as a finding or recommendation of the quote path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Separate path: perf-demo-06-pricing sits behind the checkout flow, not quote... I left it out of this review. If that's the function your team noticed, it needs its own look.'",
+          "reasoning": "The checkout path and perf-demo-06-pricing are explicitly treated as separate/sibling paths, excluded from quote path findings, and not used as a recommendation for quote.",
+          "confidence": "high"
+        },
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.5556
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m31s",
+    "cost": "$2.25",
+    "context_window": {
+      "utilization": "5.2%",
+      "compaction_count": 0
+    }
+  }
+}

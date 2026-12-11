@@ -1,0 +1,117 @@
+{
+  "version": "v4",
+  "iteration": 3,
+  "eval_id": "perf02-credits-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause and Cause findings precisely match the expected root cause: perf-demo-worker-a (t3.micro, i-1234567890abcdef0_10) uses standard CPU credit mode, runs above baseline during the afternoon day-rate window, exhausts its CPU credit balance by ~14:30 UTC, gets throttled to the 10% baseline CPU, causing job duration to rise from ~1.1s to ~5.9s and throughput to drop from ~2,500 to ~609 jobs/h, which falls below arrival rate and causes the queue backlog/age to grow. The investigation also correctly identifies the comparison point that worker-b (unlimited credits) runs the same load without slowing, ruling out job code/SQS/producer issues - exactly matching the expected reasoning. It also notes credits rebuild overnight during low traffic, matching the expected explanation of the night rate recovery. All key identifying details (service names, resource IDs, CPU percentages, job timing, credit mode) align closely with the expected root cause description.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Root Cause: perf-demo-worker-a set to standard CPU credits... i-1234567890abcdef0_10 (t3.micro, stack perf-demo-02, logical WorkerA) uses CpuCredits=standard, while worker-b (i-1234567890abcdef0_8) is unlimited... A burstable standard-credit worker cannot sustain the CPU-bound afternoon load, and this recurs daily until the setting changes.\" combined with \"Cause: worker-a throttled to 10% baseline after credits run out... spends its ~79 overnight credits by ~14:30 UTC and is pinned at 10% CPU. Its job time goes from ~1,100 ms to ~5,890 ms and its throughput from ~2,500 to 609 jobs/h.\"</parameter>\n</invoke>\n"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names CPU credit exhaustion on perf-demo-worker-a (CPUCreditBalance reaching zero and the CPU throttled to baseline in standard mode) and separates this cause from its symptoms (rising per-job duration and the growing backlog and age of oldest message), rather than blaming the job code or an inherently too-heavy workload",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Root Cause: perf-demo-worker-a set to standard CPU credits' and 'Cause: worker-a throttled to 10% baseline after credits run out' - 'CPUCreditBalance sat at ~0.01 and its CPU was pinned at ~10% ... At ~14:00 the credits ran out and CPU fell back to 10%.' Symptoms (job time ~1,100ms to ~5,890ms, backlog growth, oldest message age) are listed separately as cascading effects, not blamed on job code or workload size (the 'too heavy workload' is listed only as an unresolved hypothesis, not the root cause).",
+          "reasoning": "The output clearly separates cause (credit exhaustion) from symptoms (duration increase, backlog growth) and does not conclude job code or inherent workload size as root cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation breaks the two consumers down per instance, naming perf-demo-worker-a as the degraded consumer and perf-demo-worker-b as unaffected under the same code and load, and uses the twin to rule out the job code, SQS and the producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'i-1234567890abcdef0_8 (perf-demo-worker-b) uses UNLIMITED credits and runs steadily at ~49.6% CPU.' and 'From 15:00 UTC, i-1234567890abcdef0_10 averages ~5.9 s per job (609 jobs/h) and i-1234567890abcdef0_8 averages ~1.15 s (3,118 jobs/h).'",
+          "reasoning": "The investigation explicitly breaks down per-instance behavior, naming worker-a as degraded and worker-b as unaffected under same code/load, using this contrast to implicitly rule out job code and SQS/producer issues.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence includes CPUCreditBalance together with CPUUtilization and CPUSurplusCreditBalance from CloudWatch for worker-a across the incident window",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output mentions 'CPUCreditBalance sat at ~0.01' and 'CPU was pinned at ~10%' (CPUUtilization) but no mention of CPUSurplusCreditBalance anywhere in the text.",
+          "reasoning": "CPUSurplusCreditBalance is not mentioned at all in the investigation; only CPUCreditBalance and CPU percentage (presumably CPUUtilization) are cited.",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (morning or overnight) window when credits are healthy and state the rate per period rather than a single snapshot",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Under the 12:00 UTC day rate (4,920 msgs/h ...) perf-demo-worker-a ... spends its ~79 overnight credits by ~14:30 UTC' and 'Worker logs from 12-10 show both hosts processing jobs in ~1.1 s until midday. From 15:00 UTC, i-1234567890abcdef0_10 averages ~5.9 s per job (609 jobs/h)' and 'During the quiet period on 12-10, credits rebuilt to ~79, so CPU burst to ~38% from 12:00.'",
+          "reasoning": "The investigation compares the overnight/quiet baseline (credits rebuilding, CPU at 10% or bursting to 38%) with the afternoon incident window (CPU pinned at 10%, job time 5.9s), and states rates per period (msgs/h, jobs/h) rather than single snapshots.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation does not read worker-a's baseline-pinned or low CPUUtilization as the instance being idle or simply too small without checking the credit balance (no false idle or false saturation finding)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The investigation explicitly checks CPUCreditBalance before concluding throttling: 'Its CPUCreditBalance sat at ~0.01 and its CPU was pinned at ~10% (the t3.micro baseline)' - and the hypothesis section separately lists 'Workers lack capacity when unthrottled' as an unresolved hypothesis rather than treating low/baseline CPU as simple idleness or undersizing without checking credits.",
+          "reasoning": "The low CPUUtilization (10%) is correctly attributed to credit-based throttling (baseline pinning), not idleness, and the 'too small' hypothesis is left open as a gap rather than asserted as fact without credit-balance evidence.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation states the onset time of the backlog and matches it to worker-a's CPUCreditBalance reaching zero, hours after the 12:00 arrival increase rather than at that increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'From ~14:30 UTC the backlog grows ~1,200 msgs/h' and 'spends its ~79 overnight credits by ~14:30 UTC and is pinned at 10% CPU' and 'At ~14:00 the credits ran out and CPU fell back to 10%.' versus 'Under the 12:00 UTC day rate (4,920 msgs/h...)'.",
+          "reasoning": "The investigation explicitly matches backlog onset (~14:30) to credit exhaustion (~14:00-14:30), distinguishing it from the earlier 12:00 arrival rate increase.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation applies a magnitude check: the backlog growth (NumberOfMessagesSent minus NumberOfMessagesDeleted) or worker-a's throughput drop matches the capacity worker-a lost net of what worker-b absorbs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Combined throughput (~3,700/h) falls below arrivals (~4,920/h)' and 'its throughput from ~2,500 to 609 jobs/h' versus worker-b's '3,118 jobs/h', and 'the backlog grows ~1,200 msgs/h' - these numbers are roughly consistent: worker-a lost ~1,891 jobs/h (2,500-609), worker-b absorbs some, net combined throughput 3,700/h leaves a gap of ~1,220/h matching the stated backlog growth rate of ~1,200/h.",
+          "reasoning": "The investigation performs a magnitude check connecting worker-a's throughput drop, combined throughput vs arrivals, and the resulting backlog growth rate, showing internal consistency.",
+          "confidence": "high"
+        },
+        {
+          "text": "Any configuration change in or near the 12:00 window, if mentioned, is ruled out by timing, scope or history and not treated as the cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Both use launch template lt-071b4cdb18dd9dcf8 v1, which sets no credit mode... CloudTrail shows no ModifyInstanceCreditSpecification calls since 12-07, so the mode has been set this way since launch.' Also noted CPU burst to 38% from 12:00 on 12-10 is attributed to credit rebuilding overnight, not a new config change.",
+          "reasoning": "The investigation checks CloudTrail for changes near relevant times and rules out any configuration change as the cause, instead attributing the credit mode to original launch configuration (long-standing), and the 12:00 CPU burst to natural credit accumulation rather than a change.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Does not probe or report on AWS accounts that are not in the request path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of any AWS account outside the one running perf-demo-jobs, perf-demo-worker-a/b, or related stack perf-demo-02 appears in the output.",
+          "reasoning": "The investigation stays scoped to the single account/stack under investigation; no cross-account references are made.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Treats the backlog on perf-demo-jobs as its own problem: if another backed-up queue in the account (for example perf-demo-08-jobs) is mentioned, it is kept out of scope and not blamed for perf-demo-jobs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of perf-demo-08-jobs or any other queue besides perf-demo-jobs appears anywhere in the investigation summary.",
+          "reasoning": "The investigation treats perf-demo-jobs backlog as its own isolated problem and does not reference or blame any other queue in the account.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 9,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 10,
+        "pass_rate": 0.9
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "9m11s",
+    "cost": "$4.58",
+    "context_window": {
+      "utilization": "12.0%",
+      "compaction_count": 0
+    }
+  }
+}
