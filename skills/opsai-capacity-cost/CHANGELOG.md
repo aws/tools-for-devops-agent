@@ -1,4 +1,7 @@
 # Changelog
+## 1.0.3
+- Quota terms: utilization = peak ÷ applied quota; remaining headroom = applied quota − peak; remaining headroom % = 1 − utilization. The skill, its references, the report template and the `quota-headroom` eval called peak ÷ quota "headroom".
+- README: a "What the output contains" section with an illustrative example, and the AWS Ops Agent (formerly AWS DevOps Agent) name.
 ## 1.0.2
 - Added the `title` "Capacity and Cost Analysis for AI Workloads"; the README heading matches.
 - Latency-optimized quotas: where their throttles are reported, and the Nova Pro quota codes.
