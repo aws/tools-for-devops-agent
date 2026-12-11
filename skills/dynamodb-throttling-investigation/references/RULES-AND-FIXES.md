@@ -170,7 +170,7 @@ the user applies.
 
 - **`KEY_RANGE`:** neither table capacity nor a Service Quotas increase moves the per-partition
   ceiling; recommend neither (a requested change is still written out in part 3 of `SKILL.md`'s
-  four-part answer, as not the fix). One hot key: write sharding expands the key space. A random suffix
+  four-part answer, as not the fix). Recommend: for one hot key, write sharding expands the key space. A random suffix
   appends a number from a fixed range to the partition key value, for example `1` to `200` after a
   date (bp-partition-key-sharding.html: `2014-07-09.1` through `2014-07-09.200`); writes spread across partitions, but reading one day
   means a `Query` for every suffix and merging the results. A calculated suffix derives the number
@@ -180,7 +180,7 @@ the user applies.
   second per key range with parallel (segmented) scans, and rate-limit writes made in key order below
   1,000 write units per second per key range. Long term: a higher-cardinality partition key, which
   means migrating the data.
-- **`PROVISIONED`:** raise `ReadCapacityUnits` or `WriteCapacityUnits` on the named table, or on the
+- **`PROVISIONED`:** Recommend: raise `ReadCapacityUnits` or `WriteCapacityUnits` on the named table, or on the
   named GSI through `GlobalSecondaryIndexUpdates`, with `UpdateTable`; `ProvisionedThroughput` carries
   both `ReadCapacityUnits` and `WriteCapacityUnits` (API_ProvisionedThroughput.html: each "Required:
   Yes"). On a provisioned table, set the side that does not change to its current value in
@@ -205,8 +205,8 @@ the user applies.
   fixes it; state the quota prerequisite of section (j) only on its condition there, which
   needs a known value the change sets, and, for a provisioned change with a value, the Region total check of (j).
 - **`GSI_BACKPRESSURE`:** base table capacity is not the lever (a requested base table change is
-  still written out in part 3 of `SKILL.md`'s four-part answer, as not the fix). For
-  `IndexWriteProvisionedThroughputExceeded` (a provisioned GSI that lacks write capacity), raise the
+  still written out in part 3 of `SKILL.md`'s four-part answer, as not the fix). Recommend:
+  for `IndexWriteProvisionedThroughputExceeded` (a provisioned GSI that lacks write capacity), raise the
   GSI's own `WriteCapacityUnits` with `UpdateTable`: an `Update` for that GSI's `IndexName` in
   `GlobalSecondaryIndexUpdates`, its `ProvisionedThroughput` carrying both `ReadCapacityUnits` and
   `WriteCapacityUnits` as in the `PROVISIONED` fix (API_UpdateTable.html, `Update`: "modify the
@@ -229,19 +229,19 @@ the user applies.
   GSI already projects only its keys. No Service Quotas increase fixes it; state the quota
   prerequisite of section (j) only on its condition there, which needs a known value the change sets, and, for
   a provisioned change with a value, the Region total check of (j).
-- **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
+- **`ONDEMAND_MAX`:** Recommend: raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
   table-level quota still applies). The maximum "must be lower than the default throughput
   quota that is available for any on-demand table, or individual global secondary index within that
   table" (on-demand-capacity-mode-max-throughput.html). The owner set it on purpose, so confirm first. Watch
   `OnDemandMaxReadRequestUnits` and `OnDemandMaxWriteRequestUnits`. On a global table the setting
   applies to every replica. It is not a Service Quota.
-- **`ACCOUNT_LIMIT`:** request an increase of `L-CF0CBE56` (reads) or `L-AB614373` (writes) in the
+- **`ACCOUNT_LIMIT`:** Recommend: request an increase of `L-CF0CBE56` (reads) or `L-AB614373` (writes) in the
   table's Region through Service Quotas, service code `dynamodb`, with a desired value above the
   projected peak of the table plus its GSIs. Check for a pending request first (Step 6) and request
   the same write limit in every replica Region of a global table. Increases typically take 24 to 48
   hours. The user or `service-quota-check` files it; this skill does not.
-- **`ONDEMAND_RAMP`:** pre-warm before the next event with warm throughput, "up to the table or index
+- **`ONDEMAND_RAMP`:** Recommend: pre-warm before the next event with warm throughput, "up to the table or index
   quota limit" (warm-throughput.html), the table-level quota of section (j). For the table, the
   top-level `UpdateTable` `WarmThroughput` with `ReadUnitsPerSecond` and `WriteUnitsPerSecond`; for a
   GSI that outgrew its scaling (the onset condition of rule 7 of section (n)), an `Update` for its `IndexName` in
@@ -250,10 +250,10 @@ the user applies.
   is billed. Or, for growth past double a table's previous peak, spread the
   traffic growth over at least 30 minutes. No Service Quotas increase fixes it; state the quota
   prerequisite of section (j) only on its condition there, which needs a known value the change sets.
-- **`INCONCLUSIVE`:** the escalation packet (when it goes in: `SKILL.md`, Escalation packet and the
+- **`INCONCLUSIVE`:** Recommend: the escalation packet (when it goes in: `SKILL.md`, Escalation packet and the
   inconclusive path) and the one check that would decide, from the list at the end of section (p) of
   `REFERENCE.md`.
-- **`NOT_A_THROTTLE`:** the real limit and its owner, from rule 1 of section (n).
+- **`NOT_A_THROTTLE`:** Recommend: the real limit and its owner, from rule 1 of section (n).
 
 ## (q) Review mode risk checks
 
