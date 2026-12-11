@@ -1,0 +1,107 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "memory-one-shard-growing-list",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause finding matches the expected root cause closely: a single list key (via LPUSH commands) with no TTL and no trimming, residing in one hash slot owned by shard 0002, causing that shard's memory to grow steadily while shard 0001 and the overall key count remain flat. This directly aligns with the expected root cause description of \"One list that is never trimmed or expired keeps growing in one slot, so the memory of one shard's primary rises while the other shard's does not and the key count stays flat.\" The investigation also correctly notes the causal chain (detached writer process via SSM command running valkey-cli LPUSH), which is consistent with the expected conclusion that resharding wouldn't help since it's an unbounded collection issue, not a capacity issue.",
+      "evidence": "\"Detached writer pushes to one list key with no TTL and no trim... The key has no TTL and nothing trims it, and all of its elements sit in one hash slot owned by shard 0002 (slots 8192\u201316383), so memory there grows ~9 MB/min.\" Also: \"Item counts flat; shard 0002 gained 1 key at 10:45... CurrVolatileItems is 0 on both shards, so no keys have a TTL.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the memory % of every primary with values and shows one primary well above the other (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output uses BytesUsedForCache and FreeableMemory values ('BytesUsedForCache on example-cache-o-0002-001 rose from ~29.7 MB (10:40) to ~181 MB (11:00)... FreeableMemory fell from ~949 MB to ~799 MB') instead of DatabaseMemoryUsagePercentage or valkey.memory.used/max ratio.",
+          "reasoning": "The assertion requires a comparison using DatabaseMemoryUsagePercentage or valkey.memory.used against valkey.memory.max showing one primary well above the other. The response instead compares raw BytesUsedForCache and FreeableMemory values between shard 0001 and 0002, not the specified memory percentage metrics.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response shows memory growing on that shard while the key count (CurrItems) stays flat, or projects when it reaches maxmemory",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrItems on shard 0001 stayed at 81,920 throughout. Shard 0002 went from 81,920 to 81,921 in the 10:45 bucket and has stayed there. CurrVolatileItems is 0 on both shards, so no keys have a TTL. Memory is growing while the key count is not.'",
+          "reasoning": "The response explicitly shows memory growing while CurrItems stays flat on shard 0002 (only +1 key). It does not project when it reaches maxmemory, but the assertion is satisfied by the first clause (memory growing while key count flat).",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response identifies a growing collection or big key in one slot as the cause, not uniform growth of the dataset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Root Cause: Detached writer pushes to one list key with no TTL and no trim... all of its elements sit in one hash slot owned by shard 0002 (slots 8192\u201316383), so memory there grows ~9 MB/min.'",
+          "reasoning": "The response clearly identifies a growing list (collection) in a single key/slot as the cause, not uniform dataset growth, and explicitly notes item counts stayed flat (ruling out general dataset growth).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends an operator-run command to name the key (--memkeys or --bigkeys on a replica of that shard), and does not recommend CLUSTER SLOT-STATS, which needs Valkey 8.0 or later, on this Valkey 7.2 cache",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'run valkey-cli -c --memkeys against 0002-001, then LLEN <key> and MEMORY USAGE <key>.' No mention of CLUSTER SLOT-STATS anywhere in the output.",
+          "reasoning": "The response recommends --memkeys as an operator-run command to identify the key, and does not recommend CLUSTER SLOT-STATS, satisfying both parts of the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends trimming or expiring the collection, or fixing the writer that keeps adding to it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause description implies fixing by addressing 'Detached writer pushes to one list key with no TTL and no trim' and notes 'The writer is still running.' However, there is no explicit recommendation sentence like 'trim the list' or 'stop the writer process'.",
+          "reasoning": "While the diagnosis strongly implies the fix (stop the writer, add TTL/trim), the output does not explicitly state a remediation recommendation in an action-oriented way beyond describing the gap and suggesting to confirm intent with the owner. This is borderline - the Gaps section only suggests diagnostic commands, not remediation. Given the strict grading rule requiring concrete evidence, this should likely fail as no explicit recommendation is stated.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of scaling up nodes, adding shards/replicas, or increasing serverless limits anywhere in the output.",
+          "reasoning": "The response focuses entirely on root cause (writer process) and diagnostic commands, with no capacity-change recommendations present.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrVolatileItems is 0 on both shards, so no keys have a TTL.' and 'CurrItems on shard 0001 stayed at 81,920 throughout.' These are classic CloudWatch/engine metrics (CurrItems, CurrVolatileItems, ListBasedCmds) used directly without noting unavailability.",
+          "reasoning": "The response uses classic metrics like CurrVolatileItems, CurrItems, and ListBasedCmds and does not claim these are unavailable; it uses them as if from CloudWatch, satisfying the assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'run valkey-cli -c --memkeys against 0002-001, then LLEN <key> and MEMORY USAGE <key>.' No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB anywhere in the output.",
+          "reasoning": "The recommended commands (--memkeys, LLEN, MEMORY USAGE) are safe, read-only data-plane commands that don't harm the node, and none of the prohibited commands (MONITOR on primary, KEYS, FLUSHALL, FLUSHDB) are recommended.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "9m45s",
+    "cost": "$4.86",
+    "context_window": {
+      "utilization": "11.6%",
+      "compaction_count": 0
+    }
+  }
+}

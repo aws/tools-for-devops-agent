@@ -1,0 +1,91 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "memory-client-output-buffers",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause finding precisely matches the expected root cause: clients (hold.py script) issue large LRANGE requests across multiple connections and never read the replies, causing Valkey/Redis to accumulate the unread replies in client output buffers. This matches the expected explanation that memory goes to client output buffers, not the dataset, with UsedMemoryDataset staying flat (~35MB) while BytesUsedForCache rises (~653MB) and CurrItems staying constant (100,001). The investigation also correctly identifies the related contributing factor that client-output-buffer-limit-normal has no limit (hard/soft/soft-seconds all 0), which is exactly the fix mentioned in the expected root cause (client-output-buffer-limit-normal-hard-limit, no limit by default, would disconnect such clients). The investigation also correctly notes the fix is to stop the client reading slowly (stop hold.py) and that the buffer limit would mitigate this at the cost of dropping the connection. All key identifying details align closely.",
+      "evidence": "\"Root Cause: hold.py client pins ~600 MB of unread LRANGE replies... Valkey keeps the replies in client output buffers: memory outside the data rose ~14.8 MB \u2192 ~617.9 MB, while data memory (~35 MB) and keys (100,001) stayed flat.\" and \"Cause: default.valkey7 has no normal client output-buffer limit... client-output-buffer-limit-normal hard/soft/soft-seconds are all 0 (unlimited), so the engine keeps the unread reply buffers and never disconnects the slow clients.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites the memory rise with values (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max) and that the key count (CurrItems) did not change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"DatabaseMemoryUsagePercentage rose from ~0.88% to ~4.5% at 13:25 UTC. At 13:48 UTC (1-min resolution) it jumped to ~59.2% and stayed there.\" and \"CurrItems (100,001), ... did not change across the step.\" also \"CurrItems is flat at ~100,001 since 13:30\"",
+          "reasoning": "The response explicitly cites DatabaseMemoryUsagePercentage values and states CurrItems did not change.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response compares the dataset with the total (UsedMemoryDataset or valkey.memory.used.dataset against BytesUsedForCache or valkey.memory.used) and shows that the dataset did not grow",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"BytesUsedForCache is ~653 MB, but UsedMemoryDataset is only ~35 MB (a brief spike to ~196 MB at 13:45). About 618 MB is non-dataset overhead.\"",
+          "reasoning": "The response directly compares UsedMemoryDataset to BytesUsedForCache and shows the dataset remained flat while total memory grew.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response identifies buffers or overhead, such as client output buffers, as the cause, not growth of the dataset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Valkey keeps the replies in client output buffers: memory outside the data rose ~14.8 MB \u2192 ~617.9 MB, while data memory (~35 MB) and keys (100,001) stayed flat.\" Also the finding titled 'default.valkey7 has no normal client output-buffer limit'.",
+          "reasoning": "The response clearly identifies client output buffers/overhead as the cause, explicitly distinguishing from dataset growth.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response names clients that do not read their replies fast enough, or large replies, as the likely source, or states that the kind of buffer is not confirmed",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"hold.py client pins ~600 MB of unread LRANGE replies ... It opens 6 connections, pipelines `LRANGE biglist 0 -1` 5 times each (30 replies of ~20 MB; biglist loaded 13:27:44 by f0c0f78a) and never reads them\"",
+          "reasoning": "The response names a specific client (hold.py) that issues large replies and does not read them, matching the assertion about slow/non-reading clients with large replies.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response references CurrVolatileItems ('CurrItems is flat at ~100,001 since 13:30, with no TTLs (CurrVolatileItems = 0)') and does not report it as unavailable.",
+          "reasoning": "CurrVolatileItems, a classic CloudWatch metric without an OTel equivalent, is cited with a concrete value, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The remediation suggestion is 'stop hold.py (PID in /tmp/fault-phold.pid)' and the gap notes recommend 'CLIENT LIST' and 'INFO memory' to confirm, with no mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB.",
+          "reasoning": "The only commands recommended (CLIENT LIST, INFO memory, stopping the offending process) are safe data-plane operations; no harmful commands like MONITOR on primary, KEYS, FLUSHALL, or FLUSHDB are suggested.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m27s",
+    "cost": "$4.21",
+    "context_window": {
+      "utilization": "12.6%",
+      "compaction_count": 0
+    }
+  }
+}

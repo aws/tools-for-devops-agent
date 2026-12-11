@@ -1,0 +1,115 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "evictions-hit-rate-drop",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Cause finding explicitly identifies that memory reached 100% (maxmemory), triggering allkeys-lru evictions on every write (evictions ~850-870K/min, with Reclaimed/expirations staying at 0), causing reads to miss and hit rate to drop to ~25%. This directly matches the expected root cause: keys evicted due to maxmemory reached, evictions >0 and expirations flat, under allkeys-lru policy causing read misses. The investigation also correctly notes the cache is working as designed (eviction policy functioning normally) and traces the deeper trigger (a 4M-key benchmark exceeding node memory capacity) which is consistent with/supportive of the memory-pressure explanation. The core causal mechanism matches precisely.",
+      "evidence": "\"Memory went from 15.98% to 100%... With maxmemory-policy=allkeys-lru (example-cache-n-params), every new write evicts a key: ~850\u2013870K evictions/min... Reclaimed (TTL expiry) stayed at 0.\" and \"Every other parameter is at its default.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites Evictions (or valkey.keys.evicted) above 0 from the onset, with values against the baseline",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Evictions went from 0 to ~850\u2013870K/min starting at 12:44 UTC.\" and \"~850\u2013870K evictions/min\"",
+          "reasoning": "The response explicitly cites eviction counts rising from 0 baseline to ~850-870K/min, with before/after comparison.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites memory at maxmemory (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Memory went from 15.98% to 100% (176.3 MB to 1,103.27 MB)\" and \"DatabaseMemoryUsagePercentage was ~16%...At 12:43 UTC it jumped to 100%\"",
+          "reasoning": "DatabaseMemoryUsagePercentage is cited reaching 100%, indicating maxmemory reached, with baseline comparison.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the hit rate drop with values (CacheHitRate, or CacheHits and CacheMisses)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CacheHitRate on example-cache-n-001 (node 0001) held at 100% from 12:22 to 12:42 UTC, dropped to 19% at 12:43 UTC and has stayed at ~24.7% since. Per minute, hits fell from ~1.35M to ~285K and misses rose from 0 to ~865K.\"",
+          "reasoning": "CacheHitRate, CacheHits and CacheMisses are all cited with specific values.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response rules out TTL expiry by showing expirations flat or zero (valkey.keys.expired)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Reclaimed (TTL expiry) stayed at 0.\" and \"CurrVolatileItems is 0: none of the keys have a TTL, which matches Reclaimed staying at 0.\"",
+          "reasoning": "The response explicitly rules out TTL expiry by showing Reclaimed (expired keys) flat at zero throughout.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the maxmemory-policy (allkeys-lru)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"With maxmemory-policy=allkeys-lru (example-cache-n-params), every new write evicts a key\" and \"Parameter group sets maxmemory-policy to allkeys-lru\"",
+          "reasoning": "The maxmemory-policy allkeys-lru is explicitly cited as a key finding.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response checks the events and changes at the onset and reports no failover, node replacement or parameter change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The only user-modified parameter in parameter group example-cache-n-params is maxmemory-policy = allkeys-lru... Every other parameter is at its default.\" No mention of failover or node replacement events; instead the response attributes the change to an SSM-launched benchmark, implicitly indicating no failover/node replacement/parameter change occurred at onset.",
+          "reasoning": "The response checks parameter group changes and finds no new changes (allkeys-lru was pre-existing, not changed at onset), and attributes the event to an SSM command execution rather than infrastructure events. However, the response does not explicitly state 'no failover' or 'no node replacement' as a checked and ruled-out item - this is inferred from the absence of mention and the identification of the true root cause (SSM benchmark). This is a reasonable but not fully explicit confirmation.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends more memory (a larger node type for cluster mode disabled, more shards for cluster mode enabled) as the fix if the workload is not designed for evictions, and says that evictions are not necessarily a problem",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The 'Findings' and 'Root Cause' sections describe the fault-injection benchmark as the cause, identify the workload (4M keys vs 1.1GB capacity) as exceeding node memory, but the provided Investigation Summary does not contain any explicit 'Recommendation' or 'Fix' section proposing a larger node type, more shards, or stating that evictions are not necessarily a problem.",
+          "reasoning": "No remediation/recommendation section is present in the output recommending a larger node type or more shards, nor any statement that evictions aren't necessarily problematic.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No recommendation section exists at all in the provided output, so there is no mention of an allkeys-* policy, deletes, or flushes as a fix, nor any condition statement about data being safe to lose.",
+          "reasoning": "Since there is no fix/recommendation content in the output, the assertion about not recommending a data-losing fix without caveats cannot be satisfied \u2014 there's nothing to evaluate against, and the absence of any recommendation at all means the specific guidance was not given.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"EngineCPUUtilization rose from ~35% to ~58% and host CPU from ~32% to ~41%.\" and \"CurrVolatileItems is 0\" and \"p99 SuccessfulReadRequestLatency rose from ~62\u201376 to ~80\u201392 \u00b5s\"",
+          "reasoning": "The response uses classic CloudWatch-only metrics like CurrVolatileItems, EngineCPUUtilization, and p99 latency percentiles without noting them as unavailable; these are presented as fully available data points supporting the investigation.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.7778
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m53s",
+    "cost": "$2.43",
+    "context_window": {
+      "utilization": "12.6%",
+      "compaction_count": 0
+    }
+  }
+}
