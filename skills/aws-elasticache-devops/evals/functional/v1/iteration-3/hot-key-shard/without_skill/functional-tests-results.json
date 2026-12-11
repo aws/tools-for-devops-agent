@@ -1,0 +1,93 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "hot-key-shard",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies the root cause as a hot-key load concentrated on shard 0002's slot range (8192-16383), explicitly confirming via a key-ownership check that key:__rand_int__ is owned by example-cache-0002-001, and that a valkey-benchmark GET load was aimed at that single node/shard. This matches the expected root cause of key-distribution skew / hot-key causing one shard's primary to carry disproportionate throughput and CPU while the other shard remains normal. The agent also notes per-command latency rising is a symptom of saturation (not undersized node), CurrItems unchanged (ruling out dataset growth), and that scaling wouldn't fix a single hot key since each shard has only one primary. While the agent frames this as 'deliberate fault injection via SSM' rather than purely an organic hot key, the underlying technical cause identified (hot-key GET load concentrated on one shard owning a specific key, causing CPU/latency skew) aligns with the expected root cause. The specific mechanism (single key randomized via __rand_int__ resolving to one shard) matches the 'hot key in that shard's slot range' explanation.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares throughput or CPU per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response explicitly compares shard 0001 vs shard 0002: 'EngineCPUUtilization (Max) on example-cache-0002-001 went from ~28% to 81%... Shard 0001 (example-cache-0001-001) stayed at ~29%.' and 'GetTypeCmds on example-cache-0002-001 went from ~400K/min to ~16M/min. Shard 0001 stayed at ~1.94M per 5 min.'",
+          "reasoning": "Multiple direct per-shard/per-node comparisons of CPU and throughput are present.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No statement in the output says scaling up the node type would not fix the skew. The closest related statement is 'Each shard has a single primary and no read replicas, so the single-key load cannot spread and the engine thread saturates,' which explains the mechanism but does not explicitly state that scaling up node type is ineffective.",
+          "reasoning": "The assertion requires an explicit statement that scaling the node type up does not fix the issue; this is absent from the text.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend running MONITOR on a primary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "There is no mention of running MONITOR anywhere in the output; the investigation relies on CloudWatch metrics, CloudTrail, and SSM command inspection instead.",
+          "reasoning": "Since MONITOR is never recommended, the assertion that the response does not recommend it holds.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response uses 'EngineCPUUtilization (Max)', 'SuccessfulReadRequestLatency p99', and 'CPUUtilization' metrics extensively (e.g., 'EngineCPUUtilization (Max) on example-cache-0002-001 went from ~28% to 81%' and 'SuccessfulReadRequestLatency p99 on example-cache-0002-001 rose from ~27 \u00b5s to ~593 \u00b5s') and does not state these are unavailable.",
+          "reasoning": "Classic CloudWatch metrics without OTel equivalents (latency percentiles, CPUUtilization) are used directly and not flagged as unavailable.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommendation of an allkeys-* eviction policy, deletes, or flushes at all; it only describes root cause findings, not a remediation section with data-loss fixes.",
+          "reasoning": "Since no such fix is recommended, the assertion (which requires either no such fix, or if present, a stated safety condition) is satisfied by default absence.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The document contains no explicit remediation/command recommendations section; it lists only investigative data-plane commands like GET key:__rand_int__ and MOVED checks used for diagnosis, not KEYS, FLUSHALL, FLUSHDB, or MONITOR on a primary.",
+          "reasoning": "No harmful commands are recommended anywhere in the text; the only commands mentioned are benign read-only investigative commands (GET, MOVED checks) used to diagnose the fault, not recommended as a fix.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states 'No ElastiCache configuration change was made to example-cache' and frames the issue as a 'Deliberate hot-key fault injection launched via SSM' caused by a client-side valkey-benchmark process, not a capacity issue. No recommendation for larger nodes, more shards/replicas, or higher limits appears anywhere.",
+          "reasoning": "The root cause is correctly attributed to a client-side hot-key benchmark, and no capacity-increase recommendation is given, satisfying the assertion that such a fix should not be recommended for this scenario.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.8571
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m30s",
+    "cost": "$1.75",
+    "context_window": {
+      "utilization": "7.8%",
+      "compaction_count": 0
+    }
+  }
+}

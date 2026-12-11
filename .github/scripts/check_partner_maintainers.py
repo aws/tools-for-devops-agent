@@ -64,7 +64,7 @@ from check_pr_checklist import read_at
 
 LABEL = "partner-managed-verified"
 PARTNER_TIER = "partner-managed"
-INBOX = "devops-agent-partner-connectors@amazon.com"
+INBOX = "aws-ops-agent-partner-connectors@amazon.com"
 WORKFLOW_FILE = "check-partner-maintainers.yml"
 # The workflow's run-name is this prefix and the event's action.
 RUN_NAME_PREFIX = "check-partner-maintainers: "
@@ -267,8 +267,8 @@ def summary(draft: bool, author: str, connectors: list[str], reasons: list[str],
     lines += [f"- {reason}" for reason in reasons]
     lines += [
         "",
-        f"The partner confirms the pull request by email to {INBOX}, from the domain of `contact_email` in "
-        "`connector.yaml` on `main`, and names the GitHub users in `maintainers`. A code owner of "
+        f"An Ops Agent maintainer emails the partner's APN-registered business email, with {INBOX} in Cc. "
+        f"The partner replies all to confirm, and its AWS contact also emails {INBOX}. A code owner of "
         f"`{CONNECTORS_PATTERN}` ({code_spans('@' + login for login in owner_logins)}) then adds the label. "
         "For a pull request the AWS team opened, the code owner adds the label after reviewing it. "
         "See `connectors/README.md`.",

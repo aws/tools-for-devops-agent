@@ -69,7 +69,7 @@ While it's `false`, the strict build fails if another page names one of these sk
 
 ## Blogs page
 
-The Blogs page lists blog posts, videos and audio about AWS DevOps Agent. Its content is data, not Markdown:
+The Blogs page lists blog posts, videos and audio about AWS Ops Agent (formerly AWS DevOps Agent). Its content is data, not Markdown:
 
 | File | Purpose |
 |---|---|
