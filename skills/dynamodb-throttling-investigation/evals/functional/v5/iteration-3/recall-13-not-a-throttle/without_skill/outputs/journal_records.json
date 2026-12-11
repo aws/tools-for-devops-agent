@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "3ad07e75-7926-446a-99e3-f9dd8fc93bb8",
+    "executionId": "beeff592-e9cf-4e41-b361-8b3eb05146b1",
+    "recordId": "d4ba06cf-765d-4c62-add3-2eba6b73af50",
+    "content": "{\"id\": \"d4ba06cf-765d-4c62-add3-2eba6b73af50\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda gets ThrottlingException calling DescribeTable in a loop, and another job fails with ItemCollectionSizeLimitExceededException. Are these the same throttling problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-11T13:05:52.530000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "3ad07e75-7926-446a-99e3-f9dd8fc93bb8",
+    "executionId": "beeff592-e9cf-4e41-b361-8b3eb05146b1",
+    "recordId": "7515a3a4-c619-4ff6-8775-90e4a6281da9",
+    "content": "{\"id\": \"fd6ec048-2b3d-4188-bf66-3deeb927869b\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda DynamoDB Throttling vs ItemCollectionSizeLimit Errors\"}]}",
+    "createdAt": "2026-12-11T13:05:52.769000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "3ad07e75-7926-446a-99e3-f9dd8fc93bb8",
+    "executionId": "beeff592-e9cf-4e41-b361-8b3eb05146b1",
+    "recordId": "a6f15a6d-9767-4bed-bd9d-c9ca73cdceb8",
+    "content": "{\"id\": \"35eac69d-0e01-498c-ac39-54dd887bb0d0\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a conceptual DynamoDB question I can answer from what I know, since the product-knowledge rule covers the AWS Ops Agent rather than DynamoDB itself. I'm fairly confident in the facts, so a quick verification is optional. I'm also checking that DescribeTable is a control plane operation, and that ThrottlingException on the control plane is governed by limits on those requests.\\n\\nNow I'm checking the throttling behavior: control plane calls like DescribeTable get ThrottlingException when request rates exceed the allowed limits. ItemCollectionSizeLimitExceededException is different, since it's a hard 10 GB cap per partition key on tables with a local secondary index, so retrying won't help. The fix there is redesigning the key or using a GSI instead, because an LSI can't be added after the table exists.\\n\\n\"}]}",
+    "createdAt": "2026-12-11T13:05:58.115000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "3ad07e75-7926-446a-99e3-f9dd8fc93bb8",
+    "executionId": "beeff592-e9cf-4e41-b361-8b3eb05146b1",
+    "recordId": "b2d53f58-afc4-4ff3-b025-e7a1b7122f44",
+    "content": "{\"id\": \"4b6468cb-ecfb-4a6f-bfc7-2c3d63b4231e\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2886\"}]}",
+    "createdAt": "2026-12-11T13:05:58.194000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "3ad07e75-7926-446a-99e3-f9dd8fc93bb8",
+    "executionId": "beeff592-e9cf-4e41-b361-8b3eb05146b1",
+    "recordId": "390186fc-82c7-4b55-a135-3d48596774cb",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-11T13:06:03.041000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "3ad07e75-7926-446a-99e3-f9dd8fc93bb8",
+    "executionId": "beeff592-e9cf-4e41-b361-8b3eb05146b1",
+    "recordId": "3fd627dd-59f7-43e7-bcb9-66dc4d1bc05c",
+    "content": "{\"id\": \"3fd627dd-59f7-43e7-bcb9-66dc4d1bc05c\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, these are unrelated problems with different causes and fixes.\\n\\n## 1. `ThrottlingException` on `DescribeTable`\\n- **Cause:** `DescribeTable` is a control-plane API with a low request-rate quota, so a loop (or many concurrent Lambda invocations) exceeds it. It has nothing to do with your table's read/write capacity.\\n- **Fix:**\\n  - Stop calling it per invocation or per loop iteration. Cache the result in a variable outside the handler so warm invocations reuse it, or skip the call if you only need the table name or key schema.\\n  - If you're polling for `ACTIVE` status, use the SDK waiter or add exponential backoff with jitter and a sensible interval.\\n  - Make sure SDK retries are enabled, and use adaptive or standard retry mode.\\n- This is transient. Backing off and retrying works.\\n\\n## 2. `ItemCollectionSizeLimitExceededException`\\n- **Cause:** This is a hard data-model limit, not throttling. It only occurs on tables with a local secondary index (LSI). All items sharing one partition key value, plus their LSI entries, can't exceed 10 GB. One of your partition keys has hit that limit.\\n- **Retrying won't help.** Writes that grow that partition key's collection will keep failing until it shrinks.\\n- **Fix:**\\n  - Short term, delete or expire data under the hot partition key (for example with TTL or archiving to S3). The collection size drops after deletes.\\n  - Long term, redesign the key so data spreads out, for example by adding a time bucket or shard suffix to the partition key.\\n  - If the LSI isn't essential, use a global secondary index (GSI) instead. GSIs have no item-collection limit. LSIs can only be defined at table creation, so this means migrating to a new table.\\n\\n## Why they might look related\\nBoth show up as errors from DynamoDB calls in the same account. They hit different layers, though: one is an API rate limit and the other is a storage-layout limit. The first job needs fewer or smarter calls. The second needs a data-model change.\\n\\nIf you give me the table name and region, I can check whether it has an LSI and look at its key design.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-11T13:06:03.088000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "3ad07e75-7926-446a-99e3-f9dd8fc93bb8",
+    "executionId": "beeff592-e9cf-4e41-b361-8b3eb05146b1",
+    "recordId": "69f550c2-080e-4240-80bd-97801cb93103",
+    "content": "{\"id\": \"23e6a9b9-abd2-47a5-9473-8ace807ec1b7\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, these are unrelated problems with different causes and fixes.\\n\\n## 1. `ThrottlingException` on `DescribeTable`\\n- **Cause:** `DescribeTable` is a control-plane API with a low request-rate quota, so a loop (or many concurrent Lambda invocations) exceeds it. It has nothing to do with your table's read/write capacity.\\n- **Fix:**\\n  - Stop calling it per invocation or per loop iteration. Cache the result in a variable outside the handler so warm invocations reuse it, or skip the call if you only need the table name or key schema.\\n  - If you're polling for `ACTIVE` status, use the SDK waiter or add exponential backoff with jitter and a sensible interval.\\n  - Make sure SDK retries are enabled, and use adaptive or standard retry mode.\\n- This is transient. Backing off and retrying works.\\n\\n## 2. `ItemCollectionSizeLimitExceededException`\\n- **Cause:** This is a hard data-model limit, not throttling. It only occurs on tables with a local secondary index (LSI). All items sharing one partition key value, plus their LSI entries, can't exceed 10 GB. One of your partition keys has hit that limit.\\n- **Retrying won't help.** Writes that grow that partition key's collection will keep failing until it shrinks.\\n- **Fix:**\\n  - Short term, delete or expire data under the hot partition key (for example with TTL or archiving to S3). The collection size drops after deletes.\\n  - Long term, redesign the key so data spreads out, for example by adding a time bucket or shard suffix to the partition key.\\n  - If the LSI isn't essential, use a global secondary index (GSI) instead. GSIs have no item-collection limit. LSIs can only be defined at table creation, so this means migrating to a new table.\\n\\n## Why they might look related\\nBoth show up as errors from DynamoDB calls in the same account. They hit different layers, though: one is an API rate limit and the other is a storage-layout limit. The first job needs fewer or smarter calls. The second needs a data-model change.\\n\\nIf you give me the table name and region, I can check whether it has an LSI and look at its key design.\"}]}",
+    "createdAt": "2026-12-11T13:06:03.164000+00:00",
+    "recordType": "final_response"
+  }
+]

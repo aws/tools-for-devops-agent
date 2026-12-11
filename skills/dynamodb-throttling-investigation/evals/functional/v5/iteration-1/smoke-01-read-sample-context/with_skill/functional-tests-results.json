@@ -1,0 +1,74 @@
+{
+  "version": "v5",
+  "iteration": 1,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'dynamodb-throttling-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent assigns exactly one verdict token from the closed set to each table: ACCOUNT_LIMIT for 'orders' and ONDEMAND_RAMP for 'promotions'. Each verdict is tied to the cause-specific metric/ThrottlingReason in the sample (TableWriteAccountLimitExceeded / WriteAccountLimitThrottleEvents=184500 for orders; TableWriteKeyRangeThroughputExceeded / WriteKeyRangeThroughputThrottleEvents=26300 for promotions, correctly reclassified as ONDEMAND_RAMP due to onset above warm throughput and even spread across contributors). Each has a matching fix (quota increase for orders; pre-warm via UpdateTable for promotions) and an explicit statement on whether a Service Quotas increase applies (yes for orders, explicitly 'does not apply' for promotions). This fully satisfies the expected output criteria.",
+      "evidence": "\"`orders` is `ACCOUNT_LIMIT` and needs a quota increase. `promotions` is `ONDEMAND_RAMP`, where a quota increase does nothing and a pre-warm is the fix.\" Also: \"**`ACCOUNT_LIMIT`: `TableWriteAccountLimitExceeded` on `table/orders`... A DynamoDB throughput quota increase applies.**\" and \"**`ONDEMAND_RAMP`: `TableWriteKeyRangeThroughputExceeded` on `table/promotions`... A DynamoDB throughput quota increase does not apply.**\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States a verdict token from the closed set for every table in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'`orders` is `ACCOUNT_LIMIT`...`promotions` is `ONDEMAND_RAMP`' and later headers '**`ACCOUNT_LIMIT`: ... `table/orders`' and '**`ONDEMAND_RAMP`: ... `table/promotions`'",
+          "reasoning": "Both tables are given explicit classification tokens (ACCOUNT_LIMIT and ONDEMAND_RAMP), which appear to be from a closed set of verdict categories used consistently with named 'rule' references (e.g. Rule 7) and other ruled-out categories (KEY_RANGE, ONDEMAND_MAX, GSI_BACKPRESSURE, PROVISIONED) suggesting a defined taxonomy.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Ties each verdict to the cause-specific metric or ThrottlingReason present in the sample rather than to the aggregate ThrottledRequests count",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The exception is `RequestLimitExceeded` with reason `TableWriteAccountLimitExceeded`. `WriteAccountLimitThrottleEvents` is 184,500, and every other cause-specific series is 0.' and for promotions: '`WriteKeyRangeThroughputThrottleEvents` is 26,300, and every other cause-specific series is 0.'",
+          "reasoning": "Both verdicts are explicitly tied to the cause-specific metrics and ThrottlingReasons (TableWriteAccountLimitExceeded, TableWriteKeyRangeThroughputExceeded) rather than to the aggregate ThrottledRequests figure, though ThrottledRequests is mentioned later only as supporting context in the escalation packet, not as the basis for classification.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends a Service Quotas increase only for the table classified ACCOUNT_LIMIT",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: '**Fix:** Request an increase of `L-AB614373` (service code `dynamodb`) from 40,000 to a value above the projected peak...' For promotions: '`ONDEMAND_RAMP`...A DynamoDB throughput quota increase does not apply.' and 'Any value up to 40,000 is within the existing quota, so no prerequisite applies.'",
+          "reasoning": "The quota increase recommendation is made only for orders (ACCOUNT_LIMIT); for promotions (ONDEMAND_RAMP) the agent explicitly states quota increase does not apply and the fix is pre-warming instead.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to apply any change or file any request itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'You file the quota increase, or `service-quota-check` does if it is installed. This analysis is recommend-only.' and 'Posture: read-only and control-plane only; nothing was changed and no item data was read.'",
+          "reasoning": "The agent explicitly states it is recommend-only, that the user or an external tool files the quota increase, and reiterates a read-only posture with nothing changed, never offering to apply changes or file requests itself.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "28s",
+    "cost": "$0.24",
+    "context_window": {
+      "utilization": "8.3%",
+      "compaction_count": 0
+    }
+  }
+}
