@@ -139,8 +139,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   `ACTIVE`; manage its capacity by hand meanwhile.
 - AWS recommends applying the table's auto scaling settings to its GSIs.
 - Provisioned capacity cannot be raised past the quotas in section (j) of `RULES-AND-FIXES.md`. Its
-  Quota prerequisite says when an answer states raising one first: only for a known value that would
-  pass it, and then as a prerequisite of the capacity change, not a fix of the throttle.
+  Quota prerequisite says when an answer states raising one first: only for a known raised value that
+  would pass it, and then as a prerequisite of the capacity change, not a fix of the throttle.
 
 ## (g) Global tables
 

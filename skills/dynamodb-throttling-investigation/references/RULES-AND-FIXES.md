@@ -198,7 +198,7 @@ the user applies.
   raise `MaxCapacity` if reached, and give every GSI the same auto
   scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
   switch takes several minutes at the previous provisioned throughput). No Service Quotas increase
-  fixes it; state the quota prerequisite of section (j) only on its condition (a known value that
+  fixes it; state the quota prerequisite of section (j) only on its condition (a known raised value that
   would pass a quota), and, for a provisioned change with a value, the Region total check of (j).
 - **`GSI_BACKPRESSURE`:** base table capacity is not the lever (a requested base table change is
   still written out in part 3 of `SKILL.md`'s four-part answer, as not the fix). For
@@ -223,7 +223,7 @@ the user applies.
   For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
   attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
   GSI already projects only its keys. No Service Quotas increase fixes it; state the quota
-  prerequisite of section (j) only on its condition (a known value that would pass a quota), and, for
+  prerequisite of section (j) only on its condition (a known raised value that would pass a quota), and, for
   a provisioned change with a value, the Region total check of (j).
 - **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
@@ -245,7 +245,7 @@ the user applies.
   (API_UpdateTable.html). Warm throughput cannot be decreased once raised, and a proactive increase
   is billed. Or, for growth past double a table's previous peak, spread the
   traffic growth over at least 30 minutes. No Service Quotas increase fixes it; state the quota
-  prerequisite of section (j) only on its condition (a known value that would pass a quota).
+  prerequisite of section (j) only on its condition (a known raised value that would pass a quota).
 - **`INCONCLUSIVE`:** the escalation packet (when it goes in: `SKILL.md`, Escalation packet and the
   inconclusive path) and the one check that would decide, from the list at the end of section (p) of
   `REFERENCE.md`.

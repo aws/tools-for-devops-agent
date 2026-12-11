@@ -38,10 +38,12 @@ Initial release.
   Regions.
 - Gives the exact fix per ceiling (listed per token in the Key Capabilities table of `README.md`).
   When a fix or a requested change it writes out sets provisioned capacity or warm throughput to a
-  known value that would pass a DynamoDB throughput quota, it states that the quota is raised first,
-  as a prerequisite of the change and not a fix of the throttle; with no value, or a value under
-  those quotas, it adds nothing about raising a quota. A provisioned change with a value also gets a
-  check of the Region's provisioned total against the account-level maximum before it is applied.
+  known raised value that would pass a DynamoDB throughput quota (on its own, or with the other
+  known values of the table and its GSIs for the account-level quota), it states that the quota is
+  raised first, as a prerequisite of the change and not a fix of the throttle; with no value, or a
+  value under those quotas, it adds nothing about raising a quota. A provisioned change with a value
+  also gets a check of the Region's provisioned total against the account-level maximum before it is
+  applied.
   It also gives false-signal rules, severity levels, a review mode before a peak event and an
   escalation packet for AWS Support, added on the conditions of the "Escalation packet and the
   inconclusive path" section of `SKILL.md`.

@@ -249,7 +249,7 @@ Skip this step for every other token and say why: their fix is not a quota.
 
 Name the exact setting, the resource and the value; never apply it. Load section (o) of
 `RULES-AND-FIXES.md` and give the verdict token's fix from it, with its parameters, ranges and design shapes, and
-with the quota prerequisite of section (j) of `RULES-AND-FIXES.md` only on its condition (a known value
+with the quota prerequisite of section (j) of `RULES-AND-FIXES.md` only on its condition (a known raised value
 that would pass a quota), and, for a provisioned change with a value, the Region total check of (j).
 
 When asked to make a change ("raise it to 500 WCU and request the quota increase"), answer in four
@@ -265,7 +265,7 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500, which
    also carries `ReadCapacityUnits`; on an on-demand table the request also sets `BillingMode`
    `PROVISIONED` and each GSI's own values (section (o)). Give it even when the verdict says it will
-   not help. State the quota prerequisite of section (j) only on its condition (a known value that
+   not help. State the quota prerequisite of section (j) only on its condition (a known raised value that
    would pass a quota), and, for a provisioned change with a value, the Region total check of (j),
    whether or not a quota increase was asked. For any token but `INCONCLUSIVE`, when the verdict's
    token has a different fix in
@@ -282,7 +282,7 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    the real limit and its owner from rule 1 of section (n). For `INCONCLUSIVE`, one line that whether a
    DynamoDB throughput quota increase applies is not known until the one check that would decide. For
    any other verdict, one line that a DynamoDB throughput quota increase does not fix it, and the
-   quota prerequisite of section (j) for that token's fix only on its condition (a known value that
+   quota prerequisite of section (j) for that token's fix only on its condition (a known raised value that
    would pass a quota).
 
 ### Step 8: Review mode (no incident)
