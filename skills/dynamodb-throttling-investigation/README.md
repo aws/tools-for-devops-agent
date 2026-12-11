@@ -35,11 +35,14 @@ the evidence behind it and the matching fix.
 | `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | Not known until that check |
 | `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and its owner (rule 1 of section (n) in `references/RULES-AND-FIXES.md`) | No DynamoDB throughput quota increase |
 
-When a fix sets provisioned capacity or warm throughput (for example a raise of a table's or GSI's
-provisioned capacity, or a pre-warm), and when a requested change written out in the four-part answer
-does, the skill also states the quota prerequisite that applies to it (section (j) of
-`references/RULES-AND-FIXES.md`, Quota prerequisite; each fix in section (o) that sets provisioned
-capacity or warm throughput says when it applies).
+When a fix, or a requested change written out in the four-part answer, sets provisioned capacity or
+warm throughput to a known value that would pass a DynamoDB throughput quota (for example a raise of
+a table to 50,000 WCU when its table-level quota is the 40,000 default), the skill also states that
+the quota is raised first, as a prerequisite of the change and not a fix of the throttle (section
+(j) of `references/RULES-AND-FIXES.md`, Quota prerequisite, gives the condition and the quotas
+compared). With no value, or a value under those quotas, it adds nothing about raising a quota. For
+a provisioned change with a value, it also asks the user to compare the Region's provisioned total
+with the account-level maximum before applying it (the Region total check in the same section).
 
 It also runs a proactive review before a peak event, tagging each risk with the ceiling it would
 hit. It writes a Markdown report for a live diagnosis (`dynamodb-throttle-<table>-<YYYY-MM-DD>.md`)

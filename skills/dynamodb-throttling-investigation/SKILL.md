@@ -124,7 +124,7 @@ only the section the current step needs.
 
 - (j) Verdict tokens: when mapping a signal to a token or writing a verdict line (signal, cause-specific metrics, capacity mode, and whether a DynamoDB throughput quota increase applies).
 - (n) Classification rules: at Step 4, for each rule's conditions, mechanics and thresholds and the wording of the finding.
-- (o) Fixes per token: at Step 7 and in the four-part answer, for each token's fix with its parameters, ranges, sharding shapes and quota prerequisite.
+- (o) Fixes per token: at Step 7 and in the four-part answer, for each token's fix with its parameters, ranges, sharding shapes and the pointer to the quota prerequisite of (j).
 - (q) Review mode risk checks: at Step 8, for the risks to check on each table.
 - Reference Links: when the user asks for the AWS documentation behind a fact in these sections.
 
@@ -249,7 +249,8 @@ Skip this step for every other token and say why: their fix is not a quota.
 
 Name the exact setting, the resource and the value; never apply it. Load section (o) of
 `RULES-AND-FIXES.md` and give the verdict token's fix from it, with its parameters, ranges and design shapes, and
-with the quota prerequisite where that token's line in (o) attaches one.
+with the quota prerequisite of section (j) of `RULES-AND-FIXES.md` only on its condition (a known value
+that would pass a quota), and, for a provisioned change with a value, the Region total check of (j).
 
 When asked to make a change ("raise it to 500 WCU and request the quota increase"), answer in four
 parts, in this order, whatever the classification turns out to be (`NOT_A_THROTTLE` and
@@ -264,9 +265,10 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    such as `UpdateTable` on `orders` with `ProvisionedThroughput` `WriteCapacityUnits` 500, which
    also carries `ReadCapacityUnits`; on an on-demand table the request also sets `BillingMode`
    `PROVISIONED` and each GSI's own values (section (o)). Give it even when the verdict says it will
-   not help. When the change written out sets provisioned capacity or warm throughput, also state the
-   quota prerequisite of section (j) that applies to it, whether or not a quota
-   increase was asked. For any token but `INCONCLUSIVE`, when the verdict's token has a different fix in
+   not help. State the quota prerequisite of section (j) only on its condition (a known value that
+   would pass a quota), and, for a provisioned change with a value, the Region total check of (j),
+   whether or not a quota increase was asked. For any token but `INCONCLUSIVE`, when the verdict's
+   token has a different fix in
    section (o), mark the requested change as not the fix, with one line on why it is not, then give
    that token's fix from (o) (for `ACCOUNT_LIMIT`, part 4 gives the filing when a quota increase
    was asked). For `INCONCLUSIVE`, say that the requested change is not shown to be the fix until the
@@ -279,9 +281,9 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    `NOT_A_THROTTLE`, one line that it takes no DynamoDB throughput quota increase (section (j)), then
    the real limit and its owner from rule 1 of section (n). For `INCONCLUSIVE`, one line that whether a
    DynamoDB throughput quota increase applies is not known until the one check that would decide. For
-   any other verdict, one line that a DynamoDB throughput quota increase does not fix it, and, when
-   that token's fix sets provisioned capacity or warm throughput, the quota prerequisite of section
-   (j) that applies to it.
+   any other verdict, one line that a DynamoDB throughput quota increase does not fix it, and the
+   quota prerequisite of section (j) for that token's fix only on its condition (a known value that
+   would pass a quota).
 
 ### Step 8: Review mode (no incident)
 

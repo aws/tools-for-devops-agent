@@ -13,11 +13,19 @@ DynamoDB throughput quota increase and names the real limit and its owner from r
 (another service's quota belongs to `service-quota-check`). Every other token takes none as
 its fix.
 
-**Quota prerequisite.** When a change this skill writes out (a token's own fix, or a requested change
-in part 3 of `SKILL.md`'s four-part answer) sets provisioned capacity or warm throughput, state the
-lines below that apply to it. A quota the change would pass is raised first; that raise is a
-prerequisite of that change, not a fix of the throttle. ServiceQuotas.html gives the rules per
-capacity mode, and general/gr/ddb.html the names and codes:
+**Quota prerequisite.** State it only when a change this skill writes out (a token's own fix, or a
+requested change in part 3 of `SKILL.md`'s four-part answer) sets provisioned capacity or warm
+throughput to a known value (the user's value, or one the reads give) that would pass a quota the
+lines below hold it to: the table-level quota for the table or a GSI, and, for a provisioned change,
+the account-level provisioned quota. Compare with the quota's applied value when a read gave it (the
+reads are in section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. A comparison
+that needs a value the answer does not have (a GSI's value, for a scope that adds the GSIs) is not
+made. A quota the value would pass is raised first; that raise is a prerequisite of that change, not
+a fix of the throttle. With no value, or with a value under every quota it can be compared with, the
+answer says nothing about raising a quota beyond what the verdict line says about a quota increase
+for its token (for every token but `ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it).
+`ACCOUNT_LIMIT`'s own fix is the quota increase (section (o)), not a prerequisite.
+ServiceQuotas.html gives the rules per capacity mode, and general/gr/ddb.html the names and codes:
 
 - Provisioned mode (a provisioned table, or an on-demand table the change switches to `PROVISIONED`).
   The table-level quota (table-level read throughput limit `L-CF0CBE56`, table-level write throughput
@@ -28,10 +36,12 @@ capacity mode, and general/gr/ddb.html the names and codes:
   account in that Region". The account-level provisioned quota (account-level read
   throughput limit `L-34F6A552`, account-level write throughput limit `L-34F8CCC8`, 80,000 each by
   default) applies to the table plus all its GSIs, and to "the total of all provisioned tables and
-  their GSIs" in the Region. This skill does not total the provisioned capacity of every table in the
-  Region, so before a provisioned change is applied the user compares the Region's provisioned
-  total, this change included, with `DescribeLimits`
-  `AccountMaxReadCapacityUnits` or `AccountMaxWriteCapacityUnits`. A table with DynamoDB Streams enabled
+  their GSIs" in the Region. **Region total check.** This skill does not total the provisioned
+  capacity of every table in the Region, so when the answer writes out a provisioned change with a
+  value, it adds one line, whether or not the quota prerequisite applies, as a check before the change
+  is applied and not as a quota increase: the user compares the Region's provisioned total, this
+  change included, with `DescribeLimits` `AccountMaxReadCapacityUnits` or
+  `AccountMaxWriteCapacityUnits`. A table with DynamoDB Streams enabled
   (`StreamSpecification` `StreamEnabled`, section (l) of `REFERENCE.md`) is also held to the write throughput limit for
   DynamoDB Streams, `L-923BEB7A`, 40,000 write capacity units per table by default.
 - On-demand mode. The table-level quota is "the maximum read and write capacity units that are
@@ -180,8 +190,8 @@ the user applies.
   raise `MaxCapacity` if reached, and give every GSI the same auto
   scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
   switch takes several minutes at the previous provisioned throughput). No Service Quotas increase
-  fixes it; when the fix sets provisioned capacity or warm throughput, also state the quota
-  prerequisite of section (j) that applies to it.
+  fixes it; state the quota prerequisite of section (j) only on its condition (a known value that
+  would pass a quota), and, for a provisioned change with a value, the Region total check of (j).
 - **`GSI_BACKPRESSURE`:** base table capacity is not the lever (a requested base table change is
   still written out in part 3 of `SKILL.md`'s four-part answer, as not the fix). For
   `IndexWriteProvisionedThroughputExceeded` (a provisioned GSI that lacks write capacity), raise the
@@ -200,13 +210,13 @@ the user applies.
   attribute that feeds it. On-demand ramp case: on an on-demand GSI whose own writes meet the onset
   condition of rule 7 of section (n), with throttles spread over many keys that stopped as the
   GSI scaled, the fix is instead the GSI form of the `ONDEMAND_RAMP` fix below: a pre-warm of the
-  GSI's `WarmThroughput` (its `WriteUnitsPerSecond`), with the quota prerequisite of section (j). When one GSI key dominates, the key redesign stays the
-  fix.
+  GSI's `WarmThroughput` (its `WriteUnitsPerSecond`). When one GSI key dominates, the key redesign
+  stays the fix.
   For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
   attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
-  GSI already projects only its keys. No Service Quotas increase fixes it; when the fix sets
-  provisioned capacity or warm throughput, also state the quota prerequisite of section (j) that
-  applies to it.
+  GSI already projects only its keys. No Service Quotas increase fixes it; state the quota
+  prerequisite of section (j) only on its condition (a known value that would pass a quota), and, for
+  a provisioned change with a value, the Region total check of (j).
 - **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
   per-table account quota still applies). The maximum "must be lower than the default throughput
@@ -226,9 +236,8 @@ the user applies.
   `GlobalSecondaryIndexUpdates` carrying `WarmThroughput` with the same two fields
   (API_UpdateTable.html). Warm throughput cannot be decreased once raised, and a proactive increase
   is billed. Or, for growth past double a table's previous peak, spread the
-  traffic growth over at least 30 minutes. No Service
-  Quotas increase fixes it; when the fix sets provisioned capacity or warm throughput, also state
-  the quota prerequisite of section (j) that applies to it.
+  traffic growth over at least 30 minutes. No Service Quotas increase fixes it; state the quota
+  prerequisite of section (j) only on its condition (a known value that would pass a quota).
 - **`INCONCLUSIVE`:** the escalation packet (when it goes in: `SKILL.md`, Escalation packet and the
   inconclusive path) and the one check that would decide, from the list at the end of section (p) of
   `REFERENCE.md`.

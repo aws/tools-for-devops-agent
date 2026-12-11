@@ -36,8 +36,13 @@ Initial release.
   check, investigate or review, or when an incident is open, it first reads quota codes L-CF0CBE56
   and L-AB614373 (default 40,000 each), checks for a pending request and covers global table replica
   Regions.
-- Gives the exact fix per ceiling (listed per token in the Key Capabilities table of `README.md`),
-  plus false-signal rules, severity levels, a review mode before a peak event and an
+- Gives the exact fix per ceiling (listed per token in the Key Capabilities table of `README.md`).
+  When a fix or a requested change it writes out sets provisioned capacity or warm throughput to a
+  known value that would pass a DynamoDB throughput quota, it states that the quota is raised first,
+  as a prerequisite of the change and not a fix of the throttle; with no value, or a value under
+  those quotas, it adds nothing about raising a quota. A provisioned change with a value also gets a
+  check of the Region's provisioned total against the account-level maximum before it is applied.
+  It also gives false-signal rules, severity levels, a review mode before a peak event and an
   escalation packet for AWS Support, added on the conditions of the "Escalation packet and the
   inconclusive path" section of `SKILL.md`.
 - Names its boundary with `dynamodb-data-health-inspection`, `dynamodb-latency`, `service-quota-check`,

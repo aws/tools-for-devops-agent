@@ -119,9 +119,10 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   capacity as a remedy; on-demand-capacity-mode.html says on-demand instantly accommodates double the
   previous peak on a table and throttling can occur past double within 30 minutes; new on-demand tables start at
   4,000 writes per second and 12,000 reads per second.
-- Pre-warming a table or a GSI is capped by the per-table quota. A launch planned above 40,000 units
-  per second needs the quota raised first and the warm throughput raised second; only the first part
-  is a Service Quotas request.
+- Pre-warming a table or a GSI is capped by the per-table quota (40,000 units per second by default).
+  A pre-warm value that would pass that quota takes the quota prerequisite of section (j) of
+  `RULES-AND-FIXES.md`, on its condition there: the quota is raised first and the warm throughput
+  second, and only the first is a Service Quotas request.
 - A table switched from provisioned to on-demand for the first time sustains at least 4,000 writes and
   12,000 reads per second, or its highest earlier provisioned capacity (AWS examples: 8,000 WCU and
   24,000 RCU stays at least 8,000 and 24,000; a table once provisioned at 10,000 sustains at least
@@ -137,9 +138,9 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 - A GSI created on an existing table gets no auto scaling until the backfill finishes and the GSI is
   `ACTIVE`; manage its capacity by hand meanwhile.
 - AWS recommends applying the table's auto scaling settings to its GSIs.
-- Provisioned capacity cannot be raised past the quotas in section (j) of `RULES-AND-FIXES.md`, Quota
-  prerequisite; raising
-  those quotas is a prerequisite of such a capacity change, not a fix of the throttle.
+- Provisioned capacity cannot be raised past the quotas in section (j) of `RULES-AND-FIXES.md`. Its
+  Quota prerequisite says when an answer states raising one first: only for a known value that would
+  pass it, and then as a prerequisite of the capacity change, not a fix of the throttle.
 
 ## (g) Global tables
 
