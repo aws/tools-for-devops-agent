@@ -36,6 +36,7 @@ Metadata:
           - EnableResilienceReview
           - EnableAwsFsxnOperationsReview
           - EnableEosCostAnalysis
+          - EnableBedrockKbDiagnosis
           - EnableOpsaiCapacityCost
           - EnableOpsaiIncidentTriage
           - EnableStorageEbsOperations
@@ -44,6 +45,7 @@ Metadata:
           default: Optional Resource Scoping
         Parameters:
           - AllowedRegions
+          - BedrockKbSourceBucketArns
       - Label:
           default: Optional Add-On Permissions
         Parameters:
@@ -233,6 +235,19 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'true'
 
+  EnableBedrockKbDiagnosis:
+    Type: String
+    Description: Bedrock Knowledge Base Diagnosis skill (adds bedrock:GetIngestionJob on this account's knowledge bases; optional s3:ListBucket on BedrockKbSourceBucketArns).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  BedrockKbSourceBucketArns:
+    Type: CommaDelimitedList
+    Description: >
+      (Optional) For bedrock-kb-diagnosis: the S3 data source bucket ARNs the skill may
+      list for staleness and file checks. Leave empty to omit the s3:ListBucket grant.
+    Default: ''
+
   EnableOpsaiCapacityCost:
     Type: String
     Description: >
@@ -294,6 +309,8 @@ Conditions:
   SkillLiveStreamingEventReadinessReview: !Equals [!Ref EnableLiveStreamingEventReadinessReview, 'true']
   SkillResilienceReview: !Equals [!Ref EnableResilienceReview, 'true']
   SkillEosCostAnalysis: !Equals [!Ref EnableEosCostAnalysis, 'true']
+  SkillBedrockKbDiagnosis: !Equals [!Ref EnableBedrockKbDiagnosis, 'true']
+  HasBedrockKbSourceBuckets: !Not [!Equals [!Join ['', !Ref BedrockKbSourceBucketArns], '']]
   SkillOpsaiCapacityCost: !Equals [!Ref EnableOpsaiCapacityCost, 'true']
   SkillOpsaiIncidentTriage: !Equals [!Ref EnableOpsaiIncidentTriage, 'true']
   SkillStorageEbsOperations: !Equals [!Ref EnableStorageEbsOperations, 'true']
@@ -899,6 +916,34 @@ Resources:
               - route53-recovery-cluster:ListRoutingControls
             Resource: '*'
 
+  # bedrock-kb-diagnosis: adds bedrock:GetIngestionJob (names an unsupported dropped file and
+  # returns job-level failureReasons) scoped to this account's knowledge bases, and optionally
+  # s3:ListBucket on the data source buckets in BedrockKbSourceBucketArns for staleness and
+  # file checks. s3:GetBucketLocation is already granted by the managed policy.
+  PolicyBedrockKbDiagnosis:
+    Type: AWS::IAM::Policy
+    Condition: SkillBedrockKbDiagnosis
+    Properties:
+      PolicyName: DevOpsAgentSkill-BedrockKbDiagnosis
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: BedrockGetIngestionJob
+            Effect: Allow
+            Action:
+              - bedrock:GetIngestionJob
+            Resource: !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:knowledge-base/*'
+          - !If
+            - HasBedrockKbSourceBuckets
+            - Sid: SourceBucketListing
+              Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource: !Ref BedrockKbSourceBucketArns
+            - !Ref AWS::NoValue
+
   # storage-ebs-operations: adds only the read actions the skill uses that
   # AIDevOpsAgentAccessPolicy does not grant: the account's EBS encryption-by-default
   # settings, Amazon Data Lifecycle Manager and Recycle Bin rules (snapshot management
@@ -1087,6 +1132,7 @@ Outputs:
         - live-streaming-event-readiness-review: ${EnableLiveStreamingEventReadinessReview} (mediatailor:ListPlaybackConfigurations/GetPlaybackConfiguration/ListPrefetchSchedules, route53-recovery-cluster:ListRoutingControls)
         - resilience-review: ${EnableResilienceReview} (drs:DescribeSourceServers, lambda:GetFunction)
         - eos-cost-analysis: ${EnableEosCostAnalysis} (pricing:GetProducts/GetAttributeValues/DescribeServices — resource discovery is covered by the managed policy)
+        - bedrock-kb-diagnosis: ${EnableBedrockKbDiagnosis} (bedrock:GetIngestionJob on this account's knowledge bases; s3:ListBucket on the buckets in BedrockKbSourceBucketArns, if set)
         - opsai-capacity-cost: ${EnableOpsaiCapacityCost} (pricing:GetProducts, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway — Bedrock, Cost Explorer, CloudWatch, Logs, Service Quotas and s3:GetLifecycleConfiguration reads are covered by the managed policy; without it prices fall back to the pricing page or "unpriced")
         - opsai-incident-triage: ${EnableOpsaiIncidentTriage} (bedrock:GetFoundationModelAvailability/GetIngestionJob, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway)
         - storage-ebs-operations: ${EnableStorageEbsOperations} (ec2:GetEbsEncryptionByDefault/GetEbsDefaultKmsKeyId, dlm:GetLifecyclePolicies/GetLifecyclePolicy, rbin:ListRules/GetRule, fis:GetExperiment, compute-optimizer:GetEBSVolumeRecommendations)
