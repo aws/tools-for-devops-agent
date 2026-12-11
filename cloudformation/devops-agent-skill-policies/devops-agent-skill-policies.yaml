@@ -40,6 +40,14 @@ Metadata:
           - EnableOpsaiIncidentTriage
           - EnableStorageEbsOperations
           - EnableAwsPerformanceEfficiencyReview
+          - EnableMediaConnectInvestigate
+          - EnableMediaLiveInvestigate
+          - EnableMediaPackageInvestigate
+          - EnableMediaTailorInvestigate
+          - EnableMediaCloudFrontInvestigate
+          - EnableMediaCostOptimize
+          - EnableMediaSpekeDrmReference
+          - EnableMediaSpecReference
       - Label:
           default: Optional Resource Scoping
         Parameters:
@@ -275,6 +283,55 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'false'
 
+  EnableMediaConnectInvestigate:
+    Type: String
+    Description: MediaConnect investigation skill (adds the four MediaConnect Router Get reads the managed policy lacks; flow, bridge, entitlement, Link device, CloudWatch, Logs and EventBridge reads are covered by AIDevOpsAgentAccessPolicy).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableMediaLiveInvestigate:
+    Type: String
+    Description: MediaLive investigation skill (adds mediaconnect:GetRouterInputSourceMetadata for MEDIACONNECT_ROUTER inputs; every medialive, CloudWatch, Logs and EventBridge read is covered by AIDevOpsAgentAccessPolicy).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableMediaPackageInvestigate:
+    Type: String
+    Description: MediaPackage investigation skill, v1 and v2 (adds mediapackagev2:GetHarvestJob; every other v1 and v2 read is covered by AIDevOpsAgentAccessPolicy).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableMediaTailorInvestigate:
+    Type: String
+    Description: MediaTailor investigation skill, SSAI and Channel Assembly (adds read-only mediatailor playback configuration, prefetch schedule, channel, schedule, program, source location, VOD and live source, policy and alert reads; not covered by the managed policy).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableMediaCloudFrontInvestigate:
+    Type: String
+    Description: CloudFront investigation skill for media origins (covered by managed policy).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableMediaCostOptimize:
+    Type: String
+    Description: Media Services cost review skill (adds pricing:DescribeServices and pricing:GetProducts, mediaconnect:GetRouterInput and GetRouterOutput, and the four MediaTailor inventory reads; the MediaLive, MediaConnect, MediaPackage and CloudFront inventory reads are covered by AIDevOpsAgentAccessPolicy; nothing under ce:*).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableMediaSpekeDrmReference:
+    Type: String
+    Description: SPEKE / DRM reference skill (no IAM needed; the optional runbook diagnostics, apigateway:GET on REST APIs and ACM certificate reads, are covered by AIDevOpsAgentAccessPolicy).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableMediaSpecReference:
+    Type: String
+    Description: Media spec reference skill, AV1, SCTE-35, SCTE-104 and MediaPackage v2 response headers (no IAM needed).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+
 Conditions:
   CreateNewRole: !Equals [!Ref ExistingRoleName, '']
   SkillAwsHealthEvents: !Equals [!Ref EnableAwsHealthEvents, 'true']
@@ -302,6 +359,11 @@ Conditions:
   SsmAutomationExecutionRead: !Equals [!Ref EnableSsmAutomationExecutionRead, 'true']
   HasConfigDataBucketArn: !Not [!Equals [!Ref ConfigDataBucketArn, '']]
   HasRegionRestriction: !Not [!Equals [!Join ['', !Ref AllowedRegions], '']]
+  SkillMediaConnectInvestigate: !Equals [!Ref EnableMediaConnectInvestigate, 'true']
+  SkillMediaLiveInvestigate: !Equals [!Ref EnableMediaLiveInvestigate, 'true']
+  SkillMediaPackageInvestigate: !Equals [!Ref EnableMediaPackageInvestigate, 'true']
+  SkillMediaTailorInvestigate: !Equals [!Ref EnableMediaTailorInvestigate, 'true']
+  SkillMediaCostOptimize: !Equals [!Ref EnableMediaCostOptimize, 'true']
 
 Resources:
   # New role — only created when ExistingRoleName is empty
@@ -1053,6 +1115,123 @@ Resources:
               - lambda:GetFunction
             Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
 
+  # aws-mediaconnect-investigate: only the MediaConnect Router Get reads, which AIDevOpsAgentAccessPolicy
+  # (mediaconnect:Describe*/List*) does not grant. Flow, bridge, entitlement, Router list, MediaLive Link
+  # device, CloudWatch, Logs and EventBridge reads are covered by the managed policy.
+  PolicyMediaConnectInvestigate:
+    Type: AWS::IAM::Policy
+    Condition: SkillMediaConnectInvestigate
+    Properties:
+      PolicyName: DevOpsAgentSkill-MediaConnectInvestigate
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: MediaConnectInvestigate
+            Effect: Allow
+            Action:
+              - mediaconnect:GetRouterInput
+              - mediaconnect:GetRouterOutput
+              - mediaconnect:GetRouterInputSourceMetadata
+              - mediaconnect:GetRouterInputThumbnail
+            Resource: '*'
+
+  # aws-medialive-investigate: every medialive, CloudWatch, Logs and EventBridge read the skill runs is
+  # covered by AIDevOpsAgentAccessPolicy. The one addition is the MediaConnect Router source metadata read
+  # the MEDIACONNECT_ROUTER input check uses.
+  PolicyMediaLiveInvestigate:
+    Type: AWS::IAM::Policy
+    Condition: SkillMediaLiveInvestigate
+    Properties:
+      PolicyName: DevOpsAgentSkill-MediaLiveInvestigate
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: MediaLiveInvestigate
+            Effect: Allow
+            Action:
+              - mediaconnect:GetRouterInputSourceMetadata
+            Resource: '*'
+
+  # aws-mediapackage-investigate: only mediapackagev2:GetHarvestJob. Every other v1 and v2 read the skill
+  # runs is covered by AIDevOpsAgentAccessPolicy (mediapackage:Describe*/List*, mediapackagev2 Get and List).
+  PolicyMediaPackageInvestigate:
+    Type: AWS::IAM::Policy
+    Condition: SkillMediaPackageInvestigate
+    Properties:
+      PolicyName: DevOpsAgentSkill-MediaPackageInvestigate
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: MediaPackageInvestigate
+            Effect: Allow
+            Action:
+              - mediapackagev2:GetHarvestJob
+            Resource: '*'
+
+  # aws-mediatailor-investigate: read-only MediaTailor playback configuration, prefetch schedule, channel,
+  # schedule, program, source and alert reads. None is in AIDevOpsAgentAccessPolicy, so the whole set stays.
+  PolicyMediaTailorInvestigate:
+    Type: AWS::IAM::Policy
+    Condition: SkillMediaTailorInvestigate
+    Properties:
+      PolicyName: DevOpsAgentSkill-MediaTailorInvestigate
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: MediaTailorInvestigate
+            Effect: Allow
+            Action:
+              - mediatailor:GetPlaybackConfiguration
+              - mediatailor:ListPlaybackConfigurations
+              - mediatailor:ListChannels
+              - mediatailor:DescribeChannel
+              - mediatailor:GetChannelSchedule
+              - mediatailor:DescribeProgram
+              - mediatailor:ListSourceLocations
+              - mediatailor:DescribeSourceLocation
+              - mediatailor:ListVodSources
+              - mediatailor:DescribeVodSource
+              - mediatailor:GetChannelPolicy
+              - mediatailor:ListAlerts
+              - mediatailor:ListPrefetchSchedules
+              - mediatailor:ListLiveSources
+            Resource: '*'
+
+  # aws-media-cost-optimize: Price List Query API reads, the two MediaConnect Router Get reads and the four
+  # MediaTailor inventory reads; the MediaLive, MediaConnect, MediaPackage and CloudFront inventory, reservation
+  # and offering reads are covered by AIDevOpsAgentAccessPolicy. No ce:*, no purchase, update, stop or delete.
+  PolicyMediaCostOptimize:
+    Type: AWS::IAM::Policy
+    Condition: SkillMediaCostOptimize
+    Properties:
+      PolicyName: DevOpsAgentSkill-MediaCostOptimize
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: MediaCostOptimizeReadOnly
+            Effect: Allow
+            Action:
+              - pricing:DescribeServices
+              - pricing:GetProducts
+              - mediaconnect:GetRouterInput
+              - mediaconnect:GetRouterOutput
+              - mediatailor:ListPlaybackConfigurations
+              - mediatailor:GetPlaybackConfiguration
+              - mediatailor:ListChannels
+              - mediatailor:DescribeChannel
+            Resource: '*'
+
+
 Outputs:
   DevOpsAgentRoleArn:
     Description: Role ARN to use with aws devops-agent associate-service.
@@ -1092,9 +1271,16 @@ Outputs:
         - storage-ebs-operations: ${EnableStorageEbsOperations} (ec2:GetEbsEncryptionByDefault/GetEbsDefaultKmsKeyId, dlm:GetLifecyclePolicies/GetLifecyclePolicy, rbin:ListRules/GetRule, fis:GetExperiment, compute-optimizer:GetEBSVolumeRecommendations)
         - aws-performance-efficiency-review: ${EnableAwsPerformanceEfficiencyReview} (compute-optimizer:GetEnrollmentStatus, compute-optimizer:Get*Recommendations for EC2/ASG/EBS/Lambda/ECS/RDS, lambda:GetFunctionConcurrency, trustedadvisor:ListChecks/ListRecommendations/GetRecommendation/ListRecommendationResources)
         - aws-systems-manager custom agent add-on: ${EnableSsmAutomationExecutionRead} (ssm:GetAutomationExecution on this account's automation executions, for the per-location settings of multi-account runs; the aws-systems-manager skill itself needs no extra policy)
+        - aws-mediaconnect-investigate: ${EnableMediaConnectInvestigate} (mediaconnect:GetRouterInput/GetRouterOutput/GetRouterInputSourceMetadata/GetRouterInputThumbnail; flow, bridge, entitlement, Router list, Link device, CloudWatch, Logs and EventBridge reads are covered by the managed policy)
+        - aws-medialive-investigate: ${EnableMediaLiveInvestigate} (mediaconnect:GetRouterInputSourceMetadata for MEDIACONNECT_ROUTER inputs; every medialive, CloudWatch, Logs and EventBridge read is covered by the managed policy)
+        - aws-mediapackage-investigate: ${EnableMediaPackageInvestigate} (mediapackagev2:GetHarvestJob; every other v1 and v2 read is covered by the managed policy)
+        - aws-mediatailor-investigate: ${EnableMediaTailorInvestigate} (mediatailor:GetPlaybackConfiguration/ListPlaybackConfigurations/ListChannels/DescribeChannel/GetChannelSchedule/DescribeProgram/ListSourceLocations/DescribeSourceLocation/ListVodSources/DescribeVodSource/GetChannelPolicy/ListAlerts/ListPrefetchSchedules/ListLiveSources)
+        - aws-media-cost-optimize: ${EnableMediaCostOptimize} (pricing:DescribeServices/GetProducts, mediaconnect:GetRouterInput/GetRouterOutput, mediatailor:ListPlaybackConfigurations/GetPlaybackConfiguration/ListChannels/DescribeChannel; the MediaLive, MediaConnect, MediaPackage and CloudFront inventory, reservation and offering reads are covered by the managed policy; nothing under ce:*)
       Skills covered by AIDevOpsAgentAccessPolicy (no extra policy needed):
         - aws-eks-operations-review, eks-upgrade-readiness, enrich-with-aws-security-agent, crm-production-investigation-guidelines
         - cloudtrail-cost-optimization, config-cost-optimization, guardduty-cost-optimization (ce:Get* and s3:GetLifecycleConfiguration already granted on * by the managed policy)
         - eos-cost-analysis resource discovery (eks/rds/lambda/elasticache/es List/Describe already granted on * by the managed policy; only the Pricing API needs the add-on above)
+        - aws-media-cloudfront-investigate (cloudfront Get and List reads, CloudWatch metrics in us-east-1 and the Logs delivery reads are all in the managed policy)
       No IAM required:
         - skip-scheduled-maintenance
+        - aws-media-speke-drm-reference (reference material; its optional runbook diagnostics use apigateway:GET on REST APIs and ACM reads, both in the managed policy), aws-media-spec-reference

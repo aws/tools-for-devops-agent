@@ -55,6 +55,11 @@ Each parameter is `'true'` / `'false'` and defaults to `'true'`. Set a skill to
 | `EnableAgentCoreObservabilitySetup` | `agentcore-observability-setup` | `bedrock-agentcore:GetAgentRuntime`, `bedrock-agentcore:ListAgentRuntimes`, `xray:GetTraceSegmentDestination`, `logs:DescribeDeliveries`, `logs:DescribeDeliverySources`, `logs:DescribeDeliveryDestinations`, `logs:DescribeResourcePolicies`, `lambda:GetFunctionConfiguration`, `ecs:DescribeTaskDefinition`, `ecs:DescribeServices`, `ecs:ListTasks`, `eks:DescribeCluster` |
 | `EnableAgentCoreOpsReview` | `agentcore-ops-review` | `bedrock-agentcore` read-only List/Get for runtimes, memories, gateways, browsers, code interpreters and workload identities; `bedrock-agentcore:ListMemoryRecords`; `ec2:DescribeSubnets` |
 | `EnableSageMakerAIOpsReview` | `sagemaker-ai-ops-review` | `savingsplans:DescribeSavingsPlans` |
+| `EnableMediaConnectInvestigate` | `aws-mediaconnect-investigate` | `mediaconnect:GetRouterInput`, `mediaconnect:GetRouterOutput`, `mediaconnect:GetRouterInputSourceMetadata`, `mediaconnect:GetRouterInputThumbnail`. The flow, bridge, entitlement, Router list, MediaLive Link device, CloudWatch, Logs and EventBridge reads are already covered by the managed policy |
+| `EnableMediaLiveInvestigate` | `aws-medialive-investigate` | `mediaconnect:GetRouterInputSourceMetadata` (MEDIACONNECT_ROUTER inputs). Every `medialive`, CloudWatch, Logs and EventBridge read is already covered by the managed policy |
+| `EnableMediaPackageInvestigate` | `aws-mediapackage-investigate` | `mediapackagev2:GetHarvestJob`. Every other v1 and v2 read is already covered by the managed policy |
+| `EnableMediaTailorInvestigate` | `aws-mediatailor-investigate` | `mediatailor:GetPlaybackConfiguration`, `mediatailor:ListPlaybackConfigurations`, `mediatailor:ListChannels`, `mediatailor:DescribeChannel`, `mediatailor:GetChannelSchedule`, `mediatailor:DescribeProgram`, `mediatailor:ListSourceLocations`, `mediatailor:DescribeSourceLocation`, `mediatailor:ListVodSources`, `mediatailor:DescribeVodSource`, `mediatailor:GetChannelPolicy`, `mediatailor:ListAlerts`, `mediatailor:ListPrefetchSchedules`, `mediatailor:ListLiveSources` |
+| `EnableMediaCostOptimize` | `aws-media-cost-optimize` | `pricing:DescribeServices`, `pricing:GetProducts`, `mediaconnect:GetRouterInput`, `mediaconnect:GetRouterOutput`, `mediatailor:ListPlaybackConfigurations`, `mediatailor:GetPlaybackConfiguration`, `mediatailor:ListChannels`, `mediatailor:DescribeChannel`. The MediaLive, MediaConnect, MediaPackage and CloudFront inventory, reservation and offering reads are already covered by the managed policy; nothing under `ce:*` |
 | `EnableLiveStreamingEventReadinessReview` | `live-streaming-event-readiness-review` | `mediatailor:ListPlaybackConfigurations`, `mediatailor:GetPlaybackConfiguration`, `mediatailor:ListPrefetchSchedules`, `route53-recovery-cluster:ListRoutingControls` |
 | `EnableEosCostAnalysis` | `eos-cost-analysis` | `pricing:GetProducts`, `pricing:GetAttributeValues`, `pricing:DescribeServices`. Resource discovery is already covered by the managed policy |
 | `EnableOpsaiCapacityCost` | `opsai-capacity-cost` | `pricing:GetProducts` (published prices, a metadata read); `bedrock-agentcore:ListAgentRuntimes`, `GetAgentRuntime`, `ListGateways`, `GetGateway` for the AgentCore status hand-off. Bedrock, Cost Explorer, CloudWatch, Logs Insights, Service Quotas and `s3:GetLifecycleConfiguration` reads are already covered by the managed policy. Without it the skill prices tokens from the Bedrock pricing page or reports "unpriced: pricing:GetProducts denied"; billed, Provisioned Throughput and quota checks run unchanged |
@@ -65,9 +70,12 @@ Each parameter is `'true'` / `'false'` and defaults to `'true'`. Set a skill to
 | `EnableEksOperationReview` | `aws-eks-operations-review` | None — already covered by the managed policy |
 | `EnableEnrichWithSecurityAgent` | `enrich-with-aws-security-agent` | None — already covered by the managed policy |
 | `EnableCrmInvestigationGuidelines` | `crm-production-investigation-guidelines` | None — already covered by the managed policy |
+| `EnableMediaCloudFrontInvestigate` | `aws-media-cloudfront-investigate` | None — already covered by the managed policy |
 | `EnableSkipScheduledMaintenance` | `skip-scheduled-maintenance` | None — no IAM required |
+| `EnableMediaSpekeDrmReference` | `aws-media-speke-drm-reference` | None — no IAM required; the optional runbook diagnostics (`apigateway:GET` on REST APIs, `acm:DescribeCertificate`, `acm:ListCertificates`) are already covered by the managed policy |
+| `EnableMediaSpecReference` | `aws-media-spec-reference` | None — no IAM required |
 
-The last four parameters exist so the skill list stays complete and self-documenting;
+The last seven parameters exist so the skill list stays complete and self-documenting;
 toggling them changes nothing in the stack.
 
 `EnableAwsHealthEvents`, `EnableSupportCases` and the Trusted Advisor actions of
