@@ -17,13 +17,14 @@ its fix.
 requested change in part 3 of `SKILL.md`'s four-part answer) sets provisioned capacity or warm
 throughput to a known value (the user's value, or one the reads give) that would pass a quota the
 lines below hold it to: the table-level quota for the table or a GSI, and, for a provisioned change,
-the account-level provisioned quota. Compare with the quota's applied value when a read gave it (the
-reads are in section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. A comparison
-that needs a value the answer does not have (a GSI's value, for a scope that adds the GSIs) is not
-made. A quota the value would pass is raised first; that raise is a prerequisite of that change, not
-a fix of the throttle. With no value, or with a value under every quota it can be compared with, the
-answer says nothing about raising a quota beyond what the verdict line says about a quota increase
-for its token (for every token but `ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it).
+the account-level provisioned quota and, on a table with DynamoDB Streams enabled, the DynamoDB
+Streams write limit. Compare with the quota's applied value when a read gave it (the reads are in
+section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. A comparison that needs a
+value the answer does not have (a GSI's value, for the account-level scope that adds the GSIs) is
+not made. A quota the value would pass is raised first; that raise is a prerequisite of that change,
+not a fix of the throttle. With no value, or with a value under every quota it can be compared with,
+the answer says nothing about raising a quota beyond what the verdict line says about a quota
+increase for its token (for every token but `ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it).
 `ACCOUNT_LIMIT`'s own fix is the quota increase (section (o)), not a prerequisite.
 ServiceQuotas.html gives the rules per capacity mode, and general/gr/ddb.html the names and codes:
 
@@ -46,9 +47,11 @@ ServiceQuotas.html gives the rules per capacity mode, and general/gr/ddb.html th
   DynamoDB Streams, `L-923BEB7A`, 40,000 write capacity units per table by default.
 - On-demand mode. The table-level quota is "the maximum read and write capacity units that are
   available for any table, or any individual GSI within that table", so a warm throughput value is
-  compared with it for the table and for each GSI. Two AWS pages describe this quota as the table and
-  all its GSIs combined (section (a) of `REFERENCE.md`), so check both, as section (q) does. "No account-level read
-  and write throughput quotas are applied to tables in on-demand mode."
+  compared with it for the table and for each GSI on its own, as warm-throughput.html's "up to the
+  table or index quota limit" reads. Two AWS pages describe this quota as the table and all its GSIs
+  combined (section (a) of `REFERENCE.md`); section (q) checks an expected peak against that reading
+  too, as a review risk, and warm throughput values are not added up for the prerequisite. "No
+  account-level read and write throughput quotas are applied to tables in on-demand mode."
 - Global table: the replica-Region rule for the table-level write throughput limit is in section (g) of `REFERENCE.md`.
 
 `ACCOUNT_LIMIT` (`AccountLimitExceeded`) is an on-demand token, so its quota is the table-level quota,
