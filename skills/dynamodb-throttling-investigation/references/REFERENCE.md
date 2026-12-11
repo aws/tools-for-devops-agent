@@ -2,8 +2,8 @@
 
 `SKILL.md` carries the workflow and points here, section by section, for the lookup tables (throttling
 reasons, documented messages, severity levels), the reads, the metric semantics, the escalation packet
-fields, the edge cases and the AWS documentation behind every fact. Sections (j), (n), (o) and (q) are
-in `RULES-AND-FIXES.md`.
+fields, the edge cases and the AWS documentation behind every fact in these sections. Sections (j),
+(n), (o) and (q) are in `RULES-AND-FIXES.md`.
 
 ## (a) The 16 throttling reasons, their metrics and tokens
 

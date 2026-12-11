@@ -274,7 +274,8 @@ parts, in this order, whatever the classification turns out to be (`NOT_A_THROTT
    section (o) gives them.
 4. When a quota increase was asked, the sentence "You file the quota increase, or
    `service-quota-check` does if it is installed." For `ACCOUNT_LIMIT`, then the filing of that
-   token's line in section (o), with the service code and desired value of section (o). For
+   token's line in section (o) of `RULES-AND-FIXES.md`, with the service code and desired value of
+   section (o). For
    `NOT_A_THROTTLE`, one line that it takes no DynamoDB throughput quota increase (section (j)), then
    the real limit and its owner from rule 1 of section (n). For `INCONCLUSIVE`, one line that whether a
    DynamoDB throughput quota increase applies is not known until the one check that would decide. For

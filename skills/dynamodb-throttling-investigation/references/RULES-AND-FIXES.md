@@ -250,8 +250,9 @@ its ceiling's token:
   (`ACCOUNT_LIMIT`);
 - either capacity mode: a low-cardinality GSI partition key (`GSI_BACKPRESSURE`; `KEY_RANGE` for the
   GSI's reads);
-- Contributor Insights off (hot keys not determinable), and no throttle alarm in
-  `cloudwatch:DescribeAlarms` (such an alarm should treat missing data as not breaching).
+- visibility gaps (not a ceiling, so no token): Contributor Insights off (hot keys not
+  determinable), and no throttle alarm in `cloudwatch:DescribeAlarms` (such an alarm should treat
+  missing data as not breaching).
 
 ## Reference Links
 
