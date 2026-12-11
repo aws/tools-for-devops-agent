@@ -17,8 +17,8 @@ its fix.
 requested change in part 3 of `SKILL.md`'s four-part answer) sets provisioned capacity or warm
 throughput to a known value (the user's value, or one the reads give) that would pass, on its own or
 in the account-level sum, a quota the lines below hold it to: the table-level quota for the table or
-a GSI, and, for a provisioned change, the account-level provisioned quota and, on a table with
-DynamoDB Streams enabled, the DynamoDB Streams write limit. Compare with the quota's applied value when a read gave it (the reads are in
+a GSI, and, for provisioned capacity, the account-level provisioned quota and (on a table with
+DynamoDB Streams enabled) the DynamoDB Streams write limit. Compare with the quota's applied value when a read gave it (the reads are in
 section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. A default is never compared
 with a quota a current setting it holds already passes: a table-level limit holds the current
 setting of the table and of every GSI in its own direction (read or write), provisioned capacity and
@@ -28,11 +28,11 @@ its direction. A quota is the
 most that can be provisioned (ServiceQuotas.html: "the maximum amount of read and write capacity
 units that can be provisioned"; warm-throughput.html: "up to the table or index quota limit"), so
 such a quota's applied value is above its default and not known: the answer states no prerequisite
-for it, and when the change sets a value above every known current setting that quota holds, it
+for it, and when the change sets a value held to it above every known current setting that quota holds, it
 adds one line, as a check before the change is applied and not as a quota increase, that the quota's
 applied value was not read and the user confirms it allows the value (for an account-level limit,
 the Region total check is that line). For the account-level scope, which counts the table plus all
-its GSIs, add up the values that are known, kept ones included: the prerequisite applies when that
+its GSIs, add up the provisioned capacity values that are known, kept ones included: the prerequisite applies when that
 sum passes the quota, even with a GSI's value unknown; when the sum does not pass and a value is
 unknown, that comparison is not made. A quota the value, or that sum, would pass is raised first;
 that raise is a prerequisite of that change, not a fix of the throttle. With no value, or whenever
