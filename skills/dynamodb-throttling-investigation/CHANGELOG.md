@@ -55,7 +55,7 @@ Initial release.
   TTL is deleting anything, unused indexes or latency is named for its skill and left to it; the
   throttle ceiling classification and its fix, item sizes in the read and write unit arithmetic and
   TTL deletes counted as replica writes stay here.
-- Read-only, recommend-only and control-plane only: no item reads, no table, scaling, Contributor
-  Insights or quota changes. `automation/iam-policy.json` lists the 20 read actions it uses, all
-  inside the default agent policy.
+- Read-only, recommend-only and control-plane only: no table, scaling, Contributor Insights or quota
+  changes, and no item reads (Contributor Insights reports can show partition and sort key values).
+  `automation/iam-policy.json` lists the 20 read actions it uses, all inside the default agent policy.
 - Evals: 21 functional cases in `evals/evals.json` (16 positives, 5 negatives).

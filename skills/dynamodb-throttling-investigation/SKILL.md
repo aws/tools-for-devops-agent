@@ -27,8 +27,9 @@ first, then the cause-specific CloudWatch metrics; return one verdict token per 
 - **Recommend-only.** Name the exact setting, resource and value; the user, or `service-quota-check`
   for a quota filing, makes the change. Never offer to apply a change or to file a request.
 - **A request to make a change** gets the four-part answer at the end of Step 7.
-- **Control-plane only.** No item data: never `Scan`, `Query`, `GetItem` or `BatchGetItem`, and no
-  item sampling. Key-level evidence comes only from Contributor Insights reports.
+- **Control-plane only.** No items are read: never `Scan`, `Query`, `GetItem` or `BatchGetItem`, and
+  no item sampling. Key-level evidence comes only from Contributor Insights reports, which can show
+  partition and sort key values.
 
 ## Verdict tokens (closed set)
 
@@ -340,8 +341,8 @@ For a live diagnosis write `dynamodb-throttle-<table>-<YYYY-MM-DD>.md`, for a re
 `dynamodb-throttle-review-<account>-<YYYY-MM-DD>.md`. For a described symptom or a sample file,
 answer in chat with the same verdict lines and no file. Sections: (1) summary, one verdict line per
 finding (token first, resource, reason or metric, severity, whether a DynamoDB throughput quota
-increase applies), then the posture line **read-only and control-plane only; nothing was changed and no item
-data was read**; (2) evidence: reasons, cause-specific metric sums per table and GSI, configuration,
+increase applies), then the posture line **read-only and control-plane only; nothing was changed and no items
+were read**; (2) evidence: reasons, cause-specific metric sums per table and GSI, configuration,
 and reads that were denied or not performed; (3) why this class: the Step 4 rule that fired and the
 classes ruled out; (4) the fix from Step 7 as review-only guidance with exact parameters; (5) what
 was not determinable, suppressed false signals (INFO), hand-offs by skill id, and the packet.

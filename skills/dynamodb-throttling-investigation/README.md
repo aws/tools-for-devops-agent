@@ -57,8 +57,9 @@ or a sample file in chat with the same verdict lines and no file.
 - **Recommend-only.** The skill names the exact setting, parameter or quota code and value; it never
   changes a table, a scaling policy or a Contributor Insights setting, and never files a quota
   increase.
-- **Control-plane only.** No item data: no `Scan`, `Query`, `GetItem` or `BatchGetItem`, and no item
-  sampling. Key-level evidence comes only from Contributor Insights reports.
+- **Control-plane only.** No items are read: no `Scan`, `Query`, `GetItem` or `BatchGetItem`, and no
+  item sampling. Key-level evidence comes only from Contributor Insights reports, which can show
+  partition and sort key values.
 
 ## When to use
 
@@ -190,6 +191,7 @@ This skill is sample code, not intended for production use without additional re
 Users should validate in a non-production environment first.
 
 This skill is **read-only, recommend-only and control-plane only**. It never changes a table, a
-scaling policy, a Contributor Insights setting or a quota, and never reads item data. Capacity, warm
+scaling policy, a Contributor Insights setting or a quota, and never reads items (the Contributor
+Insights reports it reads can show partition and sort key values). Capacity, warm
 throughput and quota changes it recommends can raise cost (warm throughput cannot be decreased once
 raised, and a proactive increase is billed), so review every recommendation before applying it.

@@ -210,7 +210,7 @@ Severity is assigned per finding; a finding is never downgraded because another 
 | Configuration: table settings, GSIs, auto scaling, Contributor Insights | Read from control plane | 11 actions: `dynamodb:DescribeTable`, `DescribeContributorInsights`, `DescribeLimits`, `DescribeGlobalTable`, `DescribeTableReplicaAutoScaling`, `DescribeTimeToLive`; `application-autoscaling:DescribeScalableTargets`, `DescribeScalingPolicies`, `DescribeScalingActivities`; `cloudwatch:ListMetrics`; `servicequotas:GetServiceQuota` |
 | Request history | Read from CloudWatch, often denied (requires cross-account log delivery) | Requested but not checked if denied; Step 3 uses metrics only |
 | Exception text, SDK version, expected peak rate | Asked | Prompt user; mark not provided if unavailable |
-| Item data, query plans | Never read | Out of scope for this skill |
+| Items, query plans | Never read (Contributor Insights reports can show partition and sort key values) | Out of scope for this skill |
 
 All 20 actions the skill reads with, the ones `automation/iam-policy.json` lists, are granted by the
 AWS managed policy `AIDevOpsAgentAccessPolicy`, so the default agent role needs nothing extra

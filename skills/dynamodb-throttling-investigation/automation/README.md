@@ -49,8 +49,8 @@ write; the skill names the quota code, Region and desired value, and the user or
   no Contributor Insights changes, no quota requests.
 - This policy only grants permissions, so the role stays read-only only if no other policy grants it
   write actions. The skill itself stays read-only because it makes only the calls listed here.
-- No data-plane access: no `Scan`, `Query`, `GetItem` or `BatchGetItem`. Key-level evidence comes from
-  Contributor Insights reports only.
+- No data-plane access: no `Scan`, `Query`, `GetItem` or `BatchGetItem`. Key-level evidence comes only
+  from Contributor Insights reports, which can show partition and sort key values.
 - Every statement uses `"*"`, as the managed policy statement that grants these actions does. If
   your standards require resource scoping, check the Service Authorization Reference for the
   resource types each action supports before narrowing a statement.
