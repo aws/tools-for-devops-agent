@@ -2,7 +2,7 @@
 
 <!-- File: cloudfront-review-<account-id>-<YYYY-MM-DD>.md. The FULL account report, used when
 the user asks for the "full report" with two or more distributions in scope (otherwise use the
-compact report in SKILL.md). Compact rules: in Check Coverage, list in one line the checks evaluated on every
+compact report in assets/compact-account-report-template.md). Compact rules: in Check Coverage, list in one line the checks evaluated on every
 in-scope distribution with no findings; when no distribution has metric datapoints, Fleet
 Metrics is one line stating that and the last-traffic date; each deep dive is at most five
 lines. Every section below is required, in this order. A section with nothing to report

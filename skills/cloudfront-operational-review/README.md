@@ -178,6 +178,7 @@ cloudfront-operational-review/
 │   └── fleet-queries.md
 └── assets/
     ├── report-template.md
+    ├── compact-account-report-template.md
     └── account-report-template.md
 ```
 
@@ -232,7 +233,8 @@ cloudfront-operational-review/
 │   └── check-guide.md                  # plain issue names, why each matters, and docs links
 ├── assets/
 │   ├── report-template.md              # single-distribution report template (Final Delivery Contract)
-│   └── account-report-template.md      # account report template, two or more distributions
+│   ├── compact-account-report-template.md  # default account report, two or more distributions
+│   └── account-report-template.md      # full account report, on request
 └── evals/                              # evaluation data (not included in upload zip)
     ├── evals.json                      # skill-eval functional cases (new-schema)
     ├── additional-permissions.json     # read-only grants for the functional eval's agent space

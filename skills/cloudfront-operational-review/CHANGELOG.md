@@ -8,7 +8,8 @@
   Performance Efficiency, Operational Excellence, and Cost Optimization, with a severity for
   every finding and an UNKNOWN verdict (with the reason) for checks the API cannot prove.
 - One shareable report: a distribution report for a single distribution, or an account report
-  for two or more (`assets/report-template.md`, `assets/account-report-template.md`).
+  for two or more (`assets/report-template.md`, `assets/compact-account-report-template.md`,
+  and `assets/account-report-template.md` for the full report on request).
   Customer-facing wording: plain issue names, a "why it matters" line and a docs link for every
   check (`references/check-guide.md`), check IDs only in a `Ref` column, a "Start here" top
   three, and sections named Issues to fix, Needs your confirmation, Could not check, and Passed.
