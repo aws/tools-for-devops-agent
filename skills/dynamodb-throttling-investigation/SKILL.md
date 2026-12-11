@@ -238,7 +238,7 @@ Skip this step for every other token and say why: their fix is not a quota.
   `REFERENCE.md`);
   `GetAWSDefaultServiceQuota` for the default; `ListServiceQuotas` for every applied DynamoDB value.
 - AWS documents the table-level quota two ways, per resource and for a table and all its GSIs combined
-  (section (a) of `REFERENCE.md` names the pages). The account-level provisioned quota applies to provisioned tables
+  (section (a) of `REFERENCE.md` names the pages). The account-level provisioned quota (L-34F6A552 for reads, L-34F8CCC8 for writes) applies to provisioned tables
   only (section (j) of `RULES-AND-FIXES.md`, Quota prerequisite).
 - `servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota` for the same code finds a request
   already in flight (`PENDING` or `CASE_OPENED`), so you never recommend a duplicate. If the call is

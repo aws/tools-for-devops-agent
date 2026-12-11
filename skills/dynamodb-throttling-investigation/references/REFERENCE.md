@@ -160,7 +160,7 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   throughput limit `L-AB614373`, default 40,000 each, adjustable. Concurrent control plane operations
   `L-1BB77E89`, default 500.
 - The CLI service name is `service-quotas`. Each quota applies per Region. What the table-level
-  quota and the account-level provisioned quota count in each capacity mode is in section (j) of
+  quota and the account-level provisioned quota (L-34F6A552 for reads, L-34F8CCC8 for writes) count in each capacity mode is in section (j) of
   `RULES-AND-FIXES.md`, Quota prerequisite.
 - `ListRequestedServiceQuotaChangeHistoryByQuota` statuses: `PENDING`, `CASE_OPENED`, `APPROVED`,
   `DENIED`, `CASE_CLOSED`, `NOT_APPROVED`, `INVALID_REQUEST`. A request in `PENDING` or `CASE_OPENED`
