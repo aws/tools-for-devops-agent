@@ -26,8 +26,8 @@ warm throughput alike; the DynamoDB Streams write limit holds the table's write 
 account-level limit holds the current sum of the table and its GSIs in its direction. A quota is the
 most that can be provisioned (ServiceQuotas.html: "the maximum amount of read and write capacity
 units that can be provisioned"; warm-throughput.html: "up to the table or index quota limit"), so
-such a quota's applied value is above its default and not known: the answer says nothing about
-raising it, and when the change sets a value above every known current setting that quota holds, it
+such a quota's applied value is above its default and not known: the answer states no prerequisite
+for it, and when the change sets a value above every known current setting that quota holds, it
 adds one line, as a check before the change is applied and not as a quota increase, that the quota's
 applied value was not read and the user confirms it allows the value (for an account-level limit,
 the Region total check is that line). For the account-level scope, which counts the table plus all
@@ -37,7 +37,8 @@ unknown, that comparison is not made. A quota the value, or that sum, would pass
 that raise is a prerequisite of that change, not a fix of the throttle. With no value, or with a
 value under every quota it can be compared with, the answer says nothing about raising a quota
 beyond what the verdict line says about a quota increase for its token (for every token but
-`ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it). `ACCOUNT_LIMIT`'s own fix is the quota
+`ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it) and what parts 2 and 4 of `SKILL.md`'s
+four-part answer say. `ACCOUNT_LIMIT`'s own fix is the quota
 increase (section (o)), not a prerequisite. ServiceQuotas.html gives the rules per capacity mode,
 and general/gr/ddb.html the names and codes:
 

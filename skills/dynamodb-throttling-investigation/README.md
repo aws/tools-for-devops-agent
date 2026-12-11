@@ -41,7 +41,7 @@ answer, sets provisioned capacity or warm throughput to a known value; section (
 `references/RULES-AND-FIXES.md`, Quota prerequisite, gives the full condition and the quotas
 compared. For example, a table raised from 2,000 to 50,000 WCU, with the table-level write limit at
 its 40,000 default, gets that prerequisite for the table-level write limit. With no value, or a
-value under those quotas, it adds nothing about raising a quota. For a provisioned change with a
+value under those quotas, it states no quota prerequisite. For a provisioned change with a
 value, it also asks the user to compare the Region's provisioned total with the account-level
 maximum before applying it (the Region total check in the same section).
 

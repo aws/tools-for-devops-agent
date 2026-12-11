@@ -42,7 +42,7 @@ Initial release.
   capacity or warm throughput to a known value (the full condition is in section (j) of
   `references/RULES-AND-FIXES.md`), for example a table raised from 2,000 to 50,000 WCU with the
   table-level write limit at its 40,000 default; with no value, or a value under the quotas
-  compared, it adds nothing about raising a quota. A provisioned change with a value also gets a
+  compared, it states no quota prerequisite. A provisioned change with a value also gets a
   check of the Region's provisioned total against the account-level maximum before it is applied.
   It also gives false-signal rules, severity levels, a review mode before a peak event and an
   escalation packet for AWS Support, added on the conditions of the "Escalation packet and the
