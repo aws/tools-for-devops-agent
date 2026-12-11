@@ -19,16 +19,19 @@ throughput to a known value (the user's value, or one the reads give) that would
 lines below hold it to: the table-level quota for the table or a GSI, and, for a provisioned change,
 the account-level provisioned quota and, on a table with DynamoDB Streams enabled, the DynamoDB
 Streams write limit. Compare with the quota's applied value when a read gave it (the reads are in
-section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. For the account-level scope,
-which counts the table plus all its GSIs, add up the values that are known: when that sum passes the
-quota, the prerequisite applies, even with a GSI's value unknown; when it does not and a value is
-unknown, that comparison is not made. A quota the value, or that sum, would pass is raised first;
-that raise is a prerequisite of that change, not a fix of the throttle. With no value, or with a
-value under every quota it can be compared with, the answer says nothing about raising a quota
-beyond what the verdict line says about a quota increase for its token (for every token but
-`ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it). `ACCOUNT_LIMIT`'s own fix is the quota
-increase (section (o)), not a prerequisite. ServiceQuotas.html gives the rules per capacity mode,
-and general/gr/ddb.html the names and codes:
+section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. Only a value the change
+raises (above its current setting, or any value a switch to `PROVISIONED` sets) is compared with a
+quota on its own; a side or resource the change keeps at its current value (such as the unchanged
+side `ProvisionedThroughput` carries) is not. For the account-level scope, which counts the table
+plus all its GSIs, add up the values that are known, kept ones included: the prerequisite applies
+when that sum passes the quota, even with a GSI's value unknown, unless the same sum at the current
+values already did; when the sum does not pass and a value is unknown, that comparison is not made.
+A quota the value, or that sum, would pass is raised first; that raise is a prerequisite of that
+change, not a fix of the throttle. With no value, or with a value under every quota it can be
+compared with, the answer says nothing about raising a quota beyond what the verdict line says about
+a quota increase for its token (for every token but `ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none
+fixes it). `ACCOUNT_LIMIT`'s own fix is the quota increase (section (o)), not a prerequisite.
+ServiceQuotas.html gives the rules per capacity mode, and general/gr/ddb.html the names and codes:
 
 - Provisioned mode (a provisioned table, or an on-demand table the change switches to `PROVISIONED`).
   The table-level quota (table-level read throughput limit `L-CF0CBE56`, table-level write throughput
