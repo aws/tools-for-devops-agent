@@ -40,6 +40,7 @@ Metadata:
           - EnableOpsaiIncidentTriage
           - EnableStorageEbsOperations
           - EnableAwsPerformanceEfficiencyReview
+          - EnableAmazonSesDeliverabilityHealth
       - Label:
           default: Optional Resource Scoping
         Parameters:
@@ -263,6 +264,17 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'true'
 
+  EnableAmazonSesDeliverabilityHealth:
+    Type: String
+    Description: >
+      Amazon SES Deliverability & Account Health skill (adds read-only
+      ses:GetSuppressedDestination, ses:GetDeliverabilityDashboardOptions,
+      ses:GetSendStatistics, ses:GetIdentityNotificationAttributes,
+      ses:GetReputationEntity and ses:GetMultiRegionEndpoint; every other SES,
+      CloudWatch, Route 53 and CloudTrail read it uses is covered by the managed policy).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
   EnableSsmAutomationExecutionRead:
     Type: String
     Description: >
@@ -298,6 +310,7 @@ Conditions:
   SkillOpsaiIncidentTriage: !Equals [!Ref EnableOpsaiIncidentTriage, 'true']
   SkillStorageEbsOperations: !Equals [!Ref EnableStorageEbsOperations, 'true']
   SkillAwsPerformanceEfficiencyReview: !Equals [!Ref EnableAwsPerformanceEfficiencyReview, 'true']
+  SkillAmazonSesDeliverabilityHealth: !Equals [!Ref EnableAmazonSesDeliverabilityHealth, 'true']
   ConfigAthenaCiAnalysis: !Equals [!Ref EnableConfigAthenaCiAnalysis, 'true']
   SsmAutomationExecutionRead: !Equals [!Ref EnableSsmAutomationExecutionRead, 'true']
   HasConfigDataBucketArn: !Not [!Equals [!Ref ConfigDataBucketArn, '']]
@@ -1053,6 +1066,37 @@ Resources:
               - lambda:GetFunction
             Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
 
+  # amazon-ses-deliverability-health: only the read actions NOT already granted by
+  # AIDevOpsAgentAccessPolicy (checked against default version v17): the single-address
+  # suppression lookup, the Deliverability dashboard setting, the API v1 send
+  # statistics and identity notification topics, tenant reputation status, and the
+  # global (multi-Region) endpoint lookup. Every other API the skill calls (ses:GetAccount,
+  # GetEmailIdentity, GetConfigurationSet, GetConfigurationSetEventDestinations,
+  # GetDedicatedIps and ses:List*, CloudWatch, Route 53, cloudtrail:LookupEvents, Lambda,
+  # CloudWatch Logs and Cognito reads) is covered by the managed policy. Strictly
+  # read-only; no Put*, Create*, Update* or Delete* is granted. Without this policy the
+  # skill lists those checks under "Not checked".
+  PolicyAmazonSesDeliverabilityHealth:
+    Type: AWS::IAM::Policy
+    Condition: SkillAmazonSesDeliverabilityHealth
+    Properties:
+      PolicyName: DevOpsAgentSkill-AmazonSesDeliverabilityHealth
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AmazonSesDeliverabilityHealthRead
+            Effect: Allow
+            Action:
+              - ses:GetSuppressedDestination
+              - ses:GetDeliverabilityDashboardOptions
+              - ses:GetSendStatistics
+              - ses:GetIdentityNotificationAttributes
+              - ses:GetReputationEntity
+              - ses:GetMultiRegionEndpoint
+            Resource: '*'
+
 Outputs:
   DevOpsAgentRoleArn:
     Description: Role ARN to use with aws devops-agent associate-service.
@@ -1091,6 +1135,7 @@ Outputs:
         - opsai-incident-triage: ${EnableOpsaiIncidentTriage} (bedrock:GetFoundationModelAvailability/GetIngestionJob, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway)
         - storage-ebs-operations: ${EnableStorageEbsOperations} (ec2:GetEbsEncryptionByDefault/GetEbsDefaultKmsKeyId, dlm:GetLifecyclePolicies/GetLifecyclePolicy, rbin:ListRules/GetRule, fis:GetExperiment, compute-optimizer:GetEBSVolumeRecommendations)
         - aws-performance-efficiency-review: ${EnableAwsPerformanceEfficiencyReview} (compute-optimizer:GetEnrollmentStatus, compute-optimizer:Get*Recommendations for EC2/ASG/EBS/Lambda/ECS/RDS, lambda:GetFunctionConcurrency, trustedadvisor:ListChecks/ListRecommendations/GetRecommendation/ListRecommendationResources)
+        - amazon-ses-deliverability-health: ${EnableAmazonSesDeliverabilityHealth} (ses:GetSuppressedDestination/GetDeliverabilityDashboardOptions/GetSendStatistics/GetIdentityNotificationAttributes/GetReputationEntity/GetMultiRegionEndpoint — the other SES, CloudWatch, Route 53 and CloudTrail reads are covered by the managed policy)
         - aws-systems-manager custom agent add-on: ${EnableSsmAutomationExecutionRead} (ssm:GetAutomationExecution on this account's automation executions, for the per-location settings of multi-account runs; the aws-systems-manager skill itself needs no extra policy)
       Skills covered by AIDevOpsAgentAccessPolicy (no extra policy needed):
         - aws-eks-operations-review, eks-upgrade-readiness, enrich-with-aws-security-agent, crm-production-investigation-guidelines

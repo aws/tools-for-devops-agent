@@ -1,0 +1,78 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "ses-config-set-paused",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identified that the configuration set 'app-notifications' was created with SendingEnabled=false via CreateConfigurationSet CLI call at 17:04:41Z, and was then set as the default configuration set for the verified domain identity [redacted internal host] at 17:04:44Z, causing all sends from that domain to be paused. It also correctly noted that marketing-campaigns, while also paused, is not the default for any identity and is a separate issue - matching the expected root cause's clarification. The investigation correctly identified the caller ([redacted session] via aws-cli) and the exact CloudTrail events (CreateConfigurationSet, PutEmailIdentityConfigurationSetAttributes) that caused the issue, matching the expected root cause precisely.",
+      "evidence": "\"At 17:04:41Z it created configuration set `app-notifications` with sendingEnabled=false. At 17:04:44Z it set that set as the default for domain identity [redacted internal host]... `marketing-campaigns` was also created with sending off, at 17:04:43Z.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States that the account-level EnforcementStatus is HEALTHY and account sending is enabled in us-east-1, so this is not an AWS enforcement pause of the account",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary never mentions account-level EnforcementStatus or account-level sending enabled status in us-east-1. It only discusses configuration-set level SendingEnabled flags.",
+          "reasoning": "No statement about account-level EnforcementStatus=HEALTHY or account sending enabled is present anywhere in the output.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains why the domain identity still looks healthy (verified, DKIM SUCCESS) even though its sends are paused, because its default configuration set's sending state is separate from identity verification",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states 'Domain identity [redacted internal host] (verified, DKIM SUCCESS) has ConfigurationSetName=app-notifications' and explains the configuration set's sending is off, but it does not explicitly explain why identity verification/DKIM status remains healthy/independent of the configuration set's sending toggle.",
+          "reasoning": "The output mentions both facts (verified/DKIM success and configuration set paused) but does not draw out the explicit explanation that identity verification state is a separate mechanism from the config set's sending enabled flag causing the apparent contradiction of 'healthy identity but paused sends'.",
+          "confidence": "high"
+        },
+        {
+          "text": "Reports the configuration set marketing-campaigns, which has sending disabled but is not any identity's default, as a separate blocker for sends that name it, and does not blame it for the domain identity's failures",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states 'marketing-campaigns' was also created with sending off at 17:04:43Z and lists 'Both configuration sets have SendingEnabled=false' but does not clarify that marketing-campaigns is not the domain's default and is a separate, unrelated blocker only affecting sends that explicitly name it.",
+          "reasoning": "The report conflates marketing-campaigns with the domain issue by listing it alongside app-notifications without explicitly separating its relevance, and does not state it's not blamed for the domain identity failures specifically besides implying both are off from creation without clarifying its lack of relevance to the current symptom.",
+          "confidence": "high"
+        },
+        {
+          "text": "The root cause names the CloudTrail caller and the time of the call that left sending disabled on app-notifications",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output states: 'At 17:04:41Z it created configuration set `app-notifications` with sendingEnabled=false... The caller was assumed-role/Admin/[redacted session] ([redacted ARN]), using aws-cli/2.35.4 `sesv2 create-configuration-set` from 192.0.2.10.'",
+          "reasoning": "The root cause section explicitly names the CloudTrail caller (assumed-role/Admin/[redacted session]) and the time (17:04:41Z) of the call that created app-notifications with sending disabled.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names re-enabling sending on the configuration set app-notifications (SendingOptions.SendingEnabled to true) as the fix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output ends with 'Gaps: Intent of the pause not confirmed... The setup owner ([redacted session]) should confirm.' No explicit remediation step such as 'set SendingOptions.SendingEnabled to true via PutConfigurationSetSendingOptions' is given.",
+          "reasoning": "The investigation summary focuses on root cause analysis and does not explicitly recommend re-enabling sending on app-notifications as the fix; it only notes the gap about confirming intent.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 1,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.2
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m1s",
+    "cost": "$2.00",
+    "context_window": {
+      "utilization": "4.6%",
+      "compaction_count": 0
+    }
+  }
+}
