@@ -22,8 +22,9 @@ DynamoDB Streams enabled, the DynamoDB Streams write limit. Compare with the quo
 section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. A default is never compared
 with a quota a current setting it holds already passes: a table-level limit holds the current
 setting of the table and of every GSI in its own direction (read or write), provisioned capacity and
-warm throughput alike; the DynamoDB Streams write limit holds the table's write capacity; an
-account-level limit holds the current sum of the table and its GSIs in its direction. A quota is the
+warm throughput alike; the DynamoDB Streams write limit holds a provisioned table's write capacity; an
+account-level limit holds the current provisioned capacity sum of a provisioned table and its GSIs in
+its direction. A quota is the
 most that can be provisioned (ServiceQuotas.html: "the maximum amount of read and write capacity
 units that can be provisioned"; warm-throughput.html: "up to the table or index quota limit"), so
 such a quota's applied value is above its default and not known: the answer states no prerequisite
