@@ -19,19 +19,27 @@ throughput to a known value (the user's value, or one the reads give) that would
 lines below hold it to: the table-level quota for the table or a GSI, and, for a provisioned change,
 the account-level provisioned quota and, on a table with DynamoDB Streams enabled, the DynamoDB
 Streams write limit. Compare with the quota's applied value when a read gave it (the reads are in
-section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. Only a value the change
-raises (above its current setting, or any value a switch to `PROVISIONED` sets) is compared with a
-quota on its own; a side or resource the change keeps at its current value (such as the unchanged
-side `ProvisionedThroughput` carries) is not. For the account-level scope, which counts the table
-plus all its GSIs, add up the values that are known, kept ones included: the prerequisite applies
-when that sum passes the quota, even with a GSI's value unknown, unless the same sum at the current
-values already did; when the sum does not pass and a value is unknown, that comparison is not made.
-A quota the value, or that sum, would pass is raised first; that raise is a prerequisite of that
-change, not a fix of the throttle. With no value, or with a value under every quota it can be
-compared with, the answer says nothing about raising a quota beyond what the verdict line says about
-a quota increase for its token (for every token but `ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none
-fixes it). `ACCOUNT_LIMIT`'s own fix is the quota increase (section (o)), not a prerequisite.
-ServiceQuotas.html gives the rules per capacity mode, and general/gr/ddb.html the names and codes:
+section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. A default is never compared
+with a quota a current setting it holds already passes: a table-level limit holds the current
+setting of the table and of every GSI in its own direction (read or write), provisioned capacity and
+warm throughput alike; the DynamoDB Streams write limit holds the table's write capacity; an
+account-level limit holds the current sum of the table and its GSIs in its direction. A quota is the
+most that can be provisioned (ServiceQuotas.html: "the maximum amount of read and write capacity
+units that can be provisioned"; warm-throughput.html: "up to the table or index quota limit"), so
+such a quota's applied value is above its default and not known: the answer says nothing about
+raising it, and when the change sets a value above every known current setting that quota holds, it
+adds one line, as a check before the change is applied and not as a quota increase, that the quota's
+applied value was not read and the user confirms it allows the value (for an account-level limit,
+the Region total check is that line). For the account-level scope, which counts the table plus all
+its GSIs, add up the values that are known, kept ones included: the prerequisite applies when that
+sum passes the quota, even with a GSI's value unknown; when the sum does not pass and a value is
+unknown, that comparison is not made. A quota the value, or that sum, would pass is raised first;
+that raise is a prerequisite of that change, not a fix of the throttle. With no value, or with a
+value under every quota it can be compared with, the answer says nothing about raising a quota
+beyond what the verdict line says about a quota increase for its token (for every token but
+`ACCOUNT_LIMIT` and `INCONCLUSIVE`, that none fixes it). `ACCOUNT_LIMIT`'s own fix is the quota
+increase (section (o)), not a prerequisite. ServiceQuotas.html gives the rules per capacity mode,
+and general/gr/ddb.html the names and codes:
 
 - Provisioned mode (a provisioned table, or an on-demand table the change switches to `PROVISIONED`).
   The table-level quota (table-level read throughput limit `L-CF0CBE56`, table-level write throughput
@@ -198,8 +206,8 @@ the user applies.
   raise `MaxCapacity` if reached, and give every GSI the same auto
   scaling. Or switch to on-demand (up to four switches to on-demand per 24-hour rolling window; the
   switch takes several minutes at the previous provisioned throughput). No Service Quotas increase
-  fixes it; state the quota prerequisite of section (j) only on its condition (a known raised value that
-  would pass a quota), and, for a provisioned change with a value, the Region total check of (j).
+  fixes it; state the quota prerequisite of section (j) only on its condition there, which
+  needs a known value the change sets, and, for a provisioned change with a value, the Region total check of (j).
 - **`GSI_BACKPRESSURE`:** base table capacity is not the lever (a requested base table change is
   still written out in part 3 of `SKILL.md`'s four-part answer, as not the fix). For
   `IndexWriteProvisionedThroughputExceeded` (a provisioned GSI that lacks write capacity), raise the
@@ -223,7 +231,7 @@ the user applies.
   For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
   attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
   GSI already projects only its keys. No Service Quotas increase fixes it; state the quota
-  prerequisite of section (j) only on its condition (a known raised value that would pass a quota), and, for
+  prerequisite of section (j) only on its condition there, which needs a known value the change sets, and, for
   a provisioned change with a value, the Region total check of (j).
 - **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
@@ -245,7 +253,7 @@ the user applies.
   (API_UpdateTable.html). Warm throughput cannot be decreased once raised, and a proactive increase
   is billed. Or, for growth past double a table's previous peak, spread the
   traffic growth over at least 30 minutes. No Service Quotas increase fixes it; state the quota
-  prerequisite of section (j) only on its condition (a known raised value that would pass a quota).
+  prerequisite of section (j) only on its condition there, which needs a known value the change sets.
 - **`INCONCLUSIVE`:** the escalation packet (when it goes in: `SKILL.md`, Escalation packet and the
   inconclusive path) and the one check that would decide, from the list at the end of section (p) of
   `REFERENCE.md`.
