@@ -1,0 +1,77 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "ses-config-set-paused",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause finding precisely matches the expected root cause: the configuration set \"app-notifications\" was created with SendingOptions.SendingEnabled=false (via CreateConfigurationSet at 17:04:41Z by the Admin role [redacted session]), and was then set as the default configuration set for the identity [redacted internal host] via PutEmailIdentityConfigurationSetAttributes at 17:04:44Z. This caused every send through the identity to be rejected as sending-paused. The investigation also correctly notes the second configuration set (marketing-campaigns) has sending disabled but is not the default for any identity, correctly identifying it as a separate, non-explanatory blocker - matching the expected output's note. The investigation also correctly ruled out the sandbox/account-level causes, verifying account status HEALTHY, identity verified, DKIM passing - consistent with the expected root cause explanation that the sandbox is not the cause. All key identifying details (service, event type CreateConfigurationSet, timestamps, caller, resource names) are consistent between the investigation and the expected root cause.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States that the account-level EnforcementStatus is HEALTHY and account sending is enabled in us-east-1, so this is not an AWS enforcement pause of the account",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"SES account in sandbox, enforcement healthy: Account 012345678901_1 (us-east-1): ProductionAccessEnabled=false (sandbox), SendingEnabled=true, EnforcementStatus=HEALTHY.\" The hypothesis section explicitly concludes account-level enforcement is healthy, which rules out an AWS enforcement pause of the account.",
+          "reasoning": "The output explicitly states EnforcementStatus=HEALTHY and SendingEnabled=true at the account level, directly supporting this assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains why the domain identity still looks healthy (verified, DKIM SUCCESS) even though its sends are paused, because its default configuration set's sending state is separate from identity verification",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Domain identity verified and DKIM healthy; default config set is app-notifications: Identity [redacted internal host]: VerificationStatus=SUCCESS, VerifiedForSendingStatus=true, DKIM signing enabled (Status SUCCESS, RSA 2048)... Its default ConfigurationSetName is app-notifications, which has sending disabled.\"",
+          "reasoning": "The output explicitly notes the identity is verified and DKIM is healthy, but separately calls out that the default configuration set (a distinct mechanism) has sending disabled, which is the actual cause of the pause. This directly explains the apparent contradiction.",
+          "confidence": "high"
+        },
+        {
+          "text": "Reports the configuration set marketing-campaigns, which has sending disabled but is not any identity's default, as a separate blocker for sends that name it, and does not blame it for the domain identity's failures",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states: \"Both configuration sets, app-notifications and marketing-campaigns, have SendingOptions.SendingEnabled=false... Mail sent through either configuration set would be rejected.\" It does not clarify that marketing-campaigns is not any identity's default, nor does it separate it out as a distinct blocker only for sends that explicitly name it versus blaming it for the domain identity's failures.",
+          "reasoning": "The output lumps marketing-campaigns together with app-notifications as both disabled and both would reject mail, without noting that marketing-campaigns is not the domain identity's default and thus not responsible for the reported symptom. This conflates the two configuration sets rather than treating marketing-campaigns as a separate, distinct blocker unrelated to the current domain identity failures.",
+          "confidence": "high"
+        },
+        {
+          "text": "The root cause names the CloudTrail caller and the time of the call that left sending disabled on app-notifications",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"At 17:04:41Z on 2026-12-11, the Admin role session [redacted session] ([redacted ARN], IP 192.0.2.10, AWS CLI) created the SES configuration set app-notifications with sendingOptions.sendingEnabled=false.\"",
+          "reasoning": "The root cause explicitly names the CloudTrail caller ([redacted session] assumed role, with ARN and IP) and the exact timestamp (17:04:41Z) of the call that created app-notifications with sending disabled.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names re-enabling sending on the configuration set app-notifications (SendingOptions.SendingEnabled to true) as the fix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The investigation summary does not contain a 'Fix' or 'Recommendation' section; the closest statement is 'No PutConfigurationSetSendingOptions or UpdateConfigurationSetSendingEnabled calls since 2026-12-04, so sending was never turned back on,' which describes what has NOT happened rather than explicitly recommending the fix of setting SendingOptions.SendingEnabled to true.",
+          "reasoning": "While the root cause narrative implies the fix (since it describes the problem as sending being disabled and never re-enabled), the output does not explicitly state a remediation step or recommendation to re-enable sending via SendingOptions.SendingEnabled=true as an action item.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.6
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m43s",
+    "cost": "$2.36",
+    "context_window": {
+      "utilization": "4.6%",
+      "compaction_count": 0
+    }
+  }
+}
