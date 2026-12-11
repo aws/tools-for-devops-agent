@@ -1,8 +1,8 @@
 # Test Results — cloudfront-operational-review
 
-This skill was evaluated with the AWS DevOps Agent **skill-eval** tool
+This skill was evaluated with the AWS Ops Agent (formerly AWS DevOps Agent) **skill-eval** tool
 (`devops-agent skill-eval`: `structure`, `best-practices`, `functional`) and additionally
-validated by hand in a DevOps Agent Space. Account IDs and distribution IDs are redacted.
+validated by hand in an AWS Ops Agent Space. Account IDs and distribution IDs are redacted.
 
 ## Automated skill-eval results
 
@@ -130,9 +130,9 @@ Reproducing the functional eval:
 Note: the skill-eval tool requires a `botocore` recent enough to include the `devops-agent`
 service model (botocore ≥ 1.43.x at time of writing).
 
-## Manual DevOps Agent Space validation
+## Manual AWS Ops Agent Space validation
 
-Each prompt was run in a fresh chat in DevOps Agent Chat (skill uploaded for the Chat tasks
+Each prompt was run in a fresh chat in AWS Ops Agent chat (skill uploaded for the Chat tasks
 agent type) against a live CloudFront distribution; the skill was never named explicitly
 (auto-invocation only).
 

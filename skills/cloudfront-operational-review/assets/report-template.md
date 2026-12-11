@@ -1,13 +1,16 @@
 # CloudFront Operational Review — <distribution-id>
 
+<!-- File: cloudfront-review-<distribution-id>-<YYYY-MM-DD>.md. Every section below is required, in this order. A section with nothing to report says "None" or "not applicable — <reason>". -->
+
 Account: <account-id> | Service: Amazon CloudFront (global) | Date: <YYYY-MM-DD>
 Domain: <d***.cloudfront.net> | Aliases: <CNAMEs> | Status: <Deployed/InProgress> | Enabled: <yes/no>
 Price Class: <PriceClass_*> | HTTP: <http2and3> | WAF: <yes/no>
+Scope: <single distribution, user-named / scoped request: pillars …> | Environment: <tag evidence or "not tagged">
 
 ## Executive Summary
 
-- Health: ✅ HEALTHY / ⚠️ WARNINGS / ❌ CRITICAL
-- Finding counts by severity: CRITICAL <n> · HIGH <n> · MEDIUM <n> · LOW <n> · INFO <n> · UNKNOWN <n>
+- Overall: ✅ Healthy (no Critical, High, or Medium) / ⚠️ Needs attention (worst is High or Medium) / ❌ Action required (any Critical)
+- Finding counts by severity: CRITICAL <n> · HIGH <n> · MEDIUM <n> · LOW <n> · INFO <n> · INSPECT <n> · UNKNOWN <n>
 - Top 3 critical/high items: <list>
 
 ## Configuration Snapshot
@@ -25,12 +28,39 @@ Price Class: <PriceClass_*> | HTTP: <http2and3> | WAF: <yes/no>
 
 ## Findings by Pillar
 
-Repeat the table for each pillar — Security, Reliability, Performance, Cost Optimization,
-Operational Excellence. Assign severities using `references/findings-severity-catalog.md`.
+All five pillar subsections are required, in this order, even with no findings: Security,
+Reliability, Performance, Cost Optimization, Operational Excellence. Each starts with
+"Checks evaluated: <check IDs>". Performance always covers PERF-01…PERF-10 (cache hit ratio,
+compression, HTTP version, Origin Shield, origin latency, cache key). Labels come only from
+`references/findings-severity-catalog.md`: CRITICAL, HIGH, MEDIUM, LOW, INFO, INSPECT, UNKNOWN.
 
-| # | Finding | Severity | Current State | Recommendation |
-|---|---------|----------|---------------|----------------|
-|   |         |          |               |                |
+### Security
+
+| # | Issue | Severity | Current State (API field = value) | Recommendation | Learn more | Ref |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+
+### Reliability
+
+(same table)
+
+### Performance
+
+(same table)
+
+### Cost Optimization
+
+(same table)
+
+### Operational Excellence
+
+(same table)
+
+## Manual Inspection Recommended
+
+| Issue | What the API shows | What to inspect, and how | Ref |
+|---|---|---|---|
+| | | | |
 
 ## CloudWatch Metrics (7-Day)
 
@@ -74,16 +104,18 @@ any CloudFront-generated 503s (`CapacityExceeded`, `LimitExceeded`).
 
 ## Priority Matrix
 
-| # | Finding | Severity | Pillar | Effort | Impact |
-|---|---------|----------|--------|--------|--------|
-|   |         |          |        |        |        |
+| # | Issue | Severity | Pillar | Effort | Impact | Learn more | Ref |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
 
 ## Next Steps
 
 - Immediate (CRITICAL — 24–48 hours; HIGH — 1 week): <list>
 - Short-term (MEDIUM — 30 days): <list>
 - When convenient (LOW): <list>
+- Inspect manually (INSPECT): <list>
 - Verify manually (UNKNOWN): <list>
+- Follow-up options: <closing line; no question>
 
 ## Appendix — Reference Links
 
@@ -94,6 +126,6 @@ any CloudFront-generated 503s (`CapacityExceeded`, `LimitExceeded`).
 - [Using Origin Shield](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html)
 - [Managed cache policies](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-cache-policies.html)
 - [Monitoring CloudFront with CloudWatch](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/monitoring-using-cloudwatch.html)
-- [CloudFront pricing / price classes](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PriceClass.html)
-- [AWS WAF with CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/distribution-web-aws-waf.html)
+- [CloudFront pricing / price classes](https://aws.amazon.com/cloudfront/pricing/)
+- [AWS WAF with CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/distribution-web-awswaf.html)
 - [Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html)

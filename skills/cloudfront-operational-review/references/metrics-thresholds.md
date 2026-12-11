@@ -1,8 +1,8 @@
 # CloudFront CloudWatch Metrics Thresholds Reference
 
-All metrics retrieved via a single `cloudwatch.GetMetricData` call per distribution over a
-7-day window with `Period=21600` (6h), in **`us-east-1`** (CloudFront metrics are global and
-live in us-east-1). Severity reflects sustained values, not single spikes.
+All metrics are retrieved with batched `cloudwatch.GetMetricData` calls (up to 500 metric
+queries per call, covering many distributions) over a 7-day window with `Period=21600` (6h), in
+**`us-east-1`** (CloudFront metrics are global and live in us-east-1). Severity reflects sustained values, not single spikes.
 
 ## Default Metrics (Namespace `AWS/CloudFront`, dimensions `DistributionId` + `Region=Global`)
 
@@ -54,7 +54,30 @@ Detailed types come from the log field `x-edge-detailed-result-type`
 | 503 with `x-edge-result-type` `CapacityExceeded` or `LimitExceeded` | CloudFront-generated: edge capacity or a CloudFront quota | CloudFront quotas; not an origin scaling issue |
 | 503 sustained from origin (`Miss`/`Error`, origin-side detailed type) | Origin capacity exceeded | Origin autoscaling, Origin Shield |
 
-## Standard Access Log Signals (Step 8 query, bounded window)
+## Log query (deep-dive set, Step 5)
+
+Use only a standard logging v2 delivery to CloudWatch Logs. From
+`DescribeDeliveryDestinations` take the log group
+(`deliveryDestinationConfiguration.destinationResourceArn`) and `outputFormat`; from
+`DescribeDeliveries` take `recordFields`. When the format is `json`, run one `logs.StartQuery`
+over the last 24 hours in the log group's Region and poll `logs.GetQueryResults`:
+
+```
+stats count(*) as requests by `sc-status`, `x-edge-result-type`, `x-edge-detailed-result-type`, `cs-method`, `ssl-protocol`
+```
+
+Use the names in `recordFields` (wrap names with hyphens in backticks); mark the signals of
+any missing field UNKNOWN. Label every log-derived value with the window. For S3 or Firehose
+destinations, legacy logging, another output format, or a denied query, mark log-derived
+signals UNKNOWN and name the reason. Interpret the counts with
+this file's tables: split `x-edge-result-type=Error` by
+`sc-status`, break 5xx down by `x-edge-detailed-result-type`, count CloudFront-generated 503s
+(`CapacityExceeded`, `LimitExceeded`), and check `ssl-protocol` for TLSv1/TLSv1.1. If
+additional metrics are off, approximate cache hit ratio from these counts as defined there;
+with no queryable logs either, report "cache hit ratio: UNKNOWN — no additional metrics and
+no queryable logs".
+
+## Standard Access Log Signals (Step 5 query, deep-dive set, bounded window)
 
 | Field / value | Severity if prevalent | Action |
 |---|---|---|
@@ -103,7 +126,7 @@ alarms; recommend enabling additional metrics first if the workload needs them.
   behaviors cache, label every cache-hit value "distribution-wide, includes uncached
   behaviors": `CacheHitRate` and the log-derived ratio both count requests to uncached
   behaviors as misses.
-- Log-derived cache hit ratio (approximates `CacheHitRate`): from the Step 8 counts keep
+- Log-derived cache hit ratio (approximates `CacheHitRate`): from the Step 5 log-query counts keep
   `cs-method` GET and HEAD. Include OPTIONS only when every behavior's `CachedMethods` includes
   OPTIONS; otherwise exclude it and label the result "OPTIONS excluded". Drop
   `x-edge-result-type=Error`, then compute `(Hit + RefreshHit) / (Hit + RefreshHit + Miss)`.
