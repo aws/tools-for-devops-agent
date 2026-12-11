@@ -32,10 +32,10 @@ Initial release.
   to check, investigate or review, or when an incident is open, uses Contributor Insights reports for
   key-level evidence: the most throttled keys and, for GSI key skew, the GSI's most accessed keys.
   Reports the hot key as not determinable when Contributor Insights is off.
-- For the account-level case, hands the filing to the user or `service-quota-check`. When asked to
-  check, investigate or review, or when an incident is open, it first reads quota codes L-CF0CBE56
-  and L-AB614373 (default 40,000 each), checks for a pending request and covers global table replica
-  Regions.
+- For the table-level quota case (`ACCOUNT_LIMIT`), hands the filing to the user or
+  `service-quota-check`. When asked to check, investigate or review, or when an incident is open, it
+  first reads quota codes L-CF0CBE56 and L-AB614373 (default 40,000 each), checks for a pending
+  request and covers global table replica Regions.
 - Gives the exact fix per ceiling (listed per token in the Key Capabilities table of `README.md`).
   It states that a DynamoDB throughput quota is raised first, as a prerequisite of a change and not
   a fix of the throttle, only when a fix or a requested change it writes out sets provisioned

@@ -24,10 +24,11 @@ fields, the edge cases and the AWS documentation behind every fact in these sect
 | `TableReadAccountLimitExceeded` | `ReadAccountLimitThrottleEvents` | `ACCOUNT_LIMIT` |
 | `TableWriteAccountLimitExceeded` | `WriteAccountLimitThrottleEvents` | `ACCOUNT_LIMIT` |
 | `IndexReadAccountLimitExceeded` | `ReadAccountLimitThrottleEvents` (GSI) | `ACCOUNT_LIMIT` |
-| `IndexWriteAccountLimitExceeded` | `WriteAccountLimitThrottleEvents` (GSI) | `ACCOUNT_LIMIT` (GSI back pressure from the per-table quota) |
+| `IndexWriteAccountLimitExceeded` | `WriteAccountLimitThrottleEvents` (GSI) | `ACCOUNT_LIMIT` (GSI back pressure from the table-level quota, L-AB614373) |
 
 The token names the lever. Two index-write reasons are GSI back pressure in mechanism but keep the
-token of their lever. AWS documents the per-table quota two ways: ServiceQuotas.html, general/gr/ddb.html,
+token of their lever. AWS documents the table-level quota (L-CF0CBE56 reads, L-AB614373 writes) two
+ways: ServiceQuotas.html, general/gr/ddb.html,
 gsi-throttling.html and TroubleshootingThrottling.html say "for any table, or any individual GSI within
 that table" (per resource); throttling-account-limit-exceeded-mitigation.html and
 throttling-diagnosing-workflow.html say "collectively to a table and all its GSIs combined". An
@@ -119,7 +120,7 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   capacity as a remedy; on-demand-capacity-mode.html says on-demand instantly accommodates double the
   previous peak on a table and throttling can occur past double within 30 minutes; new on-demand tables start at
   4,000 writes per second and 12,000 reads per second.
-- Pre-warming a table or a GSI is capped by the per-table quota (40,000 units per second by default).
+- Pre-warming a table or a GSI is capped by the table-level quota (40,000 units per second by default).
   A pre-warm value that would pass that quota takes the quota prerequisite of section (j) of
   `RULES-AND-FIXES.md`, on its condition there: the quota is raised first and the warm throughput
   second, and only the first is a Service Quotas request.

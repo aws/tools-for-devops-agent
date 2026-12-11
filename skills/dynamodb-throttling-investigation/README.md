@@ -7,9 +7,9 @@ request hit and the one fix for that ceiling.
 
 DynamoDB throttles for four documented reasons: a partition exceeded its own limit (3,000 read units
 and 1,000 write units per second), a provisioned table or GSI exceeded its provisioned capacity, an
-on-demand table or GSI exceeded the per-table account-level quota, or an on-demand table or GSI
-exceeded the maximum its owner configured. Only the account-level quota is fixed by a Service Quotas
-increase, so the common advice "add capacity" is wrong for most throttles.
+on-demand table or GSI exceeded the table-level quota (L-CF0CBE56 reads, L-AB614373 writes), or an
+on-demand table or GSI exceeded the maximum its owner configured. Only the table-level quota is fixed
+by a Service Quotas increase, so the common advice "add capacity" is wrong for most throttles.
 
 The skill reads the `ThrottlingReasons` field of the exception when the user has it. When asked to
 check, investigate or review, or when an incident is open, it also reads the table configuration
@@ -30,7 +30,7 @@ the evidence behind it and the matching fix.
 | `PROVISIONED` | provisioned capacity on a table, or on reads from an index, including auto scaling lag | the table's or GSI's own capacity, auto scaling (a higher minimum, a lower target, a higher maximum, every GSI covered), or on-demand | No |
 | `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity or auto scaling when it lacks write capacity; a higher-cardinality partition key when a GSI partition is hot (either capacity mode); in the on-demand ramp case of section (o) of `references/RULES-AND-FIXES.md`, instead a pre-warm of the GSI's warm throughput; for either reason, fewer projected attributes when the GSI's projection is not `KEYS_ONLY` | No |
 | `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1`, after confirming with the owner, who set it on purpose | No |
-| `ACCOUNT_LIMIT` | per-table account-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase in the table's Region, and the same write limit in every replica Region of a global table, after the pending-request check, filed by the user or `service-quota-check` | Yes |
+| `ACCOUNT_LIMIT` | table-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase in the table's Region, and the same write limit in every replica Region of a global table, after the pending-request check, filed by the user or `service-quota-check` | Yes |
 | `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales, on a table or on reads from an index | pre-warm with warm throughput, or, for growth past double a table's previous peak, spread it over at least 30 minutes | No |
 | `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | Not known until that check |
 | `NOT_A_THROTTLE` | control-plane rate and concurrency limits, item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and its owner (rule 1 of section (n) in `references/RULES-AND-FIXES.md`) | No DynamoDB throughput quota increase |
@@ -80,7 +80,7 @@ Boundary with neighbouring skills:
 - `dynamodb-latency`: p50 and p99 latency, `SuccessfulRequestLatency` alarms, timeouts without throttle
   events. That skill hands the "which ceiling" question to this one.
 - `service-quota-check`: quotas of every other service, and filing quota increases. Use this skill,
-  not that one, for a DynamoDB throttle: only the account-level quota is fixed by a Service Quotas
+  not that one, for a DynamoDB throttle: only the table-level quota is fixed by a Service Quotas
   increase. When the verdict is `ACCOUNT_LIMIT`, the DynamoDB quota code and value are always in this
   skill's report or chat answer (the `ACCOUNT_LIMIT` fix in section (o) of `references/RULES-AND-FIXES.md`, and the four-part answer
   in Step 7 of SKILL.md), and `service-quota-check` also gets

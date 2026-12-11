@@ -23,7 +23,7 @@ actions in five statements. Attach it to the role AWS Ops Agent (formerly AWS De
   key skew, the GSI's most-accessed-keys report) and `DescribeAlarms` (whether a throttle alarm
   exists, in a review).
 - **`ServiceQuotasRead`**: `GetServiceQuota`, `ListServiceQuotas` and `GetAWSDefaultServiceQuota` (the
-  applied and default per-table read and write throughput limits, quota codes L-CF0CBE56 and
+  applied and default table-level read and write throughput limits, quota codes L-CF0CBE56 and
   L-AB614373) and `ListRequestedServiceQuotaChangeHistoryByQuota` (an increase request already in
   flight).
 

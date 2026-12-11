@@ -1,10 +1,10 @@
 ---
 name: dynamodb-throttling-investigation
-description: "Use this skill when Amazon DynamoDB reads or writes throttle, even with no table named, to learn which ceiling the request hit and the one fix: ProvisionedThroughputExceededException, ThrottlingException, RequestLimitExceeded, a ThrottlingReasons value like TableWriteKeyRangeThroughputExceeded, an error naming a GSI ARN, throttling below provisioned capacity, ThrottledRequests climbing, auto scaling lag, a new on-demand table throttled at launch, raising table capacity or quota, write sharding, a hot partition, or a throttling risk review before a peak. Use it, not service-quota-check, for DynamoDB throttles: only the account-level quota is fixed by a Service Quotas increase. Item size, TTL and unused indexes go to dynamodb-data-health-inspection; latency to dynamodb-latency; endpoint timeouts to aws-db-connectivity-pathtrace. Not for data modeling or cost without throttling. Read-only, recommend-only."
+description: "Use this skill when Amazon DynamoDB reads or writes throttle, even with no table named, to learn which ceiling the request hit and the one fix: ProvisionedThroughputExceededException, ThrottlingException, RequestLimitExceeded, a ThrottlingReasons value like TableWriteKeyRangeThroughputExceeded, an error naming a GSI ARN, throttling below provisioned capacity, ThrottledRequests climbing, auto scaling lag, a new on-demand table throttled at launch, raising table capacity or quota, write sharding, a hot partition, or a throttling risk review before a peak. Use it, not service-quota-check, for DynamoDB throttles: only the table-level quota (L-CF0CBE56 reads, L-AB614373 writes) is fixed by a Service Quotas increase. Item size, TTL and unused indexes go to dynamodb-data-health-inspection; latency to dynamodb-latency; endpoint timeouts to aws-db-connectivity-pathtrace. Not for data modeling or cost without throttling. Read-only, recommend-only."
 metadata:
   version: "1.0.0"
   author: vgaglia-aws
-  summary: "Names the DynamoDB throttle ceiling a request hit (partition, provisioned capacity, GSI back pressure, on-demand maximum, account quota, ramp) and the one fix. Read-only."
+  summary: "Names the DynamoDB throttle ceiling a request hit (partition, provisioned capacity, GSI back pressure, on-demand maximum, table-level quota, ramp) and the one fix. Read-only."
   aws-devops-agent-skills.agent-types: "CHAT, INCIDENT_RCA"
   aws-devops-agent-skills.aws-services: "Amazon DynamoDB"
   aws-devops-agent-skills.technical-domains: "Databases, Capacity Planning"
@@ -15,8 +15,8 @@ metadata:
 Answer one question with evidence: which DynamoDB throttle ceiling did this request hit, and what is
 the one fix for it? DynamoDB throttles for four documented reasons: a partition's key range exceeded
 its per-partition limit (both capacity modes), a provisioned table or GSI exceeded its provisioned
-capacity, an on-demand table or GSI exceeded the per-table account-level quota, or an on-demand table
-or GSI exceeded the maximum throughput its owner configured. Only the account-level quota is fixed by
+capacity, an on-demand table or GSI exceeded the table-level quota, or an on-demand table
+or GSI exceeded the maximum throughput its owner configured. Only the table-level quota is fixed by
 a Service Quotas increase, so "add capacity" is the wrong answer for most throttles. Read the reason
 first, then the cause-specific CloudWatch metrics; return one verdict token per finding with its fix.
 
@@ -36,7 +36,7 @@ first, then the cause-specific CloudWatch metrics; return one verdict token per 
 Eight tokens, one per finding: `KEY_RANGE` (a hot or rolling partition at its per-partition ceiling),
 `PROVISIONED` (provisioned capacity reached on a table, or on reads from an index, including auto scaling lag),
 `GSI_BACKPRESSURE` (a GSI that cannot absorb base-table writes), `ONDEMAND_MAX` (the owner-set on-demand
-maximum), `ACCOUNT_LIMIT` (the per-table account-level quota, the only ceiling a Service Quotas increase
+maximum), `ACCOUNT_LIMIT` (the table-level quota, the only ceiling a Service Quotas increase
 moves), `ONDEMAND_RAMP` (on-demand growth that outgrew scaling, on a table or on reads from an index), `INCONCLUSIVE` (aggregates only,
 no reason and no cause-specific series) and `NOT_A_THROTTLE` (not a table throughput throttle). Load
 section (j) of `RULES-AND-FIXES.md` before writing any verdict.
@@ -237,7 +237,7 @@ Skip this step for every other token and say why: their fix is not a quota.
   the table's Region (service code, quota codes, defaults and the CLI service name are in section (h) of
   `REFERENCE.md`);
   `GetAWSDefaultServiceQuota` for the default; `ListServiceQuotas` for every applied DynamoDB value.
-- AWS documents the per-table quota two ways, per resource and for a table and all its GSIs combined
+- AWS documents the table-level quota two ways, per resource and for a table and all its GSIs combined
   (section (a) of `REFERENCE.md` names the pages). The account-level provisioned quota applies to provisioned tables
   only (section (j) of `RULES-AND-FIXES.md`, Quota prerequisite).
 - `servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota` for the same code finds a request

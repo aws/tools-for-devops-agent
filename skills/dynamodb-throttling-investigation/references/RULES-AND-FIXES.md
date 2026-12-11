@@ -71,14 +71,7 @@ and general/gr/ddb.html the names and codes:
 - Global table: the replica-Region rule for the table-level write throughput limit is in section (g) of `REFERENCE.md`.
 
 `ACCOUNT_LIMIT` (`AccountLimitExceeded`) is an on-demand token, so its quota is the table-level quota,
-not the account-level provisioned quota. Other lines of this skill name the table-level quota in
-other words: "the account-level quota" (the `SKILL.md` description and opening paragraph, and
-`README.md` Purpose and When to use); "the per-table account-level quota" (the `SKILL.md` opening
-paragraph and Verdict tokens, section (n), and `README.md` Purpose and Key Capabilities);
-"the per-table quota" (`SKILL.md` Step 6, sections (a) and (e) of `REFERENCE.md`, and sections (o)
-and (q)); "the per-table
-account quota" (section (o)); "account quota" (`metadata.summary`); and "Per-table read quota"
-and "write quota" (the `ACCOUNT_LIMIT` row below).
+not the account-level provisioned quota.
 
 | Token | Signal | Cause-specific metric | Mode | DynamoDB throughput quota increase? |
 |---|---|---|---|---|
@@ -86,7 +79,7 @@ and "write quota" (the `ACCOUNT_LIMIT` row below).
 | `PROVISIONED` | `ProvisionedThroughputExceeded` on a table, or on reads from an index | `ReadProvisionedThroughputThrottleEvents`, `WriteProvisionedThroughputThrottleEvents` | provisioned | No. The capacity setting of the table, or of the index for reads, or auto scaling lag |
 | `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded`, or, in the on-demand ramp case of section (o), that case's fix |
 | `ONDEMAND_MAX` | `MaxOnDemandThroughputExceeded` | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | on-demand | No. The owner-set `MaxReadRequestUnits` or `MaxWriteRequestUnits` |
-| `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Per-table read quota L-CF0CBE56 and write quota L-AB614373, default 40,000 each, adjustable |
+| `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Table-level quota: L-CF0CBE56 reads, L-AB614373 writes, default 40,000 each, adjustable |
 | `ONDEMAND_RAMP` | `KeyRangeThroughputExceeded` on a table, or on reads from an index, when every condition of rule 7 of section (n) holds, its onset condition included; that rule states them in full | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or, for growth past double a table's previous peak, spread it over at least 30 minutes |
 | `INCONCLUSIVE` | no throttling reason and no cause-specific metric in the window | only `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` | any | Not known until the one check that would decide. Escalation packet (`SKILL.md`, Escalation packet and the inconclusive path) |
 | `NOT_A_THROTTLE` | not a table throughput throttle (rule 1 of section (n)) | none | any | No DynamoDB throughput quota increase. Name the real limit and its owner from rule 1 of section (n); another service's quota belongs to `service-quota-check` |
@@ -121,7 +114,7 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
      When to Use says.
 2. **`ACCOUNT_LIMIT`: any `AccountLimitExceeded` reason.** An on-demand table or GSI alone, or the
    table and its GSIs combined (the two scopes AWS documents, section (a) of `REFERENCE.md`), consumed more than the
-   per-table account-level quota of the Region.
+   table-level quota of the Region.
    `IndexWriteAccountLimitExceeded` after a base-table write is GSI back pressure from the same quota;
    the token stays `ACCOUNT_LIMIT` because the quota is the lever.
 3. **`ONDEMAND_MAX`: any `MaxOnDemandThroughputExceeded` reason.** Traffic passed the
@@ -238,7 +231,7 @@ the user applies.
   a provisioned change with a value, the Region total check of (j).
 - **`ONDEMAND_MAX`:** raise `MaxWriteRequestUnits` or `MaxReadRequestUnits` in `OnDemandThroughput`
   on the table or GSI with `UpdateTable`, or set it to `-1` to remove the user-provided limit (the
-  per-table account quota still applies). The maximum "must be lower than the default throughput
+  table-level quota still applies). The maximum "must be lower than the default throughput
   quota that is available for any on-demand table, or individual global secondary index within that
   table" (on-demand-capacity-mode-max-throughput.html). The owner set it on purpose, so confirm first. Watch
   `OnDemandMaxReadRequestUnits` and `OnDemandMaxWriteRequestUnits`. On a global table the setting
@@ -249,7 +242,7 @@ the user applies.
   the same write limit in every replica Region of a global table. Increases typically take 24 to 48
   hours. The user or `service-quota-check` files it; this skill does not.
 - **`ONDEMAND_RAMP`:** pre-warm before the next event with warm throughput, "up to the table or index
-  quota limit" (warm-throughput.html), the per-table quota of section (j). For the table, the
+  quota limit" (warm-throughput.html), the table-level quota of section (j). For the table, the
   top-level `UpdateTable` `WarmThroughput` with `ReadUnitsPerSecond` and `WriteUnitsPerSecond`; for a
   GSI that outgrew its scaling (the onset condition of rule 7 of section (n)), an `Update` for its `IndexName` in
   `GlobalSecondaryIndexUpdates` carrying `WarmThroughput` with the same two fields
@@ -274,7 +267,7 @@ its ceiling's token:
   typically the launch rates in section (e) of `REFERENCE.md`) below the expected peak
   (`ONDEMAND_RAMP`; `GSI_BACKPRESSURE` for a GSI's writes);
   an expected peak of a table or any of its GSIs, or of the table plus all GSIs combined, above the
-  per-table quota in any replica Region (AWS documents the quota scope both ways; check both)
+  table-level quota in any replica Region (AWS documents the quota scope both ways; check both)
   (`ACCOUNT_LIMIT`);
 - either capacity mode: a low-cardinality GSI partition key (`GSI_BACKPRESSURE`; `KEY_RANGE` for the
   GSI's reads);
