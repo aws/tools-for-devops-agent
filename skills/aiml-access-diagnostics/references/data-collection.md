@@ -18,7 +18,7 @@ Three layers, and the strongest is not this document:
 |---|---|---|
 | Instruction | The allowlist below, plus the prohibition on write actions | Behavioural — reduces likelihood |
 | IAM | The agent role holds no write permissions for these services | Strong |
-| **Permission guardrail** | AWS DevOps Agent applies a session policy at assume-role time that caps effective permissions at roughly `ReadOnlyAccess`; write actions fall outside it | **The actual guarantee** |
+| **Permission guardrail** | AWS Ops Agent applies a session policy at assume-role time that caps effective permissions at roughly `ReadOnlyAccess`; write actions fall outside it | **The actual guarantee** |
 
 Be precise about this: a skill is instructions to a model, not code, and `use_aws` is
 the agent's tool rather than the skill's. This document cannot technically prevent a

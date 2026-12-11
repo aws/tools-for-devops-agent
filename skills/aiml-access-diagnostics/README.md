@@ -1,6 +1,6 @@
 # AI/ML Access Diagnostics Skill
 
-A skill for AWS DevOps Agent that diagnoses **why** an AI/ML service call was denied.
+A skill for AWS Ops Agent (formerly AWS DevOps Agent) that diagnoses **why** an AI/ML service call was denied.
 It walks the authorization chain hop by hop, names the hop that denied the call, and
 proposes a scoped IAM policy for human review. Strictly **read-only**.
 
@@ -58,7 +58,7 @@ There is no CloudFormation template to deploy for this skill.
 
 ### Runtime constraints you may observe
 
-Two read-only operations the skill would like to use are not callable in the DevOps Agent
+Two read-only operations the skill would like to use are not callable in the Ops Agent
 runtime. Both are permitted by IAM and sit inside the agent's
 [permission guardrail](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-limiting-agent-access-in-an-aws-account.html),
 but are refused before the call reaches AWS — the observed pattern is that operations whose
@@ -125,13 +125,13 @@ upload time):
 
 Select **All agents** instead if you want the skill available to all agent types.
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 To deploy this skill to your Agent Space, you can use any of three ways:
 
 **Option A: Import from GitHub (recommended)**
 
-If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, you can import this skill directly from the repository. In the DevOps Agent web app, go to Settings → Add Skill → Import from repository, then point to the `skills/aiml-access-diagnostics` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) for full instructions.
+If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, you can import this skill directly from the repository. In the Ops Agent web app, go to Settings → Add Skill → Import from repository, then point to the `skills/aiml-access-diagnostics` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) for full instructions.
 
 > **Note:** You cannot connect the `aws` GitHub organization directly because the GitHub connection setup requires admin rights on the organization. Instead, connect your personal GitHub account and select any repository from it during the connection setup. Once a GitHub connection is established, you can import skills from any public repository, including this one, even if it wasn't selected during the connection setup.
 
@@ -177,7 +177,7 @@ If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsa
    > [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills)
    > for the required structure.
 
-2. In the AWS DevOps Agent web app, navigate to the **Skills** page.
+2. In the AWS Ops Agent web app, navigate to the **Skills** page.
 3. Click **Add skill** → **Upload skill**.
 4. Drag and drop the `aiml-access-diagnostics.zip` file (max 6 MB).
 5. Select the agent types: **Chat tasks** and **Incident RCA**.
@@ -185,9 +185,9 @@ If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsa
 
 **Option C: Upload via the Asset API**
 
-Use the AWS DevOps Agent Asset API to programmatically manage skills — useful for CI/CD pipelines or automation workflows. Assign the skill to the `CHAT` and `INCIDENT_RCA` agent types. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end) for the full API workflow.
+Use the AWS Ops Agent Asset API to programmatically manage skills — useful for CI/CD pipelines or automation workflows. Assign the skill to the `CHAT` and `INCIDENT_RCA` agent types. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end) for the full API workflow.
 
-For more details, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) in the AWS DevOps Agent User Guide.
+For more details, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) in the AWS Ops Agent User Guide.
 
 ## How to Use This Skill
 

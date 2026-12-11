@@ -2,6 +2,28 @@
 
 All notable changes to this skill are documented here. New entries go at the top.
 
+## [2.0.0] - 2026-10-30
+
+### Added
+
+- Diagnostics for eight additional AI/ML services, each as its own `references/svc-*.md`
+  with applicable hops, actions and resource ARNs, failure modes, role requirements, and a
+  diagnostic sequence: Amazon Comprehend, Lex V2, Textract, Q Business, Personalize,
+  Forecast, Rekognition, and Transcribe. The skill now covers ten services.
+- A non-denial root-cause form, `Not an access denial`, for causes that resemble access
+  errors but are not an authorization decision in the six-hop chain (for example a VPC with
+  no network path to S3, an S3/API region mismatch, or a cross-account validation rejection).
+  Every hop keeps its own evidence-based verdict; no new verdict token is added. See
+  `references/finding-logic.md` (root-cause case 3b) and `references/report-format.md`.
+
+### Changed
+
+- The SKILL.md orchestrator (Step 1 classification, the supported-services table, the
+  reference-routing list, the error-handling table, and the References section) now spans all
+  ten services rather than Bedrock and SageMaker only.
+- `references/report-format.md` and `references/finding-logic.md` extended to carry the
+  non-denial root-cause form and the widened pre-render checks.
+
 ## [1.2.4] - 2026-10-21
 - README: corrected the agent types to the names the operator app shows (`Chat tasks`, `Incident triage`, `All agents`) and removed `Evaluation` and `On-demand`, which are not agent types.
 
@@ -52,7 +74,7 @@ no eval coverage.
 
 Architecture inversion, driven by running the skill against live denials in a real Agent
 Space. Two of the operations the 1.1.0 design treated as central are not callable in the
-DevOps Agent runtime, and the skill misdiagnosed that as its own misconfiguration.
+Ops Agent runtime, and the skill misdiagnosed that as its own misconfiguration.
 
 ### Changed
 
@@ -72,7 +94,7 @@ DevOps Agent runtime, and the skill misdiagnosed that as its own misconfiguratio
 
 - **A blocked operation is no longer reported as a missing permission.** Both
   `cloudtrail:LookupEvents` and `iam:SimulatePrincipalPolicy` are read-only, are granted in
-  IAM, and sit inside the DevOps Agent permission guardrail — yet are refused before
+  IAM, and sit inside the Ops Agent permission guardrail — yet are refused before
   reaching AWS, apparently because their verbs are not `Get`, `List`, or `Describe`. The
   skill previously told users to deploy a CloudFormation template that had already been
   deployed and could not have helped. Introduced a `RuntimeUnavailable` status distinct from
@@ -148,11 +170,11 @@ item below is a case the 1.0.0 logic would have diagnosed incorrectly.
   positive, blaming hop 1).
 - A denial carrying non-empty `MissingContextValues` is no longer treated as evidence of a
   permission gap anywhere in the finding logic.
-- Frontmatter `description` condensed to fit the DevOps Agent upload limit of 1024
+- Frontmatter `description` condensed to fit the Ops Agent upload limit of 1024
   characters, which rejects the skill outright when exceeded. All trigger and exclusion
   phrases were preserved.
 - Corrected the zip command in `README.md` to archive the skill's contents rather than its
-  parent directory, so `SKILL.md` lands at the root of the archive as the AWS DevOps Agent
+  parent directory, so `SKILL.md` lands at the root of the archive as the AWS Ops Agent
   documentation requires. Wrapping the files in an `aiml-access-diagnostics/` prefix still
   uploads and still activates the skill, because the platform finds `SKILL.md` by scanning
   — but reference files are fetched by manifest path and every one fails with `Failed to
