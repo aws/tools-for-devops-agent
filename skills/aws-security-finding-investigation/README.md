@@ -1,10 +1,11 @@
 # AWS Security Finding Investigation
 
-This skill teaches AWS DevOps Agent to investigate an AWS security signal, such as an Amazon
-GuardDuty finding, the same finding in AWS Security Hub, a CloudTrail-based alarm, or an AWS
-Config rule that turned non-compliant. It answers four questions with evidence: **who acted,
-what changed, what is exposed, and whether anything used it**. It then recommends how a person
-should preserve evidence, contain the incident, remove what the attacker left, and recover.
+This skill teaches AWS Ops Agent (formerly AWS DevOps Agent) to investigate an AWS security
+signal, such as an Amazon GuardDuty finding, the same finding in AWS Security Hub, a
+CloudTrail-based alarm, or an AWS Config rule that turned non-compliant. It answers four
+questions with evidence: **who acted, what changed, what is exposed, and whether anything used
+it**. It then recommends how a person should preserve evidence, contain the incident, remove
+what the attacker left, and recover.
 
 ## ⚠️ Important Notice
 
@@ -87,7 +88,7 @@ analysis. It only recommends the rest.
 - **Chat tasks**: conversational investigation of a finding, a principal, or a resource
 - **Incident RCA**: investigations that start from a security finding or alarm
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
 **Option A: Import from GitHub (recommended)**
 
@@ -104,7 +105,7 @@ in your Agent Space, go to Settings → Add Skill → Import from repository, an
    zip -r aws-security-finding-investigation.zip aws-security-finding-investigation/ -i '*.md' '*.json' -x '*/README.md' '*/CHANGELOG.md' '*/evals/*' '*/.skilleval.yaml'
    ```
 
-2. In the AWS DevOps Agent web app, go to the **Skills** page.
+2. In the AWS Ops Agent web app, go to the **Skills** page.
 3. Click **Add skill** → **Upload skill**, and drop in the zip file.
 4. Select the agent types **Chat tasks** and **Incident RCA**, then click **Upload**.
 
@@ -177,4 +178,4 @@ the method (coverage, exposure versus use, Unknown when a source is missing), no
 - [Logging data events with CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html)
 - [Revoking IAM role temporary security credentials](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html)
 - [AWS incident response playbook samples](https://github.com/aws-samples/aws-incident-response-playbooks)
-- [AWS DevOps Agent Skills documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)
+- [AWS Ops Agent skills documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html)
