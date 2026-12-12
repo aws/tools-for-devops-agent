@@ -95,11 +95,11 @@ Run this check on the final answer, including any findings, root-cause cards and
 
 ## Report hygiene
 
-Never print account IDs, full ARNs, private endpoint hostnames, VPC, subnet or security group IDs, private IP addresses, database resource IDs, secret names, IAM role, user or session names, or API IDs. This applies to the answer, findings, root-cause text, mitigation plans and example commands. Refer to resources by name and use placeholders such as `<account-id>`, `<db-endpoint>` or `<function-name>` in commands. Before sending, scan the text for 12-digit numbers, `arn:`, and dotted IPv4 addresses, and replace any match.
+Never print account IDs, full ARNs, private endpoint hostnames, VPC, subnet or security group IDs, private IP addresses, database resource IDs, secret names, IAM role, user or session names, or API IDs. This applies to the answer, findings, finding descriptions, the investigation summary, root-cause text, mitigation plans and example commands. A change event's actor (the user, role or session that made it) is never quoted; name the event and its time instead (for example "an `UpdateStack` call at <time> UTC"). Refer to resources by name and use placeholders such as `<account-id>`, `<db-endpoint>` or `<function-name>` in commands. Before sending, scan the text for 12-digit numbers, `arn:`, and dotted IPv4 addresses, and replace any match.
 
 ## Delegation
 
-A sub-agent does not read `SKILL.md`. The task text you send is all it knows, so copy the rules that shape its output into it. Include this block, edited to the task:
+In chat the reader of this file is usually the sub-agent: another agent wrote its task (it describes the user in the third person and gives no way to ask the user) and condenses the sub-agent's report before the user sees it. That sub-agent follows `SKILL.md` itself and writes the full report template above. When this agent delegates part of the work, the agent it delegates to may not open `SKILL.md`, so the task text is all it knows: copy the rules that shape its output into it. Include this block, edited to the task:
 
 ```
 Scope: account <named>, Region <named>. Do not search other Regions or accounts.

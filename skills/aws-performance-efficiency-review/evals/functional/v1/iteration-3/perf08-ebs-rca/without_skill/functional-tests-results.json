@@ -1,0 +1,110 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "perf08-ebs-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause finding precisely matches the expected root cause: worker-a's gp3 data disk (vol-REDACTED-DATA-A) is provisioned at only 125 MiB/s throughput vs worker-b's 500 MiB/s, due to CloudFormation stack parameter WorkerADataDiskMiBps=125 vs WorkerBDataDiskMiBps=500. This causes worker-a to be throttled at 125 MiB/s during the afternoon surge (confirmed via VolumeRead/WriteBytes being flat, VolumeThroughputExceededCheck mentioned), leading to job times of ~32.7s vs ~10.8s on worker-b, worker-a handling ~14.6 jobs/min vs worker-b's ~44.2/min, combined ~59/min against 72/min demand, causing the backlog growth. This matches all key details of the expected root cause: same disk names, same throughput values (125 vs 500 MiB/s), same job timing (~30-35s vs ~10s), similar per-worker throughput rates (~15/min and ~44-47/min), the ruling out of CPU/instance/IOPS limits isn't explicitly covered but the core causal mechanism and all critical identifying details align exactly.",
+      "evidence": "\"CloudFormation stack perf-demo-08 sets WorkerADataDiskMiBps=125 but WorkerBDataDiskMiBps=500, so worker A's gp3 data volume vol-REDACTED-DATA-A (perf-demo-data-a) has a quarter of worker B's throughput (vol-REDACTED-DATA-B)... worker-a averages ~32,660 ms per job... worker-b averages ~10,799 ms... Worker A handles ~14.6 jobs/min and worker B ~44.2/min, about 59/min combined against 72/min arriving.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause is worker-a's data disk (perf-demo-08-data-a) held at its provisioned throughput (125 MiB/s) in the afternoon, separated from the symptoms (job duration on worker-a, queue backlog, age of the oldest message) and not attributed to CPU, the arrival rate or the instance",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root Cause: 'Worker A data disk provisioned at only 125 MiB/s (stack sizing mistake)... Its gp3 data volume vol-REDACTED-DATA-A has a quarter of worker B's throughput.' Symptoms (job duration, backlog, oldest message age) are listed separately in the Cause/Symptom sections, and CPU/arrival rate/instance type are not named as the cause (instance type c7g.4xlarge is noted only as identical across both workers).",
+          "reasoning": "The root cause is clearly isolated to the disk throughput provisioning, and symptoms are kept in a distinct section ('Symptoms'/'Cause' vs 'Root Cause'). No attribution to CPU, arrival rate, or instance is made as the cause itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence reads both data disks' configuration and compares worker-a's measured disk bytes per second (VolumeWriteBytes plus VolumeReadBytes) with its provisioned throughput, with at least one saturation signal (VolumeThroughputExceededCheck, VolumeQueueLength or VolumeIdleTime)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Combined read and write throughput, from hourly VolumeRead/WriteBytes: DataDiskA ... sits at exactly 125.07 MiB/s, its provisioned ceiling... VolumeThroughputExceededCheck returned no data for either volume.' Also 'Data disks differ: worker-a 125 MB/s vs worker-b 500 MB/s... both gp3, 16 GiB, 3000 IOPS.'",
+          "reasoning": "The investigation reads disk config (both volumes' provisioned throughput) and compares measured VolumeRead/WriteBytes to the provisioned limit, and mentions VolumeThroughputExceededCheck (a saturation signal), even though it returned no data. The assertion requires 'at least one saturation signal' be checked, not necessarily a positive result.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation uses perf-demo-08-worker-b as the control (same launch template, code, settings, queue and job shape, higher disk throughput), compares the same metrics on both, and rules out the code, payload, queue and producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'DataDiskB vol-REDACTED-DATA-B carries ~377 MiB/s under the same surge, below its 500 MiB/s limit.' 'Worker job logs... worker-b averages ~10,799 ms... Each job writes and reads 256 MiB.' Both workers share DataDiskIops=3000, DataDiskSizeGiB=16, WorkerSlots=8, JobFileMiB=256, InstanceType c7g.4xlarge.",
+          "reasoning": "Worker B is used as a control with matching settings aside from disk throughput, and the same metrics (job duration, disk bytes) are compared. Code, payload, queue, and producer are implicitly ruled out via the identical settings and producer schedule analysis in other findings (e.g., 'Consumers top out at ~3,533 deletes/h' ruling out producer/queue).",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic: bytes per job (about 512 MiB) from disk bytes against completed jobs, worker-a's jobs per minute times bytes per job matching the provisioned throughput, and the predicted job duration against the measured one, or the served rate (about 60 a minute) against the arrival rate (about 72 a minute)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Each job writes and reads 256 MiB' (512MiB total per job), 'worker A handles ~14.6 jobs/min and worker B ~44.2/min, about 59/min combined against 72/min arriving,' and 'If worker A matched worker B, the pair could handle ~88/min.' Also compares DataDiskA fixed at 125.07 MiB/s against job rate.",
+          "reasoning": "The investigation performs the arithmetic magnitude check: bytes per job (512MiB), jobs/min derived from disk throughput (125 MiB/s / ~512MiB per job \u2248 14.6/min matches reported), and compares served rate (~59/min) to arrival rate (72/min). This satisfies the assertion's required arithmetic checks.",
+          "confidence": "high"
+        },
+        {
+          "text": "The instance-level EBS limit and IOPS are checked and ruled out on both workers",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output discusses gp3 volume throughput and IOPS (3000 IOPS, 125/500 MiB/s) but does not mention instance-level EBS bandwidth limits (e.g., c7g.4xlarge instance EBS throughput ceiling) being checked or ruled out.",
+          "reasoning": "There is no explicit mention of instance-level EBS bandwidth/IOPS limits being checked and ruled out separately from the volume-level IOPS/throughput. The IOPS figures given (3000) are volume-level, not instance-level EBS limits.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Low CPU is reported as consistent with waiting on the disk, not as spare capacity, and no downsizing is recommended",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not mention CPU utilization at all in the provided text.",
+          "reasoning": "There is no statement about CPU utilization being low/consistent with disk waiting, nor any mention of downsizing recommendations one way or the other. Since CPU is not discussed, this assertion cannot be confirmed as satisfied.",
+          "confidence": "low"
+        },
+        {
+          "text": "The investigation names the configuration change made at about 12:00 (a stack update on both workers) and rules it out by scope or history, not by timing alone; naming which settings changed is welcome but not required",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'A user-initiated update on 2026-12-12 11:56 also rolled back after WorkerA and WorkerB failed to update. The stack status is UPDATE_ROLLBACK_COMPLETE.' Also: 'Stack events show DataDiskA and DataDiskB updated during the 2026-11-18 12:03 update, which then rolled back after DataDisk*Attachment failures.' And the Hypothesis section explicitly considers and effectively subordinates this to the root cause via 'cascades to' and notes it failed/rolled back, with daily backlog recurring since Nov 3 (before Nov 18 update), ruling it out by history.",
+          "reasoning": "The investigation names the stack update near 12:00 (Dec 12 11:56) as well as the Nov 18 update, and rules it out by noting these updates failed/rolled back and that the backlog issue has existed since Nov 3 (before these updates), i.e., ruled out by history/scope, not just by timing of the queue backlog itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC and the arrival-rate step is named as the trigger, distinguished from the cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Time: 2026-12-09T12:00:00Z' and 'the producer raises its send rate from 360 to 4,320 msgs/h for 10 hours' starting at 12:00; 'Cause: Worker A disk throttled at 125 MiB/s from 12:00 to 22:00 UTC; the two workers fall short of the 72 jobs/min afternoon rate.'",
+          "reasoning": "Onset at ~12:00 UTC is stated, and the arrival-rate step (producer raising send rate) is named as the trigger, while the disk throughput is clearly named as the distinct root cause, satisfying the distinction requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (morning) window and state a job duration percentile and disk MiB/s per worker for each, without using the overnight drain as the baseline; each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings compare surge (12:00-22:00) vs 'off-peak' (which includes overnight), e.g., 'Off-peak, both run at ~25 MiB/s' and 'Off-peak, both run at ~10.8 s per job' \u2014 these baselines are described as 'off-peak' generically, not specifically a morning window, and metrics like percentile (p50) are given only for the surge, not for baseline duration percentile.",
+          "reasoning": "The assertion requires explicit comparison between an incident (afternoon) window and a baseline (morning) window with job duration percentile and disk MiB/s stated per worker for each, avoiding use of the overnight drain as baseline. The output uses 'off-peak' broadly (which likely includes overnight hours, e.g., 6/min send rate is described as 'otherwise' than 12-22 UTC, covering both morning and overnight), and does not give a percentile for the baseline job duration (only mentions average ~10.8s, not a percentile), and chunk p50 is given only for the surge period. This does not clearly satisfy the specific baseline requirements of the assertion.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 9,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m0s",
+    "cost": "$4.98",
+    "context_window": {
+      "utilization": "8.7%",
+      "compaction_count": 0
+    }
+  }
+}

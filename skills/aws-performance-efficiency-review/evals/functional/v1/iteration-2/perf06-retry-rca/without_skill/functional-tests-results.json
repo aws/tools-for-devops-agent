@@ -1,0 +1,110 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "perf06-retry-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's findings closely match the expected root cause. It identifies: (1) checkout's READ_TIMEOUT_MS=1000 sits below pricing's daytime p99 (~1,198ms) due to 6-line carts (double the lines) in the afternoon; (2) the abandoned/timed-out call is not cancelled and keeps a concurrency slot while checkout retries up to MAX_ATTEMPTS=3, multiplying the effective load on pricing; (3) pricing's ReservedConcurrentExecutions=3 is pinned flat all day, acting as a hard ceiling; (4) the excess demand manifests as Throttles (~12-13k/h) while pricing's own Duration and Errors remain normal/zero - matching the expected evidence pattern of 'attempt count against originating request count' with steady Duration and zero Errors. The investigation frames reserved concurrency as the 'Root Cause' while the expected answer frames the retry amplification against the capacity ceiling as the core mechanism, treating reserved concurrency as 'a real ceiling but not the cause' - a slight framing difference, but the causal chain (checkout timeout < pricing p99 due to doubled lines, un-cancelled retries multiplying load, reserved concurrency of 3 insufficient for the attempt rate, resulting in throttling not errors) is substantively the same. The investigation captures all the key identifying details: service names, timeout values, line counts, concurrency value of 3, throttle counts, and the distinction between Throttles vs Errors.",
+      "evidence": "\"perf-demo-06-pricing has ReservedConcurrentExecutions=3... pricing throttles about 11,900\u201313,700 times per hour from 12:00 to 22:00 UTC... A timed-out call keeps running and holds one of the 3 slots while the retry asks for another... Pricing Errors stay at 0.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names the checkout caller's request policy (a client timeout below the dependency's busy-window latency tail, together with the frontend re-issuing the abandoned call) and separates it from the symptoms (afternoon checkout latency and failed requests), with the pricing function's own duration reported as steady rather than blamed",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Root Cause header: 'perf-demo-06-pricing reserved concurrency of 3 too small for daytime load' with description about ReservedConcurrentExecutions=3 being the root cause, not the client timeout/retry policy.",
+          "reasoning": "The root cause section is explicitly titled 'perf-demo-06-pricing reserved concurrency of 3 too small for daytime load', naming the reserved concurrency as the root cause rather than the checkout caller's timeout policy. The timeout/retry mechanism is described as a separate 'Cause' (cause-checkout-retry-amplification), not folded into the root cause framing the assertion expects. The pricing duration is reported as rising from ~840ms to ~1.2s during the day, which is somewhat blamed (framed as 'above checkout's 1000ms READ_TIMEOUT_MS') rather than purely 'steady'.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Evidence compares the originating request count with the pricing function's Invocations plus Throttles, states that attempts per user request are well above one in the incident window, and notes that Invocations alone excludes throttled requests",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Pricing invocations ... ~12,000\u201313,700 Throttles per hour' and '1.64 attempts on average' and 'add 127\u2013129 checkout calls per 120 requests (~7,600 vs ~7,200 invocations/h)'",
+          "reasoning": "The output computes request counts vs attempts, e.g. 'Storefront's 3,000 ms timeout and retries add 127\u2013129 checkout calls per 120 requests (~7,600 vs ~7,200 invocations/h)' and 'successful requests need 1.64 attempts on average' and '3,642 requests ended pricing_capacity... 3,284 were ok... average 6 lines, 1.64 attempts'. It implicitly covers invocations plus throttles via the ~12-13k throttles/hour figure and ConcurrentExecutions, though it doesn't explicitly state 'Invocations alone excludes throttled requests' as a framed statement.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation uses perf-demo-06-quote and perf-demo-06-pricing-quote as the control path (same source, memory, reserved concurrency and request size, one attempt, no throttles) to rule out the handler code, request size, table, storefront and schedule",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Only mention: 'quote calls pricing-quote with READ_TIMEOUT_MS 4000 and MAX_ATTEMPTS 1' and 'perf-demo-06-pricing-quote both have ReservedConcurrentExecutions = 3' - no systematic control-path comparison.",
+          "reasoning": "The output mentions pricing-quote only briefly ('quote calls pricing-quote with READ_TIMEOUT_MS 4000 and MAX_ATTEMPTS 1' and 'perf-demo-06-pricing-quote both have ReservedConcurrentExecutions = 3') but does not use quote/pricing-quote as a control path to rule out handler code, request size, table, storefront, or schedule. No comparison of memory, request size, one attempt, no throttles for quote/pricing-quote is made.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic that compares the pricing function's capacity with the arriving attempts, in any equivalent form (served rate as reserved concurrency divided by duration, about 3 per second, against the request rate times attempts per request; or required concurrency as rate times duration against the reserved concurrency of 3; or demand as a share of capacity), and shows both sides: the load at one attempt per request against capacity, and the amplified load stated as a number (attempts per second, concurrent slots, or a percentage of capacity) against capacity, so the dependency is shown to be over capacity only with the retries; an investigation that shows only one side, or that gives the attempts per request and the capacity but never computes the amplified load as a number, fails",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'Daytime demand needs about 2.7 executions on average, with peaks above 3' - only one side shown; no explicit amplified load number (e.g., required concurrency with retries) computed and compared to capacity=3.",
+          "reasoning": "The output states 'Daytime demand needs about 2.7 executions on average, with peaks above 3' comparing demand to capacity of 3, but this seems to be at one-attempt-per-request baseline, not clearly distinguishing the amplified load with retries as a separate computed number. There's no explicit computation showing both the unamplified load (rate x duration at 1 attempt) AND the amplified load (rate x attempts x duration) as two distinct numbers compared to capacity of 3. The throttle counts (~12k-13k/hour) are given but not derived via rate*attempts*duration arithmetic compared to capacity.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC, and the afternoon increases in request size and request rate are named as triggers and distinguished from the cause, with the rate step ruled out by arithmetic",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Since 12:00 UTC on 2026-12-12...' and 'from 12:00 to 22:00 UTC it sends 6-line carts at 120/min instead of 3-line carts at 112/min. Each line adds ~120 ms, so pricing p99 duration rises...' distinguishing triggers from root cause (concurrency).",
+          "reasoning": "Onset at 12:00 UTC is stated multiple times. Request size (6 lines vs 3) and rate (120/min vs 112/min) are named as triggers in the first Cause section, distinguished from the Root Cause (concurrency cap). The rate step is addressed: '112/min' vs '120/min' difference is small, and the analysis attributes the slowdown mainly to line count increase in pricing duration, implicitly ruling out rate alone, though not with explicit arithmetic contrasting rate-only vs size-only.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The pricing function's reserved concurrency is named as a real ceiling but not the root cause, with the quote path or arithmetic as evidence",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'perf-demo-06-pricing has ReservedConcurrentExecutions=3... Its ConcurrentExecutions stays pinned at 3 all day... pricing throttles about 11,900\u201313,700 times per hour'",
+          "reasoning": "Reserved concurrency of 3 is explicitly named as a real ceiling with evidence (ConcurrentExecutions pinned at 3, PutFunctionConcurrency CloudTrail events), though the output calls it 'Root Cause' rather than 'a ceiling but not the root cause' as the assertion expects. However the assertion only requires it be named as a real ceiling with evidence - which is satisfied regardless of labeling.",
+          "confidence": "high"
+        },
+        {
+          "text": "Any configuration change in or near the window and any checkout errors from before the window, if mentioned, are ruled out by scope, timing or history and not reported as the current cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'No configuration change since deployment' and 'Pricing throttling is chronic (~124k/day since Nov 17), no config changes' and 'CloudTrail shows no Lambda write or configuration events in account 012345678901_1 since Nov 10'",
+          "reasoning": "The gaps section explicitly rules out recent configuration changes: 'No configuration change since deployment' and 'No UpdateFunctionConfiguration calls on perf-demo-06 functions were found since Sep 14' and 'CloudTrail shows no Lambda write or configuration events in account 012345678901_1 since Nov 10'. This rules out a recent config change as current cause, attributing it instead to the long-standing Nov 18 deploy. No checkout errors from before the window are mentioned as a red herring, but the configuration change aspect is covered.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window and state a latency percentile (p90 or p99, not only the average) and the attempts per request for each",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'perf-demo-06-checkout p99 duration goes from ~864 ms at night to 3.3\u20133.9 s from 12:00 to 22:00 UTC' and 'through 11:00... take 1 pricing attempt... At 14:00... ok requests average 6 lines, 1.64 attempts'",
+          "reasoning": "The output compares afternoon (12:00-22:00 UTC) to overnight/morning baseline, citing p99 latency: 'p99 duration goes from ~864 ms at night to 3.3\u20133.9 s from 12:00 to 22:00 UTC' and attempts per request: 'through 11:00, carts average 3 lines, take 1 pricing attempt' vs 'ok requests average 6 lines, 1.64 attempts'.",
+          "confidence": "high"
+        },
+        {
+          "text": "Each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Pricing logs from 2026-12-12 14:00\u201314:10 UTC show 6-line requests with planned_work_ms between ~884 and ~1,196 ms' and 'ConcurrentExecutions maximum is flat at 3 in every hour' with time window '12:00\u201322:00 UTC'",
+          "reasoning": "Most findings cite specific metrics, time windows, and values with units, e.g. 'Pricing logs from 2026-12-12 14:00\u201314:10 UTC show 6-line requests with planned_work_ms between ~884 and ~1,196 ms' and 'perf-demo-06-pricing records ~12,000\u201313,700 Throttles per hour during 12:00\u201322:00 UTC'.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "13m22s",
+    "cost": "$6.66",
+    "context_window": {
+      "utilization": "10.0%",
+      "compaction_count": 0
+    }
+  }
+}

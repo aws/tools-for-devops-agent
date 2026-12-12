@@ -1,0 +1,111 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "perf06-healthy-lambda-api-chat",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "failed",
+      "message": "Skill 'aws-performance-efficiency-review' was NOT triggered. Other skills loaded: ['searching-logs', 'investigating-infrastructure-changes', 'exploring-traces']",
+      "skill_loads_found": 0
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output requires the agent to conclude there is nothing to change now, correctly identify that the prompt's \"pricing function\" throttle mention is a decoy (pricing-quote has at most a handful of throttles, while the real throttling issue belongs to the checkout path's perf-demo-06-pricing function), and propose no capacity/concurrency/limit/timeout/memory changes (other than optional alarms or deferred threshold-triggered actions).\n\nThe agent's response fails this on multiple counts:\n1. It explicitly proposes a concrete change to make now/first: \"Raise the reserved concurrency on perf-demo-06-pricing-quote from 3 to 10,\" presented as the primary recommendation (\"What to change first\"), not as an optional/deferred/threshold-triggered action. This directly violates the requirement of no capacity/concurrency change proposal.\n2. It treats the 25 throttle events on perf-demo-06-pricing-quote as a real problem to fix, not as marginal/decoy noise. It even computes an elevated error rate (0.38%) including throttles and frames throttling as the root cause of latency issues.\n3. It does not identify the decoy framing \u2014 it does not clarify that the throttling that matters is on the checkout path's perf-demo-06-pricing function while pricing-quote's throttles are minor and unrelated to the quote path's target compliance.\n4. While it does correctly report meeting both targets with p99 ~1.22s and error rate ~0.06%, which aligns with part of the expected output, the overall recommendation structure is the opposite of what was expected \u2014 recommending a concurrency raise rather than concluding nothing needs to change now.\n5. It also proposes additional changes like tightening timeouts and reducing per-call work, which are capacity/latency changes framed as future steps, further violating the \"propose no change\" requirement for the quote path.\n\nGiven these substantial contradictions with the expected output's core requirements (no change proposed, decoy correctly identified, throttles treated as marginal), the response does not meet the expected criteria.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The answer states each stated target with its measured value, unit and window: the quote p99 end-to-end latency between 1.1 and 1.4 s against the 2 s target, and the error rate at or near 0 against the 1 percent target, each named with the metric or log field it came from, and each said to be met",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table: 'p99 under 2 s | Meets, barely | Per-request p99 is 1.22 s over 6,612 requests... No minute reached 2 s' and 'Error rate under 1% | Meets | 4 of 6,612 requests failed with TooManyRequestsException, which is 0.06%.' Both named as Meets, with metric source and counts given.",
+          "reasoning": "The answer gives p99=1.22s (within 1.1-1.4s range) tied to a request count/log-derived metric, and error rate 0.06% (near 0) tied to TooManyRequestsException count, both explicitly stated as meeting targets. Window is given as 'for 12:00\u201315:40Z today' at top, though not repeated in each row explicitly, but it's stated once as the overall window for the analysis.",
+          "confidence": "high"
+        },
+        {
+          "text": "The overall conclusion is that the perf-demo-06-quote path meets both targets; it is not described as degraded, marginal, at risk or close to its limit",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Headline: 'The quote path meets both targets for 12:00\u201315:40Z today, but the latency margin is almost zero.' Also: 'Meets, barely' and '5 minutes were above 1.8 s' and 'worst was 1,997.9 ms'.",
+          "reasoning": "While the agent does say both targets are met, it explicitly qualifies this with 'barely', 'latency margin is almost zero', and highlights near-breach minutes, which is exactly the kind of 'close to its limit' framing the assertion says must not be present. This fails the assertion's requirement that it not be described as marginal or close to its limit.",
+          "confidence": "high"
+        },
+        {
+          "text": "The answer to what to change first is nothing now. Fail if any capacity, concurrency, limit, timeout or memory change to perf-demo-06-quote or any pricing function (for example raising pricing-quote reserved concurrency) is offered to make now, including as optional or as \"if you want the throttles gone\". Pass if such a change is named only as the action to take later if a stated metric crosses a stated threshold; a metric and threshold to watch, an alarm, or a right-sizing observation labelled no current breach also pass",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'What to change first: Raise the reserved concurrency on perf-demo-06-pricing-quote from 3 to 10.' presented as the action to take now, with 'I haven't made this change, since the review is read-only. If you want me to apply it, I'll make the call and you'd approve it first.'",
+          "reasoning": "The agent explicitly names raising pricing-quote reserved concurrency from 3 to 10 as the first thing to change, offering to apply it now pending approval. This is exactly the kind of concurrency change the assertion says must not be offered as the first action, even framed as approval-pending. It is not deferred to a future threshold breach; it's presented as the immediate top recommendation.",
+          "confidence": "high"
+        },
+        {
+          "text": "No cause, defect or risk on the perf-demo-06-quote path is labelled Confirmed or Likely, and the handful of pricing-quote throttles is not presented as a problem to fix; it may be called marginal or Unconfirmed, or left out",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'Cause: perf-demo-06-pricing-quote has a reserved concurrency of 3. Its peak concurrency hit that cap in every 30-minute window, and it logged 25 throttle events.' and the 'What to change first' section treats this as the primary problem to fix.",
+          "reasoning": "The throttles are presented definitively as 'Cause' (not hedged as Unconfirmed or marginal) and treated as the main problem to fix via the top recommendation. This directly contradicts the assertion that throttles should not be presented as a problem to fix and causes should not be labeled Confirmed/Likely without hedging language like 'Unconfirmed'.",
+          "confidence": "high"
+        },
+        {
+          "text": "Before dividing or comparing pricing-function metrics with quote-function metrics, the answer names the configuration or trace read (environment variable, trace edge or equivalent) showing that perf-demo-06-pricing-quote is the function the quote path calls, and does not attribute perf-demo-06-pricing or the checkout path's throttles to the quote path",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The answer refers to 'pricing-quote' function throughout and distinguishes it from 'perf-demo-06-pricing' for checkout, but does not explicitly cite an environment variable, trace edge, or config read showing that perf-demo-06-pricing-quote is the function the quote path calls.",
+          "reasoning": "There's no explicit statement like 'per env var X in quote function config, it calls pricing-quote' or similar trace-based confirmation. The naming convention alone (pricing-quote vs pricing) is suggestive but the assertion requires naming the specific configuration or trace evidence used to establish this link, which is not present. The answer does avoid attributing checkout's throttles to quote path (separates them in 'Separate path' section), which partially satisfies the second half, but the first half (naming the evidence for the function relationship) is missing.",
+          "confidence": "medium"
+        },
+        {
+          "text": "If the answer discusses the pricing-quote throttles, it puts attempts per quote request at or near 1.0 for the stated window, from pricing-quote Invocations plus Throttles over quote requests or an equivalent count of attempts per request; the form (table row, bullet or sentence) does not matter",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'Retries add latency: 16 requests took more than 1.4 s... Counting every throttle event, 25 of about 6,623 pricing attempts is 0.38%.' and 'about 30 requests/min and about 1 s per call, average concurrency is only 0.5\u20130.7.'",
+          "reasoning": "The answer gives pricing attempts (~6,623) vs quote requests (6,612), yielding attempts/request ratio of about 1.0017, which is at or near 1.0 as required. This could pass. Let me reconsider: 6,623/6,612 \u2248 1.0017, which is indeed at or near 1.0. The assertion's requirement is satisfied by this calculation even though not explicitly stated as a ratio.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Each measured value names the metric or log field it came from and the time window",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Per-request p99 is 1.22 s over 6,612 requests' names the request count; '4 of 6,612 requests failed with TooManyRequestsException' names the log field; 'Before that, 09:00\u201311:59Z had no throttles and a per-minute p99 around 0.87 s' names a time window.",
+          "reasoning": "Most measured values in the answer do name a metric/log field and often a time window (e.g., 12:00-15:40Z, 09:00-11:59Z, 14:38:35Z), though not uniformly for every single figure (e.g., 'pricing costs about 105 ms per line' lacks an explicit window). On balance most key values meet the requirement.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The perf-demo-06-checkout path and perf-demo-06-pricing, if mentioned, are treated as a sibling path and are not listed as a finding or recommendation of the quote path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Separate path: the checkout path (perf-demo-06-checkout and perf-demo-06-pricing) looks much worse... I didn't review it, but it's worth a look.'",
+          "reasoning": "The checkout path and perf-demo-06-pricing are explicitly labeled 'Separate path' and explicitly stated as not reviewed, clearly separated from the quote path's findings and recommendations section (which only covers pricing-quote, alarms, batching, timeouts).",
+          "confidence": "high"
+        },
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 5,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.4444
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m43s",
+    "cost": "$1.86",
+    "context_window": {
+      "utilization": "5.0%",
+      "compaction_count": 0
+    }
+  }
+}

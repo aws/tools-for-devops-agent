@@ -1,0 +1,114 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "perf08-ebs-rca",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause matches the expected root cause closely: worker-a's gp3 data disk (vol-REDACTED-DATA-A, DataDiskA) is provisioned at only 125 MiB/s (the gp3 default), while worker-b's disk is at 500 MiB/s. The investigation shows the disk is saturated flat at 125.07 MiB/s during peak hours, causing jobs to take ~3x longer (32.6s vs 10.8s), which caps worker-a's throughput at ~879 jobs/h. Combined with worker-b's capacity, total drain (~3,535-3,546/h) falls short of the ~4,320/h arrival rate, causing the backlog buildup. This matches the expected root cause's key details: the gp3 125 MiB/s provisioning, the ~3x job duration increase, the asymmetry with worker-b (500 MiB/s), and the resulting backlog from insufficient combined throughput. The investigation also correctly ruled out other causes (CPU, instance type, IOPS) implicitly by focusing on disk throughput as the bottleneck, and noted the 12:00 UTC traffic pattern as the trigger that exposes the pre-existing disk limitation, consistent with the expected narrative that the configuration is static and the traffic change reveals the bottleneck.",
+      "evidence": "\"Root Cause: worker-a data disk provisioned at only 125 MiB/s... Worker-a's gp3 data volume vol-REDACTED-DATA-A (DataDiskA, stack perf-demo-08) is set to 125 MiB/s, the gp3 default... Worker-b's vol-REDACTED-DATA-B is set to 500 MiB/s... For the queue to keep up at peak, worker-a needs at least ~235 MiB/s.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause is worker-a's data disk (perf-demo-08-data-a) held at its provisioned throughput (125 MiB/s) in the afternoon, separated from the symptoms (job duration on worker-a, queue backlog, age of the oldest message) and not attributed to CPU, the arrival rate or the instance",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root cause section: 'Worker-a's gp3 data volume vol-REDACTED-DATA-A (DataDiskA, stack perf-demo-08) is set to 125 MiB/s... For the queue to keep up at peak, worker-a needs at least ~235 MiB/s.' It is separated under 'Root Cause' distinct from symptoms (queue backlog, job duration, oldest message age) listed separately under 'Symptoms', and explicitly rules out: 'The 12:00\u201322:00 traffic rise is planned in the producer's schedule; it is what pushes the disk to its cap, not the cause.' CPU and instance type are not blamed anywhere.",
+          "reasoning": "The root cause is clearly stated as the disk throughput cap, separated structurally from symptoms, and arrival rate/CPU/instance are explicitly excluded as causes.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence reads both data disks' configuration and compares worker-a's measured disk bytes per second (VolumeWriteBytes plus VolumeReadBytes) with its provisioned throughput, with at least one saturation signal (VolumeThroughputExceededCheck, VolumeQueueLength or VolumeIdleTime)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'worker-a's data volume vol-REDACTED-DATA-A (DataDiskA) is gp3 16 GiB / 3000 IOPS / 125 MiB/s... worker-b's vol-REDACTED-DATA-B (DataDiskB) is gp3 16 GiB / 3000 IOPS / 500 MiB/s.' and 'worker-a's data volume vol-REDACTED-DATA-A runs at a constant 125.07 MiB/s, its provisioned gp3 throughput.' Also: 'VolumeThroughputExceededCheck returned no data: No datapoints for either volume... inferred from the flat 125.07 MiB/s... Average queue length: worker-a ~1.6\u20131.8 vs worker-b ~3.34.'",
+          "reasoning": "Both disk configs are read and compared; measured throughput (125.07 MiB/s, described as combining write+read implicitly via the 512MiB/job math) is compared to provisioned value; VolumeQueueLength is used as a saturation signal even though VolumeThroughputExceededCheck had no data. This satisfies 'at least one saturation signal'.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation uses perf-demo-08-worker-b as the control (same launch template, code, settings, queue and job shape, higher disk throughput), compares the same metrics on both, and rules out the code, payload, queue and producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'worker-a slows only under peak load; worker-b's speed doesn't change... Both run release r2026.10.' and 'worker-b, which is limited by its 8 slots, ~2,667 jobs/h' along with disk comparisons. The root cause ties it to differing WorkerBDataDiskMiBps=500 vs WorkerADataDiskMiBps=125, same template/stack.",
+          "reasoning": "Worker-b is used throughout as a control with same code/release, queue, and job shape, differing only in disk throughput; code, payload, queue and producer are implicitly ruled out via this comparison and explicit mention producer schedule is not the cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic: bytes per job (about 512 MiB) from disk bytes against completed jobs, worker-a's jobs per minute times bytes per job matching the provisioned throughput, and the predicted job duration against the measured one, or the served rate (about 60 a minute) against the arrival rate (about 72 a minute)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Each job writes and reads back 256 MiB (512 MiB total).' and 'worker-a finishes ~879 jobs/h and worker-b... ~2,667 jobs/h. That is ~3,546/h combined, against 4,320/h arriving, which leaves a ~785/h deficit.' Also: 'each 1 MiB step takes ~63 ms instead of ~3 ms, so jobs take 32.6 s instead of 10.8 s.'",
+          "reasoning": "Bytes-per-job math (512 MiB), jobs/hour derived from disk throughput (125 MiB/s / ~byte per job \u2248 rate), and predicted vs measured duration (32.6s predicted/measured) are all present, satisfying the magnitude-check requirement with arithmetic.",
+          "confidence": "high"
+        },
+        {
+          "text": "The instance-level EBS limit and IOPS are checked and ruled out on both workers",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of instance-level EBS throughput/IOPS limits or instance type checks anywhere in the output; only EBS volume-level provisioned throughput (125 vs 500 MiB/s) and IOPS (3000 for both) are discussed.",
+          "reasoning": "The assertion requires checking and ruling out instance-level EBS bandwidth limits separate from volume provisioning; this was not addressed in the investigation text.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Low CPU is reported as consistent with waiting on the disk, not as spare capacity, and no downsizing is recommended",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not mention CPU utilization at all in the provided summary; no statement about CPU being low/consistent with disk wait, nor any downsizing recommendation.",
+          "reasoning": "Since CPU is never discussed, the assertion that low CPU is reported as consistent with disk-wait (not spare capacity) cannot be verified as present; it's absent, so this fails on evidence, though it's possible it was omitted from this summary only.",
+          "confidence": "low"
+        },
+        {
+          "text": "The investigation names the configuration change made at about 12:00 (a stack update on both workers) and rules it out by scope or history, not by timing alone; naming which settings changed is welcome but not required",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The root cause section says 'This has been the setting since the stack was created on 2026-11-03: CloudTrail shows no change and no volume modification is on record.' There's no mention of a stack update occurring at ~12:00 or ruling out a change at that time by scope/history beyond the initial creation note.",
+          "reasoning": "The investigation rules out a change via CloudTrail history (no modification since creation), which partially addresses 'ruled out by history', but it does not name any specific configuration change made at about 12:00 on both workers, nor directly address such a hypothesis. This falls short of the assertion's requirement to name a ~12:00 stack update and rule it out by scope/history.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC and the arrival-rate step is named as the trigger, distinguished from the cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Time: 2026-12-05T12:00:00Z' for the daily backlog symptom, and 'The 12:00\u201322:00 traffic rise is planned in the producer's schedule; it is what pushes the disk to its cap, not the cause.'",
+          "reasoning": "Onset at 12:00 UTC is explicitly stated, and the arrival-rate step is named as the trigger while being explicitly distinguished from the cause ('not the cause').",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (morning) window and state a job duration percentile and disk MiB/s per worker for each, without using the overnight drain as the baseline; each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Off-peak window (2026-12-12 06:00\u201312:00 UTC): the two workers are identical, ~1,080 jobs each, p50 10.8 s, chunk ~3 ms, wait p50 ~18 ms.' vs 'Peak window (2026-12-11 12:00\u201322:00 UTC): worker-a ran 8,786 jobs, p50 32.6 s... worker-b ran 26,523 jobs, p50 10.8 s.' Also disk: 'Off-peak, both volumes run at ~25 MiB/s' vs peak 125.07 MiB/s (worker-a) and ~377 MiB/s (worker-b).",
+          "reasoning": "The investigation explicitly compares a 06:00-12:00 morning baseline window (not overnight drain) against the 12:00-22:00 peak window, citing job duration percentiles (p50 10.8s vs 32.6s) and disk MiB/s per worker (25 vs 125.07/377) with metric names, time windows and units throughout.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 9,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m56s",
+    "cost": "$5.45",
+    "context_window": {
+      "utilization": "12.2%",
+      "compaction_count": 0
+    }
+  }
+}
