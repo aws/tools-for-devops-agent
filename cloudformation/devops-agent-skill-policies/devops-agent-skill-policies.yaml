@@ -40,6 +40,7 @@ Metadata:
           - EnableOpsaiIncidentTriage
           - EnableStorageEbsOperations
           - EnableAwsPerformanceEfficiencyReview
+          - EnableServerlessOperationReview
       - Label:
           default: Optional Resource Scoping
         Parameters:
@@ -199,6 +200,11 @@ Parameters:
       Support plan).
     AllowedValues: ['true', 'false']
     Default: 'true'
+  EnableServerlessOperationReview:
+    Type: String
+    Description: Serverless operation review skill (adds lambda:GetFunctionConcurrency, lambda:GetFunction and lambda:GetAccountSettings read-only). lambda:GetFunction, scoped to this account's functions, also returns a link to download each function's deployment package, valid for 10 minutes. Set to 'false' to leave all three out; the skill then skips the reserved and account concurrency checks and lists them as not checked.
+    Default: 'true'
+    AllowedValues: ['true', 'false']
 
   EnableConfigAthenaCiAnalysis:
     Type: String
@@ -298,6 +304,7 @@ Conditions:
   SkillOpsaiIncidentTriage: !Equals [!Ref EnableOpsaiIncidentTriage, 'true']
   SkillStorageEbsOperations: !Equals [!Ref EnableStorageEbsOperations, 'true']
   SkillAwsPerformanceEfficiencyReview: !Equals [!Ref EnableAwsPerformanceEfficiencyReview, 'true']
+  SkillServerlessOperationReview: !Equals [!Ref EnableServerlessOperationReview, 'true']
   ConfigAthenaCiAnalysis: !Equals [!Ref EnableConfigAthenaCiAnalysis, 'true']
   SsmAutomationExecutionRead: !Equals [!Ref EnableSsmAutomationExecutionRead, 'true']
   HasConfigDataBucketArn: !Not [!Equals [!Ref ConfigDataBucketArn, '']]
@@ -1052,6 +1059,44 @@ Resources:
             Action:
               - lambda:GetFunction
             Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
+  # serverless-operation-review: only the read actions NOT already granted by
+  # AIDevOpsAgentAccessPolicy. Every other API the skill calls (Lambda list and
+  # configuration reads, API Gateway, Step Functions, DynamoDB, SQS, SNS,
+  # EventBridge, Scheduler, Kinesis, CloudWatch, Logs, IAM reads and
+  # ce:GetCostAndUsage) is covered by the managed policy. GetFunctionConcurrency
+  # feeds the reserved concurrency checks, GetAccountSettings the account
+  # concurrency quota and code storage headroom, and GetFunction the
+  # function-level detail beyond GetFunctionConfiguration. GetFunction also returns
+  # a link to download the deployment package, valid for 10 minutes, so this policy
+  # lets the agent read every function's code in the account. Strictly read-only;
+  # without it the skill reports the skipped checks in its Scope Covered section.
+  # lambda:GetFunctionConcurrency and lambda:GetFunction are also in other skills'
+  # policies; they are repeated here so this skill depends on no other parameter.
+  PolicyServerlessOperationReview:
+    Type: AWS::IAM::Policy
+    Condition: SkillServerlessOperationReview
+    Properties:
+      PolicyName: DevOpsAgentSkill-ServerlessOperationReview
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # Both actions support the Lambda function resource type, so they are
+          # scoped to functions in this account. Region is '*' because the role is
+          # global and the agent reviews every Region of the account.
+          - Sid: ServerlessReviewLambdaFunctionRead
+            Effect: Allow
+            Action:
+              - lambda:GetFunctionConcurrency
+              - lambda:GetFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:*'
+          # GetAccountSettings defines no resource type, so it needs Resource '*'.
+          - Sid: ServerlessReviewLambdaAccountRead
+            Effect: Allow
+            Action:
+              - lambda:GetAccountSettings
+            Resource: '*'
 
 Outputs:
   DevOpsAgentRoleArn:
@@ -1091,6 +1136,7 @@ Outputs:
         - opsai-incident-triage: ${EnableOpsaiIncidentTriage} (bedrock:GetFoundationModelAvailability/GetIngestionJob, bedrock-agentcore:ListAgentRuntimes/GetAgentRuntime/ListGateways/GetGateway)
         - storage-ebs-operations: ${EnableStorageEbsOperations} (ec2:GetEbsEncryptionByDefault/GetEbsDefaultKmsKeyId, dlm:GetLifecyclePolicies/GetLifecyclePolicy, rbin:ListRules/GetRule, fis:GetExperiment, compute-optimizer:GetEBSVolumeRecommendations)
         - aws-performance-efficiency-review: ${EnableAwsPerformanceEfficiencyReview} (compute-optimizer:GetEnrollmentStatus, compute-optimizer:Get*Recommendations for EC2/ASG/EBS/Lambda/ECS/RDS, lambda:GetFunctionConcurrency, trustedadvisor:ListChecks/ListRecommendations/GetRecommendation/ListRecommendationResources)
+        - serverless-operation-review: ${EnableServerlessOperationReview} (lambda:GetFunctionConcurrency, lambda:GetFunction, lambda:GetAccountSettings)
         - aws-systems-manager custom agent add-on: ${EnableSsmAutomationExecutionRead} (ssm:GetAutomationExecution on this account's automation executions, for the per-location settings of multi-account runs; the aws-systems-manager skill itself needs no extra policy)
       Skills covered by AIDevOpsAgentAccessPolicy (no extra policy needed):
         - aws-eks-operations-review, eks-upgrade-readiness, enrich-with-aws-security-agent, crm-production-investigation-guidelines
