@@ -24,7 +24,7 @@ fields, the edge cases and the AWS documentation behind every fact in these sect
 | `TableReadAccountLimitExceeded` | `ReadAccountLimitThrottleEvents` | `ACCOUNT_LIMIT` |
 | `TableWriteAccountLimitExceeded` | `WriteAccountLimitThrottleEvents` | `ACCOUNT_LIMIT` |
 | `IndexReadAccountLimitExceeded` | `ReadAccountLimitThrottleEvents` (GSI) | `ACCOUNT_LIMIT` |
-| `IndexWriteAccountLimitExceeded` | `WriteAccountLimitThrottleEvents` (GSI) | `ACCOUNT_LIMIT` (GSI back pressure from the table-level quota, L-AB614373) |
+| `IndexWriteAccountLimitExceeded` | `WriteAccountLimitThrottleEvents` (GSI) | `ACCOUNT_LIMIT` (GSI back pressure from the table-level write throughput limit, L-AB614373) |
 
 The token names the lever. Two index-write reasons are GSI back pressure in mechanism but keep the
 token of their lever. AWS documents the table-level quota (L-CF0CBE56 reads, L-AB614373 writes) two
@@ -56,7 +56,8 @@ between AWS pages:
   "Throughput exceeds the maximum OnDemandThroughput configured on table or index" and reason
   `TableWriteMaxOnDemandThroughputExceeded`. The CLI's default error format prints
   `throttlingReasons: <complex value>`; `--cli-error-format json` shows the list.
-- `RequestLimitExceeded` is documented for the on-demand account throughput limit and carries
+- `RequestLimitExceeded` is documented for on-demand requests above "the allowed account throughput"
+  (Programming.Errors.html), which is the table-level quota of `ACCOUNT_LIMIT`, and carries
   `AccountLimitExceeded` reasons. Another service's `RequestLimitExceeded` (for example EC2) is API rate
   limiting of that service and goes to `service-quota-check`.
 - Field casing varies by SDK serialization (`reason` and `resource`, or `Reason` and `Resource`).
@@ -315,8 +316,8 @@ Contributor Insights in throttled keys mode before the next occurrence.
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
 - Burst and adaptive capacity:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html
-- Quotas in Amazon DynamoDB (throughput quotas per capacity mode, the DynamoDB Streams write limit,
-  global tables):
+- Quotas in Amazon DynamoDB (throughput quotas per capacity mode, the DynamoDB Streams write limit
+  L-923BEB7A, global tables):
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html
 - DynamoDB endpoints and quotas (quota names and codes):
   https://docs.aws.amazon.com/general/latest/gr/ddb.html
