@@ -16,9 +16,10 @@ its fix.
 **Quota prerequisite.** State it only when a change this skill writes out (a token's own fix, or a
 requested change in part 3 of `SKILL.md`'s four-part answer) sets provisioned capacity or warm
 throughput to a known value (the user's value, or one the reads give) that would pass, on its own or
-in the account-level sum, a quota the lines below hold it to: the table-level quota for the table or
-a GSI, and, for provisioned capacity, the account-level provisioned quota and (on a table with
-DynamoDB Streams enabled) the DynamoDB Streams write limit. Compare with the quota's applied value when a read gave it (the reads are in
+in the account-level sum, a quota the lines below hold it to: the table-level quota (`L-CF0CBE56`
+reads, `L-AB614373` writes) for the table or a GSI, and, for provisioned capacity, the account-level
+provisioned quota (`L-34F6A552` reads, `L-34F8CCC8` writes) and (on a table with DynamoDB Streams
+enabled) the DynamoDB Streams write limit (`L-923BEB7A`). Compare with the quota's applied value when a read gave it (the reads are in
 section (l) of `REFERENCE.md` and `SKILL.md` Step 6), else its default. A default is never compared
 with a quota a current setting it holds already passes: a table-level limit holds the current
 setting of the table and of every GSI in its own direction (read or write), provisioned capacity and
@@ -105,7 +106,7 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
      from a GSI) and track sizes with `ReturnItemCollectionMetrics` set to `SIZE`. Owner:
      `dynamodb-data-health-inspection`, which also takes item size questions.
    - `LimitExceededException` ("Too many operations for a given subscriber.") is the control-plane
-     concurrency limit: at most 500 tables and indexes `CREATING`, `DELETING` or `UPDATING` at once.
+     concurrency limit (`L-1BB77E89`): at most 500 tables and indexes `CREATING`, `DELETING` or `UPDATING` at once.
      No skill owns it; name it in this report.
    - Connection timeouts with no throttle events go to `aws-db-connectivity-pathtrace`, slow
      successful requests to `dynamodb-latency`, throttling from another service to
