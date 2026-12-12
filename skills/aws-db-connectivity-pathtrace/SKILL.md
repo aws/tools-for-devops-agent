@@ -1,6 +1,6 @@
 ---
 name: aws-db-connectivity-pathtrace
-description: "Run a live hop-by-hop trace of the actual network path from a failing client to an Amazon RDS, Aurora, DocumentDB, or DynamoDB endpoint and name the exact break point. Use this skill instead of answering from general connectivity knowledge whenever a user reports a database connection problem: connection timeout, connection refused, cannot connect, TLS or certificate verify failures, DNS resolution failures, cross-VPC or cross-account access, RDS Proxy issues (pinning, target group, four-rule SG shape), server-rejected sessions where an engine error code proves the network good (ERROR 1040, Access denied, SQLSTATE 53300 or 28P01, DocumentDB auth errors), connection-limit exhaustion and storms, IAM database authentication failures, and reader-endpoint DNS caching. Also runs a proactive review mode with recommended alarms. Reactive break-point diagnosis, not a posture audit. Control-plane, read-only, recommend-only."
+description: "Run a live hop-by-hop trace of the network path from a failing client to an Amazon RDS, Aurora, DocumentDB, or DynamoDB endpoint and name the break point. Use this skill instead of answering from general connectivity knowledge whenever a user reports a database connection problem: connection timeout, connection refused, cannot connect, TLS or certificate verify failures, DNS resolution failures, cross-VPC or cross-account network paths, RDS Proxy issues (pinning, target group, four-rule SG shape), server-rejected sessions where an engine error code proves the network good (ERROR 1040, MySQL Access denied, SQLSTATE 53300 or 28P01, DocumentDB auth errors), connection-limit exhaustion and storms, RDS and Aurora IAM database authentication failures, and reader-endpoint DNS caching. A DynamoDB AccessDeniedException goes to dynamodb-access-denied-investigation. Also runs a proactive review mode with recommended alarms. Reactive break-point diagnosis, not a posture audit. Control-plane, read-only, recommend-only."
 metadata:
   version: "1.0.0"
   author: vgaglia-aws
@@ -28,14 +28,15 @@ Invoke this skill when the user reports any of:
   (the server-rejected class where the network path is already proven good).
 - Connections through **RDS Proxy** failing or exhausting while direct
   connections work (pinning, target-group state, the four-rule SG shape).
-- IAM database authentication failures, including the roughly 15-minute
-  periodic pattern of token expiry.
+- RDS and Aurora IAM database authentication failures (a login with an IAM
+  authentication token), including the roughly 15-minute periodic pattern of
+  token expiry.
 - "TLS / SSL handshake failed", "certificate verify failed", "server does not
   support SSL".
 - "DNS resolution failed", "unknown host", "the endpoint won't resolve", and
   "we added readers and nothing improved" (reader-endpoint caching).
 - "It worked from EC2 but not from Lambda / on-premises / another VPC / another
-  account", "cross-VPC" or "cross-account" database access.
+  account", "cross-VPC" or "cross-account" network paths to a database.
 - "My app can't reach DynamoDB from inside the VPC" (VPC endpoint path).
 - A proactive database connectivity review with no incident (`review` mode):
   posture, subnet-group coverage, certificate currency, connection headroom,
@@ -55,6 +56,13 @@ IAM or Secrets Manager authentication, audit logging, backup retention): route
 it to a database security-posture skill. This skill answers only "why can this
 one client not connect": it reports an over-permissive rule only as LOW
 hygiene, and may name `PubliclyAccessible=true` as the required fix.
+
+Do NOT use this skill for a DynamoDB authorization failure. A DynamoDB
+`AccessDeniedException` goes to `dynamodb-access-denied-investigation`,
+including a cross-account one and one that names a VPC endpoint policy. This
+skill keeps the network path to a DynamoDB endpoint (the Step 3 walk, such as
+a connection timeout from inside a VPC), and the engine login errors and IAM
+database authentication failures listed under When to Use.
 
 Do NOT use this skill to read traffic evidence. VPC Flow Logs, packet captures
 (tcpdump, Wireshark, tshark), the question of whether a security group or a
