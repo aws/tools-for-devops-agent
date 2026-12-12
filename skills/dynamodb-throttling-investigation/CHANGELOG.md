@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to the dynamodb-throttling-investigation skill are documented here.
+This project adheres to Semantic Versioning.
+
+## 1.0.0
+
+Initial release.
+
+- Classifies an Amazon DynamoDB throttle by the ceiling it hit and returns one verdict token per
+  finding from a closed set: `KEY_RANGE`, `PROVISIONED`, `GSI_BACKPRESSURE`, `ONDEMAND_MAX`,
+  `ACCOUNT_LIMIT`, `ONDEMAND_RAMP`, `INCONCLUSIVE` and `NOT_A_THROTTLE`. Every verdict, chat replies
+  included, says whether a DynamoDB throughput quota increase applies; only `ACCOUNT_LIMIT` gets one,
+  and for `INCONCLUSIVE` the answer is not known until the one check that would decide.
+- Reads the `ThrottlingReasons` reason and resource ARN first and maps all 16 reasons to a token,
+  matching on the reason name rather than the exception class or message. When asked to check,
+  investigate or review, or when an incident is open, it also reads the table configuration and the
+  eight cause-specific CloudWatch throttle metrics per table and per GSI, with the rules for GSI
+  dimensions, empty series and the once-per-request `ThrottledRequests` count; without a reason, a
+  nonzero cause-specific series decides the token. A described symptom is answered from the skill's
+  own rules (Steps 1, 4 and 7), with the live check offered in one line.
+- Recognises GSI back pressure from an `IndexWriteProvisionedThroughputExceeded` or
+  `IndexWriteKeyRangeThroughputExceeded` reason on a base-table write (the index ARN in the exception
+  names the GSI), explains auto scaling lag (two consecutive minutes above the target, to which its
+  CloudWatch alarms can add up to a few minutes, then several minutes for `UpdateTable`; spikes more
+  than a minute apart might not trigger it), and separates a hot or rolling partition (3,000 read
+  units and 1,000 write units per second per partition) from on-demand ramp growth on a table or on
+  reads from an index, whose onset is per-second consumption above the table's or index's own warm
+  throughput or, for a table, double its previous peak within 30 minutes of last reaching it, with
+  throttles spread over many keys that stopped as the table or index scaled.
+- When the token is `KEY_RANGE` or `ONDEMAND_RAMP` or a GSI partition key is suspected, and when asked
+  to check, investigate or review, or when an incident is open, uses Contributor Insights reports for
+  key-level evidence: the most throttled keys and, for GSI key skew, the GSI's most accessed keys.
+  Reports the hot key as not determinable when Contributor Insights is off.
+- For the account-level case, hands the filing to the user or `service-quota-check`. When asked to
+  check, investigate or review, or when an incident is open, it first reads quota codes L-CF0CBE56
+  and L-AB614373 (default 40,000 each), checks for a pending request and covers global table replica
+  Regions.
+- Gives the exact fix per ceiling (listed per token in the Key Capabilities table of `README.md`).
+  It states that a DynamoDB throughput quota is raised first, as a prerequisite of a change and not
+  a fix of the throttle, only when a fix or a requested change it writes out sets provisioned
+  capacity or warm throughput to a known value (the full condition is in section (j) of
+  `references/RULES-AND-FIXES.md`), for example a table raised from 2,000 to 50,000 WCU with the
+  table-level write limit (L-AB614373) at its 40,000 default; with no value, it states no quota
+  prerequisite. A provisioned change with a value also gets a check of the Region's provisioned
+  total against the account-level provisioned quota (L-34F6A552 for reads, L-34F8CCC8 for writes)
+  before it is applied.
+  It also gives false-signal rules, severity levels, a review mode before a peak event and an
+  escalation packet for AWS Support, added on the conditions of the "Escalation packet and the
+  inconclusive path" section of `SKILL.md`.
+- Names its boundary with `dynamodb-data-health-inspection`, `dynamodb-latency`, `service-quota-check`,
+  `aws-db-connectivity-pathtrace`, `aws-performance-efficiency-review` and
+  `live-streaming-event-readiness-review`, and says to use it, not `service-quota-check`, for a
+  DynamoDB throttle. A question asked in the same request about items near the 400 KB limit, whether
+  TTL is deleting anything, unused indexes or latency is named for its skill and left to it; the
+  throttle ceiling classification and its fix, item sizes in the read and write unit arithmetic and
+  TTL deletes counted as replica writes stay here.
+- Read-only, recommend-only and control-plane only: no item reads, no table, scaling, Contributor
+  Insights or quota changes. `automation/iam-policy.json` lists the 20 read actions it uses, all
+  inside the default agent policy.
+- Evals: 21 functional cases in `evals/evals.json` (16 positives, 5 negatives).
