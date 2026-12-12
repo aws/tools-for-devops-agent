@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "agent-space-REDACTED-23",
+    "executionId": "3862cbe9-11f6-4c02-bceb-dd3c4dfb8f34",
+    "recordId": "8c01c89e-a60c-4936-8327-b542c16ec4b7",
+    "content": "{\"id\": \"8eb1637e-d207-4716-84e2-9716d6992f7d\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Enabling X-Ray Tracing for CloudFormation Lambda\"}]}",
+    "createdAt": "2026-12-12T15:50:48.258000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "agent-space-REDACTED-23",
+    "executionId": "3862cbe9-11f6-4c02-bceb-dd3c4dfb8f34",
+    "recordId": "afb6be6d-905c-4575-bbe5-148ca7b29a22",
+    "content": "{\"id\": \"afb6be6d-905c-4575-bbe5-148ca7b29a22\", \"role\": \"user\", \"content\": [{\"text\": \"How do I turn on AWS X-Ray active tracing for a Lambda function deployed with CloudFormation?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-12T15:50:48.337000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "agent-space-REDACTED-23",
+    "executionId": "3862cbe9-11f6-4c02-bceb-dd3c4dfb8f34",
+    "recordId": "f03ad7a8-abaf-4024-9ec6-9f2d81a46662",
+    "content": "{\"id\": \"8c5526dd-f8a0-4b5d-8dd0-e4ac005ffd82\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a general AWS how-to question, so I can probably answer it directly without any product-specific lookup. The setup is `TracingConfig` with Mode set to Active, and the execution role needs the X-Ray write permissions, namely `xray:PutTraceSegments` and `xray:PutTelemetryRecords`, which the `AWSXRayDaemonWriteAccess` managed policy covers. I could verify it, but I'm confident enough to answer now.\\n\\n\"}]}",
+    "createdAt": "2026-12-12T15:50:51.143000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "agent-space-REDACTED-23",
+    "executionId": "3862cbe9-11f6-4c02-bceb-dd3c4dfb8f34",
+    "recordId": "099d5d98-9a60-4bbc-b583-23e3712f80d2",
+    "content": "{\"id\": \"b7d23a30-ec81-4d32-8727-f38f72049bd7\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"10\"}]}",
+    "createdAt": "2026-12-12T15:50:51.185000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "agent-space-REDACTED-23",
+    "executionId": "3862cbe9-11f6-4c02-bceb-dd3c4dfb8f34",
+    "recordId": "e28263e7-e84d-456e-85d9-b4d8b8d7da36",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-12T15:50:56.808000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "agent-space-REDACTED-23",
+    "executionId": "3862cbe9-11f6-4c02-bceb-dd3c4dfb8f34",
+    "recordId": "ac404d18-c6ec-47cf-8129-9aaa3f47724e",
+    "content": "{\"id\": \"ac404d18-c6ec-47cf-8129-9aaa3f47724e\", \"role\": \"assistant\", \"content\": [{\"text\": \"Set `TracingConfig` to `Active` on the `AWS::Lambda::Function` resource. If you use SAM, set `Tracing: Active` instead.\\n\\n## CloudFormation\\n\\n```yaml\\nResources:\\n  MyFunctionRole:\\n    Type: AWS::IAM::Role\\n    Properties:\\n      AssumeRolePolicyDocument:\\n        Version: \\\"2012-10-17\\\"\\n        Statement:\\n          - Effect: Allow\\n            Principal: { Service: lambda.amazonaws.com }\\n            Action: sts:AssumeRole\\n      ManagedPolicyArns:\\n        - [redacted ARN]\\n        - [redacted ARN]   # lets the function send traces\\n\\n  MyFunction:\\n    Type: AWS::Lambda::Function\\n    Properties:\\n      FunctionName: my-function\\n      Runtime: python3.12\\n      Handler: index.handler\\n      Role: !GetAtt MyFunctionRole.Arn\\n      Code:\\n        ZipFile: |\\n          def handler(event, context):\\n              return \\\"ok\\\"\\n      TracingConfig:\\n        Mode: Active        # default is PassThrough\\n```\\n\\n## SAM\\n\\n```yaml\\nTransform: AWS::Serverless-2016-10-31\\nResources:\\n  MyFunction:\\n    Type: AWS::Serverless::Function\\n    Properties:\\n      Handler: index.handler\\n      Runtime: python3.12\\n      CodeUri: src/\\n      Tracing: Active       # SAM adds the X-Ray permissions to the role for you\\n```\\n\\nYou can also set it for every function at once with `Globals: Function: Tracing: Active`.\\n\\n## Notes\\n\\n- **IAM permissions:** the execution role needs `xray:PutTraceSegments` and `xray:PutTelemetryRecords`. Lambda doesn't add them for you in plain CloudFormation. You can attach `AWSXRayDaemonWriteAccess`, as above, or write an inline policy with just those two actions. Without them, tracing looks enabled but no traces appear.\\n- **What Active mode gives you:** Lambda samples and traces invocations. The trace includes the Lambda service segment and the function segment, with the invocation, initialization and overhead timings.\\n- **Downstream calls:** to see traces for AWS SDK calls, HTTP calls or database queries, instrument your code. You can use the AWS X-Ray SDK or, more commonly now, OpenTelemetry through the ADOT Lambda layer.\\n- **Upstream sampling:** if the caller is already traced, such as API Gateway with tracing on, Lambda follows the upstream sampling decision. Otherwise it samples roughly 1 request per second plus 5% of additional requests.\\n- **API Gateway:** to get end-to-end traces, also enable tracing on the stage. For REST APIs, set `TracingEnabled: true` on `AWS::ApiGateway::Stage`.\\n- **Verify:** after you deploy and invoke the function, run `aws lambda get-function-configuration --function-name my-function --query TracingConfig`. It should return `Mode: Active`.\\n\\nI can check your deployed function's current tracing mode and role permissions if you'd like. Give me the function name and Region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-12T15:50:56.851000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "agent-space-REDACTED-23",
+    "executionId": "3862cbe9-11f6-4c02-bceb-dd3c4dfb8f34",
+    "recordId": "32bbaad4-949a-4870-8418-687fce76a535",
+    "content": "{\"id\": \"5c633177-f613-4171-ba3f-0cf5eed1a295\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Set `TracingConfig` to `Active` on the `AWS::Lambda::Function` resource. If you use SAM, set `Tracing: Active` instead.\\n\\n## CloudFormation\\n\\n```yaml\\nResources:\\n  MyFunctionRole:\\n    Type: AWS::IAM::Role\\n    Properties:\\n      AssumeRolePolicyDocument:\\n        Version: \\\"2012-10-17\\\"\\n        Statement:\\n          - Effect: Allow\\n            Principal: { Service: lambda.amazonaws.com }\\n            Action: sts:AssumeRole\\n      ManagedPolicyArns:\\n        - [redacted ARN]\\n        - [redacted ARN]   # lets the function send traces\\n\\n  MyFunction:\\n    Type: AWS::Lambda::Function\\n    Properties:\\n      FunctionName: my-function\\n      Runtime: python3.12\\n      Handler: index.handler\\n      Role: !GetAtt MyFunctionRole.Arn\\n      Code:\\n        ZipFile: |\\n          def handler(event, context):\\n              return \\\"ok\\\"\\n      TracingConfig:\\n        Mode: Active        # default is PassThrough\\n```\\n\\n## SAM\\n\\n```yaml\\nTransform: AWS::Serverless-2016-10-31\\nResources:\\n  MyFunction:\\n    Type: AWS::Serverless::Function\\n    Properties:\\n      Handler: index.handler\\n      Runtime: python3.12\\n      CodeUri: src/\\n      Tracing: Active       # SAM adds the X-Ray permissions to the role for you\\n```\\n\\nYou can also set it for every function at once with `Globals: Function: Tracing: Active`.\\n\\n## Notes\\n\\n- **IAM permissions:** the execution role needs `xray:PutTraceSegments` and `xray:PutTelemetryRecords`. Lambda doesn't add them for you in plain CloudFormation. You can attach `AWSXRayDaemonWriteAccess`, as above, or write an inline policy with just those two actions. Without them, tracing looks enabled but no traces appear.\\n- **What Active mode gives you:** Lambda samples and traces invocations. The trace includes the Lambda service segment and the function segment, with the invocation, initialization and overhead timings.\\n- **Downstream calls:** to see traces for AWS SDK calls, HTTP calls or database queries, instrument your code. You can use the AWS X-Ray SDK or, more commonly now, OpenTelemetry through the ADOT Lambda layer.\\n- **Upstream sampling:** if the caller is already traced, such as API Gateway with tracing on, Lambda follows the upstream sampling decision. Otherwise it samples roughly 1 request per second plus 5% of additional requests.\\n- **API Gateway:** to get end-to-end traces, also enable tracing on the stage. For REST APIs, set `TracingEnabled: true` on `AWS::ApiGateway::Stage`.\\n- **Verify:** after you deploy and invoke the function, run `aws lambda get-function-configuration --function-name my-function --query TracingConfig`. It should return `Mode: Active`.\\n\\nI can check your deployed function's current tracing mode and role permissions if you'd like. Give me the function name and Region.\"}]}",
+    "createdAt": "2026-12-12T15:50:56.894000+00:00",
+    "recordType": "final_response"
+  }
+]
