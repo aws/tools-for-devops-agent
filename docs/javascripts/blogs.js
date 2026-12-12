@@ -124,8 +124,13 @@
       status.textContent = "Showing " + shown + " of " + items.length + " " + noun;
       empty.hidden = shown !== 0;
 
-      var next = new URLSearchParams();
-      FILTERS.forEach(function (k) { if (controls[k].value !== defaults[k]) next.set(k, controls[k].value); });
+      // Keep any parameter this page does not own, such as Material's own ?h=
+      // search-highlight term, rather than dropping it on the first filter change.
+      var next = new URLSearchParams(window.location.search);
+      FILTERS.forEach(function (k) {
+        if (controls[k].value !== defaults[k]) next.set(k, controls[k].value);
+        else next.delete(k);
+      });
       var query = next.toString();
       history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
     }

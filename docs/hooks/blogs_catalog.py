@@ -35,7 +35,14 @@ REQUIRED = {
     "title": str, "url": str, "authors": list, "date": str, "source": str,
     "official": bool, "format": str, "description": str, "tags": list,
 }
-URL_RE = re.compile(r"^https://[^\s\"'<>]+$")
+# The host carries no "@", so a URL with credentials in it cannot be published
+# verbatim. A path may contain "@", as an author URL on some sites does.
+URL_RE = re.compile(r"^https://[^\s\"'<>@/]+(/[^\s\"'<>]*)?$")
+# Optional "duration" for a video or audio entry, as shown on the source: M:SS or H:MM:SS.
+DURATION_RE = re.compile(r"^(\d+:)?\d{1,2}:\d{2}$")
+# A date must be canonical ISO. date.fromisoformat() also accepts "20261201",
+# which sorts above every real date and defeats the date filter.
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 _posts: list = []
 
@@ -101,13 +108,23 @@ def _load_posts(path: Path, tags: set) -> list:
             errors.append(f"{where}: url is listed twice")
         urls.add(p["url"])
         try:
+            if not DATE_RE.match(p["date"]):
+                raise ValueError("not canonical YYYY-MM-DD")
             datetime.date.fromisoformat(p["date"])
         except ValueError:
             errors.append(f"{where}: date must be YYYY-MM-DD")
+        if "duration" in p and not (
+            isinstance(p["duration"], str) and DURATION_RE.match(p["duration"])
+        ):
+            errors.append(f"{where}: duration must look like 7:58 or 1:00:36")
         if p["format"] not in dict(FORMATS):
             errors.append(f"{where}: format must be one of {', '.join(dict(FORMATS))}")
-        if not p["authors"] or not all(isinstance(a, str) and a for a in p["authors"]):
+        if not p["authors"] or not all(isinstance(a, str) and a.strip() for a in p["authors"]):
             errors.append(f"{where}: authors must list at least one name")
+        if not str(p["source"]).strip():
+            errors.append(f"{where}: source must not be empty")
+        if len(p["tags"]) != len(set(p["tags"])):
+            errors.append(f"{where}: the same tag is listed twice")
         if not p["title"].strip() or not p["description"].strip():
             errors.append(f"{where}: title and description must not be empty")
         if not p["tags"]:
@@ -157,7 +174,9 @@ def _render_post(p: dict) -> str:
         f'<p class="blog-post-title"><a href="{e(p["url"])}" target="_blank" rel="noopener">{e(p["title"])}</a></p>'
         f'<div class="skill-meta">{badge} <span class="skill-author">'
         f'<time datetime="{e(p["date"])}">{day.day} {day:%b %Y}</time>'
-        f' · {e(", ".join(p["authors"]))} · {e(p["source"])}</span></div>'
+        f' · {e(", ".join(p["authors"]))} · {e(p["source"])}'
+        + (f' · {e(p["duration"])}' if p.get("duration") else "")
+        + "</span></div>"
         f'<p>{e(p["description"])}</p>'
         f'<div class="skill-tags">{tags}</div>'
         "</article>"
