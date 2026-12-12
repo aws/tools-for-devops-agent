@@ -47,6 +47,13 @@ not trigger on.
   `enableDnsHostnames`), endpoint choice (cluster vs instance, reader vs writer),
   and client-side DNS caching. Use `aws-vpc-dns-investigation` for DNS
   control-plane issues; use this skill for database connectivity.
+- **dynamodb-access-denied-investigation**: covers a DynamoDB
+  `AccessDeniedException`, including a cross-account one and one that names a
+  VPC endpoint policy. This skill covers the network path to a DynamoDB
+  endpoint, such as a connection timeout from inside a VPC, and keeps the
+  engine login errors and IAM database authentication failures that SKILL.md
+  lists under When to Use. Use `dynamodb-access-denied-investigation` for a
+  DynamoDB authorization failure; use this skill for database connectivity.
 
 ## Inputs
 
