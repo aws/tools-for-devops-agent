@@ -231,7 +231,8 @@ AWS managed policy `AIDevOpsAgentAccessPolicy`, so the default agent role needs 
   `dynamodb:table:WriteCapacityUnits` and `dynamodb:index:WriteCapacityUnits`) for `MinCapacity`,
   `MaxCapacity` and `SuspendedState`; `DescribeScalingPolicies` for the target utilization;
   `DescribeScalingActivities` for when capacity changed; `dynamodb:DescribeLimits` (at most once a
-  minute) for the provisioned maximums per table and per account.
+  minute) for `AccountMaxReadCapacityUnits`, `AccountMaxWriteCapacityUnits`, `TableMaxReadCapacityUnits`
+  and `TableMaxWriteCapacityUnits`.
 - Global tables: `dynamodb:DescribeTableReplicaAutoScaling`, `dynamodb:DescribeGlobalTable` (version
   2017.11.29 Legacy only) and `dynamodb:DescribeTimeToLive` (TTL deletes replicate as replica writes).
 - Discovery (`SKILL.md` Inputs and discovery): throttle counters publish only when throttling occurs
