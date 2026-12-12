@@ -7,7 +7,8 @@ actions in five statements. Attach it to the role AWS Ops Agent (formerly AWS De
 
 - **`DynamoDBTableConfigurationRead`**: `DescribeTable` (capacity mode, provisioned and on-demand
   throughput, warm throughput, GSIs, LSIs, replicas), `ListTables` (finding tables in a review),
-  `DescribeLimits` (provisioned maximums per table and per account), `DescribeTimeToLive` (TTL deletes
+  `DescribeLimits` (`AccountMaxReadCapacityUnits`, `AccountMaxWriteCapacityUnits`,
+  `TableMaxReadCapacityUnits` and `TableMaxWriteCapacityUnits`), `DescribeTimeToLive` (TTL deletes
   replicate as writes to every replica of a global table), `DescribeGlobalTable` (version 2017.11.29
   global tables only) and `DescribeTableReplicaAutoScaling` (auto scaling across replicas).
 - **`DynamoDBContributorInsightsRead`**: `DescribeContributorInsights` (status, mode and rule names for
@@ -18,8 +19,9 @@ actions in five statements. Attach it to the role AWS Ops Agent (formerly AWS De
   actually changed), for provisioned tables and their GSIs.
 - **`CloudWatchMetricsAndInsightsRead`**: `GetMetricData` and `GetMetricStatistics` (the eight
   cause-specific throttle metrics, the aggregate throttle metrics, consumed and provisioned capacity,
-  the on-demand and account maximums), `ListMetrics` (finding the tables and GSIs that throttled
-  recently), `GetInsightRuleReport` (the Contributor Insights most-throttled-keys report and, for GSI
+  the on-demand maximums, and the table-level quota (L-CF0CBE56 reads, L-AB614373 writes) as
+  `AccountMaxTableLevelReads` and `AccountMaxTableLevelWrites`), `ListMetrics` (finding the tables
+  and GSIs that throttled recently), `GetInsightRuleReport` (the Contributor Insights most-throttled-keys report and, for GSI
   key skew, the GSI's most-accessed-keys report) and `DescribeAlarms` (whether a throttle alarm
   exists, in a review).
 - **`ServiceQuotasRead`**: `GetServiceQuota`, `ListServiceQuotas` and `GetAWSDefaultServiceQuota` (the
