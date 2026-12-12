@@ -1,11 +1,12 @@
 """
-MkDocs hook: renders the Blogs page from docs/blogs/posts.json.
+MkDocs hook: renders the Blogs and Videos pages from docs/blogs/posts.json.
 
 At build time:
 - Checks docs/blogs/posts.json and docs/blogs/tags.json. An error stops the
   build, so `mkdocs build --strict` in CI catches a bad entry before it merges.
-- Replaces the <!-- blog-posts --> marker in docs/blogs/index.md with one
-  section per format (written, video, audio), newest post first.
+- Replaces the <!-- blog-posts --> marker on each page in PAGES with that
+  page's posts, newest first. The Blogs page lists written and audio posts,
+  and the Videos page lists videos.
 
 The posts are static HTML, so the list works without JavaScript and the site
 search indexes it. docs/javascripts/blogs.js adds the search and filters.
@@ -23,14 +24,25 @@ except ImportError:  # the unit tests run without mkdocs installed
     class PluginError(Exception):
         pass
 
-PAGE = "blogs/index.md"
 MARKER = "<!-- blog-posts -->"
 FORMATS = [("written", "Written"), ("video", "Video"), ("audio", "Audio")]
+# Page source path -> the formats it lists. Every format must be on one page.
+PAGES = {
+    "blogs/index.md": ["written", "audio"],
+    "videos/index.md": ["video"],
+}
 REQUIRED = {
     "title": str, "url": str, "authors": list, "date": str, "source": str,
     "official": bool, "format": str, "description": str, "tags": list,
 }
-URL_RE = re.compile(r"^https://[^\s\"'<>]+$")
+# The host carries no "@", so a URL with credentials in it cannot be published
+# verbatim. A path may contain "@", as an author URL on some sites does.
+URL_RE = re.compile(r"^https://[^\s\"'<>@/]+(/[^\s\"'<>]*)?$")
+# Optional "duration" for a video or audio entry, as shown on the source: M:SS or H:MM:SS.
+DURATION_RE = re.compile(r"^(\d+:)?\d{1,2}:\d{2}$")
+# A date must be canonical ISO. date.fromisoformat() also accepts "20261201",
+# which sorts above every real date and defeats the date filter.
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 _posts: list = []
 
@@ -43,11 +55,12 @@ def on_pre_build(config, **kwargs):
 
 
 def on_page_markdown(markdown, page, config, files, **kwargs):
-    if page.file.src_uri != PAGE:
+    formats = PAGES.get(page.file.src_uri)
+    if formats is None:
         return markdown
     if MARKER not in markdown:
-        raise PluginError(f"{PAGE} must contain {MARKER}")
-    return markdown.replace(MARKER, _render(_posts))
+        raise PluginError(f"{page.file.src_uri} must contain {MARKER}")
+    return markdown.replace(MARKER, _render(_posts, formats))
 
 
 def _load_json(path: Path):
@@ -95,13 +108,23 @@ def _load_posts(path: Path, tags: set) -> list:
             errors.append(f"{where}: url is listed twice")
         urls.add(p["url"])
         try:
+            if not DATE_RE.match(p["date"]):
+                raise ValueError("not canonical YYYY-MM-DD")
             datetime.date.fromisoformat(p["date"])
         except ValueError:
             errors.append(f"{where}: date must be YYYY-MM-DD")
+        if "duration" in p and not (
+            isinstance(p["duration"], str) and DURATION_RE.match(p["duration"])
+        ):
+            errors.append(f"{where}: duration must look like 7:58 or 1:00:36")
         if p["format"] not in dict(FORMATS):
             errors.append(f"{where}: format must be one of {', '.join(dict(FORMATS))}")
-        if not p["authors"] or not all(isinstance(a, str) and a for a in p["authors"]):
+        if not p["authors"] or not all(isinstance(a, str) and a.strip() for a in p["authors"]):
             errors.append(f"{where}: authors must list at least one name")
+        if not str(p["source"]).strip():
+            errors.append(f"{where}: source must not be empty")
+        if len(p["tags"]) != len(set(p["tags"])):
+            errors.append(f"{where}: the same tag is listed twice")
         if not p["title"].strip() or not p["description"].strip():
             errors.append(f"{where}: title and description must not be empty")
         if not p["tags"]:
@@ -114,14 +137,18 @@ def _load_posts(path: Path, tags: set) -> list:
     return sorted(data, key=lambda p: (p["date"], p["title"]), reverse=True)
 
 
-def _render(posts: list) -> str:
+def _render(posts: list, formats: list) -> str:
+    """Render one list per format. A heading is added only when the page has more than one."""
+    groups = [
+        (fmt, heading, [p for p in posts if p["format"] == fmt])
+        for fmt, heading in FORMATS if fmt in formats
+    ]
+    groups = [g for g in groups if g[2]]
     out = []
-    for fmt, heading in FORMATS:
-        items = [p for p in posts if p["format"] == fmt]
-        if not items:
-            continue
-        out.append(f"## {heading} {{ #{fmt} }}\n")
-        out.append(f'<div class="skill-group blog-list" data-format="{fmt}">')
+    for fmt, heading, items in groups:
+        if len(groups) > 1:
+            out.append(f"## {heading} {{ #{fmt} }}\n")
+        out.append(f'<div class="blog-list" data-format="{fmt}">')
         out.extend(_render_post(p) for p in items)
         out.append("</div>\n")
     return "\n".join(out)
@@ -147,7 +174,9 @@ def _render_post(p: dict) -> str:
         f'<p class="blog-post-title"><a href="{e(p["url"])}" target="_blank" rel="noopener">{e(p["title"])}</a></p>'
         f'<div class="skill-meta">{badge} <span class="skill-author">'
         f'<time datetime="{e(p["date"])}">{day.day} {day:%b %Y}</time>'
-        f' · {e(", ".join(p["authors"]))} · {e(p["source"])}</span></div>'
+        f' · {e(", ".join(p["authors"]))} · {e(p["source"])}'
+        + (f' · {e(p["duration"])}' if p.get("duration") else "")
+        + "</span></div>"
         f'<p>{e(p["description"])}</p>'
         f'<div class="skill-tags">{tags}</div>'
         "</article>"

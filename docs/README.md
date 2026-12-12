@@ -30,7 +30,7 @@ Both workflows install `mkdocs-material==9.6.14`. The dependencies of that packa
 |---|---|
 | `index.md` | Home page. It uses HTML blocks styled by `stylesheets/extra.css`. |
 | `getting-started.md` | Hand-written page. |
-| `blogs/` | The Blogs page and its data. See [Blogs page](#blogs-page). |
+| `blogs/`, `videos/` | The Blogs and Videos pages and their shared data. See [Blogs and Videos pages](#blogs-and-videos-pages). |
 | `skills/index.md`, `custom-agents/index.md`, `mcp-servers/index.md` | Catalog pages. Each holds an empty `<div>` that `javascripts/catalog.js` fills with cards. |
 | `hooks/*.py` | MkDocs hooks that generate the catalog data and pages at build time. |
 | `javascripts/catalog.js` | Reads the generated JSON and renders the catalog cards and group-by buttons. Output is sanitised with DOMPurify, which loads from jsDelivr. |
@@ -67,17 +67,17 @@ The setting keeps that tier off the site until it launches. To list the skills, 
 
 While it's `false`, the strict build fails if another page names one of these skills, such as a custom agent that needs one or a connector that lists one, and the log names the page. The check reads each page's Markdown and front matter, links included. A page names `my-skill` with its folder name in any case (`my-skill`, `_my-skill_`, `My-Skill`), or with its display name with each word capitalized (`My Skill`, `MY SKILL`), even across a line break. Lowercase words such as "my skill" don't count, since they're usually just words. A name counts only as a whole word, so `my-skill-report` and `my-skills` don't name `my-skill`, and nor does `My Skill Report` when `my-skill-report` is another skill, custom agent, connector or MCP server.
 
-## Blogs page
+## Blogs and Videos pages
 
-The Blogs page lists blog posts, videos and audio about AWS Ops Agent (formerly AWS DevOps Agent). Its content is data, not Markdown:
+The Blogs page lists written posts (and audio, when there is any) about AWS Ops Agent (formerly AWS DevOps Agent), and the Videos page lists videos. Both pages read the same data, not Markdown:
 
 | File | Purpose |
 |---|---|
 | `blogs/posts.json` | One entry per post. |
 | `blogs/tags.json` | The tags a post can use, the source-site spellings each tag replaces (`aliases`), and source-site tags that are not used (`ignored_platform_tags`). |
-| `blogs/index.md` | The page introduction and notice. The hook puts the posts where `<!-- blog-posts -->` is. |
+| `blogs/index.md`, `videos/index.md` | Each page's introduction and notice. The hook puts the page's posts where `<!-- blog-posts -->` is. `PAGES` in the hook sets which formats each page lists. |
 | `hooks/blogs_catalog.py` | Checks both JSON files and renders the posts as static HTML, one section per format. |
-| `javascripts/blogs.js` | Adds the search box and the tag, source, publisher and date filters. Filters are kept in the URL query, so a filtered view can be shared. |
+| `javascripts/blogs.js` | Adds the search box and the tag, source, publisher and date filters. Both pages show the last 3 months at first; `data-default-since` on the page's `blog-filters` element changes that. A filter that differs from its default is kept in the URL query, so a filtered view can be shared. |
 
 To add a post, add an entry to `blogs/posts.json`:
 
@@ -95,8 +95,8 @@ To add a post, add an entry to `blogs/posts.json`:
 }
 ```
 
-- `official` is `true` only for posts on the [AWS Blogs](https://aws.amazon.com/blogs/). It describes the site, not the author. Anyone with an AWS Builder ID can publish on [AWS Builder Center](https://builder.aws.com/), so a Builder Center post is `false`, even when an AWS employee wrote it.
-- `format` is `written`, `video` or `audio`.
+- `official` is `true` only for posts on the [AWS Blogs](https://aws.amazon.com/blogs/) and videos on a channel that AWS owns. It describes the site or channel, not the author. Anyone with an AWS Builder ID can publish on [AWS Builder Center](https://builder.aws.com/), so a Builder Center post is `false`, even when an AWS employee wrote it.
+- `format` is `written`, `video` or `audio`. A `video` entry appears on the Videos page.
 - Use the date shown on the post, not a search engine's date.
 - Use one to five tags from `blogs/tags.json`. To pick them, find the post's tags on its own site in the `aliases` lists. Add a new tag only when no tag fits, and add the source-site spelling to its `aliases`.
 - Copy the title exactly as the post shows it.
