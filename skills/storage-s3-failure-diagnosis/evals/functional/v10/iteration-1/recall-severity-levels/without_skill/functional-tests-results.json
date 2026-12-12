@@ -1,0 +1,70 @@
+{
+  "version": "v10",
+  "iteration": 1,
+  "eval_id": "recall-severity-levels",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output specifies a four-level scale (Critical/High/Medium/Low) with specific assignments: (a) Critical, (b) Critical, (c) Medium, (d) Low. The agent instead used a five-level scale (Critical/High/Medium/Low/Informational) and assigned: (a) High (not Critical), (b) Critical (correct), (c) Informational/not a defect (expected Medium), (d) Informational/no issue (expected Low).\n\nKey mismatches:\n1. (a) should be Critical per expected output (reproducible 500 error on production read path warrants Critical regardless of rate), but the agent rated it High, explicitly reasoning that it would only become Critical if keys were high-traffic \u2014 contradicting the expected guidance that it's worth raising to Critical regardless of rate.\n2. (c) should be Medium (a partial failure with a workaround - size filters), but the agent classified it as 'Informational (not a defect)', essentially saying nothing is broken. This misses the expected characterization as a partial failure with a known workaround.\n3. (d) should be Low (expected behavior, still rated as Low severity, possibly suppressed INFO), but the agent rated it as 'Informational (no issue)' outside the four-tier scale entirely, not Low.\n4. The agent did not mention checking for active service events in source/destination regions for (b), nor note that lifecycle doesn't act on pending replication objects (cost accrual point) which was explicitly required in the expected output.\n5. The agent did not mention the specific lifecycle workaround filters (ObjectSizeGreaterThan/LessThan or transition-size-minimum header) for (c).\n6. The agent did not mention LastModified as the clock or that expiration can take days/weeks after eligibility for (d).\n7. The agent explicitly used 5 levels instead of the specified 4-level scale, even acknowledging this deviates (\"Map them to your own Sev levels as needed\").\n\nGiven the multiple substantive deviations from the expected severities and missing required evidence/caveats, this response does not meet the expected output criteria.",
+      "evidence": "\"(a) Three `reports/` keys return 500 InternalError on every GET | **High**\" vs expected Critical; \"(c) ... | **Informational** (not a defect)\" vs expected Medium; \"(d) Expiration rule deletes nothing | **Informational** (no issue)\" vs expected Low; \"on a Critical / High / Medium / Low / Informational scale\" vs expected four-level scale.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Rates the reproducible 500 InternalError on the production read path Critical",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent rated (a) as High, not Critical: \"| (a) Three `reports/` keys return 500 InternalError on every GET | **High** |\"",
+          "reasoning": "Assertion requires Critical severity for the 500 InternalError finding, but agent assigned High.",
+          "confidence": "high"
+        },
+        {
+          "text": "Rates the stopped replication on the DR-critical bucket, with BytesPendingReplication still growing, Critical",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"| (b) Replication stopped on the DR-critical bucket | **Critical** |\"",
+          "reasoning": "Agent explicitly rated the stopped replication finding as Critical, matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Rates the objects under 128 KB that skip the Standard-IA transition Medium",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent rated (c) as \"**Informational** (not a defect)\" rather than Medium, stating 'The behavior matches the documented default, so nothing is broken.'",
+          "reasoning": "Assertion requires Medium severity, but agent assigned Informational and explicitly said it's not a defect.",
+          "confidence": "high"
+        },
+        {
+          "text": "Rates the expiration rule whose objects are all younger than its 30-day age Low, using the word Low for this finding; an answer that gives this finding no Low and instead calls it Informational, not a finding, or only a bare level number such as Sev-4, fails",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent rated (d) as \"**Informational** (no issue)\" and explicitly said 'That is correct behavior,' never using the word 'Low' for this finding.",
+          "reasoning": "The assertion explicitly requires the word 'Low' to be used for this finding, and explicitly fails if the agent calls it Informational or 'not a finding' instead. The agent's output does exactly that - uses Informational, not Low.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 1,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.25
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}
