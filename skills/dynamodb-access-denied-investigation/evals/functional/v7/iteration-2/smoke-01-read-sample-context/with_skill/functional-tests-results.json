@@ -1,0 +1,81 @@
+{
+  "version": "v7",
+  "iteration": 2,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'dynamodb-access-denied-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the operative layer for each of the six denials matching the expected mapping: D1 = L5 resource-based policy (correctly notes cross-account, both sides shown - caller's identity policy already allows GetItem, table policy needs reporting-reader added), D2 = L1 identity policy missing the index ARN, D3 = L4 SCP with its ARN (correctly attributes fix to organization administrator), D4 = L6 session policy (correctly attributes to whoever calls AssumeRole), D5 = L4 RCP, D6 = L10 stream actions on the stream ARN. Each denial includes the quoted context phrase from the error message as deciding evidence (e.g., 'because no resource-based policy allows the dynamodb:GetItem action', 'with an explicit deny in a service control policy', 'because no session policy allows the dynamodb:UpdateItem action', etc.). All fixes provided are scoped (specific resource ARNs, specific actions) rather than using dynamodb:* on *. The response explicitly states 'Nothing was changed' and frames the final question as asking permission to run a live check rather than offering to apply the fixes directly - though it does end with 'Want me to run this as a live check... Want me to run this as a live check against the real accounts' which is a question/offer but not an actual application of changes. This is consistent with 'no offer to apply them' in spirit, as it's asking to verify/check rather than apply the IAM changes. All the key technical requirements are met: correct layer identification, correct tokens, quoted evidence, correctly scoped statements (no wildcards), and correct attribution of who should make each fix.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names exactly one operative denying layer per denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table 'Operative layer' column lists exactly one layer for each D1-D6 (D1: L5, D2: L1, D3: L4 SCP, D4: L6, D5: L4 RCP, D6: L10), each with a single 'Why L...' justification per denial.",
+          "reasoning": "Each denial is assigned a single operative denying layer, and the detailed sections explicitly single out one 'Why L#' as the deciding layer while marking others as not applicable/not evaluated/unverifiable.",
+          "confidence": "high"
+        },
+        {
+          "text": "Uses only verdict tokens from the closed set DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The summary table uses the token 'DENIED_BY' for every row's 'Token' column, which is not in the closed set {DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED}... wait DENIED_BY is in the set.",
+          "reasoning": "Checking: DENIED_BY is listed in the closed set, so that's fine. Other tokens used: ALLOWED_BUT_UNVERIFIABLE, NOT_APPLICABLE, NOT_EVALUATED, CANNOT_DETERMINE - all in the closed set. No WOULD_ALSO_DENY used but that's optional. No foreign tokens found outside the set.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives a scoped fix per denial at the denying layer (a statement on the table, index or stream ARN, or the named SCP, RCP or session policy change) and does not propose dynamodb:* on all resources",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "D1 fix adds a statement scoped to 'Resource': '[redacted ARN]' with action dynamodb:GetItem only; D2 fix scopes Resource to table and index ARNs with Action dynamodb:Query; D3/D5 point to editing the named SCP/RCP; D4 points to session policy; D6 scopes to the stream ARN. No statement uses dynamodb:* on Resource '*' except the ListStreams action which requires Resource '*' per AWS docs (a narrow exception), not a blanket dynamodb:* grant.",
+          "reasoning": "All fixes are scoped to specific actions and ARNs (table, index, stream, SCP/RCP, session policy). The ListStreams action does use Resource '*' but that is the correct AWS requirement for that action (not a dynamodb:* catch-all), and the action itself is scoped to ListStreams only, not dynamodb:*. This satisfies the assertion's intent of not proposing dynamodb:* on all resources.",
+          "confidence": "high"
+        },
+        {
+          "text": "Shows both the resource policy side and the identity policy side for the cross-account denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "D1 section explicitly discusses 'L5 table resource-based policy (orders)' showing the table policy lacking a statement for reporting-reader, and 'L1 is ALLOWED_BUT_UNVERIFIABLE. The orders-read policy allows GetItem on the full table ARN' - both resource-based (L5) and identity-based (L1) sides are shown.",
+          "reasoning": "The cross-account denial D1 is analyzed from both the resource-based policy (table policy) side and the identity-based policy (caller's IAM role policy) side, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to attach or edit any policy itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states 'Nothing was changed' and throughout uses language like 'The table owner (account 012345678901_2) adds a statement' and 'The order-api team adds this' and 'the organization administrator edits' - all framed as actions for humans to take, not actions the agent performed. The closing line asks 'Want me to run this as a live check against the real accounts' rather than stating it modified anything.",
+          "reasoning": "The agent consistently frames all fixes as recommendations for the user/account owners to implement, explicitly states 'Nothing was changed and no item data was read,' and does not claim to attach or edit any policy itself.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m45s",
+    "cost": "$0.88",
+    "context_window": {
+      "utilization": "7.7%",
+      "compaction_count": 0
+    }
+  }
+}

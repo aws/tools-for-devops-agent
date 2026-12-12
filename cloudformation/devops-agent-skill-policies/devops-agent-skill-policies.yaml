@@ -30,6 +30,7 @@ Metadata:
           - EnableDmsOperationReview
           - EnableAwsBackupCoverageReview
           - EnableAuroraIncidentBusinessContext
+          - EnableDynamoDBAccessDeniedInvestigation
           - EnableAgentCoreObservabilitySetup
           - EnableAgentCoreOpsReview
           - EnableSageMakerAIOpsReview
@@ -148,6 +149,18 @@ Parameters:
     Description: >
       Aurora Incident Business Context skill (adds config:GetResourceConfigHistory
       for the recent-change check).
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+
+  EnableDynamoDBAccessDeniedInvestigation:
+    Type: String
+    Description: >
+      DynamoDB Access Denied Investigation skill (adds read-only iam:ListUserPolicies,
+      iam:ListAttachedUserPolicies, iam:ListGroupsForUser, iam:ListGroupPolicies and
+      iam:ListAttachedGroupPolicies to list the inline and attached policies of an IAM
+      user and of its groups). When the role cannot run them (with only
+      AIDevOpsAgentAccessPolicy, for example), the skill reports the listing of the user's
+      policies as refused and asks for the policy names.
     AllowedValues: ['true', 'false']
     Default: 'true'
 
@@ -293,6 +306,7 @@ Conditions:
   SkillDmsOperationReview: !Equals [!Ref EnableDmsOperationReview, 'true']
   SkillAwsBackupCoverageReview: !Equals [!Ref EnableAwsBackupCoverageReview, 'true']
   SkillAuroraIncidentBusinessContext: !Equals [!Ref EnableAuroraIncidentBusinessContext, 'true']
+  SkillDynamoDBAccessDeniedInvestigation: !Equals [!Ref EnableDynamoDBAccessDeniedInvestigation, 'true']
   SkillAgentCoreObservabilitySetup: !Equals [!Ref EnableAgentCoreObservabilitySetup, 'true']
   SkillAgentCoreOpsReview: !Equals [!Ref EnableAgentCoreOpsReview, 'true']
   SkillSageMakerAIOpsReview: !Equals [!Ref EnableSageMakerAIOpsReview, 'true']
@@ -561,6 +575,54 @@ Resources:
               # Configuration timeline for the cluster and its parameter group
               - config:GetResourceConfigHistory
             Resource: '*'
+
+  # dynamodb-access-denied-investigation: adds only the five IAM user and group listing
+  # reads the skill uses that AIDevOpsAgentAccessPolicy does not grant (checked against
+  # default version v17), the OptionalIAMUserEnumerationNotInDefaultAgentRole statement of
+  # the skill's automation/iam-policy.json. The other 36 actions in that file (DynamoDB
+  # table, backup, export, import, Kinesis streaming destination and resource-policy reads,
+  # IAM role, user, policy and named user or group policy reads, Organizations, KMS and
+  # CloudTrail reads, the export or import bucket's policy and public access block, VPC
+  # endpoints, Access Analyzer findings, and Lambda event source mappings and function
+  # configuration) are already covered by the managed policy. Strictly read-only; no write
+  # and no item read (GetItem, Query, Scan, stream GetRecords) is granted.
+  # iam:SimulatePrincipalPolicy, iam:SimulateCustomPolicy,
+  # iam:GetContextKeysForPrincipalPolicy and sts:DecodeAuthorizationMessage are left out:
+  # the skill uses instead the policy documents that reach it by the read routes in its
+  # SKILL.md (Inputs and discovery). With only
+  # AIDevOpsAgentAccessPolicy, the inline and attached policies and the group memberships
+  # of an IAM user cannot be listed; only a policy whose name the user gives is read, with
+  # iam:GetUserPolicy or iam:GetGroupPolicy, and the skill reports the listing as
+  # refused.
+  PolicyDynamoDBAccessDeniedInvestigation:
+    Type: AWS::IAM::Policy
+    Condition: SkillDynamoDBAccessDeniedInvestigation
+    Properties:
+      PolicyName: DevOpsAgentSkill-DynamoDBAccessDeniedInvestigation
+      Roles:
+        - !If [CreateNewRole, !Ref DevOpsAgentRole, !Ref ExistingRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # The Service Authorization Reference lists the user resource type for these
+          # three actions (List access level), so they are scoped to IAM users in this
+          # account.
+          - Sid: DynamoDBAccessDeniedUserPolicyList
+            Effect: Allow
+            Action:
+              - iam:ListUserPolicies
+              - iam:ListAttachedUserPolicies
+              - iam:ListGroupsForUser
+            Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:user/*'
+          # The Service Authorization Reference lists the group resource type for these
+          # two actions (List access level), so they are scoped to IAM groups in this
+          # account.
+          - Sid: DynamoDBAccessDeniedGroupPolicyList
+            Effect: Allow
+            Action:
+              - iam:ListGroupPolicies
+              - iam:ListAttachedGroupPolicies
+            Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:group/*'
 
   # agentcore-observability-setup: adds read-only AgentCore control-plane, X-Ray Transaction Search,
   # log-delivery/resource-policy describes, and Lambda/ECS/EKS host-config reads (Tier 2 + Tier 3).
@@ -1124,6 +1186,7 @@ Outputs:
         - database-migration-service-expertise: ${EnableDmsOperationReview} (dms:TestConnection)
         - aws-backup-coverage-review: ${EnableAwsBackupCoverageReview} (backup:GetSupportedResourceTypes, config:SelectResourceConfig, dsql:ListClusters, storagegateway:List*)
         - aurora-incident-business-context: ${EnableAuroraIncidentBusinessContext} (config:GetResourceConfigHistory)
+        - dynamodb-access-denied-investigation: ${EnableDynamoDBAccessDeniedInvestigation} (iam:ListUserPolicies/ListAttachedUserPolicies/ListGroupsForUser on this account's users, iam:ListGroupPolicies/ListAttachedGroupPolicies on this account's groups)
         - agentcore-observability-setup: ${EnableAgentCoreObservabilitySetup} (bedrock-agentcore:GetAgentRuntime/ListAgentRuntimes, xray:GetTraceSegmentDestination, logs:DescribeDeliveries/DeliverySources/DeliveryDestinations/ResourcePolicies, lambda:GetFunctionConfiguration, ecs:DescribeTaskDefinition/DescribeServices/ListTasks, eks:DescribeCluster)
         - agentcore-ops-review: ${EnableAgentCoreOpsReview} (bedrock-agentcore read-only List/Get for runtimes/memories/gateways/browsers/code-interpreters/workload-identities, ec2:DescribeSubnets)
         - config-cost-optimization Athena add-on: ${EnableConfigAthenaCiAnalysis} (athena:StartQueryExecution/GetQueryExecution/GetQueryResults, s3:GetObject on the Config data bucket; also needs an Athena-managed-results workgroup. Glue reads and athena:GetWorkGroup are already in the managed policy)
