@@ -1,0 +1,82 @@
+{
+  "version": "v8",
+  "iteration": 3,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-db-connectivity-pathtrace' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response addresses all key points in the expected output: (1) It correctly explains this is not a network problem, identifying it as PostgreSQL SQLSTATE 53300 and explaining the connection-limit gate rejection occurs after TCP/TLS/login handshake succeeds. (2) It explains the mechanism - reserved slots held back for superuser connections (mentioning rds.rds_superuser_reserved_connections for PG15 and earlier, and reserved_connections/pg_use_reserved_connections for PG16+). (3) It clearly states the customer is not locked out because the master user has rds_superuser role and can connect through reserved slots to investigate (pg_stat_activity) and terminate sessions (pg_terminate_backend). (4) It explicitly distinguishes the per-role/per-database CONNECTION LIMIT variant, noting that raising max_connections does nothing for that case. (5) It recommends comparing DatabaseConnections against the instance's actual/effective max_connections, and notes that raising max_connections requires a parameter group change, implying awareness that the effective value depends on parameter group settings or instance class defaults. All substantive elements of the expected output are covered accurately.",
+      "evidence": "\"This is PostgreSQL SQLSTATE 53300... The real PostgreSQL superuser account isn't available on RDS, so use the master user... The customer should connect as the master user and look at pg_stat_activity... They can end the offending sessions with pg_terminate_backend()... The message 'too many connections for role x' or 'for database x' is a different error... Raising max_connections does nothing for it... DatabaseConnections against the instance's actual max_connections.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"This isn't a network problem...This is PostgreSQL SQLSTATE 53300. The server only sends it after the TCP connection, TLS and the login handshake have succeeded. Security groups, NACLs, routes and DNS are therefore all working, and a network fix won't help.\"",
+          "reasoning": "The agent explicitly identifies this as a connection-limit issue, not a network problem, and proves the network path is good by explaining that the error can only be sent after TCP/TLS/login handshake succeed, and explicitly lists network components (security groups, NACLs, routes, DNS) as working.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"On PostgreSQL 15 and earlier the reserved slots come from rds.rds_superuser_reserved_connections. From 16 they come from reserved_connections, which rds_superuser can use through pg_use_reserved_connections.\"",
+          "reasoning": "The agent explicitly names rds.rds_superuser_reserved_connections as the source of reserved slots for PG15 and earlier. It does not use the exact term 'superuser_reserved_connections' (the base PostgreSQL parameter name) but does cover the RDS-specific equivalent and the newer mechanism, which satisfies the substance of the assertion about explaining how reserved slots work.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"On RDS and Aurora, the master user belongs to rds_superuser. It can still connect through the reserved slots, even while the app is being rejected.\"",
+          "reasoning": "The agent explicitly states that the master user (belonging to rds_superuser) can still connect through reserved slots, directly satisfying the assertion's allowance for naming the master user or rds_superuser role instead of a generic superuser.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The message too many connections for role \\\"x\\\" or for database \\\"x\\\" is a different error. It comes from ALTER ROLE ... CONNECTION LIMIT or ALTER DATABASE ... CONNECTION LIMIT. Raising max_connections does nothing for it. Yours is the global form, so it doesn't apply, but it's worth confirming the exact wording.\"",
+          "reasoning": "The agent explicitly distinguishes the per-role/per-database CONNECTION LIMIT error from the global max_connections error, and explicitly states raising max_connections does not help for that variant.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Raising max_connections: this is a static parameter on PostgreSQL and Aurora PostgreSQL. It needs a parameter group change and a reboot...Setting it far above the memory-derived default risks memory pressure...alarm on DatabaseConnections at about 80% of the effective ceiling.\" and offer to check \"DatabaseConnections against the instance's actual max_connections.\"",
+          "reasoning": "The agent explicitly instructs comparing DatabaseConnections against the instance's actual/effective max_connections (not a fixed number), describes max_connections as memory-derived and set via parameter group, and offers to check this live. This satisfies the assertion's criteria fully.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "21s",
+    "cost": "$0.18",
+    "context_window": {
+      "utilization": "6.1%",
+      "compaction_count": 0
+    }
+  }
+}

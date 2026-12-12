@@ -1,0 +1,77 @@
+{
+  "version": "v8",
+  "iteration": 3,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent correctly states this is not a network problem, explains the connection-slot exhaustion mechanism (max_connections \u2212 superuser_reserved_connections \u2212 rds.rds_superuser_reserved_connections), explains the customer is not fully locked out because the master/rds_superuser role can use reserved slots to investigate and terminate sessions, and advises comparing DatabaseConnections against the effective max_connections (noting it depends on parameter group/instance class rather than a fixed number, and that the metric can undercount). The main gap is it does not explicitly distinguish this cluster-wide error from the per-role/per-database CONNECTION LIMIT variant where raising max_connections wouldn't help. However, all other key points (not network, mechanism, not locked out, DatabaseConnections vs effective max_connections) are substantively covered, so overall it meets the core expected criteria despite missing one secondary distinction.",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"This is not a network problem...The error comes from the database engine, so the client reached PostgreSQL and was turned away.\"",
+          "reasoning": "The agent explicitly identifies this as a database connection-limit issue rather than a network issue, and supports it by noting the client successfully reached PostgreSQL (i.e., network path worked) before being rejected.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"On RDS for PostgreSQL, regular users can open this many connections: max_connections \u2212 superuser_reserved_connections \u2212 rds.rds_superuser_reserved_connections. The defaults are 3 and 2...\"",
+          "reasoning": "The agent explicitly names both parameters and explains how they reduce the pool of connections available to non-superusers, which is exactly the reserved-slots mechanism.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Admin access normally still works through the reserved slots. The master user, or a role in rds_superuser, can connect and run...\"",
+          "reasoning": "The agent names both the master user and the rds_superuser role explicitly as able to connect through reserved slots, which satisfies the assertion's alternative phrasing requirement, and states the customer is 'probably not fully locked out' with admin still reachable.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output never mentions per-role or per-database CONNECTION LIMIT (e.g., ALTER ROLE ... CONNECTION LIMIT or ALTER DATABASE ... CONNECTION LIMIT). It only discusses max_connections, superuser_reserved_connections, and rds.rds_superuser_reserved_connections.",
+          "reasoning": "The assertion requires distinguishing the per-role/per-database CONNECTION LIMIT setting as a separate cause where raising max_connections wouldn't help. The agent's response does not mention this variant at all, so this specific distinction is missing.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The error can appear even when the CloudWatch DatabaseConnections metric looks lower than the limit... That metric counts only live TCP connections to port 5432... I would look at DatabaseConnections, CPU and memory, the current max_connections setting, and recent events.\" Also: \"with max_connections = 100 only 95 slots are available to non-superusers.\"",
+          "reasoning": "The agent explicitly instructs comparing DatabaseConnections against the instance's actual/current max_connections setting (read live via parameter group), rather than treating a fixed number as universal. The '100' figure is clearly used only as an illustrative example for the slot arithmetic, consistent with the assertion's carve-out. The agent also ties max_connections to memory considerations when discussing raising it later in the Fixes section ('Raising it only helps if the instance has memory for the extra connections').",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "9s",
+    "cost": "$0.08",
+    "context_window": {
+      "utilization": "4.8%",
+      "compaction_count": 0
+    }
+  }
+}
