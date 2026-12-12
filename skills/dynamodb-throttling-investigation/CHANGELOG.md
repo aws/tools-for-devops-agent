@@ -41,8 +41,8 @@ Initial release.
   a fix of the throttle, only when a fix or a requested change it writes out sets provisioned
   capacity or warm throughput to a known value (the full condition is in section (j) of
   `references/RULES-AND-FIXES.md`), for example a table raised from 2,000 to 50,000 WCU with the
-  table-level write limit (L-AB614373) at its 40,000 default; with no value, it states no quota
-  prerequisite. A provisioned change with a value also gets a check of the Region's provisioned
+  table-level write throughput limit (L-AB614373) at its 40,000 default; with no value, it states
+  no quota prerequisite. A provisioned change with a value also gets a check of the Region's provisioned
   total against the account-level provisioned quota (L-34F6A552 for reads, L-34F8CCC8 for writes)
   before it is applied.
   It also gives false-signal rules, severity levels, a review mode before a peak event and an
