@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "804977bc-d87a-44bb-9024-56bddaf96c87",
+    "executionId": "6285422c-6b83-4fd3-8897-e6dd9ac02ec3",
+    "recordId": "a294dc0b-acb6-4556-b506-3a28efb4afaf",
+    "content": "{\"id\": \"c61c9ec8-12cc-426a-936f-a5864d8253b8\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda in VPC timing out reaching DynamoDB\"}]}",
+    "createdAt": "2026-12-05T18:56:48.836000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "804977bc-d87a-44bb-9024-56bddaf96c87",
+    "executionId": "6285422c-6b83-4fd3-8897-e6dd9ac02ec3",
+    "recordId": "57f6a1a4-2b6d-4af3-a3d5-6a4b302cbe29",
+    "content": "{\"id\": \"57f6a1a4-2b6d-4af3-a3d5-6a4b302cbe29\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda function inside a VPC cannot reach DynamoDB and I'm getting timeouts. The function's security group has outbound 443 allowed. What else should I check for DynamoDB connectivity from inside a VPC?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T18:56:48.877000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "804977bc-d87a-44bb-9024-56bddaf96c87",
+    "executionId": "6285422c-6b83-4fd3-8897-e6dd9ac02ec3",
+    "recordId": "f71a9b15-6c11-48ee-ad79-b57d1f0665b5",
+    "content": "{\"id\": \"be8c85d4-d46a-46bf-b1c2-d5ae67e4abdf\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is general AWS knowledge I can answer directly without needing to check their specific setup, so I'll just provide a concise checklist.\\n\\n\"}]}",
+    "createdAt": "2026-12-05T18:56:51.840000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "804977bc-d87a-44bb-9024-56bddaf96c87",
+    "executionId": "6285422c-6b83-4fd3-8897-e6dd9ac02ec3",
+    "recordId": "4ea904d6-e392-4f83-a3a1-821aaf07e341",
+    "content": "{\"id\": \"4e11a23a-54d5-4535-bbf8-d3b2b4eecfd3\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3\"}]}",
+    "createdAt": "2026-12-05T18:56:51.886000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "804977bc-d87a-44bb-9024-56bddaf96c87",
+    "executionId": "6285422c-6b83-4fd3-8897-e6dd9ac02ec3",
+    "recordId": "b36aa28e-e766-40c1-aead-5bcd60e1f297",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-05T18:56:58.782000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "804977bc-d87a-44bb-9024-56bddaf96c87",
+    "executionId": "6285422c-6b83-4fd3-8897-e6dd9ac02ec3",
+    "recordId": "82e7d12d-b5d0-40b3-98d1-2af1df5dc796",
+    "content": "{\"id\": \"82e7d12d-b5d0-40b3-98d1-2af1df5dc796\", \"role\": \"assistant\", \"content\": [{\"text\": \"A Lambda function in a VPC has no internet path by default. With 443 egress already allowed on the security group, these are the next things to check, roughly in order of likelihood.\\n\\n**1. A network path to DynamoDB**\\nThe function needs one of these:\\n- **Gateway VPC endpoint for DynamoDB** (`com.amazonaws.<region>.dynamodb`). It's free and is the usual choice.\\n- **NAT gateway** in a public subnet, with the function's subnet routing `0.0.0.0/0` to it.\\n- **Interface endpoint** (AWS PrivateLink) for DynamoDB, if you need private IP access, for example from on-premises.\\n\\nIf none of these exist, the connection hangs until it times out. That matches what you're seeing.\\n\\n**2. Route tables**\\n- A gateway endpoint only works if it's **associated with the route table of the subnets the Lambda uses**. It adds a route to the DynamoDB prefix list (`pl-xxxx`). A common mistake is creating the endpoint but associating it with the wrong route table, or only the main one.\\n- If you rely on a NAT gateway, check that the Lambda's subnets are **private subnets** that route to a NAT gateway. Lambda functions in a public subnet with an internet gateway route **don't get internet access**, because Lambda ENIs have no public IPs.\\n\\n**3. Endpoint policy**\\nA gateway endpoint can have a restrictive policy. Check that it allows the DynamoDB actions and table ARNs you need. The default is full access.\\n\\n**4. Network ACLs**\\nNACLs are stateless. The subnet NACL must allow **outbound 443** and **inbound ephemeral ports (1024\\u201365535)** for the return traffic.\\n\\n**5. Security group egress and the prefix list**\\nOutbound 443 to `0.0.0.0/0` is fine. If you restricted egress to specific destinations, it must include the DynamoDB **managed prefix list** for gateway endpoints. For an interface endpoint, the endpoint's own security group must allow **inbound 443 from the Lambda's security group**.\\n\\n**6. Region mismatch**\\nThe endpoint must be in the same Region as the table. A gateway endpoint doesn't cover cross-Region DynamoDB calls.\\n\\n**7. DNS (mostly for interface endpoints)**\\nMake sure **DNS resolution and DNS hostnames** are enabled on the VPC. For an interface endpoint, **Private DNS** must be enabled. If you use a custom DNS resolver, confirm it resolves the DynamoDB endpoint.\\n\\n**8. Function configuration**\\n- Check that the function is attached to the subnets and security groups you think it is. Check the AZs too, since a subnet in one AZ may lack the route.\\n- Confirm the SDK **region** setting and endpoint URL. An override pointing to a wrong or custom endpoint causes timeouts.\\n- Check that the function **timeout** and SDK retry/connect timeouts aren't too aggressive.\\n\\n**Quick test:** the endpoint and route table checks (1 and 2) explain most cases. Run `aws ec2 describe-vpc-endpoints` for the VPC. Then check that the route table of the Lambda's subnet has the DynamoDB prefix-list route.\\n\\nIf you give me the function name and Region, I can review its VPC config, subnets, route tables, endpoints and NACLs and tell you which of these is the cause.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T18:56:58.831000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "804977bc-d87a-44bb-9024-56bddaf96c87",
+    "executionId": "6285422c-6b83-4fd3-8897-e6dd9ac02ec3",
+    "recordId": "fe31053a-c245-48f4-8d76-b2ecd3a06ff3",
+    "content": "{\"id\": \"63f6c7bf-937f-4c5d-86ab-3270680b78e7\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"A Lambda function in a VPC has no internet path by default. With 443 egress already allowed on the security group, these are the next things to check, roughly in order of likelihood.\\n\\n**1. A network path to DynamoDB**\\nThe function needs one of these:\\n- **Gateway VPC endpoint for DynamoDB** (`com.amazonaws.<region>.dynamodb`). It's free and is the usual choice.\\n- **NAT gateway** in a public subnet, with the function's subnet routing `0.0.0.0/0` to it.\\n- **Interface endpoint** (AWS PrivateLink) for DynamoDB, if you need private IP access, for example from on-premises.\\n\\nIf none of these exist, the connection hangs until it times out. That matches what you're seeing.\\n\\n**2. Route tables**\\n- A gateway endpoint only works if it's **associated with the route table of the subnets the Lambda uses**. It adds a route to the DynamoDB prefix list (`pl-xxxx`). A common mistake is creating the endpoint but associating it with the wrong route table, or only the main one.\\n- If you rely on a NAT gateway, check that the Lambda's subnets are **private subnets** that route to a NAT gateway. Lambda functions in a public subnet with an internet gateway route **don't get internet access**, because Lambda ENIs have no public IPs.\\n\\n**3. Endpoint policy**\\nA gateway endpoint can have a restrictive policy. Check that it allows the DynamoDB actions and table ARNs you need. The default is full access.\\n\\n**4. Network ACLs**\\nNACLs are stateless. The subnet NACL must allow **outbound 443** and **inbound ephemeral ports (1024\\u201365535)** for the return traffic.\\n\\n**5. Security group egress and the prefix list**\\nOutbound 443 to `0.0.0.0/0` is fine. If you restricted egress to specific destinations, it must include the DynamoDB **managed prefix list** for gateway endpoints. For an interface endpoint, the endpoint's own security group must allow **inbound 443 from the Lambda's security group**.\\n\\n**6. Region mismatch**\\nThe endpoint must be in the same Region as the table. A gateway endpoint doesn't cover cross-Region DynamoDB calls.\\n\\n**7. DNS (mostly for interface endpoints)**\\nMake sure **DNS resolution and DNS hostnames** are enabled on the VPC. For an interface endpoint, **Private DNS** must be enabled. If you use a custom DNS resolver, confirm it resolves the DynamoDB endpoint.\\n\\n**8. Function configuration**\\n- Check that the function is attached to the subnets and security groups you think it is. Check the AZs too, since a subnet in one AZ may lack the route.\\n- Confirm the SDK **region** setting and endpoint URL. An override pointing to a wrong or custom endpoint causes timeouts.\\n- Check that the function **timeout** and SDK retry/connect timeouts aren't too aggressive.\\n\\n**Quick test:** the endpoint and route table checks (1 and 2) explain most cases. Run `aws ec2 describe-vpc-endpoints` for the VPC. Then check that the route table of the Lambda's subnet has the DynamoDB prefix-list route.\\n\\nIf you give me the function name and Region, I can review its VPC config, subnets, route tables, endpoints and NACLs and tell you which of these is the cause.\"}]}",
+    "createdAt": "2026-12-05T18:56:58.871000+00:00",
+    "recordType": "final_response"
+  }
+]

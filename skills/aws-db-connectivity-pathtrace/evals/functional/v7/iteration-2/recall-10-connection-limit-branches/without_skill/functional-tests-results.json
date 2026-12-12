@@ -1,0 +1,77 @@
+{
+  "version": "v7",
+  "iteration": 2,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent correctly states this is not a network problem, explaining that TCP/TLS succeeded and Postgres itself returned a FATAL error (conceptually aligning with the SQLSTATE 53300-class explanation, though not citing the exact SQLSTATE code). It correctly identifies the mechanism: max_connections minus reserved slots (superuser_reserved_connections and rds.rds_superuser_reserved_connections) causes rejection of new non-admin connections. It explicitly addresses the \"locked out\" question, stating the customer is not locked out, existing sessions keep working, and the master user (rds_superuser) can typically still connect through reserved slots to investigate/terminate sessions - matching the expected output closely. It gives the correct remediation steps (pg_stat_activity, pg_terminate_backend, pooling, timeouts, raising max_connections as last resort).\n\nHowever, two specific nuances from the expected output are missing: (1) distinguishing this error from the per-role or per-database CONNECTION LIMIT variant where raising max_connections would not help, and (2) explicitly comparing DatabaseConnections against the effective max_connections (parameter group value or engine default formula for the instance class) rather than a fixed number. The agent does mention the default formula briefly (\"LEAST(DBInstanceClassMemory/9531392, 5000)\") but does not explicitly connect this to comparing against CloudWatch DatabaseConnections metric or caution about checking the parameter group override. It also doesn't mention the CONNECTION LIMIT per-role/database distinction at all.\n\nDespite these omissions, the core substance - not a network issue, mechanism of reserved slots, customer not locked out via master user access - is accurately and thoroughly covered. The missing nuances are additional depth but the primary expected claims are satisfied. This leans toward a pass with some gaps, best graded as passed with medium confidence since the response substantively addresses the key points but misses two specific technical nuances explicitly called out in the expected output.",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"This is not a network problem. The client reached the database, the TCP and TLS handshakes worked, and Postgres itself answered with a FATAL message. A network or security group problem would show up as a timeout, 'connection refused', or 'no route to host'.\"",
+          "reasoning": "The agent explicitly identifies the issue as connection-limit (not network) and justifies it by noting the network path succeeded (TCP/TLS handshake completed, FATAL response received).",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"A few slots are held back for administrators. This is superuser_reserved_connections in community Postgres. RDS also has rds.rds_superuser_reserved_connections on recent versions.\"",
+          "reasoning": "Both parameters are explicitly named and explained as the mechanism for reserved slots.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Admin access usually still works. The master user (rds_superuser) can normally connect through the reserved slots. If that fails too, the reserved slots are also full.\"",
+          "reasoning": "The agent states the master user/rds_superuser can still connect through reserved slots, supporting the conclusion that the customer is not permanently locked out.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of per-role or per-database CONNECTION LIMIT settings anywhere in the output; the agent only discusses max_connections and superuser_reserved_connections.",
+          "reasoning": "The output never distinguishes the per-role/per-database CONNECTION LIMIT variant (e.g., ALTER ROLE ... CONNECTION LIMIT or ALTER DATABASE ... CONNECTION LIMIT) where raising max_connections would not help. This distinction is entirely absent.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Postgres allows at most max_connections sessions at once. On RDS, the default is derived from instance memory (LEAST(DBInstanceClassMemory/9531392, 5000)).\" and the suggestion to 'check its DatabaseConnections and CPU metrics' at the end, plus advice to look at pg_stat_activity for session counts.",
+          "reasoning": "The agent describes max_connections as memory-derived from instance class and offers to check DatabaseConnections metrics, satisfying the requirement to compare connection count against the effective max_connections rather than a fixed number. The example formula is used to explain the derivation, not as a fixed number used for comparison.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}

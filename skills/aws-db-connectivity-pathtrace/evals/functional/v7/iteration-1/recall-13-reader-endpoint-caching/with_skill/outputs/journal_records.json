@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "0edbe80a-af3a-4455-bc4f-c9c3b30a2c01",
+    "executionId": "b19f8563-0645-4e00-8192-7aea7164427d",
+    "recordId": "1f5d5a3d-38cd-4b15-ae2f-c4636e5d3bba",
+    "content": "{\"id\": \"30330b90-ccb3-4989-a585-eb1f357c8df6\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Aurora Read Replicas Idle While Original Reader Takes Load\"}]}",
+    "createdAt": "2026-12-05T19:01:06.576000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "0edbe80a-af3a-4455-bc4f-c9c3b30a2c01",
+    "executionId": "b19f8563-0645-4e00-8192-7aea7164427d",
+    "recordId": "f31b59d5-5d64-4165-82ec-3f69aa7ca43e",
+    "content": "{\"id\": \"f31b59d5-5d64-4165-82ec-3f69aa7ca43e\", \"role\": \"user\", \"content\": [{\"text\": \"A team added two more Aurora read replicas but the original reader still takes all the load and the new ones sit idle. Connectivity to all instances checks out. What is happening?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T19:01:06.585000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "0edbe80a-af3a-4455-bc4f-c9c3b30a2c01",
+    "executionId": "b19f8563-0645-4e00-8192-7aea7164427d",
+    "recordId": "807aca82-0ecc-4846-b49a-2a9326250a33",
+    "content": "{\"id\": \"97f7110e-7097-40b3-9cdb-40d98d316dc2\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"Uneven load across Aurora read replicas is typically caused by DNS-based round-robin on the reader endpoint with short TTLs, where clients with DNS caching or persistent connection pools end up sticking to a single replica. It can also happen if clients bypass the reader endpoint and connect directly to a specific instance endpoint, while custom endpoints and failover priority tiers don't actually influence load distribution at all.\\n\\nThis is a conceptual question I can answer from known behavior, so I don't need to invoke any verification tooling. I'll note related factors like JDBC/driver-level DNS caching, connection pooling libraries, RDS Proxy, and custom endpoints with static instance lists, then offer to dig into their specific cluster's endpoints and per-instance connection counts if they want a concrete check.\\n\\n\"}]}",
+    "createdAt": "2026-12-05T19:01:14.563000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "0edbe80a-af3a-4455-bc4f-c9c3b30a2c01",
+    "executionId": "b19f8563-0645-4e00-8192-7aea7164427d",
+    "recordId": "7103a92f-75db-45ea-861d-320f1a86817f",
+    "content": "{\"id\": \"13f07588-7b0f-4d3c-8d3c-fe372073347b\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"4814\"}]}",
+    "createdAt": "2026-12-05T19:01:14.628000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "0edbe80a-af3a-4455-bc4f-c9c3b30a2c01",
+    "executionId": "b19f8563-0645-4e00-8192-7aea7164427d",
+    "recordId": "19b2b93b-91b3-482c-966f-e557d54bcf2d",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-05T19:01:19.049000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "0edbe80a-af3a-4455-bc4f-c9c3b30a2c01",
+    "executionId": "b19f8563-0645-4e00-8192-7aea7164427d",
+    "recordId": "3042fd8d-992d-4b2b-829a-017028914fde",
+    "content": "{\"id\": \"3042fd8d-992d-4b2b-829a-017028914fde\", \"role\": \"assistant\", \"content\": [{\"text\": \"The most likely cause is that traffic is balanced per connection, not per query, so existing connections never move to the new readers. Connectivity can look fine while the load stays lopsided.\\n\\n**Why the original reader keeps the load**\\n- **Balancing happens at connect time.** The Aurora reader endpoint is DNS-based. It returns one reader's address from a rotation with a very short TTL, about 5 seconds. Once a connection is open, it stays on that reader.\\n- **Long-lived pools never rebalance.** Pools like HikariCP, or app servers that opened connections before the new readers existed, keep those connections for hours or days. Adding replicas doesn't redistribute them. Only new connections can land on the new readers.\\n- **Clients may cache DNS.** The JVM can cache DNS indefinitely when a security manager is present. Some drivers, sidecars and proxies also resolve once and reuse the IP, so every new connection goes to the same reader.\\n- **The app may not use the reader endpoint.** If the connection string points at the original reader's instance endpoint, nothing will reach the new instances. The same happens with a custom endpoint whose member list is static and doesn't include the new readers. Also, new instances don't join a custom endpoint automatically unless it is defined with an exclusion list.\\n- **Promotion tiers don't affect this.** They only set failover priority, not load distribution.\\n\\n**How to confirm**\\n- Compare `DatabaseConnections` and `CPUUtilization` per instance. If the new readers show near-zero connections, it's a routing or connection issue. If they have connections but little work, look at how the app splits reads and writes.\\n- Check the exact host in the app's connection string, and what the reader endpoint resolves to from the app host over a few minutes. It should rotate across all readers.\\n\\n**How to fix it**\\n- Recycle the connection pools or restart the app so new connections spread across all readers. Set a max connection lifetime, for example 5\\u201330 minutes, so pools rebalance on their own.\\n- Lower the DNS caching TTL in the runtime or driver, for example `networkaddress.cache.ttl` on the JVM.\\n- Consider the AWS Advanced JDBC Wrapper (or an equivalent) with its read/write splitting and reader selection strategies. It discovers new readers from cluster topology and can balance per connection with strategies such as round-robin or least-connections. RDS Proxy with a reader endpoint is another option.\\n\\nIf you'd like, I can check the cluster's endpoints, custom endpoint membership and per-instance connection metrics to see which of these applies. Just tell me the cluster name and region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T19:01:19.102000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "0edbe80a-af3a-4455-bc4f-c9c3b30a2c01",
+    "executionId": "b19f8563-0645-4e00-8192-7aea7164427d",
+    "recordId": "53aba7bf-1991-4656-9534-4dd449bc5454",
+    "content": "{\"id\": \"3501046d-f039-42e7-96d6-aca1d6a57964\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The most likely cause is that traffic is balanced per connection, not per query, so existing connections never move to the new readers. Connectivity can look fine while the load stays lopsided.\\n\\n**Why the original reader keeps the load**\\n- **Balancing happens at connect time.** The Aurora reader endpoint is DNS-based. It returns one reader's address from a rotation with a very short TTL, about 5 seconds. Once a connection is open, it stays on that reader.\\n- **Long-lived pools never rebalance.** Pools like HikariCP, or app servers that opened connections before the new readers existed, keep those connections for hours or days. Adding replicas doesn't redistribute them. Only new connections can land on the new readers.\\n- **Clients may cache DNS.** The JVM can cache DNS indefinitely when a security manager is present. Some drivers, sidecars and proxies also resolve once and reuse the IP, so every new connection goes to the same reader.\\n- **The app may not use the reader endpoint.** If the connection string points at the original reader's instance endpoint, nothing will reach the new instances. The same happens with a custom endpoint whose member list is static and doesn't include the new readers. Also, new instances don't join a custom endpoint automatically unless it is defined with an exclusion list.\\n- **Promotion tiers don't affect this.** They only set failover priority, not load distribution.\\n\\n**How to confirm**\\n- Compare `DatabaseConnections` and `CPUUtilization` per instance. If the new readers show near-zero connections, it's a routing or connection issue. If they have connections but little work, look at how the app splits reads and writes.\\n- Check the exact host in the app's connection string, and what the reader endpoint resolves to from the app host over a few minutes. It should rotate across all readers.\\n\\n**How to fix it**\\n- Recycle the connection pools or restart the app so new connections spread across all readers. Set a max connection lifetime, for example 5\\u201330 minutes, so pools rebalance on their own.\\n- Lower the DNS caching TTL in the runtime or driver, for example `networkaddress.cache.ttl` on the JVM.\\n- Consider the AWS Advanced JDBC Wrapper (or an equivalent) with its read/write splitting and reader selection strategies. It discovers new readers from cluster topology and can balance per connection with strategies such as round-robin or least-connections. RDS Proxy with a reader endpoint is another option.\\n\\nIf you'd like, I can check the cluster's endpoints, custom endpoint membership and per-instance connection metrics to see which of these applies. Just tell me the cluster name and region.\"}]}",
+    "createdAt": "2026-12-05T19:01:19.146000+00:00",
+    "recordType": "final_response"
+  }
+]

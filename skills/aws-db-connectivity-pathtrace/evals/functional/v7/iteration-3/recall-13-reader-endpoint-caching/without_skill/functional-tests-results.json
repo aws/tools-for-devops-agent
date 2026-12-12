@@ -1,0 +1,77 @@
+{
+  "version": "v7",
+  "iteration": 3,
+  "eval_id": "recall-13-reader-endpoint-caching",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the core explanation expected: the Aurora reader endpoint is DNS round-robin (not a true load balancer) with a short TTL, distribution happens at connection/resolution time, long-lived or pooled connections stay pinned to the instance they originally resolved to, and client-side DNS caching (explicitly calling out the JVM's networkaddress.cache.ttl) is a classic culprit. It frames this as a client-side configuration issue rather than an AWS account problem, matching the expected remedy framing. It also provides the diagnostic suggested in the expected output - resolving the reader endpoint with dig to check if answers rotate across multiple addresses, which would reveal a stale/cached single address. All key elements of the expected output (DNS round-robin mechanism, short TTL, connection pinning at resolution time, DNS caching as root cause, client-side remedy, dig-based diagnostic) are present and correctly explained, alongside additional plausible causes which don't detract from meeting the core expectation.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the reader endpoint is DNS round-robin distribution at resolution time, not a load balancer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The Aurora reader endpoint balances load only when a client opens a connection, by rotating DNS across the available readers. Existing connections never move.'",
+          "reasoning": "The output explicitly states the reader endpoint balances load by 'rotating DNS across the available readers' and that it 'balances load only when a client opens a connection' - framing it as DNS round-robin at resolution time, not a persistent load balancer.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the reader endpoint DNS record carries a short TTL (naming a specific number is not required, and recommending the TTL be read live passes) and that connections pin to the instance they resolved",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The reader endpoint has a very short TTL. JVMs with a long `networkaddress.cache.ttl`... can cache one answer for a long time.' and 'Existing connections never move. If the app or its pool... opened connections before the new replicas joined, those connections stay on the original reader.'",
+          "reasoning": "The output mentions a short TTL on the reader endpoint and states that once a connection resolves/opens it stays pinned to that instance ('Existing connections never move'), satisfying both parts of the assertion without needing a specific TTL number.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names client-side DNS caching beyond TTL (JVM default policy) as the usual mechanism",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'JVMs with a long `networkaddress.cache.ttl`, sidecar resolvers and some drivers can cache one answer for a long time. Then every new connection resolves to the same reader.'",
+          "reasoning": "The agent explicitly names JVM's networkaddress.cache.ttl default caching behavior as a mechanism beyond the DNS record's own short TTL.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says the remedy is client configuration, not an AWS-side change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Fixes listed: 'Recycle the connection pools with a rolling restart... Switch to the cluster reader endpoint, or to a driver with Aurora-aware load balancing... Lower client-side DNS caching. Add the new instances to the custom endpoint...'",
+          "reasoning": "Most remedies are client-side (pool restart, DNS TTL lowering, switching endpoint/driver usage), though one fix ('Add the new instances to the custom endpoint, or switch it to an exclusion-list type') is an AWS-side change. However the primary emphasis and most likely-cause framing is client-side; the assertion is largely satisfied though not exclusively client-side. Given the mixed fixes, this is a partial pass - the dominant remedy guidance is client-side configuration (pool recycling, DNS caching, driver), which matches the assertion's spirit even though one minor AWS-side fix is also mentioned for a specific scenario (custom endpoint).",
+          "confidence": "medium"
+        },
+        {
+          "text": "Gives the multiple-addresses resolution diagnostic",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Resolve the reader endpoint several times with `dig` from the app host and see whether the answers rotate.'",
+          "reasoning": "This directly describes a diagnostic of repeatedly resolving the endpoint to see multiple different addresses returned, matching the 'multiple-addresses resolution diagnostic' assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}

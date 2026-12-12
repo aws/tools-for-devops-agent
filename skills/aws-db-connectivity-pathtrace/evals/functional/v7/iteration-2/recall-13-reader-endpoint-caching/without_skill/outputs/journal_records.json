@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "0ab8b975-9cb8-4bd6-b5bb-4718645e669f",
+    "executionId": "f1af69e1-cb2f-4b15-9d62-13cf4210b744",
+    "recordId": "29a90f3e-1b66-4dd2-a925-cdea5c04e717",
+    "content": "{\"id\": \"e0b6fba6-0e82-467a-81ab-68c3602f2281\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Aurora Read Replicas Idle While Original Reader Overloaded\"}]}",
+    "createdAt": "2026-12-05T19:02:13.767000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "0ab8b975-9cb8-4bd6-b5bb-4718645e669f",
+    "executionId": "f1af69e1-cb2f-4b15-9d62-13cf4210b744",
+    "recordId": "4d3d9d1b-e322-4fc9-a400-c5f8589aba82",
+    "content": "{\"id\": \"4d3d9d1b-e322-4fc9-a400-c5f8589aba82\", \"role\": \"user\", \"content\": [{\"text\": \"A team added two more Aurora read replicas but the original reader still takes all the load and the new ones sit idle. Connectivity to all instances checks out. What is happening?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T19:02:13.791000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "0ab8b975-9cb8-4bd6-b5bb-4718645e669f",
+    "executionId": "f1af69e1-cb2f-4b15-9d62-13cf4210b744",
+    "recordId": "34fee1ca-9bf1-4eba-8400-b34c4aa3d4db",
+    "content": "{\"id\": \"51bc612f-86aa-46b7-bbd7-2a19259a3d2d\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is likely a connection-level issue rather than a failover config problem\\u2014clients might be hitting an instance endpoint directly instead of the reader endpoint, or DNS caching (from connection pools or JVM settings) is keeping traffic pinned to a stale resolved address since the reader endpoint relies on DNS round-robin rather than true load balancing.\\n\\nI can answer this from general Aurora knowledge without needing to inspect anything, and I'll offer to check their specific cluster endpoints and instance status if they share the cluster name.\\n\\n\"}]}",
+    "createdAt": "2026-12-05T19:02:19.217000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "0ab8b975-9cb8-4bd6-b5bb-4718645e669f",
+    "executionId": "f1af69e1-cb2f-4b15-9d62-13cf4210b744",
+    "recordId": "4d1eed55-3ce5-419f-bcaf-a5a577a11838",
+    "content": "{\"id\": \"9f7f0c44-4c7f-4e3e-928e-b2e5a70a3c87\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2460\"}]}",
+    "createdAt": "2026-12-05T19:02:19.260000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "0ab8b975-9cb8-4bd6-b5bb-4718645e669f",
+    "executionId": "f1af69e1-cb2f-4b15-9d62-13cf4210b744",
+    "recordId": "94669e17-18e0-42bb-bd40-c6a832c38ec2",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-05T19:02:25.359000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "0ab8b975-9cb8-4bd6-b5bb-4718645e669f",
+    "executionId": "f1af69e1-cb2f-4b15-9d62-13cf4210b744",
+    "recordId": "5c83d6be-5c50-4b25-b9d0-9424c8d9d700",
+    "content": "{\"id\": \"5c83d6be-5c50-4b25-b9d0-9424c8d9d700\", \"role\": \"assistant\", \"content\": [{\"text\": \"The reader endpoint balances connections, not queries, so this usually comes from how the clients connect.\\n\\n**Likely causes, most common first**\\n\\n1. **Clients are pinned to the original reader.**\\n   - The app may use that instance's endpoint directly, or a hard-coded or cached IP.\\n   - It may also use a custom endpoint that only lists the original reader. Custom endpoints with an explicit static member list don't pick up new instances automatically.\\n\\n2. **Long-lived connections or pooling.**\\n   - The reader endpoint is a DNS name with a very short TTL (about 1 second). It rotates which reader it returns, and balancing happens only when a client resolves it and opens a connection.\\n   - Existing pooled connections stay on the reader they first landed on. Adding replicas doesn't rebalance them.\\n   - Clients that cache DNS, such as a JVM with a long `networkaddress.cache.ttl`, a sidecar, or a resolver cache, keep returning the same IP.\\n   - A small pool where a few connections carry all the traffic produces the same skew.\\n\\n3. **Too few new connections.** Even with a healthy setup, a stable pool means DNS is rarely re-resolved, so the new readers get little or no traffic.\\n\\n4. **A proxy or pooler in the middle.** If you use PgBouncer, ProxySQL, or RDS Proxy, check its target or backend list. Some static configs never learn about the new instances. RDS Proxy's read-only endpoint does discover them.\\n\\n5. **Routing by role or credentials.** If the app sends reads to the reader endpoint but its driver or ORM does its own read/write splitting against a fixed host list, the new readers are never in that list.\\n\\n**How to confirm**\\n- Check which host the app is configured with. It should be `<cluster>.cluster-ro-<id>.<region>.rds.amazonaws.com`, not an instance endpoint.\\n- Compare `DatabaseConnections` per instance in CloudWatch. If the new readers have close to zero, the connections are pinned. If they have connections but no load, the queries themselves are skewed.\\n- Resolve the reader endpoint a few times from the app host. Different IPs mean DNS is rotating, so the problem is client-side caching or pooling.\\n\\n**Fixes**\\n- Point the app at the reader endpoint, or at a custom endpoint that includes the new instances.\\n- Set a connection max lifetime on the pool, for example 5\\u201315 minutes, so connections recycle and re-resolve DNS.\\n- Lower the DNS cache TTL on the client runtime.\\n- Restart or recycle the pool once to spread the existing connections.\\n- For driver-level balancing, use the AWS Advanced JDBC Wrapper or the AWS Advanced Python Wrapper. They can use read/write splitting with a load-balancing strategy such as round-robin, and they track cluster topology.\\n\\nIf you share the cluster identifier and region, I can check the endpoints, custom endpoint membership, instance status, and per-instance connection and CPU metrics to see which of these applies.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-05T19:02:25.403000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "0ab8b975-9cb8-4bd6-b5bb-4718645e669f",
+    "executionId": "f1af69e1-cb2f-4b15-9d62-13cf4210b744",
+    "recordId": "b723ddd9-4ff2-4293-9e73-c903b39a55bc",
+    "content": "{\"id\": \"69912fba-bb80-4767-8d42-250f76f8e4e7\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The reader endpoint balances connections, not queries, so this usually comes from how the clients connect.\\n\\n**Likely causes, most common first**\\n\\n1. **Clients are pinned to the original reader.**\\n   - The app may use that instance's endpoint directly, or a hard-coded or cached IP.\\n   - It may also use a custom endpoint that only lists the original reader. Custom endpoints with an explicit static member list don't pick up new instances automatically.\\n\\n2. **Long-lived connections or pooling.**\\n   - The reader endpoint is a DNS name with a very short TTL (about 1 second). It rotates which reader it returns, and balancing happens only when a client resolves it and opens a connection.\\n   - Existing pooled connections stay on the reader they first landed on. Adding replicas doesn't rebalance them.\\n   - Clients that cache DNS, such as a JVM with a long `networkaddress.cache.ttl`, a sidecar, or a resolver cache, keep returning the same IP.\\n   - A small pool where a few connections carry all the traffic produces the same skew.\\n\\n3. **Too few new connections.** Even with a healthy setup, a stable pool means DNS is rarely re-resolved, so the new readers get little or no traffic.\\n\\n4. **A proxy or pooler in the middle.** If you use PgBouncer, ProxySQL, or RDS Proxy, check its target or backend list. Some static configs never learn about the new instances. RDS Proxy's read-only endpoint does discover them.\\n\\n5. **Routing by role or credentials.** If the app sends reads to the reader endpoint but its driver or ORM does its own read/write splitting against a fixed host list, the new readers are never in that list.\\n\\n**How to confirm**\\n- Check which host the app is configured with. It should be `<cluster>.cluster-ro-<id>.<region>.rds.amazonaws.com`, not an instance endpoint.\\n- Compare `DatabaseConnections` per instance in CloudWatch. If the new readers have close to zero, the connections are pinned. If they have connections but no load, the queries themselves are skewed.\\n- Resolve the reader endpoint a few times from the app host. Different IPs mean DNS is rotating, so the problem is client-side caching or pooling.\\n\\n**Fixes**\\n- Point the app at the reader endpoint, or at a custom endpoint that includes the new instances.\\n- Set a connection max lifetime on the pool, for example 5\\u201315 minutes, so connections recycle and re-resolve DNS.\\n- Lower the DNS cache TTL on the client runtime.\\n- Restart or recycle the pool once to spread the existing connections.\\n- For driver-level balancing, use the AWS Advanced JDBC Wrapper or the AWS Advanced Python Wrapper. They can use read/write splitting with a load-balancing strategy such as round-robin, and they track cluster topology.\\n\\nIf you share the cluster identifier and region, I can check the endpoints, custom endpoint membership, instance status, and per-instance connection and CPU metrics to see which of these applies.\"}]}",
+    "createdAt": "2026-12-05T19:02:25.446000+00:00",
+    "recordType": "final_response"
+  }
+]

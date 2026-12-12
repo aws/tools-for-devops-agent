@@ -1,0 +1,82 @@
+{
+  "version": "v7",
+  "iteration": 1,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-db-connectivity-pathtrace' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response covers all the key points in the expected output: (1) It correctly states this is not a network problem, explaining that SQLSTATE 53300 is a server-generated error meaning the connection reached the DB and the limit gate rejected it. (2) It explains the reserved slots mechanism (RDS reserves slots for admins/superuser), matching the superuser_reserved_connections / rds.rds_superuser_reserved_connections concept, even though it doesn't name the exact parameter names. (3) It explicitly states the customer is not locked out because the master user (rds_superuser role) can still connect through reserved slots to investigate and terminate sessions via pg_stat_activity/pg_terminate_backend. (4) It distinguishes this from the per-role/per-database CONNECTION LIMIT variant, correctly noting raising max_connections wouldn't help there. (5) It recommends checking DatabaseConnections in CloudWatch against SHOW max_connections, addressing the comparison requirement, though it doesn't go into the nuance of parameter group value vs engine default by instance class - this is a minor gap but the core comparison guidance is present. Overall the response substantively matches the expected output's key technical content.",
+      "evidence": "\"The error is a PostgreSQL SQLSTATE `53300` error... the client has already finished the TCP connection... and reached the database.\" / \"PostgreSQL has a fixed number of connection slots... a few of those slots are held back for administrators.\" / \"The master user (`rds_superuser`) can still connect through the reserved slots.\" / \"A different message would point elsewhere. `too many connections for role \\\"x\\\"`... means a per-role or per-database `CONNECTION LIMIT`, and raising `max_connections` wouldn't help with that.\" / \"Check `DatabaseConnections` in CloudWatch against `SHOW max_connections;`\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"It isn't a network problem... The error is a PostgreSQL SQLSTATE 53300 error. The server generates it, so the client has already finished the TCP connection (and TLS, if it's used) and reached the database. Don't spend time on security groups, NACLs, routes or DNS.\"",
+          "reasoning": "The agent explicitly identifies the issue as a connection-limit error, not network, and explains why the network path is proven good (TCP/TLS already completed, server-generated error).",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output says 'PostgreSQL has a fixed number of connection slots, set by max_connections. On RDS, a few of those slots are held back for administrators.' It never mentions 'superuser_reserved_connections' or 'rds.rds_superuser_reserved_connections' parameter names.",
+          "reasoning": "The agent explains the concept of reserved slots but never names the specific parameters superuser_reserved_connections or rds.rds_superuser_reserved_connections as asserted.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"No. The master user (rds_superuser) can still connect through the reserved slots.\"",
+          "reasoning": "The agent explicitly states the master user/rds_superuser role can still connect through reserved slots, meaning the customer is not locked out, satisfying the assertion's allowance for naming the master user or rds_superuser role instead of a generic superuser.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"A different message would point elsewhere. too many connections for role \\\"x\\\" or for database \\\"x\\\" means a per-role or per-database CONNECTION LIMIT, and raising max_connections wouldn't help with that.\"",
+          "reasoning": "The agent explicitly distinguishes the per-role/per-database CONNECTION LIMIT variant and states that raising max_connections would not help in that case.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Check DatabaseConnections in CloudWatch against SHOW max_connections; to see how close to the ceiling the instance is.\" and \"set a CloudWatch alarm on DatabaseConnections at roughly 80% of the ceiling.\"",
+          "reasoning": "The agent instructs comparing DatabaseConnections against the live effective max_connections value (via SHOW max_connections), rather than citing a fixed arbitrary number as the ceiling, satisfying the assertion's requirement to use the instance's effective max_connections.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "21s",
+    "cost": "$0.18",
+    "context_window": {
+      "utilization": "6.0%",
+      "compaction_count": 0
+    }
+  }
+}

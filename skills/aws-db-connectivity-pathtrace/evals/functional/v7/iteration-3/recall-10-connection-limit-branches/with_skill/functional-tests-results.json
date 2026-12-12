@@ -1,0 +1,81 @@
+{
+  "version": "v7",
+  "iteration": 3,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-db-connectivity-pathtrace' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response covers all key points in the expected output: (1) explicitly states it's not a network problem, explains SQLSTATE 53300 means the network path worked and the connection-limit gate rejected the session; (2) explains the mechanism of reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections (and the PG16+ variant); (3) explains the customer is not locked out because the master user has rds_superuser role membership and can use the reserved slots to connect, investigate, and terminate sessions, providing SQL queries for this; (4) distinguishes this from the per-role/per-database CONNECTION LIMIT variant, correctly noting raising max_connections would not help in that case; (5) discusses comparing DatabaseConnections to effective max_connections, noting it depends on parameter group value or instance class default rather than a fixed number, and recommends alarming at ~80% of effective max_connections. All substantive criteria are met.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"This is a PostgreSQL error with SQLSTATE 53300... These are controlled by superuser_reserved_connections and, on RDS, rds.rds_superuser_reserved_connections... No. The reserved slots exist so that the master user can still get in. The master user is a member of rds_superuser... A different message, too many connections for role 'x' or for database 'x', would mean a per-role or per-database CONNECTION LIMIT. Raising max_connections wouldn't help in that case... alarm on DatabaseConnections at about 80% of the effective max_connections.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"This is a PostgreSQL error with SQLSTATE 53300. The server sends it, so the client already reached the database. The network path (security groups, NACLs, routes, DNS, TLS) worked well enough for PostgreSQL to accept the connection attempt and reject the session. You can skip those checks.\"",
+          "reasoning": "The agent explicitly identifies this as a connection-limit error, not a network problem, and explains why the network path is proven good (the server reached the point of rejecting the session, meaning the connection was established at the network layer).",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"These are controlled by superuser_reserved_connections and, on RDS, rds.rds_superuser_reserved_connections. On PostgreSQL 16 and later, reserved_connections plays this role.\"",
+          "reasoning": "The output explicitly names both superuser_reserved_connections and rds.rds_superuser_reserved_connections as the controlling parameters for reserved slots, satisfying the assertion directly.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"No. The reserved slots exist so that the master user can still get in. The master user is a member of rds_superuser. On PostgreSQL 16 and later it can use the reserved slots through pg_use_reserved_connections... Customers can't log in as the true PostgreSQL superuser on RDS, but the master user is enough for this. They can connect with it and run:\"",
+          "reasoning": "The agent states the customer is not locked out and explains the master user (part of rds_superuser role) can still connect via reserved slots, satisfying the assertion's alternative naming condition.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"A different message, too many connections for role \\\"x\\\" or for database \\\"x\\\", would mean a per-role or per-database CONNECTION LIMIT. Raising max_connections wouldn't help in that case.\"",
+          "reasoning": "The agent explicitly distinguishes the per-role/per-database CONNECTION LIMIT error variant and states that raising max_connections would not help in that scenario, directly satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"alarm on DatabaseConnections at about 80% of the effective max_connections.\" Also: \"Raising max_connections: on PostgreSQL and Aurora PostgreSQL this is only read at server start... Setting it far above the memory-based default can also cause memory pressure.\" And: \"SHOW max_connections;\" is given as a live query to check the value.",
+          "reasoning": "The agent explicitly references 'effective max_connections' when discussing monitoring thresholds, describes it as memory-based/derived from instance class, and also shows how to read it live via SQL (SHOW max_connections). No fixed arbitrary number is used except in the explanatory arithmetic ('max_connections minus the reserved slots'), which the assertion explicitly allows.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "23s",
+    "cost": "$0.20",
+    "context_window": {
+      "utilization": "6.0%",
+      "compaction_count": 0
+    }
+  }
+}
