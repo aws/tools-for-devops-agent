@@ -297,6 +297,8 @@ class Rules:
     published_excludes: tuple[str, ...]
     # Internal host and tool names (internal-names.json), each a compiled pattern.
     internal_names: tuple[re.Pattern[str], ...] = ()
+    # Agent types the Asset API accepts only beside another one (agent-types.json deprecated).
+    deprecated_agent_types: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -325,6 +327,10 @@ def load_rules(rules_dir: Path, gitignore_text: str) -> Rules:
         if not excludes or not all("/" not in e.rstrip("/") for e in excludes):
             raise TypeError(f"{PUBLISHED_FILES_FILE}: exclude must list root-level names, folders ending in /")
         values = _string_list(agent_types["values"], f"{AGENT_TYPES_FILE} values")
+        deprecated = _string_list(agent_types["deprecated"], f"{AGENT_TYPES_FILE} deprecated")
+        if not set(deprecated) <= set(values):
+            unknown = ", ".join(sorted(set(deprecated) - set(values)))
+            raise TypeError(f"{AGENT_TYPES_FILE}: deprecated names agent types that values doesn't list: {unknown}")
         dimensions = vocabulary["values"]
         aliases = vocabulary["aliases"]
         if not isinstance(dimensions, dict) or set(dimensions) != set(VOCABULARY_DIMENSIONS):
@@ -343,6 +349,7 @@ def load_rules(rules_dir: Path, gitignore_text: str) -> Rules:
             allowed_extensions=allowed_extensions_from_gitignore(gitignore_text),
             published_excludes=tuple(excludes),
             internal_names=_internal_name_patterns(internal),
+            deprecated_agent_types=frozenset(deprecated),
         )
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f"malformed rule data in {rules_dir}: {exc}") from exc
@@ -1175,6 +1182,18 @@ def _check_agent_types(
                 f"allowed values are listed in {RULES_DIR_DISPLAY}/{AGENT_TYPES_FILE}",
                 line=lines[AGENT_TYPES_KEY],
             )
+    # A deprecated agent type is still accepted beside another one, but the Asset
+    # API refuses to create or update a skill that names nothing else.
+    named = {part for part in parts if part}
+    if named and named <= rules.deprecated_agent_types:
+        deprecated = ", ".join(sorted(named))
+        report.error(
+            f'"metadata.{AGENT_TYPES_KEY}" names only the deprecated agent type {deprecated}, '
+            "so Ops Agent can no longer create or update the skill. "
+            "Add the agent types the skill is also for, or deprecate the skill; "
+            f"the deprecated values are listed in {RULES_DIR_DISPLAY}/{AGENT_TYPES_FILE}",
+            line=lines[AGENT_TYPES_KEY],
+        )
     # The Asset API rejects GENERIC alongside another agent type, because GENERIC
     # already loads the skill for every agent.
     if GENERIC_AGENT_TYPE in parts and len(set(parts)) > 1:
