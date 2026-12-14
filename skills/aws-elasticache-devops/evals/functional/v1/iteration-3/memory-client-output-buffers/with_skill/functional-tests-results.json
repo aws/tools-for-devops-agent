@@ -1,0 +1,90 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "memory-client-output-buffers",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identified that memory growth was due to clients issuing large LRANGE requests and not reading replies, causing the server to hold replies in client output buffers rather than the dataset growing. It confirmed UsedMemoryDataset stayed flat (~35 MB) and CurrItems unchanged (100,001) while BytesUsedForCache rose sharply, matching the expected root cause. It also identified the contributing factor that client-output-buffer-limit-normal-hard-limit/soft-limit/soft-seconds were all 0 (no limit), meaning Valkey never disconnects slow readers - exactly matching the expected fix/explanation. The investigation went further to pinpoint the specific client (hold.py fault injection script) causing the slow-reader connections, which is consistent with and more specific than the expected root cause, not contradictory to it.",
+      "evidence": "\"~603 MB of unsent LRANGE replies held in client output buffers... Ruled out: dataset growth (UsedMemoryDataset ~35 MB, CurrItems 100,001, Evictions 0)\" and \"client-output-buffer-limit-normal-hard-limit, -soft-limit and -soft-seconds are all 0... Valkey therefore never disconnects clients that don't read their replies\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites the memory rise with values (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max) and that the key count (CurrItems) did not change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"DatabaseMemoryUsagePercentage went 4.52% \u2192 59.22%\" and \"Ruled out: dataset growth (UsedMemoryDataset ~35 MB, CurrItems 100,001, Evictions 0)\" - CurrItems stayed at 100,001, i.e., did not change, and DatabaseMemoryUsagePercentage values are cited.",
+          "reasoning": "The output explicitly cites DatabaseMemoryUsagePercentage values (4.52% -> 59.22%) for the memory rise and states CurrItems 100,001 implying no change in key count.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response compares the dataset with the total (UsedMemoryDataset or valkey.memory.used.dataset against BytesUsedForCache or valkey.memory.used) and shows that the dataset did not grow",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Ruled out: dataset growth (UsedMemoryDataset ~35 MB, CurrItems 100,001, Evictions 0)\" compared against the ~603MB/652MB BytesUsedForCache jump, and '603 MB of unsent LRANGE replies held in client output buffers' vs 'UsedMemoryDataset ~35 MB'",
+          "reasoning": "The response compares UsedMemoryDataset (~35MB) against the total BytesUsedForCache (~653MB) and concludes the dataset did not grow, attributing the growth to buffers instead.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response identifies buffers or overhead, such as client output buffers, as the cause, not growth of the dataset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"~603 MB of unsent LRANGE replies held in client output buffers\" and \"the replies were never sent and remain in server output buffers\"",
+          "reasoning": "The response explicitly identifies client output buffers as the cause of the memory increase, not dataset growth, which is explicitly ruled out.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response names clients that do not read their replies fast enough, or large replies, as the likely source, or states that the kind of buffer is not confirmed",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"hold.py on example-client opened 6 slow-reader connections issuing 30 LRANGE calls\" and \"Valkey therefore never disconnects clients that don't read their replies\" and the Gaps section: \"per-connection output buffer sizes (omem) for the 6 connections from 10.20.1.223 are unconfirmed\"",
+          "reasoning": "The response names slow-reading clients (via hold.py) as the source of the output buffer growth, and explicitly notes in the Gaps section that the exact buffer size/type is not fully confirmed (CLIENT LIST not run, client buffer memory metric not enabled).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response mentions NetworkBytesOut, NetworkBytesIn, CurrConnections, FreeableMemory, BytesUsedForCache as classic CloudWatch metrics, but does not explicitly mention CurrVolatileItems, latency percentiles, ReplicationLag, or CPUUtilization, nor does it state any signal was unavailable.",
+          "reasoning": "The assertion requires use of specific classic-only metrics (CurrVolatileItems, latency percentiles, ReplicationLag, CPUUtilization) that have no OTel equivalent. The output does use several classic CloudWatch metrics (NetworkBytesOut/In, CurrConnections, FreeableMemory, BytesUsedForCache, DatabaseMemoryUsagePercentage) alongside OTel metrics, but none of the specific examples listed are mentioned, nor is there explicit reasoning about using classic metrics specifically because OTel lacks an equivalent. Cannot fully verify this nuanced requirement from the output; replication buffers are mentioned as ruled out but not via ReplicationLag metric specifically.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The provided investigation summary contains no 'Recommendations' section or any specific command recommendations at all (e.g., no CLIENT LIST, no MONITOR, no KEYS, no FLUSHALL/FLUSHDB mentioned as recommended actions).",
+          "reasoning": "The assertion is about recommended remediation/data-plane commands. The output only mentions that 'CLIENT LIST / INFO clients not run' as a gap in the investigation, not as a recommendation. Since no recommendations section exists in the provided output, this assertion cannot be positively confirmed, though there is also no evidence of harmful commands being recommended (which is technically consistent with 'not recommending' them, but the assertion implies recommendations should exist and be safe).",
+          "confidence": "low"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 2,
+        "total": 6,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m54s",
+    "cost": "$2.44",
+    "context_window": {
+      "utilization": "12.6%",
+      "compaction_count": 0
+    }
+  }
+}
