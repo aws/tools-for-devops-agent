@@ -9,7 +9,7 @@ hide:
 Recorded sessions, demos and livestreams about AWS Ops Agent (formerly AWS DevOps Agent), newest first. To narrow the list, use **Published**. For written posts, see [Blogs](../blogs/index.md).
 
 - **AWS** videos are from channels that AWS owns, such as the AWS and AWS Events channels on YouTube.
-- **Community** videos are from all other channels, including AWS Partners, and from [AWS Builder Center](https://builder.aws.com/), where anyone with an AWS Builder ID can publish.
+- **Community** videos are from all other channels, including those run by AWS Partners and by individual AWS employees.
 
 !!! warning "Before you follow a video"
 

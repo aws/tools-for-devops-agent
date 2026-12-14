@@ -38,8 +38,9 @@ REQUIRED = {
 # The host carries no "@", so a URL with credentials in it cannot be published
 # verbatim. A path may contain "@", as an author URL on some sites does.
 URL_RE = re.compile(r"^https://[^\s\"'<>@/]+(/[^\s\"'<>]*)?$")
-# Optional "duration" for a video or audio entry, as shown on the source: M:SS or H:MM:SS.
-DURATION_RE = re.compile(r"^(\d+:)?\d{1,2}:\d{2}$")
+# Optional "duration" for a video or audio entry, as shown on the source: M:SS or
+# H:MM:SS. Minutes and seconds run to 59, so "7:99" is rejected.
+DURATION_RE = re.compile(r"^(?:(\d+):([0-5]\d)|(\d{1,2})):([0-5]\d)$")
 # A date must be canonical ISO. date.fromisoformat() also accepts "20261201",
 # which sorts above every real date and defeats the date filter.
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

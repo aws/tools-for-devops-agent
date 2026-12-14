@@ -113,6 +113,8 @@ class CheckTests(unittest.TestCase):
         self._rejects(duration="8 minutes")
         self._rejects(duration="99:99:99:99")
         self._rejects(duration=758)
+        self._rejects(duration="7:99")     # seconds run to 59
+        self._rejects(duration="1:60:00")  # so do minutes, when hours are given
 
     def test_accepts_a_duration(self):
         self.assertEqual(len(self._load([dict(GOOD, duration="1:00:36")])), 1)
@@ -188,32 +190,26 @@ class RenderTests(unittest.TestCase):
 
 
 class DefaultWindowTests(unittest.TestCase):
-    """A page's starting date filter must not hide most of that page's own entries.
+    """Each page's starting window must be one docs/javascripts/blogs.js offers.
 
-    docs/javascripts/blogs.js computes the window from the reader's clock, so a page
-    whose newest entry is older than its window shows a near-empty list, and keeps
-    emptying as time passes with no change in this repository. This test fails when
-    that happens, which is the warning that the page or its default needs attention.
+    The script measures the window from the reader's clock, so a page whose entries
+    all age past it would open on a near-empty list. The script widens the starting
+    window to the narrowest one that still fills the page, so nothing here depends
+    on today's date: a test that did would fail every pull request once the entries
+    aged, whatever that pull request changed.
     """
 
-    def test_each_page_default_window_shows_most_of_its_entries(self):
-        tags = hook._load_tags(BLOGS / "tags.json")
-        posts = hook._load_posts(BLOGS / "posts.json", tags)
-        today = datetime.date.today()
-        for src, formats in hook.PAGES.items():
+    def test_each_page_names_a_window_the_script_offers(self):
+        offered = set(re.findall(
+            r'\["(\w+)", "(?:Last \d+ months|Any time)"\]',
+            (ROOT / "docs" / "javascripts" / "blogs.js").read_text(encoding="utf-8")))
+        self.assertTrue(offered, "could not read the Published options from blogs.js")
+        for src in hook.PAGES:
             page = (ROOT / "docs" / src).read_text(encoding="utf-8")
             m = re.search(r'data-default-since="([^"]*)"', page)
-            months = m.group(1) if m else "3"
-            entries = [p for p in posts if p["format"] in formats]
-            if not entries or months == "all":
-                continue
-            cutoff = (today - datetime.timedelta(days=31 * int(months))).isoformat()
-            shown = sum(1 for p in entries if p["date"] >= cutoff)
-            self.assertGreaterEqual(
-                shown, len(entries) // 3,
-                f"{src} starts on the last {months} months, which today shows only "
-                f"{shown} of {len(entries)} entries. Widen data-default-since or add "
-                f"newer entries.")
+            if m:
+                self.assertIn(m.group(1), offered,
+                              f"{src} starts on {m.group(1)!r}, which blogs.js does not offer")
 
 
 class TagFileTests(unittest.TestCase):

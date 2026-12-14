@@ -91,17 +91,21 @@ To add a post, add an entry to `blogs/posts.json`:
   "official": false,
   "format": "written",
   "description": "One sentence, 25 words or fewer, on what the post shows.",
-  "tags": ["Investigations", "Amazon EKS"]
+  "tags": ["Investigations", "Amazon EKS"],
+  "duration": "7:58"
 }
 ```
 
 - `official` is `true` only for posts on the [AWS Blogs](https://aws.amazon.com/blogs/) and videos on a channel that AWS owns. It describes the site or channel, not the author. Anyone with an AWS Builder ID can publish on [AWS Builder Center](https://builder.aws.com/), so a Builder Center post is `false`, even when an AWS employee wrote it.
 - `format` is `written`, `video` or `audio`. A `video` entry appears on the Videos page.
+- `duration` is optional, and belongs on a video or audio entry. Write it as the source shows it, `M:SS` or `H:MM:SS`, and the card shows it after the source. Minutes and seconds run to 59, so `7:99` is rejected. Leave it out for a written post.
 - Use the date shown on the post, not a search engine's date.
 - Use one to five tags from `blogs/tags.json`. To pick them, find the post's tags on its own site in the `aliases` lists. Add a new tag only when no tag fits, and add the source-site spelling to its `aliases`.
 - Copy the title exactly as the post shows it.
 
-The build fails if an entry has a missing field, a tag that is not in `blogs/tags.json`, a URL that does not start with `https://`, a duplicate URL or a bad date. `tests/test_blogs_catalog.py` tests these checks, and also fails if a tag in `blogs/tags.json` is not used by any post.
+The build fails if an entry has a missing field, a tag that is not in `blogs/tags.json`, a URL that does not start with `https://`, a duplicate URL or a bad date. It also fails on a date that is not canonical `YYYY-MM-DD`, such as `20260131`, which would otherwise sort above every real date; a URL carrying credentials, such as `https://user:secret@example.com/`; an empty `source`; an author name that is only whitespace; the same tag listed twice; and a `duration` that is not `M:SS` or `H:MM:SS`.
+
+`tests/test_blogs_catalog.py` tests each of these checks, and also fails if a tag in `blogs/tags.json` is not used by any post, if a page named in the hook's `PAGES` does not exist or lacks the marker, or if a page starts on a date window the filter script does not offer.
 
 ## Add a hand-written page
 

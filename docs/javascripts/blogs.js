@@ -6,7 +6,9 @@
   // left out of the URL.
   //
   // The page's <div id="blog-filters"> can set:
-  //   data-default-since  months to show at first ("3", "6", "12" or "all"; default "3")
+  //   data-default-since  months to show at first ("3", "6", "12" or "all"; default
+  //                       "3"). Widened on load to the narrowest window that still
+  //                       fills the page, so an ageing page never opens near-empty.
   //   data-noun           what the count calls the items (default "posts")
 
   var FILTERS = ["q", "tag", "source", "kind", "since"];
@@ -98,6 +100,27 @@
         controls[k].value = v;
       }
     });
+
+    // The window is measured from the reader's clock, so a page whose entries all
+    // age past it would open on a near-empty list, and emptier as time passed with
+    // no change in this repository. Widen the starting window, once, to the
+    // narrowest one that still fills the page, and leave the control showing what
+    // the reader is actually looking at. An explicit ?since= is the reader's own
+    // choice and is left alone.
+    var FLOOR = 12;
+    if (!params.get("since") && defaults.since !== "all") {
+      var widths = ["3", "6", "12", "all"];
+      for (var w = widths.indexOf(defaults.since); w < widths.length; w++) {
+        var within = widths[w] === "all" ? items.length : items.filter(function (item) {
+          return item.dataset.date >= cutoff(widths[w]);
+        }).length;
+        if (within >= Math.min(FLOOR, items.length) || widths[w] === "all") {
+          defaults.since = widths[w];
+          controls.since.value = widths[w];
+          break;
+        }
+      }
+    }
 
     function apply() {
       var q = controls.q.value.trim().toLowerCase();
