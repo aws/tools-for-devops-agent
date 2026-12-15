@@ -27,16 +27,16 @@ what you actually found.
 
 | Edge to resolve | Call |
 |---|---|
-| Workload membership | `resourcegroupstaggingapi:GetResources` with the operator's tag filter |
-| Load balancer → target groups | `elbv2:DescribeTargetGroups` (filter by `LoadBalancerArn`) |
-| Target group → targets and type | `elbv2:DescribeTargetHealth`, plus `TargetType` from the target group (`instance`, `ip`, `lambda`, `alb`) |
-| Load balancer → routing and certificates | `elbv2:DescribeListeners`, `elbv2:DescribeRules` |
+| Workload membership | `tag:GetResources` with the operator's tag filter |
+| Load balancer → target groups | `elasticloadbalancing:DescribeTargetGroups` (filter by `LoadBalancerArn`) |
+| Target group → targets and type | `elasticloadbalancing:DescribeTargetHealth`, plus `TargetType` from the target group (`instance`, `ip`, `lambda`, `alb`) |
+| Load balancer → routing and certificates | `elasticloadbalancing:DescribeListeners`, `elasticloadbalancing:DescribeRules` |
 | ECS service → target group | `ecs:DescribeServices` → `loadBalancers[].targetGroupArn` |
 | ECS service → launch type and capacity providers | `ecs:DescribeServices`, `ecs:DescribeClusters`, `ecs:DescribeCapacityProviders` |
 | Auto Scaling group → instances, target groups, health check type | `autoscaling:DescribeAutoScalingGroups` |
 | Lambda → event sources | `lambda:ListEventSourceMappings` (SQS, Kinesis, DynamoDB Streams) |
 | Lambda → timeout, memory, VPC | `lambda:GetFunctionConfiguration` |
-| API Gateway → backend integration | `apigateway:GET` (`GetIntegration`) (REST), `apigatewayv2:GetIntegrations` (HTTP, WebSocket) |
+| API Gateway → backend integration | `apigateway:GET` (`GetIntegration`) (REST), `apigateway:GET` (API Gateway V2 `GetIntegrations`) (HTTP, WebSocket) |
 | CloudFront → origins | `cloudfront:GetDistributionConfig` → `Origins` |
 | Route 53 → alias targets | `route53:ListResourceRecordSets` |
 | SNS topic → subscriber protocols | `sns:ListSubscriptionsByTopic` |

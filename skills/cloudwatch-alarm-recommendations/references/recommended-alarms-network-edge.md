@@ -21,7 +21,7 @@ share metric names or dimension keys. Getting this wrong produces alarms that ne
 | WebSocket | `ApiId` | `ClientError`, `ExecutionError` | `MessageCount` |
 
 Determine the type first. `apigateway:GET` (`GetRestApis`) returns REST APIs;
-`apigatewayv2:GetApis` returns HTTP and WebSocket APIs, distinguished by their
+`apigateway:GET` (API Gateway V2 `GetApis`) returns HTTP and WebSocket APIs, distinguished by their
 `ProtocolType` field (`HTTP` or `WEBSOCKET`).
 
 ### REST APIs
