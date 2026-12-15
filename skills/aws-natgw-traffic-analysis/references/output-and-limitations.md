@@ -22,8 +22,12 @@ Every output must include a "what we cannot determine" section. Minimum content:
 
 ```
 Limitations
-- Cannot identify the specific pod/instance/container generating traffic — NAT Gateway
-  flow logs show the NAT Gateway's own IP as source, not the origin inside the VPC.
+- Which inside IP sent each flow: [shown, from pkt-srcaddr/pkt-dstaddr/flow-direction |
+  not shown — default flow-log format, so the logs can't say which instance sent each
+  flow]. Even when shown, the IP maps to a network interface, not to a pod, container,
+  or process.
+- Coverage: [kept GB] of [NAT Gateway CloudWatch GB] ([%]) for the same window, per
+  direction. [Name the likely cause if well below 100%.]
 - Cannot determine which specific S3 bucket is being called — flow logs show
   destination IP, not bucket name.
 - Cannot tie CopyObject/CopyPart activity to a specific VPC — usage-record data for
@@ -33,7 +37,8 @@ Limitations
   calls — call counts, not bytes — so Interface Endpoint recommendations for them are
   candidates whose payoff can't be quantified from flow logs.
 - Flow log source: [log group / S3 location and table / user-supplied file], at the
-  [ENI / subnet / VPC] level, filtered to the NAT Gateway ENI.
+  [ENI / subnet / VPC] level, limited to the NAT Gateway ENI [or regional NAT Gateway
+  resource-id], keeping the [inside legs / outside legs].
 - Annualized or extrapolated figures assume the sampled window is representative.
 - [Add any run-specific limitations — e.g., a specific API call that failed or
   returned no data]
