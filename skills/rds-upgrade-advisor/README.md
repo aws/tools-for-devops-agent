@@ -2,9 +2,10 @@
 
 A skill for AWS Ops Agent (formerly AWS DevOps Agent) that performs **read-only** major-version
 upgrade-readiness assessments for Amazon RDS and Amazon Aurora databases across
-engines, from a single database up to an account-wide fleet. It grounds every
-support-date claim in authoritative, per-engine support calendars bundled in
-`references/`, and never modifies, upgrades, or reconfigures a resource.
+engines, from a single database up to an account-wide fleet. It takes support
+dates for the open-source engines live from the RDS API and for Oracle, SQL Server
+and Db2 from bundled per-engine calendars in `references/`, and never modifies,
+upgrades, or reconfigures a resource.
 
 ## Purpose
 
@@ -35,9 +36,11 @@ dispatch table in `SKILL.md`.
 
 ## Key capabilities
 
-- **Version & EOL classification** — per-engine support calendars in
-  `references/` (standard support end, RDS Extended Support where it applies,
-  deprecation). Extended Support exists only for MySQL and PostgreSQL; for
+- **Version & EOL classification** — live RDS lifecycle data
+  (`describe-db-major-engine-versions`) for MySQL, Aurora MySQL, PostgreSQL,
+  Aurora PostgreSQL and MariaDB, with the bundled calendars in `references/` as the
+  fallback and as the source for Oracle, SQL Server and Db2 (standard support end,
+  RDS Extended Support where it applies, deprecation). Extended Support exists only for MySQL and PostgreSQL; for
   MariaDB / Oracle / SQL Server / Db2, past end of standard support is treated as
   a forced-upgrade / DEPRECATED condition.
 - **Config view** — identifier, region, AZ/Multi-AZ, cluster writer/readers,
@@ -61,8 +64,10 @@ dispatch table in `SKILL.md`.
 
 ### IAM permissions
 
-The AWS Ops Agent role needs read-only access to RDS and EC2 (for the region
-sweep). All calls are describe/read only — no mutating calls are ever made:
+The AWS Ops Agent role needs read-only access to RDS, EC2 (for the region sweep)
+and CloudWatch (for performance-risk metrics). All calls are describe/read only —
+no mutating calls are ever made. The same list is in
+[`references/iam-policy.json`](references/iam-policy.json):
 
 ```
 ec2:DescribeRegions
@@ -70,17 +75,28 @@ rds:DescribeDBInstances
 rds:DescribeDBClusters
 rds:DescribeGlobalClusters
 rds:DescribeDBEngineVersions
+rds:DescribeDBMajorEngineVersions
 rds:ListTagsForResource
 rds:DescribeEvents
 rds:DescribeDBLogFiles
 rds:DownloadDBLogFilePortion
+rds:DescribeDBParameters
+rds:DescribeDBClusterParameters
+rds:DescribeDBSnapshots
+rds:DescribeDBClusterSnapshots
+cloudwatch:GetMetricData
 ```
+
+If `rds:DescribeDBMajorEngineVersions` is denied, the skill falls back to the
+bundled calendars and says the dates are cached.
 
 ## Files
 
 - `SKILL.md` — the skill definition (engine dispatch, Phase 1 version/EOL, Phase 2
   past-upgrade log analysis, Phase 3 strategy, and at-scale/scheduled audit mode).
-- `references/` — per-engine support calendars and upgrade-finding references:
+- `references/` — per-engine support calendars and upgrade-finding references.
+  `open-source-lifecycle-source.md` describes the live lifecycle lookup used for the
+  open-source engines (the EOL calendars below are its fallback):
   - EOL calendars: `mysql-eol-calendar.md`, `postgresql-eol-calendar.md`,
     `mariadb-eol-calendar.md`, `oracle-eol-calendar.md`,
     `sqlserver-eol-calendar.md`, `db2-eol-calendar.md`.
