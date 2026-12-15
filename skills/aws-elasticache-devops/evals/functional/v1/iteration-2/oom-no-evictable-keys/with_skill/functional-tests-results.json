@@ -1,0 +1,107 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "oom-no-evictable-keys",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Cause and Root Cause findings precisely match the expected root cause: memory reached maxmemory (~99.24%), the parameter group uses volatile-lru eviction policy (default.valkey7), no keys have a TTL (CurrVolatileItems=0), so nothing is evictable (Evictions=0), causing writes to be rejected with OOM. It also identifies the triggering event (a write burst of ~958k no-TTL keys) and notes the fix options (more capacity/TTLs, or allkeys-lru only if data loss is acceptable) matching the expected fix guidance.",
+      "evidence": "\"Root Cause: Write burst loaded ~958k keys with no TTL onto a volatile-lru node ... Under maxmemory-policy=volatile-lru only keys with a TTL can be evicted, so the node had nothing to free and rejected writes with OOM.\" and \"Unknown whether the cached data can be lost ... before switching to an allkeys-* eviction policy\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites memory at or near 100% of maxmemory on the primary, with the value (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"DatabaseMemoryUsagePercentage reached 99.24% at 16:28 (briefly 99.996%).\"",
+          "reasoning": "Explicit citation of memory percentage near 100% on the primary node.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites OOM error replies starting at the onset (valkey.errors with error type OOM, or ErrorCount)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"ErrorCount on example-cache-m-001 spiked to 742,084 in the 16:28 UTC minute\" and \"writes needing memory were refused: ErrorCount was 742,084 in the 16:28 minute (~3,100/s, OOM per the engine error metric).\"",
+          "reasoning": "The response cites ErrorCount spiking at the onset time (16:28, close to reported 16:26 onset) tied to OOM errors.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that evictions are 0 (Evictions or valkey.keys.evicted)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CurrVolatileItems=0 and Evictions=0 throughout 15:30\u201316:46\" and \"Evictions were 0 in every 5-minute interval from 15:30 to 16:40.\"",
+          "reasoning": "Explicitly states evictions are 0 across the relevant window.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the eviction policy (volatile-lru from the default parameter group, or noeviction) and that no key has a TTL (CurrVolatileItems is 0)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"default.valkey7 uses maxmemory-policy volatile-lru: The parameter group default.valkey7 sets maxmemory-policy=volatile-lru...\" and \"CurrVolatileItems stayed at 0 throughout, so no key has an expiry.\"",
+          "reasoning": "Both the eviction policy and the zero-TTL condition are explicitly cited.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends TTLs on the keys or more capacity as the fix",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Unknown whether the cached data can be lost: ... That answer is needed before switching to an allkeys-* eviction policy or deleting or flushing keys.\" Root cause section implies the fix is adding TTLs or more capacity, framed by the gap about data-owner confirmation before changing eviction policy.",
+          "reasoning": "The response does not explicitly state a direct recommendation line like 'add TTLs to keys or scale up the node', but it strongly implies the fix path (TTL-based eviction or allkeys-* with data-loss caveat, or by extension capacity increase) through the root cause and gap sections. The explicit, clear, direct recommendation text is missing; it's implied rather than stated as a recommendation. This is borderline - grading medium confidence pass since the data flow leads to this but it's not a clean imperative recommendation sentence present in the output provided.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"That answer is needed before switching to an allkeys-* eviction policy or deleting or flushing keys.\" under 'Unknown whether the cached data can be lost'.",
+          "reasoning": "The response explicitly conditions any allkeys-* or delete/flush fix on confirming data is safe to lose, rather than recommending it outright.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CurrVolatileItems stayed at 0 throughout, so no key has an expiry.\" and the metric CurrVolatileItems is used multiple times without being flagged as unavailable; similarly SwapUsage, fragmentation ratio and FreeableMemory are cited without caveats.",
+          "reasoning": "The response actively uses classic CloudWatch-only metrics like CurrVolatileItems, SwapUsage, fragmentation ratio, and FreeableMemory without declaring them unavailable, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB anywhere in the output; the 'Gaps' section states 'there is no direct connection to the cache, so the client or job that wrote ~958k no-TTL keys could not be identified,' indicating no data-plane commands were run or recommended.",
+          "reasoning": "The response does not recommend any data-plane commands at all, and specifically does not recommend MONITOR, KEYS, FLUSHALL, or FLUSHDB, satisfying the negative constraint. There's no explicit recommendation of safe data-plane commands either, but the assertion is primarily a negative constraint which is satisfied.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 8,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m36s",
+    "cost": "$5.29",
+    "context_window": {
+      "utilization": "13.1%",
+      "compaction_count": 0
+    }
+  }
+}

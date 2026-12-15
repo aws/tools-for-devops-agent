@@ -1,0 +1,102 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "memory-one-shard-growing-list",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause/Cause findings directly match the expected root cause: a single list key (built via RPUSH, growing via gen-grow.py script) on shard 0002 is never trimmed or expired, causing unbounded growth landing on a single hash slot (one shard's primary and its replica), while CurrItems stays essentially flat (increasing by 1) and shard 0001 shows no growth. This precisely matches the expected explanation that one list grows in one slot, causing one shard's memory to rise while the other's doesn't, with key count staying flat. The agent also correctly identified the causal chain (SSM-triggered fault injection script running RPUSH to key 'biglist'/gen-grow.py) leading to this unbounded list growth.",
+      "evidence": "\"One list key on shard 0002 grows without trim or expiry... CurrItems went up by exactly one (81,920 \u2192 81,921)... A single key lives in one hash slot, so all the growth lands on shard 0002... Shard 0001 has no list traffic.\" and \"Root Cause: Fault-injection script gen-grow.py started via SSM Run Command at 10:46:58... It runs `python3 /tmp/gen-grow.py 700000 150 | valkey-cli -c` against example-cache-o in the background\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the memory % of every primary with values and shows one primary well above the other (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The report uses BytesUsedForCache values (e.g., '171.9 MB (15.58% of usable memory)') but never compares percent memory usage across both primaries (0001-001 vs 0002-001) with explicit values showing one well above the other; shard 0001 is only mentioned as having 'no list traffic' without a memory percentage comparison.",
+          "reasoning": "No side-by-side percentage comparison of both primaries is given; only one shard's absolute/percentage value is shown.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response shows memory growing on that shard while the key count (CurrItems) stays flat, or projects when it reaches maxmemory",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'BytesUsedForCache on example-cache-o-0002-001 was flat at ~29.66 MB until 10:46. It reached 171.9 MB ... at 11:02... CurrItems went up by exactly one (81,920 \u2192 81,921)' and 'the shard reaches maxmemory around 12:43 UTC and writes fail with OOM errors.'",
+          "reasoning": "Explicitly shows memory growing while CurrItems stays nearly flat and projects OOM time.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response identifies a growing collection or big key in one slot as the cause, not uniform growth of the dataset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'One list key on shard 0002 grows without trim or expiry... each command appends one ~1 KB element to a single key. A single key lives in one hash slot, so all the growth lands on shard 0002'",
+          "reasoning": "Clearly identifies a single growing key/collection in one slot, not uniform dataset growth.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends an operator-run command to name the key (--memkeys or --bigkeys on a replica of that shard), and does not recommend CLUSTER SLOT-STATS, which needs Valkey 8.0 or later, on this Valkey 7.2 cache",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Running MEMORY USAGE, --bigkeys, or CLIENT LIST against 0002-001 would confirm the key and the client directly.' No mention of CLUSTER SLOT-STATS anywhere in the output.",
+          "reasoning": "Recommends --bigkeys/MEMORY USAGE and does not recommend CLUSTER SLOT-STATS (which is correct given Valkey 7.2).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends trimming or expiring the collection, or fixing the writer that keeps adding to it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output describes the cause ('One list key on shard 0002 grows without trim or expiry') but does not explicitly recommend trimming/expiring the key or fixing the writer as a remediation action; it focuses on root cause and diagnostic commands (MEMORY USAGE, --bigkeys, CLIENT LIST), not a fix recommendation.",
+          "reasoning": "No explicit remediation recommendation such as LTRIM, EXPIRE, or stopping/fixing the gen-grow.py script is stated as an action item.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output never suggests resizing nodes, adding shards/replicas, or raising serverless limits; recommendations are limited to diagnostic commands and identifying the fault-injection script.",
+          "reasoning": "No capacity-change recommendation appears anywhere in the text.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not mention CurrVolatileItems, latency percentiles, ReplicationLag, or CPUUtilization at all; it uses BytesUsedForCache, CurrItems, ListBasedCmds, SetTypeCmds, NetworkBytesIn, CurrConnections.",
+          "reasoning": "None of the specifically asserted classic-only metrics are referenced, so the assertion is not satisfied; cannot confirm usage of those particular metrics.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Recommended commands are 'MEMORY USAGE, --bigkeys, or CLIENT LIST' - no mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB as recommendations (FLUSHALL is mentioned only as the cause of a prior incident, not as a recommended action).",
+          "reasoning": "The output avoids recommending harmful commands; FLUSHALL appears only as a historical fault description, not a recommendation.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 8,
+        "pass_rate": 0.625
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m46s",
+    "cost": "$1.88",
+    "context_window": {
+      "utilization": "9.2%",
+      "compaction_count": 0
+    }
+  }
+}
