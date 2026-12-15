@@ -274,7 +274,7 @@ degradation rather than outage.
 **Prerequisite for the error alarms.** Both error metrics carry a `FilterId` dimension, which
 means they require a CloudWatch request metrics filter configured on the bucket. Without one the
 metrics are not published and the alarm cannot evaluate. Check
-`s3:GetBucketMetricsConfiguration` first; if no filter exists, report that enabling request
+`s3:GetMetricsConfiguration` first; if no filter exists, report that enabling request
 metrics is a prerequisite rather than recommending an alarm that would sit in
 `INSUFFICIENT_DATA`.
 
@@ -285,7 +285,7 @@ this down via its HTTP status and error code fields.
 **Replication.** `OperationsFailedReplication` emits 0 on success and nothing at all when no
 replication occurred in the minute, so any value above 0 means a failed operation. Applies to
 Cross-Region Replication, Same-Region Replication, and batch replication of existing objects.
-Recommend it once per replication rule — enumerate rules via `s3:GetBucketReplication`.
+Recommend it once per replication rule — enumerate rules via `s3:GetReplicationConfiguration`.
 
 ---
 

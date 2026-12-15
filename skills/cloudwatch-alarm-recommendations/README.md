@@ -40,10 +40,11 @@ The report is a ten-section document with a fixed structure, so it can be read b
 ## Prerequisites
 
 - An Agent Space in AWS Ops Agent, with the account that runs the workload connected as a cloud source.
-- IAM permissions: the skill is read-only and needs no write permission. The AWS managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html) covers the calls the skill's procedure names, so an Agent Space that uses the default role can run a review with no extra policy. The agent can still choose a further read that the managed policy does not grant, such as `lambda:GetFunctionConcurrency`. The skill treats that like any other denied call, as described below.
+- IAM permissions: the skill is read-only and needs no write permission. The AWS managed policy [`AIDevOpsAgentAccessPolicy`](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-devops-agent-iam-permissions.html) grants every action in the skill's Prerequisites table except one optional read, so an Agent Space that uses the default role can run a review with no extra policy.
+- Optional: `lambda:GetFunctionConcurrency`, which reads a Lambda function's reserved concurrency. The managed policy does not grant it. When the call is denied, the skill recommends the account-wide `ClaimedAccountConcurrency` alarm once per account and Region, states that per-function reserved concurrency could not be read, and reports the per-function `ConcurrentExecutions` alarms as suppressed, not as unresolved. To let the skill read reserved concurrency, add that one action to the Agent Space role. The skill does not use `lambda:GetFunction` for this, because its response includes a presigned URL with temporary credentials.
 - If your Agent Space uses a custom, narrower role, grant it the read-only actions in the Prerequisites table of [`SKILL.md`](https://github.com/aws/tools-for-devops-agent/blob/main/skills/cloudwatch-alarm-recommendations/SKILL.md#prerequisites).
 
-If a call is denied, the skill continues and records which resources it could not inspect. A partial review that states its gaps is useful; a review that silently skips resources is not.
+If any other call is denied, the skill continues and records which resources it could not inspect. A partial review that states its gaps is useful; a review that silently skips resources is not.
 
 ## Limitations
 

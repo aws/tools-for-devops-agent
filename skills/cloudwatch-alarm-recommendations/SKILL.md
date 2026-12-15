@@ -1,5 +1,6 @@
 ---
 name: cloudwatch-alarm-recommendations
+title: CloudWatch Alarm Recommendations
 description: >-
   Use whenever the request is about which CloudWatch alarms a workload, service, load balancer,
   Auto Scaling group, or account should have: alarm coverage reviews, alarm gap analysis, "what
@@ -75,9 +76,9 @@ the specific actions used are:
 | Alarm and metric inventory | `cloudwatch:DescribeAlarms`, `cloudwatch:ListMetrics`, `cloudwatch:GetMetricData`, `cloudwatch:GetMetricStatistics` |
 | Load balancers | `elasticloadbalancing:Describe*` |
 | Containers | `ecs:Describe*`, `ecs:List*`, `eks:DescribeCluster`, `eks:ListClusters` |
-| Serverless | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`, `lambda:ListEventSourceMappings`, `states:ListStateMachines`, `states:DescribeStateMachine`, `scheduler:ListSchedules`, `scheduler:GetSchedule` |
+| Serverless | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`, `lambda:ListEventSourceMappings`, `lambda:GetFunctionConcurrency` (optional; not granted by the managed policy `AIDevOpsAgentAccessPolicy`), `states:ListStateMachines`, `states:DescribeStateMachine`, `scheduler:ListSchedules`, `scheduler:GetSchedule` |
 | Databases and cache | `rds:Describe*`, `dynamodb:DescribeTable`, `dynamodb:ListTables`, `elasticache:Describe*` |
-| Edge and API | `apigateway:GET`, `cloudfront:Get*`, `cloudfront:ListDistributions`, `route53:List*`, `acm:ListCertificates`, `acm:DescribeCertificate` |
+| Edge and API | `apigateway:GET`, `cloudfront:GetDistribution`, `cloudfront:GetDistributionConfig`, `cloudfront:ListDistributions`, `route53:List*`, `acm:ListCertificates`, `acm:DescribeCertificate` |
 | Outside-in coverage | `synthetics:DescribeCanaries` |
 | Messaging | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sns:ListTopics`, `sns:ListSubscriptionsByTopic` |
 | Streaming and events | `kinesis:ListStreams`, `kinesis:DescribeStreamSummary`, `kinesis:ListStreamConsumers`, `events:ListRules`, `events:ListTargetsByRule` |
@@ -87,6 +88,14 @@ the specific actions used are:
 
 If a call is denied, continue with the rest and record which resources could not be inspected.
 A partial review that states its gaps is useful; a review that silently skips resources is not.
+
+**One denied read has a defined fallback.** `lambda:GetFunctionConcurrency` returns a function's
+reserved concurrency, and the managed policy does not grant it. When it is denied, recommend
+`ClaimedAccountConcurrency` once per account and Region, state in the report that per-function
+reserved concurrency could not be read, and classify the per-function `ConcurrentExecutions` items
+as `suppressed`, not `unresolved`. Do not call `lambda:GetFunction` instead: its response includes
+a presigned URL with temporary credentials. The rule is in
+[references/recommended-alarms-compute.md](references/recommended-alarms-compute.md).
 
 ---
 
@@ -320,7 +329,7 @@ these is a common real gap:
 | `missing` | No alarm exists and one is recommended |
 | `suppressed` | Recommended by default but not applicable here — record the rule and the reason |
 | `blocked_prerequisite` | Cannot be alarmed until a prerequisite is enabled |
-| `unresolved` | Could not determine, for example a denied API call |
+| `unresolved` | Could not determine, for example a denied API call. A denied `lambda:GetFunctionConcurrency` has its own fallback in Prerequisites and does not make an item `unresolved` |
 
 **Report `suppressed` items explicitly.** A report that silently omits an alarm is
 indistinguishable from one that missed it. Showing the suppression and its reason is what

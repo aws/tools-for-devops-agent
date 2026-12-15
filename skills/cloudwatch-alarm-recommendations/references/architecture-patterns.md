@@ -36,7 +36,7 @@ what you actually found.
 | Auto Scaling group → instances, target groups, health check type | `autoscaling:DescribeAutoScalingGroups` |
 | Lambda → event sources | `lambda:ListEventSourceMappings` (SQS, Kinesis, DynamoDB Streams) |
 | Lambda → timeout, memory, VPC | `lambda:GetFunctionConfiguration` |
-| API Gateway → backend integration | `apigateway:GetIntegration` (REST), `apigatewayv2:GetIntegrations` (HTTP, WebSocket) |
+| API Gateway → backend integration | `apigateway:GET` (`GetIntegration`) (REST), `apigatewayv2:GetIntegrations` (HTTP, WebSocket) |
 | CloudFront → origins | `cloudfront:GetDistributionConfig` → `Origins` |
 | Route 53 → alias targets | `route53:ListResourceRecordSets` |
 | SNS topic → subscriber protocols | `sns:ListSubscriptionsByTopic` |

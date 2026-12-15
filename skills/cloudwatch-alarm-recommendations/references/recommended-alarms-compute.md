@@ -205,6 +205,20 @@ reserved or provisioned concurrency. AWS states it gives better visibility into 
 utilization in that case. `ClaimedAccountConcurrency` has no dimensions — it is one alarm per
 account per Region, not one per function, so recommend it once rather than per function.
 
+**If reserved concurrency cannot be read.** A function's reserved concurrency comes from
+`lambda:GetFunctionConcurrency`. The managed policy `AIDevOpsAgentAccessPolicy` does not grant that
+action, so a role that has only that policy is denied the call. When it is denied:
+
+- Recommend `ClaimedAccountConcurrency` once per account and Region. It applies whether or not a
+  function has reserved concurrency.
+- State in the report that per-function reserved concurrency could not be read, and name the
+  denied action.
+- Do not classify the per-function `ConcurrentExecutions` items as `unresolved`. Classify them as
+  `suppressed`, labelled judgment: the account-wide alarm watches the same Region quota, and it is
+  the alarm AWS prefers when reserved concurrency is in use, which could not be ruled out.
+- Do not call `lambda:GetFunction` to read the value instead. Its response includes a presigned URL
+  with temporary credentials.
+
 **Threshold guidance.**
 
 - `Errors` and `Throttles` — set greater than zero. The exact value depends on the workload's

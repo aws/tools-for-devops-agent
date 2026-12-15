@@ -20,7 +20,7 @@ share metric names or dimension keys. Getting this wrong produces alarms that ne
 | HTTP | `ApiId` | `4xx`, `5xx` | `Count` |
 | WebSocket | `ApiId` | `ClientError`, `ExecutionError` | `MessageCount` |
 
-Determine the type first. `apigateway:GetRestApis` returns REST APIs;
+Determine the type first. `apigateway:GET` (`GetRestApis`) returns REST APIs;
 `apigatewayv2:GetApis` returns HTTP and WebSocket APIs, distinguished by their
 `ProtocolType` field (`HTTP` or `WEBSOCKET`).
 
@@ -76,7 +76,7 @@ from history.
 
 **Resource, Method, and Route dimensions require detailed metrics.** The finer-grained variants
 only publish when detailed CloudWatch metrics are enabled on the stage. Check
-`apigateway:GetStage` → `methodSettings` (`metricsEnabled`) before recommending them. Without
+`apigateway:GET` (`GetStage`) → `methodSettings` (`metricsEnabled`) before recommending them. Without
 detailed metrics, recommend the stage-level alarm only.
 
 **Correlating latency.** When `Latency` is high, compare against `IntegrationLatency`. If the
