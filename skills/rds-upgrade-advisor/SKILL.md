@@ -63,7 +63,9 @@ it UNKNOWN and recommend manual review.
   error) and recommend attempting the upgrade to generate it.
 - There is NO live checker utility. Do not connect to or run checks against a
   database; only read what the engine already produced.
-- Do NOT rely on memory for support dates — always read the engine's calendar file.
+- Do NOT rely on memory for support dates. For open-source engines take them from the
+  live lifecycle source; for Oracle, SQL Server and Db2 read the engine's calendar file.
+  Never read dates off a documentation web page; quote the source that Step 4 names.
 - READ-ONLY. Never recommend executing, nor initiate, any upgrade or remediation;
   those are separate, human-approved workflows.
 
