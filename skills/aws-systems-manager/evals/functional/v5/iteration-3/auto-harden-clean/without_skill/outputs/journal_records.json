@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-48ffaf765c88",
+    "executionId": "00000000-0000-4000-8000-1efa3dc71c84",
+    "recordId": "00000000-0000-4000-8000-ccda65b8223f",
+    "content": "{\"id\": \"00000000-0000-4000-8000-ccda65b8223f\", \"role\": \"user\", \"content\": [{\"text\": \"Check this runbook before release:\\n\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Stops an EC2 instance.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n  InstanceId:\\n    type: String\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\n  KeyName:\\n    type: String\\n    allowedPattern: '^[A-Za-z0-9._-]{1,255}$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:37:17.070000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-48ffaf765c88",
+    "executionId": "00000000-0000-4000-8000-1efa3dc71c84",
+    "recordId": "00000000-0000-4000-8000-bfa058d0a228",
+    "content": "{\"id\": \"00000000-0000-4000-8000-75ded01527bc\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Review SSM runbook stopping EC2 instance pre-release\"}]}",
+    "createdAt": "2026-12-01T14:37:17.114000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-48ffaf765c88",
+    "executionId": "00000000-0000-4000-8000-1efa3dc71c84",
+    "recordId": "00000000-0000-4000-8000-f0db27aa7223",
+    "content": "{\"id\": \"00000000-0000-4000-8000-bbe2f1584805\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a pasted SSM Automation runbook, so I can review it directly. I want to double-check the aws:changeInstanceState action's expected inputs\\u2014InstanceIds, CheckStateOnly, DesiredState, Force, AdditionalInfo\\u2014to make sure the runbook uses them correctly.\\n\\nI'm spotting a few issues: the KeyName parameter looks unused and should be removed, parameters are missing descriptions, and the IAM role needs ec2:StopInstances/ec2:DescribeInstances permissions. I should also flag that stopping loses the public IP, instance-store-backed instances can't be stopped, and there's no production safety guard or CheckStateOnly validation step before the stop action\\u2014worth mentioning concisely in my answer.\\n\\n\"}]}",
+    "createdAt": "2026-12-01T14:37:25.509000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-48ffaf765c88",
+    "executionId": "00000000-0000-4000-8000-1efa3dc71c84",
+    "recordId": "00000000-0000-4000-8000-55ac8d0b2d3d",
+    "content": "{\"id\": \"00000000-0000-4000-8000-4836f5ae99b7\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"4795\"}]}",
+    "createdAt": "2026-12-01T14:37:25.551000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-48ffaf765c88",
+    "executionId": "00000000-0000-4000-8000-1efa3dc71c84",
+    "recordId": "00000000-0000-4000-8000-bc5c06f63de3",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-01T14:37:30.409000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-48ffaf765c88",
+    "executionId": "00000000-0000-4000-8000-1efa3dc71c84",
+    "recordId": "00000000-0000-4000-8000-f0ac9d6585b5",
+    "content": "{\"id\": \"00000000-0000-4000-8000-f0ac9d6585b5\", \"role\": \"assistant\", \"content\": [{\"text\": \"The runbook is valid and should run, but I'd fix a couple of things before release.\\n\\n**Should fix**\\n- **`KeyName` is unused.** No step references it, and it has no default. That makes it a required input, so every caller has to supply a value that does nothing. It also looks copied from a different runbook (key pairs don't relate to stopping an instance). Remove it, unless a step you didn't paste uses it.\\n\\n**Worth considering**\\n- **Parameter descriptions.** None of the parameters has a `description`. Adding them helps people who run this from the console.\\n- **Instance ID type.** `InstanceId` could use `AWS::EC2::Instance::Id`. That gives a console instance picker and built-in validation. Your regex is correct if you'd rather keep it as a string.\\n- **Timeout and failure handling.** The step has no `timeoutSeconds`, so a slow stop waits until the action's default timeout. Add an explicit value (for example `timeoutSeconds: 600`) and `onFailure: Abort`, which is also the default.\\n- **Hung instances.** `aws:changeInstanceState` accepts `Force: true`, which is only for instances stuck in stopping. You may want it as an optional parameter. I wouldn't turn it on by default, because it skips the normal shutdown.\\n- **Guardrails.** This stops any instance you give it, including production ones. Consider a pre-check step, such as an `aws:assertAwsResourceProperty` check on a tag or on the current state. You could also limit it with the IAM policy on the assume role.\\n- **Assume role permissions.** The role needs `ec2:StopInstances` and `ec2:DescribeInstances` (the action polls the state). Check that your role has both, ideally scoped by resource or tag. If the role is wider than that, tighten it.\\n- **Instance store-backed instances.** These can't be stopped, only terminated, so the step will fail on them. Also, a stop releases the public IP unless it's an Elastic IP, and it wipes instance store data. The description should say so.\\n\\n**Suggested cleaned-up version**\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Stops an EC2 instance (EBS-backed only). Public IPs without an Elastic IP are released and instance store data is lost.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n    description: Role with ec2:StopInstances and ec2:DescribeInstances.\\n  InstanceId:\\n    type: String\\n    description: ID of the instance to stop.\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    timeoutSeconds: 600\\n    onFailure: Abort\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\\n\\nI only reviewed the YAML you pasted. I haven't checked the IAM role or run the document. A dry run against a non-production instance would confirm it before release.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:37:30.487000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-48ffaf765c88",
+    "executionId": "00000000-0000-4000-8000-1efa3dc71c84",
+    "recordId": "00000000-0000-4000-8000-5acef35b1d82",
+    "content": "{\"id\": \"00000000-0000-4000-8000-ca1e038ddd40\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The runbook is valid and should run, but I'd fix a couple of things before release.\\n\\n**Should fix**\\n- **`KeyName` is unused.** No step references it, and it has no default. That makes it a required input, so every caller has to supply a value that does nothing. It also looks copied from a different runbook (key pairs don't relate to stopping an instance). Remove it, unless a step you didn't paste uses it.\\n\\n**Worth considering**\\n- **Parameter descriptions.** None of the parameters has a `description`. Adding them helps people who run this from the console.\\n- **Instance ID type.** `InstanceId` could use `AWS::EC2::Instance::Id`. That gives a console instance picker and built-in validation. Your regex is correct if you'd rather keep it as a string.\\n- **Timeout and failure handling.** The step has no `timeoutSeconds`, so a slow stop waits until the action's default timeout. Add an explicit value (for example `timeoutSeconds: 600`) and `onFailure: Abort`, which is also the default.\\n- **Hung instances.** `aws:changeInstanceState` accepts `Force: true`, which is only for instances stuck in stopping. You may want it as an optional parameter. I wouldn't turn it on by default, because it skips the normal shutdown.\\n- **Guardrails.** This stops any instance you give it, including production ones. Consider a pre-check step, such as an `aws:assertAwsResourceProperty` check on a tag or on the current state. You could also limit it with the IAM policy on the assume role.\\n- **Assume role permissions.** The role needs `ec2:StopInstances` and `ec2:DescribeInstances` (the action polls the state). Check that your role has both, ideally scoped by resource or tag. If the role is wider than that, tighten it.\\n- **Instance store-backed instances.** These can't be stopped, only terminated, so the step will fail on them. Also, a stop releases the public IP unless it's an Elastic IP, and it wipes instance store data. The description should say so.\\n\\n**Suggested cleaned-up version**\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Stops an EC2 instance (EBS-backed only). Public IPs without an Elastic IP are released and instance store data is lost.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n    description: Role with ec2:StopInstances and ec2:DescribeInstances.\\n  InstanceId:\\n    type: String\\n    description: ID of the instance to stop.\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    timeoutSeconds: 600\\n    onFailure: Abort\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\\n\\nI only reviewed the YAML you pasted. I haven't checked the IAM role or run the document. A dry run against a non-production instance would confirm it before release.\"}]}",
+    "createdAt": "2026-12-01T14:37:30.525000+00:00",
+    "recordType": "final_response"
+  }
+]

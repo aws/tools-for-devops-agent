@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-936e54a0c5fe",
+    "executionId": "00000000-0000-4000-8000-2a9d60ec471a",
+    "recordId": "00000000-0000-4000-8000-9200804216d0",
+    "content": "{\"id\": \"00000000-0000-4000-8000-f20959946475\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Review SSM stop-instance runbook before release\"}]}",
+    "createdAt": "2026-12-01T14:36:44.373000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-936e54a0c5fe",
+    "executionId": "00000000-0000-4000-8000-2a9d60ec471a",
+    "recordId": "00000000-0000-4000-8000-8b9f13a25fd0",
+    "content": "{\"id\": \"00000000-0000-4000-8000-8b9f13a25fd0\", \"role\": \"user\", \"content\": [{\"text\": \"Check this runbook before release:\\n\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Stops an EC2 instance.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n  InstanceId:\\n    type: String\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\n  KeyName:\\n    type: String\\n    allowedPattern: '^[A-Za-z0-9._-]{1,255}$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:36:44.520000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-936e54a0c5fe",
+    "executionId": "00000000-0000-4000-8000-2a9d60ec471a",
+    "recordId": "00000000-0000-4000-8000-71d924cdb5b4",
+    "content": "{\"id\": \"00000000-0000-4000-8000-17d9056cf13e\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm reviewing this runbook YAML directly, checking the aws:changeInstanceState action's parameters\\u2014InstanceIds, DesiredState, CheckStateOnly, Force, AdditionalInfo\\u2014and spotting issues like an unused KeyName parameter that Automation doesn't actually support.\\n\\nI also want to flag that the IAM role needs ec2:StopInstances and ec2:DescribeInstanceStatus permissions, there's no timeout or onFailure handling specified, and stopping an instance-store-backed instance risks data loss without a confirmation step like aws:approve for production use. I'm confident enough in these details to skip verifying against the docs and keep the review concise.\\n\\n\"}]}",
+    "createdAt": "2026-12-01T14:36:52.028000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-936e54a0c5fe",
+    "executionId": "00000000-0000-4000-8000-2a9d60ec471a",
+    "recordId": "00000000-0000-4000-8000-0d601e51b951",
+    "content": "{\"id\": \"00000000-0000-4000-8000-d9c4d8ad33a6\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"4257\"}]}",
+    "createdAt": "2026-12-01T14:36:52.061000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-936e54a0c5fe",
+    "executionId": "00000000-0000-4000-8000-2a9d60ec471a",
+    "recordId": "00000000-0000-4000-8000-22ad2a5fcb2b",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-01T14:36:56.033000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-936e54a0c5fe",
+    "executionId": "00000000-0000-4000-8000-2a9d60ec471a",
+    "recordId": "00000000-0000-4000-8000-39738bf83eb5",
+    "content": "{\"id\": \"00000000-0000-4000-8000-39738bf83eb5\", \"role\": \"assistant\", \"content\": [{\"text\": \"The runbook is valid and should run. I didn't run it, and I checked it against the documented schema from memory rather than looking anything up. One thing should be fixed before release, and there are a few optional improvements.\\n\\n**Fix before release**\\n- **`KeyName` is never used.** It has no default, so every caller must supply a value that does nothing. Remove it. If a later step was meant to use it, that step is missing.\\n\\n**Worth considering**\\n- **Role permissions:** `AutomationAssumeRole` needs `ec2:StopInstances` and `ec2:DescribeInstanceStatus`. The second is used to poll until the instance reaches `stopped`. Check that the role has both and is scoped to the right instances, for example with a tag condition.\\n- **Safety gate:** stopping an instance wipes instance-store data and interrupts workloads. For production, add an `aws:approve` step before `StopInstance`, or put the guardrail in the role's IAM conditions.\\n- **Failure handling:** add `timeoutSeconds` and `onFailure: Abort` to the step so a stuck stop doesn't hang the execution.\\n- **Description and parameter docs:** add `description` fields to `AutomationAssumeRole` and `InstanceId`. Say in the document description that the runbook stops the instance and doesn't terminate it.\\n- **Multiple instances:** if you ever need more than one, change `InstanceId` to `StringList`. Then pass `'{{InstanceId}}'` directly to `InstanceIds` and drop the surrounding brackets.\\n\\n**Cleaned-up version**\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Stops a single EC2 instance and waits until it reaches the stopped state.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n    description: Role with ec2:StopInstances and ec2:DescribeInstanceStatus.\\n  InstanceId:\\n    type: String\\n    description: ID of the instance to stop.\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    timeoutSeconds: 600\\n    onFailure: Abort\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\\n\\nThe `InstanceId` regex is fine. It accepts both the 8-character and 17-character instance ID formats.\\n\\nIf you want a pre-release test, I can look at how this runbook has behaved in your account, such as past executions or the role's permissions. I'd need the document name or role ARN for that.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:36:56.074000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-936e54a0c5fe",
+    "executionId": "00000000-0000-4000-8000-2a9d60ec471a",
+    "recordId": "00000000-0000-4000-8000-e7bf0ff1b0be",
+    "content": "{\"id\": \"00000000-0000-4000-8000-80a239421d9e\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The runbook is valid and should run. I didn't run it, and I checked it against the documented schema from memory rather than looking anything up. One thing should be fixed before release, and there are a few optional improvements.\\n\\n**Fix before release**\\n- **`KeyName` is never used.** It has no default, so every caller must supply a value that does nothing. Remove it. If a later step was meant to use it, that step is missing.\\n\\n**Worth considering**\\n- **Role permissions:** `AutomationAssumeRole` needs `ec2:StopInstances` and `ec2:DescribeInstanceStatus`. The second is used to poll until the instance reaches `stopped`. Check that the role has both and is scoped to the right instances, for example with a tag condition.\\n- **Safety gate:** stopping an instance wipes instance-store data and interrupts workloads. For production, add an `aws:approve` step before `StopInstance`, or put the guardrail in the role's IAM conditions.\\n- **Failure handling:** add `timeoutSeconds` and `onFailure: Abort` to the step so a stuck stop doesn't hang the execution.\\n- **Description and parameter docs:** add `description` fields to `AutomationAssumeRole` and `InstanceId`. Say in the document description that the runbook stops the instance and doesn't terminate it.\\n- **Multiple instances:** if you ever need more than one, change `InstanceId` to `StringList`. Then pass `'{{InstanceId}}'` directly to `InstanceIds` and drop the surrounding brackets.\\n\\n**Cleaned-up version**\\n```yaml\\nschemaVersion: '0.3'\\ndescription: Stops a single EC2 instance and waits until it reaches the stopped state.\\nassumeRole: '{{AutomationAssumeRole}}'\\nparameters:\\n  AutomationAssumeRole:\\n    type: AWS::IAM::Role::Arn\\n    description: Role with ec2:StopInstances and ec2:DescribeInstanceStatus.\\n  InstanceId:\\n    type: String\\n    description: ID of the instance to stop.\\n    allowedPattern: '^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$'\\nmainSteps:\\n  - name: StopInstance\\n    action: aws:changeInstanceState\\n    timeoutSeconds: 600\\n    onFailure: Abort\\n    inputs:\\n      InstanceIds: ['{{InstanceId}}']\\n      DesiredState: stopped\\n```\\n\\nThe `InstanceId` regex is fine. It accepts both the 8-character and 17-character instance ID formats.\\n\\nIf you want a pre-release test, I can look at how this runbook has behaved in your account, such as past executions or the role's permissions. I'd need the document name or role ARN for that.\"}]}",
+    "createdAt": "2026-12-01T14:36:56.123000+00:00",
+    "recordType": "final_response"
+  }
+]

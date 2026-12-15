@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-8b31b493ba86",
+    "executionId": "00000000-0000-4000-8000-346ff16a46cb",
+    "recordId": "00000000-0000-4000-8000-bd10509dcb6c",
+    "content": "{\"id\": \"00000000-0000-4000-8000-bd10509dcb6c\", \"role\": \"user\", \"content\": [{\"text\": \"How do I add a lifecycle rule that moves S3 objects to Glacier after 90 days?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:53:37.795000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-8b31b493ba86",
+    "executionId": "00000000-0000-4000-8000-346ff16a46cb",
+    "recordId": "00000000-0000-4000-8000-bb763511134b",
+    "content": "{\"id\": \"00000000-0000-4000-8000-62b0dc16bfc2\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Adding S3 Lifecycle Rule to Glacier After 90 Days\"}]}",
+    "createdAt": "2026-12-01T14:53:38.057000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-8b31b493ba86",
+    "executionId": "00000000-0000-4000-8000-346ff16a46cb",
+    "recordId": "00000000-0000-4000-8000-b14d121fe954",
+    "content": "{\"id\": \"00000000-0000-4000-8000-3dcef7c81d82\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a general AWS S3 lifecycle question I can answer directly from stable knowledge, no need to verify further. I should be careful to clarify the distinction between GLACIER, GLACIER_IR, and DEEP_ARCHIVE storage classes since that's a common point of confusion, and keep the answer concise.\\n\\nI'll provide CLI commands and CloudFormation rather than console steps since I should avoid describing UI navigation, and I can offer to apply the lifecycle configuration directly if they give me the bucket name and account, noting that put-bucket-lifecycle-configuration replaces the entire existing config.\\n\\n\"}]}",
+    "createdAt": "2026-12-01T14:53:44.887000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-8b31b493ba86",
+    "executionId": "00000000-0000-4000-8000-346ff16a46cb",
+    "recordId": "00000000-0000-4000-8000-0de42f92ad5f",
+    "content": "{\"id\": \"00000000-0000-4000-8000-6d595fdc9914\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"12\"}]}",
+    "createdAt": "2026-12-01T14:53:44.973000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-8b31b493ba86",
+    "executionId": "00000000-0000-4000-8000-346ff16a46cb",
+    "recordId": "00000000-0000-4000-8000-cd905cc3ac9a",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.4, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-01T14:53:47.126000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-8b31b493ba86",
+    "executionId": "00000000-0000-4000-8000-346ff16a46cb",
+    "recordId": "00000000-0000-4000-8000-17e00c7a10f0",
+    "content": "{\"id\": \"00000000-0000-4000-8000-17e00c7a10f0\", \"role\": \"assistant\", \"content\": [{\"text\": \"You can add it with a lifecycle configuration on the bucket. Here is the CLI version.\\n\\n**1. Write the rule (`lifecycle.json`)**\\n```json\\n{\\n  \\\"Rules\\\": [\\n    {\\n      \\\"ID\\\": \\\"move-to-glacier-after-90-days\\\",\\n      \\\"Status\\\": \\\"Enabled\\\",\\n      \\\"Filter\\\": { \\\"Prefix\\\": \\\"\\\" },\\n      \\\"Transitions\\\": [\\n        { \\\"Days\\\": 90, \\\"StorageClass\\\": \\\"GLACIER\\\" }\\n      ]\\n    }\\n  ]\\n}\\n```\\n- An empty `Prefix` applies the rule to the whole bucket. Set it to something like `logs/` to limit the rule to that prefix.\\n- You can also filter by tag or object size with `Filter.Tag` or `Filter.And`.\\n- `GLACIER` means S3 Glacier Flexible Retrieval. Use `GLACIER_IR` for Glacier Instant Retrieval, or `DEEP_ARCHIVE` for the cheapest and slowest tier.\\n\\n**2. Apply it**\\n```bash\\naws s3api put-bucket-lifecycle-configuration \\\\\\n  --bucket my-bucket \\\\\\n  --lifecycle-configuration file://lifecycle.json\\n```\\n\\n**3. Verify it**\\n```bash\\naws s3api get-bucket-lifecycle-configuration --bucket my-bucket\\n```\\n\\n**Things to watch for**\\n- **This call replaces the whole lifecycle configuration.** If the bucket already has rules, fetch them first and merge your new rule into the same file.\\n- **Versioned buckets:** the rule above only transitions current versions. To move older versions too, add `NoncurrentVersionTransitions` with `NoncurrentDays` and a `StorageClass`.\\n- **Small objects:** with a plain `Filter`, S3 doesn't transition objects under 128 KB by default. Glacier also adds per-object overhead and has minimum storage durations (90 days for Flexible Retrieval), so many tiny objects can cost more after the move.\\n- **Timing:** transitions are counted from object creation. They run asynchronously, so objects may move a day or so after they reach 90 days.\\n- **Retrieval:** objects in `GLACIER` must be restored before you can read them, which takes minutes to hours depending on the tier.\\n\\n**CloudFormation equivalent**\\n```yaml\\nLifecycleConfiguration:\\n  Rules:\\n    - Id: move-to-glacier-after-90-days\\n      Status: Enabled\\n      Transitions:\\n        - TransitionInDays: 90\\n          StorageClass: GLACIER\\n```\\n\\nIf you give me the bucket name and account, I can check its existing lifecycle rules. I can also apply the new rule for you, which needs your approval before it runs.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-01T14:53:47.185000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "00000000-0000-4000-8000-8b31b493ba86",
+    "executionId": "00000000-0000-4000-8000-346ff16a46cb",
+    "recordId": "00000000-0000-4000-8000-66b40d5b641e",
+    "content": "{\"id\": \"00000000-0000-4000-8000-fe05c5b7511a\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"You can add it with a lifecycle configuration on the bucket. Here is the CLI version.\\n\\n**1. Write the rule (`lifecycle.json`)**\\n```json\\n{\\n  \\\"Rules\\\": [\\n    {\\n      \\\"ID\\\": \\\"move-to-glacier-after-90-days\\\",\\n      \\\"Status\\\": \\\"Enabled\\\",\\n      \\\"Filter\\\": { \\\"Prefix\\\": \\\"\\\" },\\n      \\\"Transitions\\\": [\\n        { \\\"Days\\\": 90, \\\"StorageClass\\\": \\\"GLACIER\\\" }\\n      ]\\n    }\\n  ]\\n}\\n```\\n- An empty `Prefix` applies the rule to the whole bucket. Set it to something like `logs/` to limit the rule to that prefix.\\n- You can also filter by tag or object size with `Filter.Tag` or `Filter.And`.\\n- `GLACIER` means S3 Glacier Flexible Retrieval. Use `GLACIER_IR` for Glacier Instant Retrieval, or `DEEP_ARCHIVE` for the cheapest and slowest tier.\\n\\n**2. Apply it**\\n```bash\\naws s3api put-bucket-lifecycle-configuration \\\\\\n  --bucket my-bucket \\\\\\n  --lifecycle-configuration file://lifecycle.json\\n```\\n\\n**3. Verify it**\\n```bash\\naws s3api get-bucket-lifecycle-configuration --bucket my-bucket\\n```\\n\\n**Things to watch for**\\n- **This call replaces the whole lifecycle configuration.** If the bucket already has rules, fetch them first and merge your new rule into the same file.\\n- **Versioned buckets:** the rule above only transitions current versions. To move older versions too, add `NoncurrentVersionTransitions` with `NoncurrentDays` and a `StorageClass`.\\n- **Small objects:** with a plain `Filter`, S3 doesn't transition objects under 128 KB by default. Glacier also adds per-object overhead and has minimum storage durations (90 days for Flexible Retrieval), so many tiny objects can cost more after the move.\\n- **Timing:** transitions are counted from object creation. They run asynchronously, so objects may move a day or so after they reach 90 days.\\n- **Retrieval:** objects in `GLACIER` must be restored before you can read them, which takes minutes to hours depending on the tier.\\n\\n**CloudFormation equivalent**\\n```yaml\\nLifecycleConfiguration:\\n  Rules:\\n    - Id: move-to-glacier-after-90-days\\n      Status: Enabled\\n      Transitions:\\n        - TransitionInDays: 90\\n          StorageClass: GLACIER\\n```\\n\\nIf you give me the bucket name and account, I can check its existing lifecycle rules. I can also apply the new rule for you, which needs your approval before it runs.\"}]}",
+    "createdAt": "2026-12-01T14:53:47.238000+00:00",
+    "recordType": "final_response"
+  }
+]
