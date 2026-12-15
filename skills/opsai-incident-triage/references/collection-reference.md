@@ -60,7 +60,7 @@ If logging was off during the incident window, say so plainly and stop claiming 
 | `organizations:ListPoliciesForTarget` / `DescribePolicy` | SCP denies that mask as service failures | LLM-INV-015 |
 | `bedrock:GetFoundationModelAvailability` (where available; needs `EnableOpsaiIncidentTriage`) | model access / subscription state in region | LLM-INV-014 |
 
-**Fallback for `iam:SimulatePrincipalPolicy`** (never called: the DevOps Agent runtime refuses it even when granted): evaluate the caller's policies read above, label the verdict "evaluated from policy documents, not simulated", and say what static reading cannot see: session policies, resource-based policies, and SCPs unless the Organizations reads succeed.
+**Fallback for `iam:SimulatePrincipalPolicy`** (never called: the AWS Ops Agent (formerly AWS DevOps Agent) runtime refuses it even when granted): evaluate the caller's policies read above, label the verdict "evaluated from policy documents, not simulated", and say what static reading cannot see: session policies, resource-based policies, and SCPs unless the Organizations reads succeed.
 
 An `AccessDeniedException` and a `ResourceNotFoundException` on a non-entitled model are both **customer config**, not service transient, however much the symptom looks like an outage. `ValidationException` is config too. Only the 5xx family and `ServiceUnavailableException` point at the service, and `AWS/Bedrock InvocationServerErrors` is frequently flat zero even during a real incident — see `metrics-and-logs.md`.
 

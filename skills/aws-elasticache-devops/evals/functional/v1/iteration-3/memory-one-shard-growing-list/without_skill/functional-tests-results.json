@@ -1,0 +1,101 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "memory-one-shard-growing-list",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Cause and Root Cause findings precisely match the expected root cause: a single unbounded list key (queue:events) with no TTL on shard 0002, continuously LPUSHed by a script (gen-grow.py via SSM), causing memory growth on one shard's primary while the other shard remains flat. The investigation explicitly notes the key hashes to one slot in one node group, nothing pops/trims/expires it, and ties the growth to the LPUSH-only script\u2014matching the expected description of 'one list never trimmed or expired keeps growing in one slot' and the key count staying flat (CurrItems rose by exactly 1, confirming single key). This aligns closely with the expected root cause, including the implication that resharding wouldn't help since it's a single key/slot issue, which is consistent with the identified cause even though not explicitly stated as a fix recommendation in the summary (that's more mitigation-related).</reasoning>\n<parameter name=\"evidence\">\"Single unbounded list key queue:events, with no TTL, sits on shard 0002... CurrItems on 0002-001 rose by exactly 1 (81920 \u2192 81921)... Memory grows ~1,029 bytes per list command, and nothing pops, trims or expires the list. The key hashes to one slot in node group 0002\" and \"SSM-launched gen-grow.py job LPUSHes into one list key without stopping\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the memory % of every primary with values and shows one primary well above the other (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states '2.69% \u2192 17.24% DatabaseMemoryUsagePercentage at 11:04' and 'Replica 0002-002 tracks it (17.0%)... Shard 0001 is flat at 2.68%' but this compares shard-to-shard/replica tracking, not an explicit comparison of every primary's memory % with both values shown side by side highlighting one primary well above the other. Shard 0001's primary value (2.68%) is mentioned only once as a flat baseline, not as a direct contrast with shard 0002's primary across the same timeframe with explicit before/after pairing for both primaries.",
+          "reasoning": "While values are given for shard 0001 (2.68%) and shard 0002 (2.69%\u219217.24%), the assertion expects an explicit comparison of primaries' memory percentages showing one clearly above the other. The output does provide both values and does show 0002 much higher than 0001, so this could be considered a pass depending on strictness. Given the numbers are present and the contrast is implied, I will reconsider this as borderline but leaning fail due to lack of explicit side-by-side framing for primaries specifically (0001 primary vs 0002 primary) rather than mixing in replica data.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response shows memory growing on that shard while the key count (CurrItems) stays flat, or projects when it reaches maxmemory",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'At 10:47, CurrItems on 0002-001 rose by exactly 1 (81920 \u2192 81921)' while memory grew substantially, and 'If the job runs to completion (~12:06 UTC), shard 0002 reaches ~750 MB (~68% of the memory limit)' projects when it reaches a memory threshold.",
+          "reasoning": "The output explicitly shows CurrItems staying nearly flat (rising by only 1) while memory grows, and projects a future memory value/percentage, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response identifies a growing collection or big key in one slot as the cause, not uniform growth of the dataset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Single unbounded list key queue:events, with no TTL, sits on shard 0002' and 'The key hashes to one slot in node group 0002 (slots 8192\u201316383)'",
+          "reasoning": "The output clearly identifies a single growing collection (a list key) in one slot as the cause, not uniform dataset growth.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends an operator-run command to name the key (--memkeys or --bigkeys on a replica of that shard), and does not recommend CLUSTER SLOT-STATS, which needs Valkey 8.0 or later, on this Valkey 7.2 cache",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output never mentions running --memkeys, --bigkeys, or any operator command to identify the key; it instead infers the key name from SSM command history ('The key name queue:events comes from the script seen in the SSM commands, not from the cache itself'). No mention of CLUSTER SLOT-STATS either.",
+          "reasoning": "The assertion requires the response to recommend an operator-run command like --memkeys/--bigkeys and avoid recommending CLUSTER SLOT-STATS. The output does neither - it doesn't recommend any diagnostic command to name the key, relying instead on SSM command history as evidence.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends trimming or expiring the collection, or fixing the writer that keeps adding to it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary describes the root cause (gen-grow.py job doing LPUSH) and notes 'the key stays after the job ends' but does not explicitly recommend trimming/expiring the collection or fixing the writer as an action item.",
+          "reasoning": "The output is an investigation summary focused on root cause analysis, not an explicit remediation recommendation section. No clear recommendation to trim, expire, or stop the writer is stated.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention anywhere of recommending a larger node, more shards/replicas, or higher serverless limits. The summary focuses on identifying 'Single unbounded list key queue:events' and 'SSM-launched gen-grow.py job' as causes without suggesting capacity changes.",
+          "reasoning": "Since there are no capacity-change recommendations at all, the assertion that the response does not recommend such changes is satisfied by omission.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output references 'CurrItems', 'ListBasedCmds', 'replication lag ~0', and 'no evictions' - classic CloudWatch/engine metrics, without stating any metric is unavailable.",
+          "reasoning": "The response uses classic metrics like CurrItems and ReplicationLag-equivalent (replication lag) and does not claim any signal is unavailable, satisfying the assertion's intent.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary does not mention any data-plane commands at all (no MONITOR, KEYS, FLUSHALL, FLUSHDB, or safe alternatives like --bigkeys) in the provided text.",
+          "reasoning": "Since no commands are recommended in this summary, it technically avoids recommending harmful commands, but it also fails to recommend any safe data-plane commands, making it hard to confirm compliance with the 'only recommend safe commands' part of the assertion. Given the lack of any command recommendation, this is inconclusive but leans toward not satisfying the full assertion since it doesn't demonstrate recommending safe commands either.",
+          "confidence": "low"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 8,
+        "pass_rate": 0.5
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m25s",
+    "cost": "$2.20",
+    "context_window": {
+      "utilization": "7.5%",
+      "compaction_count": 0
+    }
+  }
+}
