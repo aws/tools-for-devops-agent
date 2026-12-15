@@ -196,10 +196,12 @@ If you publish a `client_id`, register our callback URL for every AWS region whe
 - type: dynamic_client_registration
   # Your authorization server's issuer identifier: the value in authorization_servers
   # of your server's /.well-known/oauth-protected-resource
-  authorization_server: <https URL> | { <label>: <https URL> }
+  authorization_server: <https URL> | [<https URL>, <https URL>] | { <label>: <https URL> | [<https URL>, <https URL>] }
 ```
 
 Registration fails unless discovery finds this server. That means three things: your MCP server's 401 response carries a `WWW-Authenticate` header, your protected resource metadata lists this server in `authorization_servers` (in any position), and the server's own metadata gives the same value as `issuer`. A trailing slash doesn't matter.
+
+**Moving to a new authorization server.** While you move from an old server to a new one, `authorization_server` may list both: a list of 1 or 2 https URLs, for every endpoint or per label. Use a list only for that move. Registration accepts whichever listed server discovery finds, in any order, and the two must differ. Bump the version. Connections made through the old server must reconnect after the move. Remove the old server in a later version. Your DNS TXT record must cover each listed server's domain.
 
 ### Tools
 
