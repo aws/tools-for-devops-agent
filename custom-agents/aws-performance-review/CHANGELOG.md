@@ -13,4 +13,4 @@
 - The prompt asks the agent to take targets from a `performance-targets` memory, the request, an Application Signals SLO or the threshold that made the finding, and never to ask questions
 - The prompt asks the agent to treat specialist and connected-system answers as hypotheses, to quote a FinOps figure as the specialist's estimate, to read AWS data only through `use_aws`, to call non-AWS tools only when they read, and not to call other custom agents or remote agents
 - The prompt allows no write to customer resources; its writes are one artifact, new Recommendations, at most one notification, and the agent's own memory store
-- Run in a lab, each case once; what the lab showed, where the agent slipped and what was not tested are in README Limits
+- Run in a lab (13 runs; two of the eleven cases twice); what the lab showed, where the agent slipped and what was not tested are in README Limits
