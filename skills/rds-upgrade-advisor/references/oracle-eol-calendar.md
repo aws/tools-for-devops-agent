@@ -1,7 +1,7 @@
 # Oracle Database (RDS) Support-Date Calendar
 
 Authoritative support dates, cross-referenced from AWS documentation and Oracle
-support lifecycle (verified 2026-10-06). Oracle is RDS-only (no Aurora). RDS for
+support lifecycle (verified 2026-12-10). Oracle is RDS-only (no Aurora). RDS for
 Oracle does NOT use RDS Extended Support; instead RDS tracks Oracle's own
 Premier/Extended Support lifecycle and performs mandatory ("forced") upgrades as
 a version nears its end-of-support date.
@@ -18,17 +18,27 @@ Sources:
 - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_UpgradeDBInstance.Oracle.Overview.html
 - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_UpgradeDBInstance.Oracle.Major.html
 
-| Major | Oracle Premier Support end | Oracle Extended Support end | RDS end of support (approx) | Recommended target |
-|-------|----------------------------|-----------------------------|-----------------------------|--------------------|
-| 12.1  | ended                      | 2022-07-31                  | 2022-07-31 (deprecated)     | 19c                |
-| 12.2  | ended                      | 2022-03-31                  | 2022-03-31 (deprecated)     | 19c                |
-| 18c   | ended                      | n/a                         | deprecated                  | 19c                |
-| 19c   | 2024-04-30                 | 2027-04-30                  | 2027-04-30                  | 19c (stay) / 21c   |
-| 21c   | 2024-04-30 (innovation)    | n/a (no Extended)           | per RDS release notes       | 26ai               |
-| 26ai  | per Oracle lifecycle       | per Oracle lifecycle        | (latest)                    | (latest)           |
+| Major | RDS expected upgrade date: BYOL Premier Support or License Included (LI) | RDS expected upgrade date: BYOL Extended Support (extra cost) | Recommended target |
+|-------|-----------------------------|-----------------------------|--------------------|
+| 12.1  | deprecated (2022-07-31)     | n/a                         | 19c                |
+| 12.2  | deprecated (2022-03-31)     | n/a                         | 19c                |
+| 18c   | deprecated                  | n/a                         | 19c                |
+| 19c   | 2029-12-31 (BYOL Premier; fees waived for Extended Support) and 2029-12-31 (LI) | 2032-12-31 (BYOL Extended Support or Unlimited License Agreement) | 26ai when a move is required; 19c is supported until then |
+| 21c   | 2027-07-31                  | n/a (not available for Extended Support) | 26ai       |
+| 26ai  | 2031-12-31 (BYOL Premier)   | to be announced             | (latest; Enterprise Edition only) |
 
-Re-verify exact RDS dates in the "Support dates for major releases of RDS for
-Oracle" section of the overview doc — RDS may extend beyond Oracle's dates.
+Dates are the "expected date for upgrading to a newer version" in the AWS
+"Support dates for major releases of RDS for Oracle" table (verified 2026-12-10).
+They are the earliest date an upgrade might be required, not an exact cutoff.
+AWS updates the table if it extends a version, so re-verify it before quoting
+dates to a user. RDS notifies customers at least 12 months before a required major
+upgrade. The licensing model (BYOL vs License Included) decides which 19c date
+applies; if it is not known, give both and say so.
+
+Classification: treat the first date column as end of standard support. Past that
+date, a BYOL customer with Oracle Extended Support can stay on the version until the
+second date at extra cost. That is an Oracle licensing arrangement, not RDS Extended
+Support, so still report the database as DEPRECATED and mention the option.
 
 ## Supported major upgrade paths
 Source: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_UpgradeDBInstance.Oracle.Major.html
