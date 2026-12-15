@@ -78,7 +78,7 @@ The proactive MySQL / Aurora MySQL analysis below additionally reads
 scan), `cloudwatch:GetMetricData` (performance-risk metrics), and
 `rds:DescribeDBSnapshots` / `rds:DescribeDBClusterSnapshots` (snapshot-readiness) —
 all read-only.
-See [the least-privilege IAM policy](references/iam-policy.json) when provisioning or scoping the DevOps Agent role's permissions for this skill.
+See [the least-privilege IAM policy](references/iam-policy.json) when provisioning or scoping the AWS Ops Agent role's permissions for this skill.
 
 ---
 

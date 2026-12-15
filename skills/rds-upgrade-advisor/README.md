@@ -1,6 +1,6 @@
 # RDS / Aurora Upgrade Advisor Skill
 
-A skill for AWS DevOps Agent that performs **read-only** major-version
+A skill for AWS Ops Agent (formerly AWS DevOps Agent) that performs **read-only** major-version
 upgrade-readiness assessments for Amazon RDS and Amazon Aurora databases across
 engines, from a single database up to an account-wide fleet. It grounds every
 support-date claim in authoritative, per-engine support calendars bundled in
@@ -61,7 +61,7 @@ dispatch table in `SKILL.md`.
 
 ### IAM permissions
 
-The DevOps Agent role needs read-only access to RDS and EC2 (for the region
+The AWS Ops Agent role needs read-only access to RDS and EC2 (for the region
 sweep). All calls are describe/read only — no mutating calls are ever made:
 
 ```
