@@ -1,4 +1,9 @@
 # Changelog
+## 1.1.0
+- New `references/lookalike-failures.md` with three decision trees for failures customers confuse: request-rate versus token-rate throttling (which applied quota is nearer its limit, why retries and the other quota do not help), a guardrail set too tight (a clean error ledger with a block share above baseline, and how to confirm the configuration is the cause), and service capacity errors versus account quota limits (a 503 or 529 is not a quota, so an increase does not fix it).
+- Router rows, incident-signature rows, the Step 5b error-code table, common wrong answers, API quirk §11 and the guardrail metric dimensions point to the new file. `SKILL.md` gains one reference link.
+- README: the signature list and usage examples cover the three cases.
+- Evals: three new cases in `evals/evals.json` (`inv-request-vs-token-throttle`, `inv-guardrail-too-tight`, `inv-capacity-vs-quota`). Results for them are not yet generated.
 ## 1.0.3
 - `metadata.summary` says the skill finds the likely cause and the next step, not the root cause and the fix.
 - "Answer in this chat" says to make every read in chat, CloudTrail included, without a sub-agent. The old wording led an agent to skip CloudTrail.

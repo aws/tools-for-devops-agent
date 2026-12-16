@@ -10,9 +10,10 @@ never one row per error class:
 | `AccessDeniedException` | 4xx | The model or action **exists** but the caller is **not entitled** — IAM, SCP, or model access not granted. Never a service fault. | LLM-INV-004 | `bedrock-configuration` (access) |
 | `ThrottlingException` | 4xx (429) | Quota or capacity pressure. Check backoff before quota. On the `bedrock` binding throttled requests are counted only in `InvocationThrottles`, **not** in `InvocationClientErrors` or `InvocationServerErrors`, so reconcile it against the THROTTLES slot. A request rejected for exceeding a service quota is different: AWS counts it in `InvocationClientErrors`, not as a throttle ([runtime metrics](https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html)). | LLM-INV-007 | quota/backoff |
 | `ModelNotReadyException` | 4xx (429) | The model is not ready to serve inference requests; the AWS SDK retries it automatically, up to 5 times ([Converse errors](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)). Provider-side readiness, not the caller's request shape, despite the 4xx status. | LLM-INV-005 | retry/backoff |
-| `ServiceUnavailableException` / `InternalServerException` | 5xx | Service-side transient. | LLM-INV-007 | retry/backoff/failover |
+| `ServiceUnavailableException` / `InternalServerException` | 5xx | Service-side transient. A 503 means high demand or temporary capacity constraints and is **not** an account quota or rate limit (those return 429 `ThrottlingException`) ([error codes](https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html)). Raising a quota does not fix it. | LLM-INV-007 | retry/backoff/failover (`capacity-and-quota` for Provisioned Throughput) |
+| `overloaded_error` | 529 | Insufficient serving capacity, where the model returns it. A transient capacity error, distinct from a 429 `ThrottlingException`. | LLM-INV-007 | retry/backoff/failover |
 
-Three distinctions are load-bearing and must survive into the output, because each one changes the
+Four distinctions are load-bearing and must survive into the output, because each one changes the
 fix handed to the user:
 
 - **Does not exist** (`ValidationException` on a malformed or unknown model id) versus **exists but
@@ -25,3 +26,8 @@ fix handed to the user:
   remediation is a reportable contradiction, not a simplification.
 - The 4xx/5xx **class** is an input to Step 6 only. It is never the answer to "what errors are you
   seeing" — codes are.
+- **Quota limit** (429 `ThrottlingException`, counted in `InvocationThrottles`) versus **service capacity**
+  (503, 529, `ModelNotReadyException`, counted in `InvocationServerErrors` or logged as a code). The
+  first is the account's and a quota increase can fix it; the second is the service's and cannot be
+  fixed that way. Within a quota limit, the **requests-per-minute** and **tokens-per-minute** quotas
+  take different fixes. Decision trees: `references/lookalike-failures.md`.

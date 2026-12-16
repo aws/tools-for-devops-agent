@@ -12,7 +12,7 @@ description: Triage a live failure or slowdown where a model call is in the fail
   path.
 metadata:
   author: "aws/aws-support"
-  version: "1.0.3"
+  version: "1.1.0"
   tier: "aws-support-managed"
   summary: "An incident triage skill for Bedrock, SageMaker, AgentCore and self-hosted model calls. Classifies errors, throttling and latency in AI workloads to find the likely cause and the next step."
   aws-devops-agent-skills.agent-types: "GENERIC"
@@ -491,6 +491,7 @@ reaches into an area listed under *When NOT to Use*, read `references/related-sk
 - [router.md](references/router.md) — operator phrasing → first read, check-ids and files; routing triggers
 - [classifier-walkthrough.md](references/classifier-walkthrough.md) — entrance, output contract, Steps 0-6 with branches, ladder, UNDETERMINED gate, verdicts, AWS doc links
 - [error-codes.md](references/error-codes.md) — Step 5b error-code table and the distinctions it must keep
+- [lookalike-failures.md](references/lookalike-failures.md) — request-rate vs token-rate throttling, a guardrail set too tight, capacity errors vs quota limits
 - [transient-vs-config-classifier.md](references/transient-vs-config-classifier.md) — API arguments and rationale per step
 - [incident-signatures.md](references/incident-signatures.md) — symptom → first signal → APIs → likely locus → traps
 - [checks-telemetry.md](references/checks-telemetry.md) — LLM-TEL-001..008 telemetry-readiness checks
