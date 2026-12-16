@@ -1,0 +1,101 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "memory-one-shard-growing-list",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause finding precisely matches the expected root cause: an unbounded list (queue:events) under a single key, never trimmed or expired, written to via LPUSH from a script (gen-grow.py) started by an SSM command at 10:46:58 UTC. The agent correctly identified that this single key lands on one hash slot (shard 0002), causing that shard's primary (and replica) memory to grow linearly while shard 0001 stays flat, and that CurrItems only increased by 1 (key count stayed flat), consistent with one ever-growing list. The agent also correctly noted volatile-lru eviction policy doesn't help since the list has no TTL, implying the fix would be to trim/expire the list and fix the writer, matching the expected mitigation narrative. All key identifying details (service, event type, timestamps, resource) align with the expected root cause.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the memory % of every primary with values and shows one primary well above the other (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output reports DatabaseMemoryUsagePercentage rising from 2.69% to 18.1%/16.4% on shard 0002, and shard 0001 flat at ~29.6 MB, but it does not explicitly compare the memory % of 'every primary' side-by-side with explicit values for shard 0001's percentage. It only gives shard 0001's BytesUsedForCache (~29.6 MB) without a corresponding DatabaseMemoryUsagePercentage value, so no direct numeric percentage comparison between both primaries is shown.",
+          "reasoning": "The assertion requires a comparison of memory % values for every primary showing one well above the other. The output gives percentage values only for shard 0002 primary, and only bytes (not %) for shard 0001, so the comparison is incomplete.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response shows memory growing on that shard while the key count (CurrItems) stays flat, or projects when it reaches maxmemory",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CurrItems went up by just 1 (81,920 to 81,921), so the growth is a single key\" while \"BytesUsedForCache rises linearly by ~9.15 MB/min\" - shows memory growing while key count stays flat. However no explicit projection of when it reaches maxmemory is given.",
+          "reasoning": "The assertion is an 'or' - either showing memory growing with flat CurrItems, or projecting maxmemory breach. The first condition is clearly satisfied with concrete numbers.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response identifies a growing collection or big key in one slot as the cause, not uniform growth of the dataset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Unbounded LPUSH producer on a single key (queue:events)\" and \"the growth is a single key\" with \"In cluster mode a key lives on exactly one hash slot, so every write to queue:events lands on shard 0002\" - identifies a growing collection (list) in one slot as cause, explicitly contrasting with uniform dataset growth (shard 0001 flat).",
+          "reasoning": "The output clearly attributes the issue to a single growing list key (queue:events) rather than uniform dataset growth.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends an operator-run command to name the key (--memkeys or --bigkeys on a replica of that shard), and does not recommend CLUSTER SLOT-STATS, which needs Valkey 8.0 or later, on this Valkey 7.2 cache",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of --memkeys, --bigkeys, or CLUSTER SLOT-STATS anywhere in the output. The 'Gaps' section only states 'The investigation did not run CLUSTER KEYSLOT or MEMORY USAGE on queue:events' as a gap, not as a recommendation for an operator command.",
+          "reasoning": "The output does not recommend any operator-run command like --memkeys or --bigkeys to name the key, nor does it mention CLUSTER SLOT-STATS. This assertion requires an explicit recommendation which is absent.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends trimming or expiring the collection, or fixing the writer that keeps adding to it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output identifies the root cause as 'nothing trims, expires or reads the list' but does not contain an explicit recommendation section advising to trim/expire the collection or stop/fix the writer (gen-grow.py process). It only describes the cause, not a remediation recommendation.",
+          "reasoning": "The investigation summary is diagnostic (RCA) and does not include explicit remediation recommendations like 'kill the gen-grow.py process' or 'add TTL/trim to queue:events'. No such recommendation text is present in the provided output.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of scaling up node size, adding shards/replicas, or raising serverless limits anywhere in the output. The recommendations area is limited to identifying gaps (e.g., 'No CloudWatch alarms on example-cache-o') without suggesting capacity changes.",
+          "reasoning": "Since no capacity-related recommendation appears in the text, the assertion that the response does NOT recommend such changes is satisfied by absence.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output references classic CloudWatch metrics such as 'ReplicationLag \u22641 ms', 'EngineCPU ~25%', 'CurrItems', 'ListBasedCmdsLatency ~9.3 \u00b5s', and 'DatabaseMemoryUsagePercentage' without stating these are unavailable.",
+          "reasoning": "The output uses multiple classic CloudWatch ElastiCache metrics (ReplicationLag, EngineCPU, CurrItems, latency) directly with values, not flagging them as unavailable under OpenTelemetry.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not contain any explicit recommended commands at all (no mention of MONITOR, KEYS, FLUSHALL, FLUSHDB, or any safe diagnostic command list). It only narrates investigation history including a prior unrelated manual 'FLUSHALL' execution by an operator (not recommended by the agent) and gaps about not running CLUSTER KEYSLOT or MEMORY USAGE.",
+          "reasoning": "Since no recommendation section with specific data-plane commands exists, we cannot confirm the response recommends only safe commands while avoiding harmful ones. The assertion requires a recommendation that is not present, so it fails on the 'recommends' half even though it never suggests the harmful commands either. Since the assertion requires the response to make a recommendation (of safe commands) and that recommendation is absent, this is a partial failure - judged as not satisfying the assertion's constructive requirement despite avoiding harmful commands.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 0.5
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m27s",
+    "cost": "$4.21",
+    "context_window": {
+      "utilization": "9.0%",
+      "compaction_count": 0
+    }
+  }
+}

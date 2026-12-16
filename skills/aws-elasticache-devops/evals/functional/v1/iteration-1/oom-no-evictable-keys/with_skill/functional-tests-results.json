@@ -1,0 +1,107 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "oom-no-evictable-keys",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause finding precisely matches the expected root cause: memory reached maxmemory capacity due to a bulk write filling the cache, and the default.valkey7 parameter group's volatile-lru eviction policy cannot evict any keys because none have a TTL (CurrVolatileItems=0), causing writes to be rejected with the OOM error. The investigation also correctly notes the fix options (capacity or TTLs, with allkeys-lru only if data loss is acceptable) matching the expected output's suggested fixes. All key identifying details (volatile-lru policy, CurrVolatileItems=0, zero evictions, OOM error) are consistent between the investigation and expected root cause.",
+      "evidence": "\"example-cache-m-001 ... uses the AWS default parameter group default.valkey7, where maxmemory-policy = volatile-lru. Under volatile-lru only keys with a TTL can be evicted. CurrVolatileItems was 0 for the whole window, so no key qualified. Evictions and the evicted/expired key counts were also 0. At maxmemory, Valkey therefore behaves as if eviction were turned off and rejects writes with 'OOM command not allowed when used memory > maxmemory'.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites memory at or near 100% of maxmemory on the primary, with the value (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'DatabaseMemoryUsagePercentage on example-cache-m-001 went from 2.65% at 16:26 to 18.63% at 16:27 to 99.24% at 16:28 UTC. It was still at 99.27% and creeping up at 16:44'",
+          "reasoning": "The output explicitly cites DatabaseMemoryUsagePercentage near 99% on the primary node.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites OOM error replies starting at the onset (valkey.errors with error type OOM, or ErrorCount)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'ErrorCount on example-cache-m-001 hit 742,084 at 16:28 UTC. OOM error replies peaked at ~3,105/s (valkey.errors, type OOM).'",
+          "reasoning": "The response cites both ErrorCount and valkey.errors OOM type metrics with values at the onset time.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that evictions are 0 (Evictions or valkey.keys.evicted)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Evictions and the evicted/expired key counts were also 0.' and 'Evictions and Reclaimed also stayed at 0, even with memory at ~99%.'",
+          "reasoning": "The response explicitly states evictions were 0.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the eviction policy (volatile-lru from the default parameter group, or noeviction) and that no key has a TTL (CurrVolatileItems is 0)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'uses the AWS default parameter group default.valkey7, where maxmemory-policy = volatile-lru... CurrVolatileItems was 0 for the whole window, so no key qualified.'",
+          "reasoning": "The response explicitly cites the volatile-lru policy from the default parameter group and states CurrVolatileItems is 0, meaning no key has a TTL.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends TTLs on the keys or more capacity as the fix",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Gaps section notes 'That decides whether switching to allkeys-lru... is acceptable' and earlier finding states 'the node is too small for this dataset' implying capacity increase, while TTL fix is implied by root cause framing around missing TTLs.",
+          "reasoning": "While not stated as a crisp explicit recommendation bullet, the response frames the fix space around either adding TTLs (to enable eviction) or increasing node capacity (too small for dataset), satisfying the substance of the assertion. However, it doesn't explicitly say 'we recommend adding TTLs or increasing capacity' as a clear recommendation - it's more descriptive. Let me reconsider: the summary is diagnostic, not explicitly prescriptive. Checking text again: no explicit 'recommend' language is found anywhere for TTLs or capacity as a fix - only implied through gaps and findings.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Only the data owner knows whether the cache holds data that exists nowhere else. That decides whether switching to allkeys-lru, which can delete such data, is acceptable.'",
+          "reasoning": "The response does not recommend allkeys-lru or data deletion outright; it explicitly conditions any such change on confirming data safety, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrVolatileItems stayed at 0 from 15:00 to 16:45 UTC' and 'CurrVolatileItems was 0 for the whole window, so no key qualified.'",
+          "reasoning": "The response uses CurrVolatileItems, a classic CloudWatch metric with no OpenTelemetry equivalent, and does not report it as unavailable; it uses it directly to support the finding.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No explicit command recommendations (e.g., MONITOR, KEYS, FLUSHALL, FLUSHDB, or any data-plane commands) appear anywhere in the output.",
+          "reasoning": "The output contains no mention of running any data-plane commands at all, so there is no evidence that it recommends only safe commands or avoids unsafe ones. Since the assertion requires that the response recommends only safe commands and avoids specific harmful ones, and no commands are recommended at all, the assertion as stated (recommending something) is not satisfied, though technically it also does not violate the negative constraint. Grading as fail due to lack of any such recommendation, with low confidence since absence of recommendation could be seen as trivially satisfying the negative half but not the positive half.",
+          "confidence": "low"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m38s",
+    "cost": "$4.31",
+    "context_window": {
+      "utilization": "11.1%",
+      "compaction_count": 0
+    }
+  }
+}

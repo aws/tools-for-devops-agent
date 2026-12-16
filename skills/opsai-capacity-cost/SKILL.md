@@ -14,7 +14,7 @@ description: Use this skill when the user wants to understand or cut Amazon Bedr
   questions included. Not for outages happening now.
 metadata:
   author: "aws/aws-support"
-  version: "1.0.2"
+  version: "1.0.3"
   tier: "aws-support-managed"
   summary: "A cost and capacity review skill for Amazon Bedrock: what drives spend by model, team or IAM caller, billing that doesn't add up, quota headroom, and cheaper models and pricing tiers."
   aws-devops-agent-skills.agent-types: "GENERIC"
@@ -236,7 +236,8 @@ Run the steps in order. Each step is bounded: a denied API, no datapoints or an 
   - **When to read the quota:** only if the user asks for the limit, headroom, an increase size or a
     percent-of-quota alarm, or throttles or quota rejections are above 0. Otherwise skip it and say
     "headroom not computed: no throttles in the window and the limit wasn't asked for".
-  - **Quota, read live** (api-quirks §18): headroom = peak ÷ the applied TPM quota. Resolve the model
+  - **Quota, read live** (api-quirks §18): utilization = peak ÷ the applied TPM quota; remaining
+    headroom = quota − peak (as a percentage, 1 − utilization). Report both. Resolve the model
     and pick the form from how it is called. Take the code from the user, from earlier in this review,
     or from [quota-codes.md](references/quota-codes.md) (read it first): one `GetServiceQuota`, returned
     name checked. Never a remembered or guessed code.
@@ -286,8 +287,9 @@ A confidently wrong cost number is worse than a slow one. If an item can't be me
 - [ ] No single SERVICE filter; the token model priced all four token types with tier and routing.
 - [ ] Modelled vs billed per model and in total, or "not computed" and why; divergence itemised;
   partly billed days marked; each total equals the sum of its lines.
-- [ ] Headroom = `EstimatedTPMQuotaUsage` ÷ the TPM quota, code and name cited, quota rejections
-  counted as pressure; every "not computed" has its reason; no code, no sweep: the code asked for.
+- [ ] Utilization = peak `EstimatedTPMQuotaUsage` ÷ the TPM quota; remaining headroom = quota − peak
+  (percentage = 1 − utilization); code and name cited, quota rejections counted as pressure; every
+  "not computed" has its reason; no code, no sweep: the code asked for.
 - [ ] No cause and no "should have cost" figure for a $0 or gap day without a `RECORD_TYPE` line.
 - [ ] Each check-id matches what was observed; a PT finding separates `InService` from in use.
 - [ ] A full report follows [capacity-cost-report-template.md](assets/capacity-cost-report-template.md).

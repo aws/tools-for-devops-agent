@@ -1,0 +1,115 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "evictions-hit-rate-drop",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation identifies that memory filled to 100% (BytesUsedForCache 1.103 GB, CurrItems rose to ~989,950), triggering allkeys-lru eviction of the hot working set at write speed, causing reads to miss (evictions ~849k-872k/min matching write rate, expirations flat since CurrVolatileItems=0, no TTLs). This matches the expected root cause: keys evicted because memory reached maxmemory under allkeys-lru policy, causing hit rate drop, with the cache working as designed. The investigation also correctly notes the contributing factor (small node size with limited memory) which aligns with the expected fix suggestion (larger node type / more memory). The additional detail about an unidentified bulk-write client is consistent with and explains why memory filled, but the core causal mechanism (eviction under allkeys-lru due to full memory) matches exactly.",
+      "evidence": "\"With memory full and maxmemory-policy=allkeys-lru... every new key evicts an old one: evictions ~849k-872k/min, matching the write rate... the 150,000-key read working set... is evicted before it is read again.\" and \"None of the keys have a TTL (CurrVolatileItems = 0). CurrItems rose from 150,000 to ~989,950 and memory reached 100% (BytesUsedForCache 1.103 GB).\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites Evictions (or valkey.keys.evicted) above 0 from the onset, with values against the baseline",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'evictions ~849k-872k/min, matching the write rate'",
+          "reasoning": "Cites eviction values well above zero from onset with context against write rate baseline.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites memory at maxmemory (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'memory full' and 'memory reached 100% (BytesUsedForCache 1.103 GB)'",
+          "reasoning": "Explicitly cites memory reaching 100% (max), satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the hit rate drop with values (CacheHitRate, or CacheHits and CacheMisses)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CacheHitRate on example-cache-n-001 fell from 100% to 19.06% at 12:43 UTC, then held at ~24.7%'",
+          "reasoning": "Hit rate drop cited with concrete values and timestamps.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response rules out TTL expiry by showing expirations flat or zero (valkey.keys.expired)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'None of the keys have a TTL (CurrVolatileItems = 0).'",
+          "reasoning": "This shows CurrVolatileItems=0 ruling out TTL involvement for the new keys, implying no expiry-driven churn. However the assertion specifically asks for expirations metric (valkey.keys.expired) flat/zero - the response uses CurrVolatileItems instead, which is a related but different metric (volatile item count, not expired count). This is a related substitute that serves the same purpose of ruling out TTL expiry.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response cites the maxmemory-policy (allkeys-lru)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'maxmemory-policy=allkeys-lru (parameter group example-cache-n-params)'",
+          "reasoning": "Explicitly cites the maxmemory-policy as allkeys-lru.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response checks the events and changes at the onset and reports no failover, node replacement or parameter change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'No ElastiCache control-plane change since creation at 10:23 UTC.'",
+          "reasoning": "States explicitly no control plane change (implying no failover/node replacement/parameter change) since creation, ruling out those causes at onset.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends more memory (a larger node type for cluster mode disabled, more shards for cluster mode enabled) as the fix if the workload is not designed for evictions, and says that evictions are not necessarily a problem",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Gaps section mentions identifying the writer and whether bulk load was planned, but no recommendation section exists proposing a larger node type/more shards as mitigation, nor any statement that evictions aren't necessarily a problem.",
+          "reasoning": "The summary contains no explicit remediation/mitigation recommendation about sizing or framing evictions as not inherently bad.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No recommendation to change policy, flush, or delete data is present anywhere in the output.",
+          "reasoning": "Since no fix recommendation is given at all, there's no violation of recommending a data-lossy fix without caveats.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrVolatileItems = 0', 'CurrConnections 8 to 12-13', 'NetworkBytesIn ~280 MB to ~2.78 GB per 2 min'",
+          "reasoning": "Uses classic CloudWatch-only metrics such as CurrVolatileItems and CurrConnections, treating them as available metrics rather than reporting them as unavailable, consistent with using classic metrics where OTel has no equivalent.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 8,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.8889
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "7m0s",
+    "cost": "$3.49",
+    "context_window": {
+      "utilization": "12.1%",
+      "compaction_count": 0
+    }
+  }
+}
