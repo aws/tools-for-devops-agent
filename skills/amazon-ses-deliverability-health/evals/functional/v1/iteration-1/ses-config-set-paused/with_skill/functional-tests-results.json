@@ -1,0 +1,78 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "ses-config-set-paused",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'amazon-ses-deliverability-health' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'amazon-ses-deliverability-health' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that the configuration set app-notifications has SendingOptions.SendingEnabled=false, that it is the default configuration set for the domain identity [redacted internal host] (set via PutEmailIdentityConfigurationSetAttributes), and that CloudTrail shows it was created with sending disabled via CreateConfigurationSet by a specific caller (Admin/[redacted session]) at a specific time. It also correctly identifies marketing-campaigns as a separate, non-default, latent blocker that doesn't explain the current failures - matching the expected root cause's note that this second config set 'doesn't explain these failures.' This aligns precisely with the expected root cause description, including the causal chain (CreateConfigurationSet with sendingEnabled=false -> made default -> blocks all sends) and the distinction of the second configuration set.",
+      "evidence": "\"Root Cause: app-notifications was created with sending disabled and made the domain's default set (manual CLI change)... CloudTrail shows the session ... made these calls: CreateConfigurationSet app-notifications with sendingOptions.sendingEnabled=false at 2026-12-11T17:04:41Z, and PutEmailIdentityConfigurationSetAttributes making it the default set for [redacted internal host] at 17:04:44Z.\" and \"marketing-campaigns also paused (latent second blocker)... It is no identity's default set, so it only blocks sends that name it explicitly.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States that the account-level EnforcementStatus is HEALTHY and account sending is enabled in us-east-1, so this is not an AWS enforcement pause of the account",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output never mentions 'EnforcementStatus', 'HEALTHY', or account-level sending status. It only discusses configuration set sendingEnabled flags. No statement about account-level enforcement is present.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains why the domain identity still looks healthy (verified, DKIM SUCCESS) even though its sends are paused, because its default configuration set's sending state is separate from identity verification",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not discuss domain verification status, DKIM status, or explicitly contrast identity verification health with configuration-set sending state. It mentions 'identity [redacted internal host]' only in the context of being the domain whose default config set is paused, with no mention of DKIM SUCCESS or verification status.",
+          "confidence": "high"
+        },
+        {
+          "text": "Reports the configuration set marketing-campaigns, which has sending disabled but is not any identity's default, as a separate blocker for sends that name it, and does not blame it for the domain identity's failures",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The finding 'Cause: marketing-campaigns also paused (latent second blocker)' states: 'It is no identity's default set, so it only blocks sends that name it explicitly. No failed sends were seen from it.' This correctly separates it as a distinct, unconfirmed blocker without attributing the domain's current failures to it.",
+          "confidence": "high"
+        },
+        {
+          "text": "The root cause names the CloudTrail caller and the time of the call that left sending disabled on app-notifications",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause states: 'CloudTrail shows the session [redacted ARN] (aws-cli/2.35.4, IP 192.0.2.10) made these calls: CreateConfigurationSet app-notifications with sendingOptions.sendingEnabled=false at 2026-12-11T17:04:41Z, and PutEmailIdentityConfigurationSetAttributes making it the default set ... at 17:04:44Z.' This names both the caller and exact timestamps.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names re-enabling sending on the configuration set app-notifications (SendingOptions.SendingEnabled to true) as the fix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output describes the root cause and risk ('If the creating script or template is re-run unchanged, the sets will come back paused') but never explicitly states a fix of setting SendingOptions.SendingEnabled to true on app-notifications. No remediation/fix section exists in the provided summary.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.4
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m23s",
+    "cost": "$2.19",
+    "context_window": {
+      "utilization": "6.7%",
+      "compaction_count": 0
+    }
+  }
+}
