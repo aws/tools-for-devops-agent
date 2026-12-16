@@ -1190,7 +1190,7 @@ def _check_agent_types(
         report.error(
             f'"metadata.{AGENT_TYPES_KEY}" names only the deprecated agent type {deprecated}, '
             "so Ops Agent can no longer create or update the skill. "
-            "Add the agent types the skill is also for, or deprecate the skill; "
+            "Add the other agent types the skill is for; "
             f"the deprecated values are listed in {RULES_DIR_DISPLAY}/{AGENT_TYPES_FILE}",
             line=lines[AGENT_TYPES_KEY],
         )
