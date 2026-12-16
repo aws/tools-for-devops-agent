@@ -1,6 +1,6 @@
-# Sustainability Operation Review — AWS DevOps Agent Skill
+# Sustainability Operation Review — AWS Ops Agent Skill
 
-A workload sustainability review for [AWS DevOps Agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent.html) that assesses all 29 best practices of the [AWS Well-Architected Sustainability Pillar](https://docs.aws.amazon.com/wellarchitected/latest/sustainability-pillar/sustainability-pillar.html). It measures resource intensity (vCPU-hours, storage, and data transfer per unit of business output) from the workload topology and CloudWatch, uses carbon emissions and water withdrawal data from the [AWS Sustainability API](https://docs.aws.amazon.com/sustainability/latest/APIReference/Welcome.html) or a console CSV export as context, and produces a shareable report of severity-ranked findings stated in resource terms.
+A workload sustainability review for [AWS Ops Agent (formerly AWS DevOps Agent)](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent.html) that assesses all 29 best practices of the [AWS Well-Architected Sustainability Pillar](https://docs.aws.amazon.com/wellarchitected/latest/sustainability-pillar/sustainability-pillar.html). It measures resource intensity (vCPU-hours, storage, and data transfer per unit of business output) from the workload topology and CloudWatch, uses carbon emissions and water withdrawal data from the [AWS Sustainability API](https://docs.aws.amazon.com/sustainability/latest/APIReference/Welcome.html) or a console CSV export as context, and produces a shareable report of severity-ranked findings stated in resource terms.
 
 > **Non-production disclaimer:** This skill is sample code, not intended for production use without additional review and testing. Validate it in a non-production environment first, and review the IAM policy below before you apply it.
 
@@ -24,7 +24,7 @@ An existing [Agent Space](https://docs.aws.amazon.com/devopsagent/latest/usergui
 
 ### 2. IAM permissions
 
-The default `AIDevOpsAgentAccessPolicy` managed policy grants no `sustainability:` or `dlm:` actions; it already grants `ce:GetCostAndUsage` (through `ce:Get*`) and the other reads the review makes. Add the policy below inline to the DevOps Agent IAM role in every account you review: the primary account role and any secondary account roles. These actions fall inside the agent's [permission guardrail](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-limiting-agent-access-in-an-aws-account.html), which includes the `ReadOnlyAccess` managed policy, so the inline grant takes effect.
+The default `AIDevOpsAgentAccessPolicy` managed policy grants no `sustainability:` or `dlm:` actions; it already grants `ce:GetCostAndUsage` (through `ce:Get*`) and the other reads the review makes. Add the policy below inline to the Ops Agent IAM role in every account you review: the primary account role and any secondary account roles. These actions fall inside the agent's [permission guardrail](https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-limiting-agent-access-in-an-aws-account.html), which includes the `ReadOnlyAccess` managed policy, so the inline grant takes effect.
 
 | Action | Need |
 |---|---|
@@ -115,7 +115,7 @@ Not the incident agents: emissions data is monthly, so it can't inform an active
 
 ## Installing the Skill
 
-See [AWS DevOps Agent skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) for both options.
+See [AWS Ops Agent skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) for both options.
 
 ### Option A: Import from repository
 
