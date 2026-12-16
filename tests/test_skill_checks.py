@@ -465,12 +465,14 @@ class MetadataTests(CheckSkillTestCase):
                 fm = frontmatter_with(**{"aws-devops-agent-skills.agent-types": value})
                 self.assertOneError(tree(skill_md(fm)), "names only the deprecated agent type RELEASE_TESTING")
 
-    def test_a_deprecated_agent_type_is_accepted_beside_another(self):
+    def test_a_deprecated_agent_type_beside_another_warns(self):
+        """Ops Agent accepts the combination, but no longer runs the deprecated agent type."""
         for value in ('"RELEASE_TESTING, CHAT"', '"CHAT, RELEASE_TESTING"'):
             with self.subTest(value=value):
                 skill = tree(skill_md(frontmatter_with(**{"aws-devops-agent-skills.agent-types": value})))
                 self.assertEqual(self.errors(skill), [])
-                self.assertEqual(self.warnings(skill), [])
+                (warning,) = self.warnings(skill)
+                self.assertIn("names the deprecated agent type RELEASE_TESTING", warning.message)
 
     def test_an_unknown_agent_type_alone_is_not_reported_as_deprecated(self):
         fm = frontmatter_with(**{"aws-devops-agent-skills.agent-types": '"PAGER"'})

@@ -1194,6 +1194,14 @@ def _check_agent_types(
             f"the deprecated values are listed in {RULES_DIR_DISPLAY}/{AGENT_TYPES_FILE}",
             line=lines[AGENT_TYPES_KEY],
         )
+    elif named & rules.deprecated_agent_types:
+        deprecated = ", ".join(sorted(named & rules.deprecated_agent_types))
+        report.warning(
+            f'"metadata.{AGENT_TYPES_KEY}" names the deprecated agent type {deprecated}, '
+            "which Ops Agent no longer runs, so the value has no effect. Remove it; "
+            f"the deprecated values are listed in {RULES_DIR_DISPLAY}/{AGENT_TYPES_FILE}",
+            line=lines[AGENT_TYPES_KEY],
+        )
     # The Asset API rejects GENERIC alongside another agent type, because GENERIC
     # already loads the skill for every agent.
     if GENERIC_AGENT_TYPE in parts and len(set(parts)) > 1:
