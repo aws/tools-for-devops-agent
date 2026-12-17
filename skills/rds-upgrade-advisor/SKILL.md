@@ -82,7 +82,8 @@ it UNKNOWN and recommend manual review.
 The proactive MySQL / Aurora MySQL analysis below additionally reads
 `rds:DescribeDBParameters` and `rds:DescribeDBClusterParameters` (parameter-group
 scan), `cloudwatch:GetMetricData` (performance-risk metrics), and
-`rds:DescribeDBSnapshots` / `rds:DescribeDBClusterSnapshots` (snapshot-readiness) —
+`rds:DescribeDBSnapshots` / `rds:DescribeDBClusterSnapshots` (snapshot-readiness), and
+`ec2:DescribeInstanceTypes` (instance-class memory for the FreeableMemory threshold) —
 all read-only.
 See [the least-privilege IAM policy](references/iam-policy.json) when provisioning or scoping the AWS Ops Agent role's permissions for this skill.
 
@@ -111,6 +112,7 @@ not filter to MySQL). For each, record the CONFIG VIEW:
 - `GlobalClusterIdentifier` if part of a global database
 - read replicas (`ReadReplicaDBInstanceIdentifiers`)
 - `Edition`/licensing where present (`LicenseModel`)
+- `BackupRetentionPeriod` (days; 0 = automated backups off)
 - tags (`rds:ListTagsForResource` on the ARN)
 - storage, instance class, status (`DBInstanceStatus` / cluster `Status`)
 

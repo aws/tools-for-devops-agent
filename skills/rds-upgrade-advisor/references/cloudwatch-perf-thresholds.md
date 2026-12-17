@@ -9,10 +9,20 @@ output so it can be compared post-upgrade.
 |---|---|---|---|---|
 | `CPUUtilization` | avg | > 70% | HIGH | Limited headroom — the upgrade process + new 8.4 defaults add load. Schedule off-peak. |
 | `ReadIOPS` | avg | > 10,000 | MEDIUM | `innodb_io_capacity` default changes 200 -> 10000 in 8.4; may cause an I/O burst. Pin the old value in the target parameter group. |
-| `FreeableMemory` | avg | < 2 GB | HIGH | `temptable_max_ram` default changes 1 GB -> 3% of total memory; low free memory risks temp-table disk spills. Set it explicitly. |
+| `FreeableMemory` | avg | < 10% of the instance class's memory | HIGH | `temptable_max_ram` default changes 1 GB -> 3% of total memory; low free memory risks temp-table disk spills. Set it explicitly. |
 | `DatabaseConnections` | max | > 80% of max_connections | MEDIUM | Many connections + `mysql_native_password` disabled in 8.4 = risk of mass auth failures. Verify drivers support `caching_sha2_password` first. |
 | `DiskQueueDepth` | avg | > 5 | MEDIUM | Already I/O-saturated; the upgrade adds data-dictionary migration overhead. Ensure free storage / consider provisioned IOPS for the window. |
 | `BufferCacheHitRatio` (Aurora MySQL ONLY) | avg | < 95% | MEDIUM | Buffer cache under pressure — plan buffer-pool warming post-upgrade. |
+
+## FreeableMemory is relative to the instance class
+Do not use a fixed GB value. Find the class's memory with
+`aws ec2 describe-instance-types --instance-types <class without the "db." prefix>`
+(for example `db.t3.micro` -> `t3.micro`, read `MemoryInfo.SizeInMiB`), then flag only
+when the 7-day average FreeableMemory is below 10% of that. Report the measured value,
+the class memory and the percentage. If the class has no EC2 equivalent (for example
+`db.serverless`) or the lookup is denied, say the class memory is unknown and report
+the value as an observation without a risk flag. These flags describe upgrade headroom
+only; do not diagnose performance.
 
 ## Engine note — BufferCacheHitRatio
 `BufferCacheHitRatio` is published for **Aurora MySQL only**. It is NOT a CloudWatch

@@ -103,7 +103,10 @@ instances and it reads cleaner — but still only when instances exist.)
 Each engine section contains, scoped to that engine's databases:
   - a one-line engine roll-up (N DBs · N need attention · N with upgrade evidence);
   - the full config view table for that engine
-    (Database | Kind | AZ | Multi-AZ | Nodes | Class | Edition/License | Tags);
+    (Database | Kind | Region/AZ | Multi-AZ | Nodes | Class | Edition/License |
+    Backup retention (days) | Tags). Fill Edition/License from `LicenseModel` and
+    Backup retention from `BackupRetentionPeriod` (instance, or cluster for Aurora)
+    for EVERY database; never write "not captured" for a field the describe call returns;
   - per db that has in-scope upgrade evidence: the status glyph + (for MySQL/
     Aurora MySQL) footer counts, then the FULL findings ERROR -> WARNING -> NOTICE
     each with remediation, plus the upgrade event timeline. For PostgreSQL use the

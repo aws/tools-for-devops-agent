@@ -53,12 +53,20 @@ MySQL 9.x) as upgrade targets — only LTS — so the live target set is already
 LTS-only; no hardcoded LTS list is needed. No major target returned → the database
 is on the latest RDS-offered major → hand to Horizon.
 
-Always report the recommended major together with ALL other valid major targets and
-a one-line rationale (for example "highest valid LTS major"). If you recommend a
-lower major than the highest valid one, say that it is a judgment call and why
-(for example extension or application compatibility); do not present it as the API's
-answer. If the recommended major is itself past standard support, apply the
-stepping-stone rule in SKILL.md Step 4.
+**One rule for every engine: recommend the highest valid major**, and name an
+alternative for each database.
+- **Alternative:** the newest valid major that the engine vendor designates LTS
+  (MySQL and Aurora MySQL 8.4; MariaDB's LTS releases), if it differs from the
+  recommendation. If the highest valid major is already the LTS, or the engine has no
+  LTS designation (PostgreSQL), name the next-highest valid major instead. The API
+  does not mark LTS, so cite the AWS version-management page for the LTS designation.
+- Report the recommended major, the alternative, and ALL other valid major targets,
+  each with its standard-support end date from the live source, plus a one-line
+  rationale ("highest valid major; <alt> is the LTS alternative").
+- Never silently recommend a lower major than the highest. If you do, say it is a
+  judgment call and why (extension or application compatibility), not the API's answer.
+- If the recommended major is itself past standard support, apply the
+  stepping-stone rule in SKILL.md Step 4.
 
 ## Scope
 `DescribeDBMajorEngineVersions` returns `SupportedEngineLifecycles` only for the

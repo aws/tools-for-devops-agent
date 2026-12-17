@@ -64,13 +64,14 @@ dispatch table in `SKILL.md`.
 
 ### IAM permissions
 
-The AWS Ops Agent role needs read-only access to RDS, EC2 (for the region sweep)
+The AWS Ops Agent role needs read-only access to RDS, EC2 (region sweep and instance-class memory)
 and CloudWatch (for performance-risk metrics). All calls are describe/read only —
 no mutating calls are ever made. The same list is in
 [`references/iam-policy.json`](references/iam-policy.json):
 
 ```
 ec2:DescribeRegions
+ec2:DescribeInstanceTypes
 rds:DescribeDBInstances
 rds:DescribeDBClusters
 rds:DescribeGlobalClusters
@@ -89,7 +90,7 @@ cloudwatch:GetMetricData
 
 **Relationship to `AIDevOpsAgentAccessPolicy`.** The AWS-managed
 `AIDevOpsAgentAccessPolicy` (checked at v18) covers the `rds:Describe*` and
-`rds:List*` actions and `cloudwatch:GetMetricData` through wildcards, but it does
+`rds:List*` actions, `ec2:Describe*` and `cloudwatch:GetMetricData` through wildcards, but it does
 **not** include `rds:DownloadDBLogFilePortion`. That action reads the precheck log
 (for example `PrePatchCompatibility.log`) and is a **required customer IAM add-on**.
 Without it the skill still runs, but reports that it could not read the precheck log
