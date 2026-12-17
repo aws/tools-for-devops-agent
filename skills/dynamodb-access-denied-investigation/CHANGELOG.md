@@ -30,6 +30,6 @@ Initial release with DynamoDB access denial diagnostics:
   inaccessible status and archival, export S3 actions and remedies, stream actions on stream ARN,
   and `dax:` actions for DAX clients.
 - Read-only, recommend-only and control-plane only. `automation/iam-policy.json` lists 41 read
-  actions: 36 inside the default agent policy and an optional statement of 5 IAM user enumeration
-  actions the default policy does not grant.
+  actions: 36 inside the default agent policy (`AIDevOpsAgentAccessPolicy` version 18) and an optional
+  statement of 5 IAM user enumeration actions the default policy does not grant.
 - Evals: functional and trigger cases in `evals/evals.json` (official schema, including negative cases).

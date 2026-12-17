@@ -1087,7 +1087,7 @@ Fill every field or mark it "not available":
 ## (o) Permission tier of the agent's reads
 
 Every read in (c) is granted to the default agent role through the AWS managed policy
-`AIDevOpsAgentAccessPolicy` (checked against a copy of the policy), except these:
+`AIDevOpsAgentAccessPolicy` (checked against version 18 of the policy), except these:
 
 - **Not granted, optional:** `iam:ListUserPolicies`, `iam:ListAttachedUserPolicies`,
   `iam:ListGroupsForUser`, `iam:ListAttachedGroupPolicies`, `iam:ListGroupPolicies`. Without them the
