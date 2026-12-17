@@ -12,23 +12,7 @@ resource-based policy, a session or trust policy, a VPC endpoint policy, the KMS
 table, or the S3 side of an export. Attaching `dynamodb:*` fixes none of the layers outside the identity
 policy, and it is never least privilege.
 
-The skill reads the error's context phrase first (`because no identity-based policy allows ...`,
-`with an explicit deny in a service control policy: ...`), which names the layer in most cases. When
-you ask for a check or an investigation, or when an incident is open, it then looks for the denied
-call in CloudTrail (Step 3 of `SKILL.md`) and reads the policy documents its steps in `SKILL.md` name, each read
-under the condition its step gives. A policy document or a setting can also come from you, pasted or
-in a context file such as the sample file, and a document or a setting from either route counts as a
-read. An error text comes only from you, in the same two ways; a CloudTrail event the skill finds
-corroborates the denial and is not an error text. Outside a live check (no request for one and no
-open incident) it skips the live-check steps (Steps 3 to 6 of `SKILL.md`) and runs each other
-step when that step's condition
-holds; every layer takes its token from the token order in `references/REFERENCE.md` section (a),
-with what you supplied as its reads; and it answers in chat and offers the live check. `SKILL.md`
-states both rules in Inputs and discovery. Every
-layer gets one verdict token for each denial, the layers that Step 8 of `SKILL.md` covers get a scoped fix (the exact
-statement, the policy it goes in, who applies it and the check to run after; Step 8 says when a fix is
-conditional on a read), and a cross-account
-denial is judged by the cross-account rule in `references/REFERENCE.md` section (d).
+The verdict tokens:
 
 | Token | Meaning |
 |---|---|
@@ -41,21 +25,28 @@ denial is judged by the cross-account rule in `references/REFERENCE.md` section 
 
 The token order in `references/REFERENCE.md` section (a) gives every case of each token.
 
-For a live check it writes a Markdown report (`dynamodb-authz-<table>-<YYYY-MM-DD>.md`); outside a
-live check it answers in chat with the same verdict lines and no file.
-
 ## Key Capabilities
 
 - When you supply the error text, reads its context phrase first, to find the policy layer the phrase
-  names, if any.
-- In a live check, looks for the denied call in CloudTrail (Step 3 of `SKILL.md`) and reads the policy
-  documents that the steps of `SKILL.md` name, each under the condition its step gives.
-- Takes policy documents and settings from you, pasted or in a context file; the error text comes only
-  from you, in the same two ways.
-- Gives every layer one verdict token for each denial; `references/REFERENCE.md` section (a) gives
-  every case of each token.
-- Recommends a scoped fix for the layers that Step 8 of `SKILL.md` covers (Step 8 says when a fix is
-  conditional on a read), and never applies it.
+  names, if any. The context phrase (`because no identity-based policy allows ...`,
+  `with an explicit deny in a service control policy: ...`) names the layer in most cases.
+- Runs a live check when you ask for a check or an investigation, or when an incident is open: looks
+  for the denied call in CloudTrail (Step 3 of `SKILL.md`) and reads the policy documents that the
+  steps of `SKILL.md` name, each under the condition its step gives.
+- Takes policy documents and settings from you, pasted or in a context file such as the sample file;
+  a document or a setting from either route counts as a read. The error text comes only from you, in
+  the same two ways; a CloudTrail event the skill finds corroborates the denial and is not an error
+  text.
+- Outside a live check, skips the live-check steps (Steps 3 to 6 of `SKILL.md`) and runs each other
+  step when that step's condition holds. Every layer takes its token from the token order in
+  `references/REFERENCE.md` section (a), with what you supplied as its reads, and the skill offers
+  the live check. `SKILL.md` states this rule and the one in the bullet above in Inputs and discovery.
+- Writes a Markdown report (`dynamodb-authz-<table>-<YYYY-MM-DD>.md`) for a live check; outside a live
+  check, answers in chat with the same verdict lines and no file.
+- Gives every layer one verdict token for each denial.
+- Recommends a scoped fix for the layers that Step 8 of `SKILL.md` covers (the exact statement, the
+  policy it goes in, who applies it and the check to run after; Step 8 says when a fix is conditional
+  on a read), and never applies it.
 - Judges a cross-account denial by the cross-account rule in `references/REFERENCE.md` section (d);
   for an operation that rule covers, both sides are checked.
 
