@@ -49,9 +49,10 @@ Initial release.
   escalation packet for AWS Support, added on the conditions of the "Escalation packet and the
   inconclusive path" section of `SKILL.md`.
 - Names its boundary with `dynamodb-data-health-inspection`, `dynamodb-latency`, `service-quota-check`,
-  `aws-db-connectivity-pathtrace`, `aws-performance-efficiency-review` and
-  `live-streaming-event-readiness-review`, and says to use it, not `service-quota-check`, for a
-  DynamoDB throttle. A question asked in the same request about items near the 400 KB limit, whether
+  `aws-db-connectivity-pathtrace`, `aws-performance-efficiency-review`,
+  `live-streaming-event-readiness-review` and `serverless-operation-review`, and says to use it, not
+  `service-quota-check`, for a DynamoDB throttle. A question asked in the same request about items
+  near the 400 KB limit, whether
   TTL is deleting anything, unused indexes or latency is named for its skill and left to it; the
   throttle ceiling classification and its fix, item sizes in the read and write unit arithmetic and
   TTL deletes counted as replica writes stay here.

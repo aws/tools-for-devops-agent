@@ -96,6 +96,11 @@ Boundary with neighbouring skills:
   skill's `references/best-practices.md` is "DynamoDB warm throughput vs peak". Use it for that
   platform-wide review; use this skill's review mode for the DynamoDB tables of any workload before a
   peak.
+- `serverless-operation-review`: "Operational review and troubleshooting for AWS serverless
+  workloads" (its SKILL.md description) against the Well-Architected Serverless Applications Lens,
+  DynamoDB tables included, and a symptom on one Lambda function. Use it for the whole workload; use
+  this skill to name which ceiling a DynamoDB throttle hit, also when the error shows in a Lambda
+  function's logs, and for its review mode on DynamoDB tables before a peak.
 
 A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
 unused indexes or latency is handed off as the same-request hand-off rule after the Referred out list

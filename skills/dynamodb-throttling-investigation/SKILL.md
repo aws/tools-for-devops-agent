@@ -79,6 +79,11 @@ Referred out (bidirectional boundary):
   with Data & State check DAT1 "DynamoDB warm throughput vs peak" (its `references/best-practices.md`).
   Use it for that platform-wide review; a review of DynamoDB tables for throttling risk before a peak
   (Step 8) stays here.
+- `serverless-operation-review` owns "Operational review and troubleshooting for AWS serverless
+  workloads" (its SKILL.md description) against the Well-Architected Serverless Applications Lens,
+  DynamoDB tables included, and a symptom on one Lambda function. Use it for the whole workload;
+  which ceiling a DynamoDB throttle hit stays here, also when the error shows in a Lambda function's
+  logs, and so does Step 8's review mode.
 
 A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
 or unused indexes goes to `dynamodb-data-health-inspection`, and one about latency to
