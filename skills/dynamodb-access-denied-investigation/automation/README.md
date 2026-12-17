@@ -2,7 +2,7 @@
 
 Least-privilege, read-only IAM policy for the `dynamodb-access-denied-investigation` skill: 41
 read actions in eight statements. Seven statements (36 actions) match what the default agent role
-already has through `AIDevOpsAgentAccessPolicy` version 18; the eighth (5 actions) is optional and adds
+already has through `AIDevOpsAgentAccessPolicy` version 19; the eighth (5 actions) is optional and adds
 IAM user enumeration, which the default agent role lacks. Attach it to the role AWS Ops Agent
 (formerly AWS DevOps Agent) uses when it runs this skill.
 
@@ -44,8 +44,8 @@ IAM user enumeration, which the default agent role lacks. Attach it to the role 
 
 ## Relation to the agent baseline
 
-Checked against version 18 of the AWS managed policy `AIDevOpsAgentAccessPolicy`, its default version
-since 2026-12-10, with a wildcard-aware matcher:
+Checked against version 19 of the AWS managed policy `AIDevOpsAgentAccessPolicy`, its default version
+since 2026-12-17, with a wildcard-aware matcher:
 
 - **Granted, 36 actions:** every action of the first seven statements, through exact entries (for
   example `dynamodb:GetResourcePolicy`, `iam:GetRole`, `kms:GetKeyPolicy`, `cloudtrail:LookupEvents`,

@@ -1087,7 +1087,7 @@ Fill every field or mark it "not available":
 ## (o) Permission tier of the agent's reads
 
 Every read in (c) is granted to the default agent role through the AWS managed policy
-`AIDevOpsAgentAccessPolicy` (checked against version 18 of the policy), except these:
+`AIDevOpsAgentAccessPolicy` (checked against version 19 of the policy), except these:
 
 - **Not granted, optional:** `iam:ListUserPolicies`, `iam:ListAttachedUserPolicies`,
   `iam:ListGroupsForUser`, `iam:ListAttachedGroupPolicies`, `iam:ListGroupPolicies`. Without them the
@@ -1109,7 +1109,7 @@ Every read in (c) is granted to the default agent role through the AWS managed p
   Limiting Agent Access in an AWS Account puts three sets in it: the `AIDevOpsAgentAccessPolicy`
   permissions ("These permissions are included in the guardrail"), and "The guardrail
   also permits every action in the ReadOnlyAccess AWS managed policy, plus a few
-  additional permissions." The action is in none of the three (checked against version 18
+  additional permissions." The action is in none of the three (checked against version 19
   of `AIDevOpsAgentAccessPolicy`, version 193 of `ReadOnlyAccess` and the page's table of the
   additional permissions), and the page says: "If you add a permission to your role that is not in
   the guardrail, the agent cannot use it."

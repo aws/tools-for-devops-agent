@@ -90,7 +90,7 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
 ## Prerequisites
 
 - **IAM permissions:** 36 of the 41 read actions the skill uses are granted by the AWS managed policy
-  `AIDevOpsAgentAccessPolicy` (version 18). The other 5 (IAM user and group policy listing) are
+  `AIDevOpsAgentAccessPolicy` (version 19). The other 5 (IAM user and group policy listing) are
   optional; when the role cannot run them (with only `AIDevOpsAgentAccessPolicy`, for example), the
   listing of an IAM user's policies is refused, the skill reports it as refused, and the
   identity layer takes its token from `references/REFERENCE.md` section (a). All 41 ship as a
