@@ -97,7 +97,7 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 
 - One read unit is one strongly consistent read per second, or two eventually consistent reads, of an
   item up to 4 KB; one write unit is one write per second of an item up to 1 KB.
-- Example from burst-adaptive-capacity.html: a 20 KB item costs 5 read units per strongly consistent read, so one
+- Example from bp-partition-key-design.html: a 20 KB item costs 5 read units per strongly consistent read, so one
   item supports about 600 strongly consistent reads per second before the 3,000-unit partition limit.
 - Adaptive capacity can move a hot item to its own partition; that item is still capped at 3,000 read
   units and 1,000 write units per second, so a single key above that needs write sharding or a
