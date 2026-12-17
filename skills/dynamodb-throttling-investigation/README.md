@@ -164,7 +164,7 @@ the exception, including its `ThrottlingReasons`, gives the fastest answer.
 "ThrottledRequests spiked on the orders table during the launch. Find the ceiling and the fix."
 ```
 
-## Uploading to Ops Agent
+## Uploading to AWS Ops Agent
 
 1. Create the archive from inside the skill directory so `SKILL.md` sits at the top level of the zip:
 
