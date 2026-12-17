@@ -27,8 +27,8 @@ Classify an account's recurring incidents and resource topology against a named
 catalog of architectural anti-patterns, and return a severity-ranked
 architectural-debt report in that vocabulary.
 
-> **This skill builds ON TOP OF the base DevOps Agent — it does not duplicate
-> it.** DevOps Agent already (a) builds the dependency/topology map
+> **This skill builds ON TOP OF the base AWS Ops Agent (formerly AWS DevOps Agent) — it does not duplicate
+> it.** AWS Ops Agent already (a) builds the dependency/topology map
 > automatically (Topology graph) and (b) analyzes patterns across incidents on
 > a weekly + on-demand schedule, returning a severity-ranked backlog with an
 > "architectural resilience" category and agent-ready specs (Proactive Incident
@@ -62,7 +62,7 @@ data-plane reads:
 Copy this checklist and work through it in order. Each step is detailed in the
 section of the same number below.
 
-- [ ] Step 1: Consume existing DevOps Agent context (Topology graph, Proactive Incident Prevention output). Do not rebuild it.
+- [ ] Step 1: Consume existing AWS Ops Agent context (Topology graph, Proactive Incident Prevention output). Do not rebuild it.
 - [ ] Step 2: Classify each cluster of related findings against the named anti-pattern catalog.
 - [ ] Step 3: Produce the severity-ranked architectural-debt report.
 - [ ] Step 4: Propose remediation for human approval. Never execute it.
@@ -74,7 +74,7 @@ direct read-only calls. Do not hand it to a background task and do not end with
 final message must contain the classification, the report and the proposed
 remediation.
 
-## Step 1: Consume existing DevOps Agent context (do not rebuild it)
+## Step 1: Consume existing AWS Ops Agent context (do not rebuild it)
 
 - Read the **Topology graph** for the account's dependency/relationship map and
   blast-radius / dependency-chain data. Do not re-discover resources.
@@ -134,7 +134,7 @@ discrete remediation items.
 ## Step 4: Propose remediation — never execute
 
 Every remediation is **proposed → human-approve → execute**. The skill does not
-make state changes. Where DevOps Agent can emit an agent-ready spec for a fix,
+make state changes. Where AWS Ops Agent can emit an agent-ready spec for a fix,
 reference it rather than regenerating it.
 
 ## Gotchas
