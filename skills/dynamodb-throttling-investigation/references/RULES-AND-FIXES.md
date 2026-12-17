@@ -108,13 +108,13 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
      `dynamodb-data-health-inspection`, which also takes item size questions.
    - `LimitExceededException` ("Too many operations for a given subscriber.") is the control-plane
      concurrency limit (`L-1BB77E89`): at most 500 tables and indexes `CREATING`, `DELETING` or `UPDATING` at once.
-     No skill owns it; name it in this report.
+     Name it in this report; a quota increase for it goes to `service-quota-check`.
    - Connection timeouts with no throttle events go to `aws-db-connectivity-pathtrace`, other timeouts
      with no throttle events and slow successful requests to `dynamodb-latency`, also for a DynamoDB call
      from one Lambda function that times out with no DynamoDB throttle events. A Lambda function's own
-     throttle (Lambda throttling the function's invocations, from its reserved or account concurrency)
-     goes to `serverless-operation-review`. Quota use or a quota increase for Lambda concurrency or any
-     service other than DynamoDB, and other throttling from another service, go to `service-quota-check`.
+     throttle (Lambda throttling the function's invocations) goes to `serverless-operation-review`.
+     Quota use or a quota increase for Lambda concurrency or any service other than DynamoDB, and other
+     throttling from another service, go to `service-quota-check`.
    - An owning skill that is not installed is handled as the companion-skill note of `SKILL.md`
      When to Use says.
 2. **`ACCOUNT_LIMIT`: any `AccountLimitExceeded` reason.** An on-demand table or GSI alone, or the
