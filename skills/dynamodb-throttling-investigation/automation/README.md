@@ -35,8 +35,8 @@ All 20 actions are granted by the AWS managed policy `AIDevOpsAgentAccessPolicy`
 `dynamodb:Describe*`, `dynamodb:List*`, `application-autoscaling:Describe*`, `cloudwatch:Describe*`,
 `cloudwatch:GetMetricData`, `cloudwatch:GetMetricStatistics`, `cloudwatch:GetInsightRuleReport`,
 `cloudwatch:List*`, `servicequotas:Get*` and `servicequotas:List*` entries (checked against
-`AIDevOpsAgentAccessPolicy` v16, copy taken 2026-11-16, v17, created 2026-11-30, and v18, the default
-version since 2026-12-10).
+`AIDevOpsAgentAccessPolicy` v16, copy taken 2026-11-16, v17, created 2026-11-30, v18, created
+2026-12-10, and v19, the default version since 2026-12-17).
 No action here sits outside that baseline, so
 under the default agent role this template adds no privilege. It exists for deployments that attach
 their own role.
