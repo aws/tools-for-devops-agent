@@ -3,7 +3,7 @@
 An AWS Ops Agent (formerly AWS DevOps Agent) skill that names which policy layer denied an Amazon DynamoDB call and the exact
 statement to add or remove at that layer.
 
-## What it does
+## Purpose
 
 An `AccessDeniedException` on a DynamoDB call names the principal, the action and usually the resource,
 but the cause can sit in any of several policy layers: the identity policy, a condition on it, a
@@ -44,6 +44,21 @@ The token order in `references/REFERENCE.md` section (a) gives every case of eac
 
 For a live check it writes a Markdown report (`dynamodb-authz-<table>-<YYYY-MM-DD>.md`); outside a
 live check it answers in chat with the same verdict lines and no file.
+
+## Key Capabilities
+
+- When you supply the error text, reads its context phrase first, to find the policy layer the phrase
+  names, if any.
+- In a live check, looks for the denied call in CloudTrail (Step 3 of `SKILL.md`) and reads the policy
+  documents that the steps of `SKILL.md` name, each under the condition its step gives.
+- Takes policy documents and settings from you, pasted or in a context file; the error text comes only
+  from you, in the same two ways.
+- Gives every layer one verdict token for each denial; `references/REFERENCE.md` section (a) gives
+  every case of each token.
+- Recommends a scoped fix for the layers that Step 8 of `SKILL.md` covers (Step 8 says when a fix is
+  conditional on a read), and never applies it.
+- Judges a cross-account denial by the cross-account rule in `references/REFERENCE.md` section (d);
+  for an operation that rule covers, both sides are checked.
 
 ## Constraints
 
@@ -113,28 +128,13 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
   is readable by the agent's own calls only when it has access to that account; its owner can also
   send it to you, and you supply it.
 
-## How to Use This Skill
+## Agent Types
 
-Describe the denial in natural language; you do not need to name the skill. Pasting the full error
-message gives the fastest answer.
+This skill is for the Chat and Incident RCA agent types
+(`aws-devops-agent-skills.agent-types: "CHAT, INCIDENT_RCA"` in the metadata of `SKILL.md`). The
+sample prompts for each are under How to Use This Skill.
 
-### Chat
-
-```
-"My Lambda gets AccessDeniedException calling dynamodb:Query but its role has the permission."
-"Cross-account GetItem on a DynamoDB table in another account is denied, both sides look right."
-"Our DynamoDB table status shows INACCESSIBLE_ENCRYPTION_CREDENTIALS."
-"Which layer is denying my DynamoDB call: IAM, SCP, resource policy or KMS?"
-```
-
-### Incident RCA
-
-```
-"Checkout writes to the orders table started failing with AccessDeniedException at 14:05 UTC. Which policy layer denies them?"
-"The order events Lambda stopped processing the orders table stream with an access denied error. Find the layer and the fix."
-```
-
-## Packaging and Upload
+## Uploading to AWS Ops Agent
 
 1. Create the archive from inside the skill directory so `SKILL.md` sits at the top level of the zip:
 
@@ -162,6 +162,27 @@ message gives the fastest answer.
 
 The `automation/iam-policy.json` template (excluded from the zip) is applied to the connected-account
 role separately; see `automation/README.md`.
+
+## How to Use This Skill
+
+Describe the denial in natural language; you do not need to name the skill. Pasting the full error
+message gives the fastest answer.
+
+### Chat
+
+```
+"My Lambda gets AccessDeniedException calling dynamodb:Query but its role has the permission."
+"Cross-account GetItem on a DynamoDB table in another account is denied, both sides look right."
+"Our DynamoDB table status shows INACCESSIBLE_ENCRYPTION_CREDENTIALS."
+"Which layer is denying my DynamoDB call: IAM, SCP, resource policy or KMS?"
+```
+
+### Incident RCA
+
+```
+"Checkout writes to the orders table started failing with AccessDeniedException at 14:05 UTC. Which policy layer denies them?"
+"The order events Lambda stopped processing the orders table stream with an access denied error. Find the layer and the fix."
+```
 
 ## Disclaimer
 
