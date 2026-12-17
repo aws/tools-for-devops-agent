@@ -262,7 +262,8 @@ Support (from the Phase 1 Step 4 classification), estimate the monthly cost of
 staying past end of standard support. Compute it, never estimate mentally: show the
 formula and inputs. The formula, vCPU map, deployment multipliers, billed-status
 rule, Year-3 doubling, and the rate-sourcing rule (do NOT hardcode the rate — source
-and cite it, else mark it illustrative and point to the AWS Pricing Calculator) are
+and cite it if a readable page states it, else mark it illustrative and point to the
+AWS Pricing Calculator; never call the Price List API) are
 in [the Extended Support cost reference](references/extended-support-cost.md).
 Report per-database and total fleet monthly exposure.
 

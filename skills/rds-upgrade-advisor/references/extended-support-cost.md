@@ -6,9 +6,11 @@ support, so the readiness output can rank by cost exposure. Compute every figure
 
 ## Rate — do NOT hardcode
 RDS Extended Support is billed per vCPU-hour and the rate changes by region, engine,
-and year. Read the current rate from the RDS pricing page or the AWS Price List API
-and cite it. If you cannot retrieve it, mark the figure **illustrative** and tell
-the user to confirm it in the AWS Pricing Calculator.
+and year. Do NOT call the AWS Price List API (`pricing:GetProducts`): this skill's
+read-only policy does not grant it. If the RDS pricing page or documentation you can
+read states the rate, use it and cite it. Otherwise use the illustrative rate below,
+mark every figure **illustrative**, and tell the user to confirm the rate in the AWS
+Pricing Calculator. Do not retry or work around a denied call.
 
 - Year 1–2: one rate (illustrative only, verify: ~$0.10/vCPU-hour for MySQL in many regions).
 - **Year 3: the rate doubles.** Always state which year's rate was applied.
