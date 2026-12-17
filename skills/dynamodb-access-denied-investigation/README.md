@@ -101,7 +101,7 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
   (and `AWS::DynamoDB::Stream`), which `LookupEvents` does not return (`references/REFERENCE.md`
   section (k)). The skill checks whether they are logged; for a denied item call the error text you
   supply is the evidence.
-- **Agent:** AWS Ops Agent with the skill uploaded to your Agent Space (Chat tasks and Incident RCA
+- **Agent:** Ops Agent with the skill uploaded to your Agent Space (Chat tasks and Incident RCA
   agent types).
 
 ## Limitations
@@ -154,7 +154,7 @@ message gives the fastest answer.
    > fails with `Failed to get skill resource` and the skill runs on `SKILL.md` alone, with no error
    > surfaced at upload time.
 
-2. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab, then
+2. In the Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab, then
    **Add skill** -> **Upload skill**, and drop the zip (max 6 MB).
 3. Select the agent types **Chat tasks** and **Incident RCA**.
 4. For CI/CD, the Asset API manages the same upload programmatically; see "Managing a skill
