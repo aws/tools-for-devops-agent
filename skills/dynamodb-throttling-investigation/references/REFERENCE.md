@@ -229,14 +229,14 @@ All 20 actions the skill reads with, the ones `automation/iam-policy.json` lists
 AWS managed policy `AIDevOpsAgentAccessPolicy`, so the default agent role needs nothing extra
 (`SKILL.md` Inputs and discovery).
 
-- `dynamodb:DescribeTable`: `TableStatus`, `CreationDateTime`, `BillingModeSummary` (`PROVISIONED` or
-  `PAY_PER_REQUEST`, `LastUpdateToPayPerRequestDateTime`), `ProvisionedThroughput`,
+- Always: `dynamodb:DescribeTable`: `TableStatus`, `CreationDateTime`, `BillingModeSummary`
+  (`PROVISIONED` or `PAY_PER_REQUEST`, `LastUpdateToPayPerRequestDateTime`), `ProvisionedThroughput`,
   `OnDemandThroughput` (`MaxReadRequestUnits`, `MaxWriteRequestUnits`), `WarmThroughput`
   (`ReadUnitsPerSecond`, `WriteUnitsPerSecond`, `Status`), `Replicas`, `LocalSecondaryIndexes`,
   `StreamSpecification` (`StreamEnabled`), and for every GSI its `IndexStatus`, `KeySchema`,
   `Projection` and its own throughput settings.
-- `dynamodb:DescribeContributorInsights` for the table and every GSI: status, mode (`THROTTLED_KEYS`
-  or `ACCESSED_AND_THROTTLED_KEYS`) and `ContributorInsightsRuleList`.
+- Always: `dynamodb:DescribeContributorInsights` for the table and every GSI: status, mode
+  (`THROTTLED_KEYS` or `ACCESSED_AND_THROTTLED_KEYS`) and `ContributorInsightsRuleList`.
 - Provisioned mode: `application-autoscaling:DescribeScalableTargets` (namespace `dynamodb`, resource
   IDs `table/<name>` and `table/<name>/index/<index>`, dimensions such as
   `dynamodb:table:WriteCapacityUnits` and `dynamodb:index:WriteCapacityUnits`) for `MinCapacity`,

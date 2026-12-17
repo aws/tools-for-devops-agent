@@ -33,7 +33,7 @@ the evidence behind it and the matching fix.
 | `ACCOUNT_LIMIT` | table-level quota (L-CF0CBE56 reads, L-AB614373 writes) | quota increase in the table's Region, and the same write limit in every replica Region of a global table, after the pending-request check, filed by the user or `service-quota-check` | Yes |
 | `ONDEMAND_RAMP` | on-demand growth faster than DynamoDB scales, on a table or on reads from an index | pre-warm with warm throughput, or, for growth past double a table's previous peak, spread it over at least 30 minutes | No |
 | `INCONCLUSIVE` | nothing decides | escalation packet and the check that would decide | Not known until that check |
-| `NOT_A_THROTTLE` | control-plane rate limits, the control-plane concurrency limit (L-1BB77E89), item collection size, connection timeouts, slow successful requests, other services' throttling | the real limit and its owner (rule 1 of section (n) in `references/RULES-AND-FIXES.md`) | No DynamoDB throughput quota increase |
+| `NOT_A_THROTTLE` | control-plane rate limits, the control-plane concurrency limit (L-1BB77E89), item collection size, connection and other timeouts, slow successful requests, other services' throttling | the real limit and its owner (rule 1 of section (n) in `references/RULES-AND-FIXES.md`) | No DynamoDB throughput quota increase |
 
 The skill states that a DynamoDB throughput quota is raised first, as a prerequisite of a change and
 not a fix of the throttle, only when a fix, or a requested change written out in the four-part
