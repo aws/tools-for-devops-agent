@@ -9,7 +9,7 @@ output so it can be compared post-upgrade.
 |---|---|---|---|---|
 | `CPUUtilization` | avg | > 70% | HIGH | Limited headroom — the upgrade process + new 8.4 defaults add load. Schedule off-peak. |
 | `ReadIOPS` | avg | > 10,000 | MEDIUM | `innodb_io_capacity` default changes 200 -> 10000 in 8.4; may cause an I/O burst. Pin the old value in the target parameter group. |
-| `FreeableMemory` | avg | < 10% of the instance class's memory | HIGH | `temptable_max_ram` default changes 1 GB -> 3% of total memory; low free memory risks temp-table disk spills. Set it explicitly. |
+| `FreeableMemory` | avg | < 10% of the instance class's memory | HIGH | Little memory headroom for the upgrade's data-dictionary migration and for the new 8.4 defaults. Consider a temporary instance-class scale-up for the window; review `temptable_use_mmap` / `temptable_max_mmap` if temp tables are heavy. |
 | `DatabaseConnections` | max | > 80% of max_connections | MEDIUM | Many connections + `mysql_native_password` disabled in 8.4 = risk of mass auth failures. Verify drivers support `caching_sha2_password` first. |
 | `DiskQueueDepth` | avg | > 5 | MEDIUM | Already I/O-saturated; the upgrade adds data-dictionary migration overhead. Ensure free storage / consider provisioned IOPS for the window. |
 | `BufferCacheHitRatio` (Aurora MySQL ONLY) | avg | < 95% | MEDIUM | Buffer cache under pressure — plan buffer-pool warming post-upgrade. |
@@ -33,7 +33,7 @@ Performance Insights counters (`Innodb_buffer_pool_read_requests` vs
 ## Per-flag upgrade guidance (put in the readiness output)
 - High CPU -> schedule the upgrade in the lowest-traffic window; consider a temporary instance-class scale-up.
 - High ReadIOPS -> pin `innodb_io_capacity` (and `innodb_io_capacity_max`) in the target `mysql8.4` parameter group rather than accepting the new default.
-- Low FreeableMemory -> set `temptable_max_ram` explicitly in the target parameter group to preserve current behavior.
+- Low FreeableMemory -> consider a temporary instance-class scale-up for the upgrade window and review the temp-table defaults (`temptable_use_mmap`, `temptable_max_mmap`) in the target parameter group.
 - High DatabaseConnections -> confirm all application drivers support `caching_sha2_password` BEFORE the upgrade.
 - High DiskQueueDepth -> ensure sufficient free storage; consider provisioned IOPS during the upgrade window.
 - Low BufferCacheHitRatio (Aurora MySQL) -> plan buffer-pool warming after the upgrade.

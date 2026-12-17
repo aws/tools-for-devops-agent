@@ -161,6 +161,16 @@ TODAY to the dates:
 Always record BOTH dates per database: end of standard support and end of Extended
 Support (or "no Extended Support tier"). The report shows both.
 
+**Target selection (all engines, one rule).** Recommend the HIGHEST valid major target
+and always name an alternative. Open-source engines: use `ValidUpgradeTarget` and the
+alternative rule in [the open-source lifecycle source](references/open-source-lifecycle-source.md).
+If the vendor LTS designation cannot be confirmed from a page you can read, say it is
+unverified and use the lower valid major with the latest standard-support end date as
+the alternative. Oracle, SQL Server and Db2: take the highest valid major that the
+engine's calendar file and edition/licensing constraints allow, and give the
+calendar's curated recommendation as the alternative when it differs. Show each
+major's support-end date and say which source it came from.
+
 **Multi-hop paths and stepping stones.** If the recommended target major is itself
 not SUPPORTED (EXTENDED_SUPPORT or UPCOMING_EOL), classify the target with the same
 rules, then say so explicitly: name the target's own standard and Extended Support
@@ -495,6 +505,11 @@ layer on top of the per-database output, using
 
 ## Validation (check your own output before presenting)
 Before presenting results, verify:
+- `rds:DescribeDBInstances` AND `rds:DescribeDBClusters` ran in EVERY scanned region,
+  not only the home region.
+- In an account-wide audit, Phase 1 Step 5 (events AND retained log files) ran for
+  EVERY database. If any database was not checked, say so in the roll-up and do not
+  report "N with past upgrade findings" as if the whole fleet was covered.
 - The roll-up total equals the sum of the per-engine counts (confirms Aurora
   de-dup in Phase 1 Step 2 — one cluster counted once, not also as its writer).
 - Every non-SUPPORTED database has a recommended target version and a cited

@@ -19,8 +19,9 @@
 | `innodb_change_buffering` (not explicitly set) | NOTICE | Default changes ALL→NONE in 8.4. |
 | `innodb_io_capacity` (not explicitly set) | NOTICE | Default changes 200→10000 in 8.4 — possible I/O burst. |
 | `innodb_io_capacity_max` (not explicitly set) | NOTICE | Default changes to 2x `innodb_io_capacity`. |
-| `temptable_max_ram` (not explicitly set) | NOTICE | Default changes 1GB→3% of total memory. |
-| `temptable_use_mmap` (not explicitly set) | NOTICE | Default changes ON→OFF — temp tables may spill to disk. |
+| `temptable_max_ram` (not explicitly set) | NOTICE | Default becomes 3% of total memory, clamped to a 1 GiB minimum and 4 GiB maximum (was always 1 GiB). Small instances keep 1 GiB. It only grows on larger instances. |
+| `temptable_max_mmap` (not explicitly set) | NOTICE | Default changes 1 GiB→0 (mmap temp files disabled). |
+| `temptable_use_mmap` (not explicitly set) | NOTICE | Default changes ON→OFF — temp tables that outgrow `temptable_max_ram` go to InnoDB on-disk temp tables instead of mmap files. |
 
 ## Requires-SQL (flag for a client-side pre-checker run)
 | Check | Risk | What to tell the user |

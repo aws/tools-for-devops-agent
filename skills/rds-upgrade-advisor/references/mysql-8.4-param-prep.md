@@ -23,8 +23,9 @@ upgrade window.
 | `innodb_change_buffering` | ALL | NONE | Write-heavy workloads may see more I/O — pin ALL if needed. |
 | `innodb_io_capacity` | 200 | 10000 | Large jump can cause an I/O burst — pin the old value if ReadIOPS is already high. |
 | `innodb_io_capacity_max` | 2000 | 2x `innodb_io_capacity` | Scales with the above. Treat any computed value as unconfirmed and verify it in the AWS parameter documentation. |
-| `temptable_max_ram` | 1 GB | 3% of total memory | On low-memory instances this can shrink or grow temp-table RAM — set explicitly to preserve behavior. |
-| `temptable_use_mmap` | ON | OFF | Temp tables may spill to disk differently — review for temp-heavy workloads. |
+| `temptable_max_ram` | 1 GiB | 3% of total memory, min 1 GiB, max 4 GiB | Small instances keep 1 GiB; larger ones can get up to 4 GiB. Pin 1 GiB only if you need the old behavior. |
+| `temptable_max_mmap` | 1 GiB | 0 | mmap temp files are disabled by default. |
+| `temptable_use_mmap` | ON | OFF | Temp tables that outgrow `temptable_max_ram` spill to InnoDB on-disk temp tables instead of mmap files. Review for temp-heavy workloads. |
 
 ## Card template
 ```
@@ -35,7 +36,9 @@ Parameter group preparation — <db-id>
     innodb_adaptive_hash_index  ON -> OFF   [decision: ____]
     innodb_change_buffering     ALL -> NONE [decision: ____]
     innodb_io_capacity          200 -> 10000[decision: ____]
-    temptable_max_ram           1GB -> 3%   [decision: ____]
+    temptable_max_ram           1GB -> 3% (1-4GB) [decision: ____]
+    temptable_max_mmap          1GB -> 0   [decision: ____]
+    temptable_use_mmap          ON -> OFF   [decision: ____]
 ```
 
 Reference: AWS "Working with parameter groups" documentation — confirm the current
