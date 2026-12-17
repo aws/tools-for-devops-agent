@@ -50,8 +50,9 @@ live check it answers in chat with the same verdict lines and no file.
 - **Read-only.** Only Describe, List, Get and CloudTrail lookup calls.
 - **Recommend-only.** It gives each fix that Step 8 of `SKILL.md` gives and the policy it belongs in;
   it never attaches, edits or removes a policy.
-- **Control-plane only.** No item data: it never calls `GetItem`, `Query`, `Scan` or `PutItem` to
-  reproduce a denial; you repeat the denied call after the fix.
+- **Control-plane only.** No items are read: it never calls `GetItem`, `Query`, `Scan` or `PutItem` to
+  reproduce a denial; you repeat the denied call after the fix. A policy it reads can name partition
+  key values in a `dynamodb:LeadingKeys` condition (`references/REFERENCE.md` section (f)).
 - **No simulation, no decoding.** It does not call `iam:SimulatePrincipalPolicy` or
   `sts:DecodeAuthorizationMessage`; it uses instead the policy documents that reach it by the read
   routes in `SKILL.md` (Inputs and discovery), and names the IAM policy simulator in the console as
@@ -166,5 +167,5 @@ This skill is sample code, not intended for production use without additional re
 Users should validate in a non-production environment first.
 
 This skill is **read-only, recommend-only and control-plane only**. It never changes a policy, a key,
-an endpoint or a table, and never reads item data. Review every statement it recommends before applying
+an endpoint or a table, and never reads items. Review every statement it recommends before applying
 it, and verify the result with the same call or the IAM policy simulator.

@@ -29,7 +29,7 @@ give every layer one verdict token and write each scoped fix that Step 8 gives.
 - **Recommend-only.** Give each fix that Step 8 gives and the policy it belongs in; the user, the table
   owner or an organization administrator applies it. Never offer to attach, edit or remove a policy
   yourself.
-- **Control-plane only.** No item data: never `GetItem`, `Query`, `Scan` or `PutItem` to reproduce a
+- **Control-plane only.** No items are read: never `GetItem`, `Query`, `Scan` or `PutItem` to reproduce a
   denial. The user repeats the denied call after the fix.
 - **No simulation, no decoding.** Never call `iam:SimulatePrincipalPolicy`, `iam:SimulateCustomPolicy`
   or `sts:DecodeAuthorizationMessage`. They are not available to the agent (the default agent role
@@ -315,7 +315,7 @@ For a live check write `dynamodb-authz-<table>-<YYYY-MM-DD>.md`; outside a live 
 discovery), answer in chat with the same verdict lines and no file.
 Sections: (1) summary, one verdict
 line per denial (operative layer, token, quoted context phrase or the read that decided it, severity),
-then the posture line **read-only and control-plane only; nothing was changed and no item data was
+then the posture line **read-only and control-plane only; nothing was changed and no items were
 read**; (2) the per-layer verdicts L1 to L10 with the policy documents read and the reads that were
 denied or not performed; (3) why this layer: the phrase or the statement that decided it and the
 layers ruled out; (4) each fix that Step 8 gives, as review-only guidance, with what Step 8 lists for

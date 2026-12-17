@@ -75,6 +75,10 @@ deployments that attach their own role, and for teams that want the optional sta
 ## Scope and safety
 
 - Read-only: only `Describe`, `List`, `Get` and `LookupEvents` actions.
+- This policy only grants permissions, so the role is read-only only if it has no other write
+  permissions once every policy that applies to its requests is evaluated: identity-based and
+  resource-based policies, permissions boundaries, SCPs, RCPs and session policies. The skill itself
+  stays read-only because it makes only the calls listed under "What each statement grants".
 - Every statement uses `"*"`, as the managed policy does. If your standards require resource scoping,
   check the Service Authorization Reference for the resource types each action supports before
   narrowing a statement.

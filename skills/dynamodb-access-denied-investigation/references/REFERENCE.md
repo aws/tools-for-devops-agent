@@ -587,7 +587,7 @@ Access Analyzer: `access-analyzer:ListFindings`. Finding the table when only a n
 Every fix is a recommendation. The human applies it, then repeats the denied call or runs the IAM
 policy simulator in the console as the verification; the agent cannot run the simulator.
 
-**L1 identity policy, add the action on the exact ARN** (never `dynamodb:*` on `*`):
+**L1 identity policy:** Recommend: add the action on the exact ARN (never `dynamodb:*` on `*`):
 
 ```json
 {
@@ -606,8 +606,8 @@ A Query or Scan on a GSI or LSI is authorized on the index ARN
 does not cover it. Use `table/<name>/index/*` only when every index of the table is intended.
 
 **L2 explicit deny or condition:** quote the `Deny` statement or the `Condition` block, name the key and
-the value that did not match, and give the edited statement. Remove or narrow the `Deny`; correct the
-condition value; do not add a broader allow next to it. When the caller's identity-based policy has no
+the value that did not match, and give the edited statement. Recommend: remove or narrow the `Deny`;
+correct the condition value; do not add a broader allow next to it. When the caller's identity-based policy has no
 allow for the action either and section (d) requires one from it, this fix also adds that allow, on the
 exact action and ARN in the shape of the L1 fix above: removing the `Deny` alone leaves the request
 implicitly denied, because the IAM page on how AWS evaluates requests to allow or deny access says "If there are no identity-based policies
@@ -615,15 +615,15 @@ or no statements in identity-based policies that allow the requested action, the
 implicitly denied". The answer gives that allow here, in the fix at the caller's layer for the action
 (section (a)).
 
-**L3 permissions boundary:** add the action and ARN to the boundary policy (an administrator action),
+**L3 permissions boundary:** Recommend: add the action and ARN to the boundary policy (an administrator action),
 for example the same `Action` and `Resource` as the L1 statement inside the boundary document. Say that
 widening the identity policy will not help while the boundary excludes the action, and that on a
 same-account call an allow in the table, index or stream resource-based policy that names the role ARN
 is limited by the boundary too (section (d)).
 
 **L4 SCP or RCP:** name any policy ARN the message quotes and, when readable, the target (root,
-organizational unit or account). The fix is an organization administrator's edit of that policy: remove
-or narrow the `Deny`, or add the missing allow to the SCP. The caller cannot attach anything that
+organizational unit or account). Recommend: an organization administrator's edit of that policy:
+remove or narrow the `Deny`, or add the missing allow to the SCP. The caller cannot attach anything that
 overrides it.
 
 **L5 table, index or stream resource-based policy, cross-account grant**, for an operation the
@@ -655,13 +655,13 @@ cross-account Lambda event source mapping the principal is the function's execut
 cross-account access page says "Make sure to include the actions `dynamodb:DescribeStream`,
 `dynamodb:GetRecords`, and `dynamodb:GetShardIterator`."
 
-Merge the statement into the existing policy and apply the merged document: the `Policy` parameter of
+Recommend: merge the statement into the existing policy and apply the merged document: the `Policy` parameter of
 `PutResourcePolicy` is "An AWS resource-based policy document in JSON format" (PutResourcePolicy API
 reference). For an
-explicit deny in the resource-based policy, quote the `Deny` and narrow it so it no longer matches the
-principal.
+explicit deny in the resource-based policy, quote the `Deny` and recommend narrowing it so it no longer
+matches the principal.
 
-**L6 session policy or trust policy:** a session policy is fixed by whoever calls `sts:AssumeRole` (add
+**L6 session policy or trust policy:** Recommend: a session policy is fixed by whoever calls `sts:AssumeRole` (add
 the action to the `Policy` or `PolicyArns` they pass). On a same-account call, an allow in the table,
 index or stream resource-based policy that names the role ARN is limited by the session policy too
 (section (d)). The caller's `sts:AssumeRole` statement is fixed in the caller's identity-based policy,
@@ -678,7 +678,7 @@ caller statement (section (d)). A trust policy fix adds the calling principal:
 }
 ```
 
-**L7 VPC endpoint policy:** add a statement allowing the principal and the denied action on the resource
+**L7 VPC endpoint policy:** Recommend: add a statement allowing the principal and the denied action on the resource
 of that action: the table ARN (and the index ARN for an index, section (e), L1), on the
 `com.amazonaws.<region>.dynamodb-streams` endpoint the stream ARN for `dynamodb:DescribeStream`,
 `dynamodb:GetRecords` and `dynamodb:GetShardIterator` and `"*"` for `dynamodb:ListStreams` (section
@@ -719,7 +719,7 @@ interface endpoint policy that names a role in `Principal`, so do not recommend 
 endpoint, never put the account ID alone in `Principal`: it allows the account root user only (section
 (d)).
 
-**L8 KMS:** enable the key or cancel its scheduled deletion; restore the key policy statement that lets
+**L8 KMS:** Recommend: enable the key or cancel its scheduled deletion; restore the key policy statement that lets
 the principal use the key through DynamoDB (section (g)), or the grant DynamoDB created; for
 cross-account access move the table off an AWS managed key to a customer managed key. Act before the
 seven-day archival clock (section (g)). The caller's `kms:` statement is fixed in the caller's
@@ -737,7 +737,7 @@ When row 16 applies to the DynamoDB API requests that a DAX client sends to the 
 cluster, the fix is the key state, the key policy statement or the grant above, not a `kms:` statement
 of the DAX client (section (i)).
 
-**L9 export:** caller identity policy. Each statement below is the fix at the caller's layer for its
+**L9 export:** Recommend: caller identity policy statements. Each statement below is the fix at the caller's layer for its
 action (section (a)), needed when that layer lacks it. When section (b) names another layer for the
 context phrase, the fix is that layer's fix in this section:
 
@@ -762,9 +762,9 @@ context phrase, the fix is that layer's fix in this section:
 plus, for a bucket in another account, the bucket owner's bucket policy granting the same three S3
 actions to the caller; enable point-in-time recovery; request the export from the table's own account.
 For an explicit deny in the bucket policy (a bucket in either account), quote the `Deny` and
-narrow it so it no longer matches the principal, in the bucket owner's bucket policy.
+recommend narrowing it so it no longer matches the principal, in the bucket owner's bucket policy.
 
-**L9 import:** caller identity policy: the `s3:GetObject` and `s3:ListBucket` statement on the source
+**L9 import:** Recommend: caller identity policy: the `s3:GetObject` and `s3:ListBucket` statement on the source
 bucket, the CloudWatch Logs statement, the `dynamodb:ImportTable` and `dynamodb:DescribeImport`
 statement, and a `kms:Decrypt` statement for SSE-KMS source objects. Each is the fix at the caller's
 layer for its action (section (a)), needed when that layer lacks it. The CloudWatch Logs statement
@@ -785,10 +785,10 @@ Authorization Reference (`arn:${Partition}:logs:${Region}:${Account}:log-group:$
 plus a `logs:DescribeLogGroups` statement on `"*"`, also at the caller's layer for that action (section
 (a)), and, for a bucket in another account, the bucket owner's bucket policy granting `s3:GetObject` and
 `s3:ListBucket` to the caller. For an explicit deny in the bucket policy (a bucket in either
-account), quote the `Deny` and narrow it so it no longer matches the principal, in the bucket owner's
+account), quote the `Deny` and recommend narrowing it so it no longer matches the principal, in the bucket owner's
 bucket policy.
 
-**L10 streams and DAX:** consumer role statement, in the role's identity policy: the fix at the caller's
+**L10 streams and DAX:** Recommend: consumer role statement, in the role's identity policy: the fix at the caller's
 layer for stream and `dax:` actions (section (a)). When section (b) names another layer for the
 context phrase (for example L5, the stream's resource-based policy, for rows 8 and 9 on a stream
 action), the fix is that layer's fix in this section:
