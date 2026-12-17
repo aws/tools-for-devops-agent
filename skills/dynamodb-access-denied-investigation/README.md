@@ -14,8 +14,8 @@ policy, and it is never least privilege.
 
 The skill reads the error's context phrase first (`because no identity-based policy allows ...`,
 `with an explicit deny in a service control policy: ...`), which names the layer in most cases. When
-you ask for a check or an investigation, or when an incident is open, it then corroborates with
-CloudTrail where the logs exist and reads the policy documents its steps in `SKILL.md` name, each read
+you ask for a check or an investigation, or when an incident is open, it then looks for the denied
+call in CloudTrail (Step 3 of `SKILL.md`) and reads the policy documents its steps in `SKILL.md` name, each read
 under the condition its step gives. A policy document or a setting can also come from you, pasted or
 in a context file such as the sample file, and a document or a setting from either route counts as a
 read. An error text comes only from you, in the same two ways; a CloudTrail event the skill finds
@@ -25,11 +25,10 @@ step when that step's condition
 holds; every layer takes its token from the token order in `references/REFERENCE.md` section (a),
 with what you supplied as its reads; and it answers in chat and offers the live check. `SKILL.md`
 states both rules in Inputs and discovery. Every
-layer gets one verdict token, the layers that Step 8 of `SKILL.md` covers get a scoped fix (the exact
+layer gets one verdict token for each denial, the layers that Step 8 of `SKILL.md` covers get a scoped fix (the exact
 statement, the policy it goes in, who applies it and the check to run after; Step 8 says when a fix is
 conditional on a read), and a cross-account
-denial is checked on both sides, except for the operations that DynamoDB does not support across
-accounts (reference section (d)).
+denial is judged by the cross-account rule in `references/REFERENCE.md` section (d).
 
 | Token | Meaning |
 |---|---|
@@ -130,7 +129,7 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
 
 ## Agent Types
 
-This skill is for the Chat and Incident RCA agent types
+This skill is for the **Chat tasks** and **Incident RCA** agent types
 (`aws-devops-agent-skills.agent-types: "CHAT, INCIDENT_RCA"` in the metadata of `SKILL.md`). The
 sample prompts for each are under How to Use This Skill.
 
