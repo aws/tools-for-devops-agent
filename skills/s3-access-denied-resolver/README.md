@@ -1,6 +1,6 @@
 # S3 Access Denied Resolver
 
-Read-only DevOps Agent skill that diagnoses an Amazon S3 403 AccessDenied. It
+Read-only AWS Ops Agent (formerly AWS DevOps Agent) skill that diagnoses an Amazon S3 403 AccessDenied. It
 walks the ten layers that can deny an S3 request (SCP/RCP, VPC endpoint policy,
 Block Public Access, bucket policy, access point policy, identity policy,
 permissions boundary, session policy, Object Ownership/ACLs, KMS key policy),
@@ -19,9 +19,9 @@ Taskei: V2468933301.
 
 ## Prerequisites
 
-- An AWS DevOps Agent Agent Space with the target account associated.
+- An AWS Ops Agent Agent Space with the target account associated.
 - The read-only IAM actions below. The Agent Space role can use only actions
-  that both its own policies and the DevOps Agent permission guardrail allow.
+  that both its own policies and the AWS Ops Agent permission guardrail allow.
 
 **Covered by `AIDevOpsAgentAccessPolicy`** (checked against policy version v16):
 
