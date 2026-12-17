@@ -63,12 +63,13 @@ and general/gr/ddb.html the names and codes:
   (`StreamSpecification` `StreamEnabled`, section (l) of `REFERENCE.md`) is also held to the write throughput limit for
   DynamoDB Streams, `L-923BEB7A`, 40,000 write capacity units per table by default.
 - On-demand mode. The table-level quota is "the maximum read and write capacity units that are
-  available for any table, or any individual GSI within that table", so a warm throughput value is
-  compared with it for the table and for each GSI on its own, as warm-throughput.html's "up to the
-  table or index quota limit" reads. Two AWS pages describe this quota as the table and all its GSIs
-  combined (section (a) of `REFERENCE.md`); section (q) checks an expected peak against that reading
-  too, as a review risk, and warm throughput values are not added up for the prerequisite. "No
-  account-level read and write throughput quotas are applied to tables in on-demand mode."
+  available for any table, or any individual GSI within that table" (ServiceQuotas.html), so a warm
+  throughput value is compared with it for the table and for each GSI on its own, as
+  warm-throughput.html's "up to the table or index quota limit" reads. Two AWS pages describe this
+  quota as the table and all its GSIs combined (section (a) of `REFERENCE.md`); section (q) checks an
+  expected peak against that reading too, as a review risk, and warm throughput values are not added
+  up for the prerequisite. ServiceQuotas.html also says "No account-level read and write throughput
+  quotas are applied to tables in on-demand mode."
 - Global table: the replica-Region rule for the table-level write throughput limit is in section (g) of `REFERENCE.md`.
 
 `ACCOUNT_LIMIT` (`AccountLimitExceeded`) is an on-demand token, so its quota is the table-level quota,

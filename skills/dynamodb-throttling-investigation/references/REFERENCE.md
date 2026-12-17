@@ -28,11 +28,13 @@ fields, the edge cases and the AWS documentation behind every fact in these sect
 
 The token names the lever. Two index-write reasons are GSI back pressure in mechanism but keep the
 token of their lever. AWS documents the table-level quota (L-CF0CBE56 reads, L-AB614373 writes) two
-ways: ServiceQuotas.html, general/gr/ddb.html,
-gsi-throttling.html and TroubleshootingThrottling.html say "for any table, or any individual GSI within
-that table" (per resource); throttling-account-limit-exceeded-mitigation.html and
-throttling-diagnosing-workflow.html say "collectively to a table and all its GSIs combined". An
-index's on-demand maximum is that index's own setting.
+ways. Per resource: ServiceQuotas.html says "for any table, or any individual GSI within that table",
+general/gr/ddb.html "for a table or global secondary index", gsi-throttling.html "per-table (or any
+individual GSI within that table)" and TroubleshootingThrottling.html "a table or GSI to exceed the
+per-table account-level service quotas". Combined: throttling-account-limit-exceeded-mitigation.html
+says "applies collectively to a table and all its GSIs combined" and
+throttling-diagnosing-workflow.html "for a table and its indexes". An index's on-demand maximum is
+that index's own setting.
 
 ## (b) Exception class versus reason
 
