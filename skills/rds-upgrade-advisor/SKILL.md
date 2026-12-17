@@ -143,7 +143,10 @@ Where the dates come from depends on the engine:
   the call is denied, fails, or returns no lifecycle entry for that major, read the
   engine's calendar file as a FALLBACK and label every date from it
   "cached fallback" with the reason. If neither source has the major, report
-  UNKNOWN. Never mix the two sources for one database.
+  UNKNOWN. Never mix the two sources for one database. This also applies to the dates
+  you show for a recommended TARGET major: if the live call has no entry for it, use
+  the calendar fallback, label it "cached fallback", and never leave the cell blank
+  when the calendar has a value. Give the same date every time it is asked.
 - **Commercial engines** (`oracle-*`, `sqlserver-*`, `db2-*`): read the engine's
   calendar file: [Oracle](references/oracle-eol-calendar.md),
   [SQL Server](references/sqlserver-eol-calendar.md) or

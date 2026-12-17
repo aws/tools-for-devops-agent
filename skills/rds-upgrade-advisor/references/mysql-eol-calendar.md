@@ -26,7 +26,7 @@ Source: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraMySQLReleaseNotes/Aur
 | 1            | 5.6          | 2023-02-28 (deprecated) | n/a                      | 3                  |
 | 2            | 5.7          | 2024-10-31              | 2029-06-30               | 3                  |
 | 3            | 8.0          | 2028-04-30              | 2029-07-31               | 8.4                |
-| 8.4          | 8.4          | 2032-04-30              | TBD                      | (latest LTS)       |
+| 8.4          | 8.4          | April 2032 (month only; AWS gives no day) | TBD (not yet announced) | (latest LTS)       |
 
 ## Notes
 - Extended Support is paid; RDS auto-enrolls instances past end of standard
