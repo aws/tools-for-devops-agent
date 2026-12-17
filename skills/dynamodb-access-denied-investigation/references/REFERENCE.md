@@ -248,7 +248,7 @@ nor a layer that judges one document. An encoded authorization message is a mess
 user decodes it; each layer is decided by this order.
 
 There is no plain allow token. A layer that allows the call by the test in clause 4 is
-`ALLOWED_BUT_UNVERIFIABLE`: the agent reads documents and cannot run a simulation (section (o)), so it never
+`ALLOWED_BUT_UNVERIFIABLE`: the agent reads documents and never runs a simulation (section (o)), so it never
 proves an allow.
 
 The one-line verdict names the operative layer, the token and the evidence, for example
@@ -342,7 +342,7 @@ Signals outside the grammar:
   and its resource-based policy rule); the reads then decide. Section (a), clause 1, states the precedence when more than one part of
   this section applies to a denial.
 - An encoded authorization message (a long opaque string after `Encoded authorization failure
-  message:`) cannot be decoded by the agent. Report it as opaque, treat it as a message with no context
+  message:`) cannot be decoded by the agent (section (o)). Report it as opaque, treat it as a message with no context
   phrase until the user decodes it with `aws sts decode-authorization-message` under their own
   credentials (section (a)), and continue with the reads.
 - No context phrase at all: some messages omit it. Decide each layer by the order in section (a), and
@@ -585,7 +585,7 @@ Access Analyzer: `access-analyzer:ListFindings`. Finding the table when only a n
 ## (e) Fix catalog: exact statement shapes per layer
 
 Every fix is a recommendation. The human applies it, then repeats the denied call or runs the IAM
-policy simulator in the console as the verification; the agent cannot run the simulator (section (o)).
+policy simulator in the console as the verification; the agent never runs the simulator (section (o)).
 
 **L1 identity policy:** Recommend: add the action on the exact ARN (never `dynamodb:*` on `*`):
 
@@ -1104,6 +1104,12 @@ Every read in (c) is granted to the default agent role through the AWS managed p
   own calls in a live check or as the user supplies them (the read definition in section (a)), and
   each layer takes its token from the token order in section (a). The human runs the IAM policy
   simulator in the console and decodes an encoded message with their own credentials.
+  The agent cannot call `sts:DecodeAuthorizationMessage` under any role. AWS Ops Agent applies a
+  permission guardrail to every session it creates, and Limiting Agent Access in an AWS Account says
+  "The guardrail also permits every action in the ReadOnlyAccess AWS managed policy, plus a few
+  additional permissions." The action is in neither (checked against version 193 of `ReadOnlyAccess`
+  and the page's table of the additional permissions), and the page says: "If you add a permission to
+  your role that is not in the guardrail, the agent cannot use it."
 - **Readable by the agent's own calls only from the right account:** the agent's own calls can read
   Organizations policies from the management account or a delegated administrator. From any other
   member account these calls are refused, and the user can supply the policies instead (the read
@@ -1210,3 +1216,5 @@ Every read in (c) is granted to the default agent role through the AWS managed p
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeImport.html
 - PutResourcePolicy API reference (the `Policy` parameter):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_PutResourcePolicy.html
+- Limiting Agent Access in an AWS Account (the permission guardrail, the permissions it supports
+  beyond `ReadOnlyAccess`): https://docs.aws.amazon.com/devopsagent/latest/userguide/aws-devops-agent-security-limiting-agent-access-in-an-aws-account.html

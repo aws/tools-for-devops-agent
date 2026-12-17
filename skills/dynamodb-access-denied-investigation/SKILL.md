@@ -32,10 +32,9 @@ give every layer one verdict token and write each scoped fix that Step 8 gives.
 - **Control-plane only.** No items are read: never `GetItem`, `Query` or `Scan` to reproduce a
   denial. The user repeats the denied call after the fix.
 - **No simulation, no decoding.** Never call `iam:SimulatePrincipalPolicy`, `iam:SimulateCustomPolicy`
-  or `sts:DecodeAuthorizationMessage`; the default agent role does not grant them (section (o) of the
-  reference). The agent uses the policy documents that reach it by the two routes in Inputs and
-  discovery instead; the IAM policy simulator in the console stays a human verification step after
-  the fix.
+  or `sts:DecodeAuthorizationMessage` (section (o) of the reference). The agent uses the policy
+  documents that reach it by the two routes in Inputs and discovery instead; the IAM policy simulator
+  in the console stays a human verification step after the fix.
 
 ## Verdict tokens (closed set)
 
@@ -276,7 +275,7 @@ Step 8 gives, if any, for the user to apply.
   as clean.
 - No CloudTrail event for a data plane call with data events off is expected, not evidence of a
   misattributed error.
-- A missing simulation is a limit of the agent (section (o)), not an IAM gap to fix with a policy change.
+- A missing simulation is a limit of the skill (section (o)), not an IAM gap to fix with a policy change.
 
 Suppressing a false signal is itself an Info observation: say what was suppressed and why.
 
@@ -305,7 +304,7 @@ means the verdict is corrected first, not footnoted.
 - [ ] Every layer carries exactly one token from the closed set, given by the token order in section (a), and each denial has at most one `DENIED_BY` (section (a), clause 1; a denial can have none).
 - [ ] The operative layer is the one section (b) names for the error's context phrase or signal (quoted), or the one a read shows (named), by the token order in section (a), never a guess.
 - [ ] Every fix is one that Step 8 gives, at the layer Step 8 names, with what Step 8 lists for it, on the exact table, index or stream ARN, and never `dynamodb:*` on `*`.
-- [ ] `iam:SimulatePrincipalPolicy` and `sts:DecodeAuthorizationMessage` are stated as not available (section (o)), with the human step that replaces each.
+- [ ] `iam:SimulatePrincipalPolicy` is stated as never run, `sts:DecodeAuthorizationMessage` as not callable (section (o)), with the human step that replaces each.
 - [ ] Every refused read is reported as refused and every read not attempted as not checked, never as clean, and its layer's token follows the token order in section (a).
 - [ ] A cross-account denial states what the cross-account rule in section (d) gives for its operation; every hand-off names the skill.
 
@@ -336,8 +335,8 @@ OUTPUT RULES. State these facts in full whenever they apply, in chat as well as 
 - For each fix that Step 8 gives, give what Step 8 lists for it, with the action and the ARN. For a
   Query or Scan on a GSI or LSI, name the index ARN form `table/<name>/index/<index>` as well as the
   table ARN.
-- Say that the agent cannot run `iam:SimulatePrincipalPolicy` or `sts:DecodeAuthorizationMessage`
-  (section (o));
+- Say that the agent never runs `iam:SimulatePrincipalPolicy` and cannot call
+  `sts:DecodeAuthorizationMessage` (section (o));
   that it uses instead the policy documents that reach it by the read routes in Inputs and discovery;
   that each layer takes its token from the token order in section (a); that an encoded message stays
   opaque until the user decodes it with their own credentials; and that the human runs the IAM policy
