@@ -64,8 +64,9 @@ Referred out (bidirectional boundary):
   classification. If it already named a hot key, cite that finding; never run its `Scan` sampling.
 - `dynamodb-latency` owns p50 and p99 latency, `SuccessfulRequestLatency` alarms and timeouts without
   throttle events. It detects throttling and hands off the question of which ceiling was hit.
-- `service-quota-check` owns quota use and filing for every other service (Lambda concurrency, EC2,
-  any non-DynamoDB throttling error). Three of the four DynamoDB ceilings are not Service Quotas, so a
+- `service-quota-check` owns quota use and filing for every other service, Lambda concurrency
+  included; rule 1 of section (n) in `RULES-AND-FIXES.md` names the owner of each non-DynamoDB
+  throttle. Three of the four DynamoDB ceilings are not Service Quotas, so a
   generic quota check cannot find them; for `ACCOUNT_LIMIT` this skill hands it the code and value,
   as the companion-skill note below says.
 - `aws-db-connectivity-pathtrace` owns DynamoDB endpoint reachability (gateway endpoint, DNS,
@@ -79,12 +80,11 @@ Referred out (bidirectional boundary):
   with Data & State check DAT1 "DynamoDB warm throughput vs peak" (its `references/best-practices.md`).
   Use it for that platform-wide review; a review of DynamoDB tables for throttling risk before a peak
   (Step 8) stays here.
-- `serverless-operation-review` owns "Operational review and troubleshooting for AWS serverless
-  workloads" (its SKILL.md description) against the Well-Architected Serverless Applications Lens,
-  DynamoDB tables included, and a symptom on one Lambda function. Use it for the whole workload;
-  which ceiling a DynamoDB throttle hit stays here, also when the error shows in a Lambda function's
-  logs, and so does Step 8's review mode. A `NOT_A_THROTTLE` finding keeps the owner that rule 1 of
-  section (n) in `RULES-AND-FIXES.md` names.
+- `serverless-operation-review` reviews serverless workloads, DynamoDB tables included, and
+  troubleshoots one Lambda function. Use it for the whole workload; which ceiling a DynamoDB throttle
+  hit stays here, also when the error shows in a Lambda function's logs, and so does Step 8's review
+  mode. A `NOT_A_THROTTLE` finding keeps the owner that rule 1 of section (n) in `RULES-AND-FIXES.md`
+  names, also for a symptom on one Lambda function.
 
 A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
 or unused indexes goes to `dynamodb-data-health-inspection`, and one about latency to

@@ -79,7 +79,9 @@ Boundary with neighbouring skills:
   exists and never samples items.
 - `dynamodb-latency`: p50 and p99 latency, `SuccessfulRequestLatency` alarms, timeouts without throttle
   events. That skill hands the "which ceiling" question to this one.
-- `service-quota-check`: quotas of every other service, and filing quota increases. Use this skill,
+- `service-quota-check`: quotas of every other service, Lambda concurrency included, and filing quota
+  increases; rule 1 of section (n) in `references/RULES-AND-FIXES.md` names the owner of each
+  non-DynamoDB throttle. Use this skill,
   not that one, for a DynamoDB throttle: only the table-level quota is fixed by a Service Quotas
   increase. When the verdict is `ACCOUNT_LIMIT`, the DynamoDB quota code and value are always in this
   skill's report or chat answer (the `ACCOUNT_LIMIT` fix in section (o) of `references/RULES-AND-FIXES.md`, and the four-part answer
@@ -102,7 +104,7 @@ Boundary with neighbouring skills:
   this skill to name which ceiling a DynamoDB throttle hit, also when the error shows in a Lambda
   function's logs, and for this skill's review mode on DynamoDB tables before a peak. A
   `NOT_A_THROTTLE` finding keeps the owner that rule 1 of section (n) in
-  `references/RULES-AND-FIXES.md` names.
+  `references/RULES-AND-FIXES.md` names, also for a symptom on one Lambda function.
 
 A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
 unused indexes or latency is handed off as the same-request hand-off rule after the Referred out list
