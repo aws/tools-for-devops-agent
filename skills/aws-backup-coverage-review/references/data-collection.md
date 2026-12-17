@@ -139,8 +139,9 @@ must disclose it.
 2. If a recorder exists with `recording: true` **and** its recording group covers
    the backup-eligible types → **Config fast path**. Per Region, issue one query.
    Prefer `config:SelectAggregateResourceConfig` when a configuration aggregator
-   exists, because the DevOps Agent baseline policy grants it while
-   `config:SelectResourceConfig` often needs to be added. Fall back to
+   exists, because the AWS Ops Agent (formerly AWS DevOps Agent) baseline
+   policy grants it while `config:SelectResourceConfig` often needs to be
+   added. Fall back to
    `config:SelectResourceConfig` for a single account with no aggregator, and if
    that is denied, drop to direct enumeration:
 
