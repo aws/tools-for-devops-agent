@@ -48,10 +48,14 @@ Parse the database's major per `references/engine-dispatch.md`, match it to the
 
 ## Recommended target (live, not a static column)
 From `ValidUpgradeTarget[]` take entries with `IsMajorVersionUpgrade = true` and
-pick the highest major. RDS does not list short-lived Innovation majors (e.g.
-MySQL 9.x) as upgrade targets — only LTS — so the live target set is already
-LTS-only; no hardcoded LTS list is needed. No major target returned → the database
-is on the latest RDS-offered major → hand to Horizon.
+pick the highest major. Do NOT assume the target list is LTS-only: RDS can offer a
+newer major as soon as it launches (for example MySQL 8.4 -> 9.7 is a valid major
+upgrade, 9.7.4 was available from 8.4.13 on 2026-12-17). If the API returns no
+lifecycle entry for the target major, take its dates from the engine's AWS version
+page (cite the page), or say they are unavailable; never reuse another engine's or
+another major's dates. Say plainly whether the target is confirmed LTS or unverified.
+No major target returned → the database is on the latest RDS-offered major → hand to
+Horizon.
 
 **One rule for every engine: recommend the highest valid major**, and name an
 alternative for each database.
