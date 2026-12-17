@@ -143,27 +143,6 @@ in SKILL.md says, which also names what stays with this skill.
 This skill is designed for **Chat tasks** and **Incident RCA** agent types. Select both when
 uploading to your Agent Space.
 
-## How to Use This Skill
-
-Describe the throttle or the review in natural language; you do not need to name the skill. Pasting
-the exception, including its `ThrottlingReasons`, gives the fastest answer.
-
-### Chat
-
-```
-"My DynamoDB writes are throttled but consumed capacity is way below provisioned. What is going on?"
-"We moved the orders table to on-demand and still see ThrottlingException."
-"Which DynamoDB quota do I need to increase to stop throttling?"
-"Review my DynamoDB tables for throttling risk before our launch next Friday."
-```
-
-### Incident RCA
-
-```
-"Checkout writes to DynamoDB started failing with ProvisionedThroughputExceededException at 14:05 UTC. Which limit did we hit?"
-"ThrottledRequests spiked on the orders table during the launch. Find the ceiling and the fix."
-```
-
 ## Uploading to AWS Ops Agent
 
 1. Create the archive from inside the skill directory so `SKILL.md` sits at the top level of the zip:
@@ -193,6 +172,27 @@ the exception, including its `ThrottlingReasons`, gives the fastest answer.
 
 The `automation/iam-policy.json` template (excluded from the zip) is applied to the connected-account
 role separately; see `automation/README.md`.
+
+## How to Use This Skill
+
+Describe the throttle or the review in natural language; you do not need to name the skill. Pasting
+the exception, including its `ThrottlingReasons`, gives the fastest answer.
+
+### Chat
+
+```
+"My DynamoDB writes are throttled but consumed capacity is way below provisioned. What is going on?"
+"We moved the orders table to on-demand and still see ThrottlingException."
+"Which DynamoDB quota do I need to increase to stop throttling?"
+"Review my DynamoDB tables for throttling risk before our launch next Friday."
+```
+
+### Incident RCA
+
+```
+"Checkout writes to DynamoDB started failing with ProvisionedThroughputExceededException at 14:05 UTC. Which limit did we hit?"
+"ThrottledRequests spiked on the orders table during the launch. Find the ceiling and the fix."
+```
 
 ## Non-production disclaimer
 
