@@ -83,7 +83,8 @@ Referred out (bidirectional boundary):
   workloads" (its SKILL.md description) against the Well-Architected Serverless Applications Lens,
   DynamoDB tables included, and a symptom on one Lambda function. Use it for the whole workload;
   which ceiling a DynamoDB throttle hit stays here, also when the error shows in a Lambda function's
-  logs, and so does Step 8's review mode.
+  logs, and so does Step 8's review mode. A `NOT_A_THROTTLE` finding keeps the owner that rule 1 of
+  section (n) in `RULES-AND-FIXES.md` names.
 
 A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
 or unused indexes goes to `dynamodb-data-health-inspection`, and one about latency to

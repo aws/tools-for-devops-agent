@@ -100,7 +100,9 @@ Boundary with neighbouring skills:
   workloads" (its SKILL.md description) against the Well-Architected Serverless Applications Lens,
   DynamoDB tables included, and a symptom on one Lambda function. Use it for the whole workload; use
   this skill to name which ceiling a DynamoDB throttle hit, also when the error shows in a Lambda
-  function's logs, and for its review mode on DynamoDB tables before a peak.
+  function's logs, and for this skill's review mode on DynamoDB tables before a peak. A
+  `NOT_A_THROTTLE` finding keeps the owner that rule 1 of section (n) in
+  `references/RULES-AND-FIXES.md` names.
 
 A question in the same request about items near the 400 KB limit, whether TTL is deleting anything,
 unused indexes or latency is handed off as the same-request hand-off rule after the Referred out list
