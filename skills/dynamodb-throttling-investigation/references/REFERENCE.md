@@ -32,8 +32,8 @@ ways. Per resource: ServiceQuotas.html says "for any table, or any individual GS
 general/gr/ddb.html "for a table or global secondary index", gsi-throttling.html "per-table (or any
 individual GSI within that table)" and TroubleshootingThrottling.html "a table or GSI to exceed the
 per-table account-level service quotas". Combined: throttling-account-limit-exceeded-mitigation.html
-says "applies collectively to a table and all its GSIs combined" and
-throttling-diagnosing-workflow.html "for a table and its indexes". An index's on-demand maximum is
+says "the maximum read or write capacity that any individual table and its GSIs can collectively
+consume" and throttling-diagnosing-workflow.html "for a table and its indexes". An index's on-demand maximum is
 that index's own setting.
 
 ## (b) Exception class versus reason
