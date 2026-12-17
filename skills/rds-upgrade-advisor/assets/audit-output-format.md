@@ -106,7 +106,12 @@ Each engine section contains, scoped to that engine's databases:
     (Database | Kind | Region/AZ | Multi-AZ | Nodes | Class | Edition/License |
     Backup retention (days) | Tags). Fill Edition/License from `LicenseModel` and
     Backup retention from `BackupRetentionPeriod` (instance, or cluster for Aurora)
-    for EVERY database; never write "not captured" for a field the describe call returns;
+    for EVERY database; never write "not captured" for a field the describe call returns.
+    When you build the artifact, pass it the FULL describe output for each database
+    (do not trim it to a summary). If a config-view field is missing from what you
+    hold, re-read that instance before leaving it blank. Use "n/a" with a reason only
+    where the API has no such field (for example allocated storage on an Aurora
+    cluster, which uses shared cluster storage);
   - per db that has in-scope upgrade evidence: the status glyph + (for MySQL/
     Aurora MySQL) footer counts, then the FULL findings ERROR -> WARNING -> NOTICE
     each with remediation, plus the upgrade event timeline. For PostgreSQL use the
