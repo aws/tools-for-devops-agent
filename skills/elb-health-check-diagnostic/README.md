@@ -1,7 +1,7 @@
 # ELB Health-Check Diagnostic
 
-Read-only DevOps Agent skill that diagnoses why ALB/NLB target-group targets
-are unhealthy. It runs a deterministic decision tree, branching on target type
+Read-only AWS Ops Agent (formerly AWS DevOps Agent) skill that diagnoses why
+ALB/NLB target-group targets are unhealthy. It runs a deterministic decision tree, branching on target type
 first, over the health-check config, per-target reason codes, security groups,
 NACLs, subnet/AZ routability, target resource exhaustion, and
 deregistration/cross-zone settings. It then classifies the root cause and
@@ -17,7 +17,7 @@ Classic Load Balancers or Gateway Load Balancers.
 
 ## Prerequisites
 
-- An AWS DevOps Agent Agent Space with the target account associated.
+- An AWS Ops Agent Agent Space with the target account associated.
 - The read-only permissions listed in `SKILL.md`. All are covered by
   `AIDevOpsAgentAccessPolicy`.
 
