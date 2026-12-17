@@ -182,9 +182,8 @@ request carries `ThrottlingReasons`, a list of `ThrottlingReason` entries with t
   OperationType `Read` or `Write`, and LimitType `KeyRangeThroughputExceeded`,
   `ProvisionedThroughputExceeded`, `AccountLimitExceeded` or `MaxOnDemandThroughputExceeded`; section
   (a) of `REFERENCE.md` lists every combination.
-- **resource**, the ARN of the throttled table, `arn:aws:dynamodb:<region>:<account-id>:table/<name>`,
-  or of the throttled index, `arn:aws:dynamodb:<region>:<account-id>:table/<name>/index/<index>`. An
-  index ARN after the application wrote to the base table identifies the GSI that throttled it.
+- **resource**, the ARN of the throttled table or index (both forms in section (a) of `REFERENCE.md`).
+  An index ARN after the application wrote to the base table identifies the GSI that throttled it.
 
 Map each reason to its token with section (a) of `REFERENCE.md`; where (a) gives two tokens, the
 Step 4 rule order decides.
@@ -196,15 +195,13 @@ which pairs each class with its documented messages (b.1) and the reasons it car
 - The list can hold several entries (section (c) of `REFERENCE.md`). Make one finding per reason and resource.
 - `ThrottlingReasons` arrived with the DynamoDB release of 2025-08-15 and appears once the SDK is
   upgraded; an exception without it proves no class, so continue with Step 3. An older .NET SDK
-  surfaces a provisioned-table throttle as a generic exception without retries; the versions and the
-  upgrade finding are in section (b) of `REFERENCE.md`.
+  is its own upgrade finding (section (b) of `REFERENCE.md`).
 
 ### Step 2: Read the table configuration
 
-Read, for the table and every GSI, the calls section (l) of `REFERENCE.md` lists, with the fields and
-dimensions each must return: `dynamodb:DescribeTable` and `dynamodb:DescribeContributorInsights`
-always, the auto scaling reads and `dynamodb:DescribeLimits` in provisioned mode, the global table
-reads for global tables. Record each read as (l) says; a denied read is "not checked", never "fine".
+Read, for the table and every GSI, the calls section (l) of `REFERENCE.md` lists for its capacity mode
+and for a global table, with the fields and dimensions each must return. Record each read as (l) says; a
+denied read is "not checked", never "fine".
 
 ### Step 3: Read the cause-specific metrics
 
@@ -239,17 +236,14 @@ from (n), not from memory. Report each rule that fires as its own finding. Rule 
 
 Skip this step for every other token and say why: their fix is not a quota.
 
-- `servicequotas:GetServiceQuota` for the table-level read and the table-level write throughput limit in
-  the table's Region (service code, quota codes, defaults and the CLI service name are in section (h) of
-  `REFERENCE.md`);
-  `GetAWSDefaultServiceQuota` for the default; `ListServiceQuotas` for every applied DynamoDB value.
+- Read the applied and default table-level read and write quotas in the table's Region, and the
+  request history, with the calls section (h) of `REFERENCE.md` lists.
 - AWS documents the table-level quota two ways, per resource and for a table and all its GSIs combined
-  (section (a) of `REFERENCE.md` names the pages). The account-level provisioned quota (L-34F6A552 for reads, L-34F8CCC8 for writes) applies to provisioned tables
-  only (section (j) of `RULES-AND-FIXES.md`, Quota prerequisite).
-- `servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota` for the same code finds a request
-  already in flight (`PENDING` or `CASE_OPENED`), so you never recommend a duplicate. If the call is
-  refused or fails, the check was **not performed**: say so, and ask the user to check the request
-  history in the Service Quotas console before filing.
+  (section (a) of `REFERENCE.md` names the pages). The account-level provisioned quota applies to
+  provisioned tables only (codes in section (j) of `RULES-AND-FIXES.md`, Quota prerequisite).
+- Never recommend a duplicate of a request already in flight (section (h)). If the history call is
+  refused or fails, the check was **not performed**: say so, and ask the user to check the
+  request history in the Service Quotas console before filing.
 - Global table: read the quota in each replica Region (the same-value rule is in section (g) of `REFERENCE.md`).
 
 ### Step 7: The fix for the ceiling (recommend only)

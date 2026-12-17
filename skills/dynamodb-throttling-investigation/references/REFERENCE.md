@@ -7,6 +7,10 @@ fields, the edge cases and the AWS documentation behind every fact in these sect
 
 ## (a) The 16 throttling reasons, their metrics and tokens
 
+A reason's resource is the ARN of the throttled table,
+`arn:aws:dynamodb:<region>:<account-id>:table/<name>`, or of the throttled index,
+`arn:aws:dynamodb:<region>:<account-id>:table/<name>/index/<index>`.
+
 | Throttling reason | Cause-specific metric (index rows: the GSI series, section (m)) | Token |
 |---|---|---|
 | `TableReadKeyRangeThroughputExceeded` | `ReadKeyRangeThroughputThrottleEvents` | `KEY_RANGE` (or `ONDEMAND_RAMP`) |
@@ -159,6 +163,11 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
 
 ## (h) Service Quotas details
 
+- Step 6 calls: `servicequotas:GetServiceQuota` for the table-level read and the table-level write
+  throughput limit in the table's Region; `GetAWSDefaultServiceQuota` for the default;
+  `ListServiceQuotas` for every applied DynamoDB value; and
+  `servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota` for the same code, which finds a
+  request already in flight (`PENDING` or `CASE_OPENED`).
 - Service code `dynamodb`. Table-level read throughput limit `L-CF0CBE56`, table-level write
   throughput limit `L-AB614373`, default 40,000 each, adjustable. Concurrent control plane operations
   `L-1BB77E89`, default 500.
