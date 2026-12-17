@@ -10,6 +10,7 @@
 | Parameter | Risk | Why |
 |---|---|---|
 | `query_cache_type` or `query_cache_size` set | BLOCKER | Query cache removed in 8.0 — must unset. |
+| `sql_mode` contains `NO_AUTO_CREATE_USER` or another mode removed in 8.0 (`DB2`, `MAXDB`, `MSSQL`, `MYSQL323`, `MYSQL40`, `ORACLE`, `POSTGRESQL`, `NO_FIELD_OPTIONS`, `NO_KEY_OPTIONS`, `NO_TABLE_OPTIONS`) | BLOCKER | These modes were removed in 8.0 and an 8.0 server rejects them. Drop them from the value in the new `mysql8.0` group. Verify the list against the 8.0 release notes. |
 | `innodb_file_format` set | BLOCKER | Removed in 8.0 (Barracuda only). |
 | `innodb_large_prefix` set | BLOCKER | Removed in 8.0 (always ON). |
 | `innodb_undo_logs` set | BLOCKER | Removed — renamed `innodb_rollback_segments`. |

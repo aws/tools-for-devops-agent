@@ -183,6 +183,13 @@ OUT OF SCOPE — do not flag its precheck. Record which databases have in-scope
 evidence; do not download/parse here (that is Phase 2). If none, note "no prior
 upgrade attempt" once — not an error.
 
+Check BOTH sources for every database you report on, including narrow requests such
+as a parameter-group or configuration review: `rds:DescribeEvents` (14-day window
+only) AND `rds:DescribeDBLogFiles` for the engine's retained upgrade log (see the
+engine dispatch reference). Events alone miss older attempts. Never write "none" or
+"no failed upgrade" from events alone; if you did not list the log files, write
+"log files not checked".
+
 Phase 1 output: a prioritized, multi-engine list of databases needing attention
 (DEPRECATED, then EXTENDED_SUPPORT, then UPCOMING_EOL) — or "all supported" — each
 with id, engine, current version, status, end-of-standard-support date + days
@@ -414,8 +421,10 @@ above — it does NOT change the method ranking.
 - **Target parameter-group prep card.** For a custom parameter group, produce the
   MySQL 8.4 prep card from
   [the 8.4 parameter-group prep reference](references/mysql-8.4-param-prep.md) —
-  create a `mysql8.4`-family group, copy custom values, and decide pin-vs-accept for
-  each default that changes in 8.4.
+  create a `mysql8.4`-family group, and decide pin-vs-accept for each default that
+  changes in 8.4. A new group starts from defaults: user-set values do NOT carry over
+  by themselves, so list each user-set value and say it must be copied into the new
+  group to survive.
 
 ---
 

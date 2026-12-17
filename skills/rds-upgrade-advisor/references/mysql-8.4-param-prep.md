@@ -8,6 +8,9 @@ upgrade window.
 1. Create a new parameter group in family `mysql8.4` (Aurora: the matching Aurora
    MySQL target family).
 2. Copy the custom (user-set) values from the current group into the new group.
+   A new group starts from the engine defaults. Nothing carries over automatically,
+   so a value you set explicitly (for example `innodb_io_capacity = 400`) reverts to
+   the new 8.4 default unless you copy it. State this for each user-set value.
 3. For each default that changes in 8.4 (below), decide: **pin** the old value or
    **accept** the new default — and record the decision.
 4. Validate the group has no removed/renamed parameters (cross-check the BLOCKER
@@ -19,7 +22,7 @@ upgrade window.
 | `innodb_adaptive_hash_index` | ON | OFF | May affect read performance — pin ON if the workload benefits from AHI. |
 | `innodb_change_buffering` | ALL | NONE | Write-heavy workloads may see more I/O — pin ALL if needed. |
 | `innodb_io_capacity` | 200 | 10000 | Large jump can cause an I/O burst — pin the old value if ReadIOPS is already high. |
-| `innodb_io_capacity_max` | 2000 | 2x `innodb_io_capacity` | Scales with the above. |
+| `innodb_io_capacity_max` | 2000 | 2x `innodb_io_capacity` | Scales with the above. Treat any computed value as unconfirmed and verify it in the AWS parameter documentation. |
 | `temptable_max_ram` | 1 GB | 3% of total memory | On low-memory instances this can shrink or grow temp-table RAM — set explicitly to preserve behavior. |
 | `temptable_use_mmap` | ON | OFF | Temp tables may spill to disk differently — review for temp-heavy workloads. |
 
