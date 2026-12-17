@@ -12,7 +12,7 @@ resource-based policy, a session or trust policy, a VPC endpoint policy, the KMS
 table, or the S3 side of an export. Attaching `dynamodb:*` fixes none of the layers outside the identity
 policy, and it is never least privilege.
 
-The verdict tokens:
+For each denial, the skill gives every policy layer one of these verdict tokens:
 
 | Token | Meaning |
 |---|---|
@@ -27,41 +27,42 @@ The token order in `references/REFERENCE.md` section (a) gives every case of eac
 
 ## Key Capabilities
 
-- When you supply the error text, reads its context phrase first, to find the policy layer the phrase
-  names, if any. The context phrase (`because no identity-based policy allows ...`,
-  `with an explicit deny in a service control policy: ...`) names the layer in most cases.
+- When you supply the error text, reads its context phrase first
+  (`because no identity-based policy allows ...`,
+  `with an explicit deny in a service control policy: ...`), which names the policy layer in most
+  cases.
 - Runs a live check when you ask for a check or an investigation, or when an incident is open: looks
   for the denied call in CloudTrail (Step 3 of `SKILL.md`) and reads the policy documents that the
   steps of `SKILL.md` name, each under the condition its step gives.
-- Takes policy documents and settings from you, pasted or in a context file such as the sample file;
-  a document or a setting from either route counts as a read. The error text comes only from you, in
-  the same two ways; a CloudTrail event the skill finds corroborates the denial and is not an error
-  text.
+- Takes policy documents and settings from you, pasted or in a context file such as
+  `assets/sample-auth-context.json`; a document or a setting from either route counts as a read. The
+  error text comes only from you, in the same two ways; a CloudTrail event the skill finds
+  corroborates the denial and is not an error text.
 - Outside a live check, skips the live-check steps (Steps 3 to 6 of `SKILL.md`) and runs each other
   step when that step's condition holds. Every layer takes its token from the token order in
   `references/REFERENCE.md` section (a), with what you supplied as its reads, and the skill offers
   the live check. `SKILL.md` states this rule and the one in the bullet above in Inputs and discovery.
 - Writes a Markdown report (`dynamodb-authz-<table>-<YYYY-MM-DD>.md`) for a live check; outside a live
   check, answers in chat with the same verdict lines and no file.
-- Gives every layer one verdict token for each denial.
 - Recommends a scoped fix for the layers that Step 8 of `SKILL.md` covers (the exact statement, the
   policy it goes in, who applies it and the check to run after; Step 8 says when a fix is conditional
-  on a read), and never applies it.
+  on a read).
 - Judges a cross-account denial by the cross-account rule in `references/REFERENCE.md` section (d);
-  for an operation that rule covers, both sides are checked.
+  for an operation that rule covers, both sides are checked. Cross-account access is not supported
+  for a table encrypted with an AWS managed KMS key (Report section of `SKILL.md`).
 
 ## Constraints
 
 - **Read-only.** Only Describe, List, Get and CloudTrail lookup calls.
-- **Recommend-only.** It gives each fix that Step 8 of `SKILL.md` gives and the policy it belongs in;
-  it never attaches, edits or removes a policy.
+- **Recommend-only.** It never attaches, edits or removes a policy.
 - **Control-plane only.** No items are read: it never calls `GetItem`, `Query` or `Scan` to
   reproduce a denial; you repeat the denied call after the fix. A policy it reads can name partition
   key values in a `dynamodb:LeadingKeys` condition (`references/REFERENCE.md` section (f)).
 - **No simulation, no decoding.** It does not call `iam:SimulatePrincipalPolicy` or
-  `sts:DecodeAuthorizationMessage`; it uses instead the policy documents that reach it by the read
-  routes in `SKILL.md` (Inputs and discovery), and names the IAM policy simulator in the console as
-  the human verification step after the fix.
+  `sts:DecodeAuthorizationMessage` (the default agent role does not grant those calls); it uses
+  instead the policy documents that reach it by the read routes in `SKILL.md` (Inputs and discovery),
+  and names the IAM policy simulator in the console as the human verification step after the fix.
+  Decoding an encoded authorization message stays a human step.
 
 ## When to use
 
@@ -82,8 +83,7 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
 - `datalake-access-analyzer`: denials on a Lake Formation governed path.
 - `aiml-access-diagnostics`: Bedrock and SageMaker service role chains.
 - `serverless-operation-review`: the Well-Architected review of a serverless workload and a symptom
-  on one Lambda function. A DynamoDB access denied in a Lambda function's logs stays with this skill,
-  which names the layer that denies it.
+  on one Lambda function. A DynamoDB access denied in a Lambda function's logs stays with this skill.
 - `dynamodb-data-health-inspection` and `dynamodb-latency`: item-level data health and latency; both
   list access denied, IAM and cross-account failures as out of scope, and this skill covers them.
 
@@ -106,13 +106,10 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
   (and `AWS::DynamoDB::Stream`), which `LookupEvents` does not return (`references/REFERENCE.md`
   section (k)). The skill checks whether they are logged; for a denied item call the error text you
   supply is the evidence.
-- **Agent:** Ops Agent with the skill uploaded to your Agent Space (Chat tasks and Incident RCA
-  agent types).
+- **Agent:** Ops Agent with the skill uploaded to your Agent Space.
 
 ## Limitations
 
-- It never simulates a policy or decodes an encoded authorization message (the default agent role
-  does not grant those calls); both stay human steps.
 - A session policy is not readable after the session starts; the caller of `AssumeRole` has to supply it.
 - A policy in another account (the table owner's resource-based policy, a bucket policy, a key policy)
   is readable by the agent's own calls only when it has access to that account; its owner can also
