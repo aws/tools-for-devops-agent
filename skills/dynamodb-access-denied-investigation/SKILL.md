@@ -349,14 +349,14 @@ OUTPUT RULES. State these facts in full whenever they apply, in chat as well as 
   reference the table by its full ARN, otherwise the request is performed against the caller's own
   account. For an operation the rule excludes (no cross-account support), say that no
   resource-based policy can grant it across accounts and give no resource-based policy fix.
-  Cross-account access is not supported for a table encrypted with an AWS managed
-  KMS key. Say that the SCPs that apply to the caller's account and the RCPs that apply to the account
+  Cross-account access through a resource-based policy is not supported for a table encrypted with an
+  AWS managed KMS key. Say that the SCPs that apply to the caller's account and the RCPs that apply to the account
   that owns the resource take part (section (d)), and that L4 takes its token from the token order in
   section (a).
 - For a table, index or stream resource-based policy fix, say that the policy has a maximum size of
   20 KB, whitespace counted, that after a successful update further updates to the same resource's
   policy are blocked for 15 seconds, and that Block Public Access for DynamoDB rejects a resource-based
-  policy that grants public access (for example `"Principal": "*"` without a restricting condition).
+  policy that grants public access.
 - For a stream or event source mapping denial, name the stream's own resource-based policy, separate
   from the table's, as the read that settles that policy's verdict (`dynamodb:GetResourcePolicy` on the
   stream ARN from `DescribeTable`), and offer to run it when it has not been read.
