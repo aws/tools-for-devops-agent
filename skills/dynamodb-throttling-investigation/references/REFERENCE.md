@@ -76,7 +76,7 @@ between AWS pages:
 | Exception | Documented message |
 |---|---|
 | `ProvisionedThroughputExceededException` | Programming.Errors.html: "You exceeded your maximum allowed provisioned throughput for a table or for one or more global secondary indexes. To view performance metrics for provisioned throughput vs. consumed throughput, open the Amazon CloudWatch console." |
-| `ProvisionedThroughputExceededException` | Throttling diagnosis workflow Example 1: "The level of configured provisioned throughput for the table was exceeded. Consider increasing your provisioning level with the UpdateTable API." Index form: "The level of configured provisioned throughput for the index was exceeded" |
+| `ProvisionedThroughputExceededException` | throttling-diagnosing-workflow.html, Example 1 (reason `IndexWriteProvisionedThroughputExceeded` on a GSI): "The level of configured provisioned throughput for the index was exceeded" |
 | `ThrottlingException`, on-demand maximum | "Throughput exceeds the maximum OnDemandThroughput configured on table or index" (observed on a test table with reason `TableWriteMaxOnDemandThroughputExceeded`) |
 | `ThrottlingException`, key range on an on-demand table | "Throughput exceeds the current capacity of your table or index. DynamoDB is automatically scaling your table or index so please try again shortly. If exceptions persist, check if you have a hot key" followed by a link to the partition key design page (observed on a test table with reason `TableWriteKeyRangeThroughputExceeded`) |
 | `ThrottlingException`, generic | "Rate of requests exceeds the allowed throughput." Control-plane rate limiting (rule 1 of section (n) in `RULES-AND-FIXES.md`) |
