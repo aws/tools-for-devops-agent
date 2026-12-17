@@ -1105,11 +1105,13 @@ Every read in (c) is granted to the default agent role through the AWS managed p
   each layer takes its token from the token order in section (a). The human runs the IAM policy
   simulator in the console and decodes an encoded message with their own credentials.
   The agent cannot call `sts:DecodeAuthorizationMessage` under any role. AWS Ops Agent applies a
-  permission guardrail to every session it creates, and Limiting Agent Access in an AWS Account says
-  "The guardrail also permits every action in the ReadOnlyAccess AWS managed policy, plus a few
-  additional permissions." The action is in neither (checked against version 193 of `ReadOnlyAccess`
-  and the page's table of the additional permissions), and the page says: "If you add a permission to
-  your role that is not in the guardrail, the agent cannot use it."
+  permission guardrail to every session it creates, and Limiting Agent Access in an AWS Account puts
+  three sets in it: the `AIDevOpsAgentAccessPolicy` permissions ("These permissions are included in the
+  guardrail"), and "The guardrail also permits every action in the ReadOnlyAccess AWS managed policy,
+  plus a few additional permissions." The action is in none of the three (checked against version 18
+  of `AIDevOpsAgentAccessPolicy`, version 193 of `ReadOnlyAccess` and the page's table of the
+  additional permissions), and the page says: "If you add a permission to your role that is not in
+  the guardrail, the agent cannot use it."
 - **Readable by the agent's own calls only from the right account:** the agent's own calls can read
   Organizations policies from the management account or a delegated administrator. From any other
   member account these calls are refused, and the user can supply the policies instead (the read
