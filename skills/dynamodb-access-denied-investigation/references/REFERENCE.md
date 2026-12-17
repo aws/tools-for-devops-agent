@@ -248,7 +248,7 @@ nor a layer that judges one document. An encoded authorization message is a mess
 user decodes it; each layer is decided by this order.
 
 There is no plain allow token. A layer that allows the call by the test in clause 4 is
-`ALLOWED_BUT_UNVERIFIABLE`: the agent reads documents and cannot run a simulation, so it never
+`ALLOWED_BUT_UNVERIFIABLE`: the agent reads documents and cannot run a simulation (section (o)), so it never
 proves an allow.
 
 The one-line verdict names the operative layer, the token and the evidence, for example
@@ -585,7 +585,7 @@ Access Analyzer: `access-analyzer:ListFindings`. Finding the table when only a n
 ## (e) Fix catalog: exact statement shapes per layer
 
 Every fix is a recommendation. The human applies it, then repeats the denied call or runs the IAM
-policy simulator in the console as the verification; the agent cannot run the simulator.
+policy simulator in the console as the verification; the agent cannot run the simulator (section (o)).
 
 **L1 identity policy:** Recommend: add the action on the exact ARN (never `dynamodb:*` on `*`):
 

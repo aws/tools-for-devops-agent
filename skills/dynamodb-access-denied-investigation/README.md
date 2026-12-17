@@ -50,7 +50,7 @@ live check it answers in chat with the same verdict lines and no file.
 - **Read-only.** Only Describe, List, Get and CloudTrail lookup calls.
 - **Recommend-only.** It gives each fix that Step 8 of `SKILL.md` gives and the policy it belongs in;
   it never attaches, edits or removes a policy.
-- **Control-plane only.** No items are read: it never calls `GetItem`, `Query`, `Scan` or `PutItem` to
+- **Control-plane only.** No items are read: it never calls `GetItem`, `Query` or `Scan` to
   reproduce a denial; you repeat the denied call after the fix. A policy it reads can name partition
   key values in a `dynamodb:LeadingKeys` condition (`references/REFERENCE.md` section (f)).
 - **No simulation, no decoding.** It does not call `iam:SimulatePrincipalPolicy` or
@@ -97,8 +97,10 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
   layer's token then follows the token order in
   `references/REFERENCE.md` section (a), which also gives the evidence when the error message names
   one of them.
-- **CloudTrail data events** for `AWS::DynamoDB::Table` (and `AWS::DynamoDB::Stream`) let the skill
-  find denied item calls in a live check; without them the error text you supply is the evidence.
+- **CloudTrail data events:** item calls are logged only as data events for `AWS::DynamoDB::Table`
+  (and `AWS::DynamoDB::Stream`), which `LookupEvents` does not return (`references/REFERENCE.md`
+  section (k)). The skill checks whether they are logged; for a denied item call the error text you
+  supply is the evidence.
 - **Agent:** AWS Ops Agent with the skill uploaded to your Agent Space (Chat tasks and Incident RCA
   agent types).
 
