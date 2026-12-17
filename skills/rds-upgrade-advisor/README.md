@@ -87,6 +87,16 @@ rds:DescribeDBClusterSnapshots
 cloudwatch:GetMetricData
 ```
 
+**Relationship to `AIDevOpsAgentAccessPolicy`.** The AWS-managed
+`AIDevOpsAgentAccessPolicy` (checked at v18) covers the `rds:Describe*` and
+`rds:List*` actions and `cloudwatch:GetMetricData` through wildcards, but it does
+**not** include `rds:DownloadDBLogFilePortion`. That action reads the precheck log
+(for example `PrePatchCompatibility.log`) and is a **required customer IAM add-on**.
+Without it the skill still runs, but reports that it could not read the precheck log
+and does not invent findings. `rds:DescribeDBLogFiles` is already in the managed
+policy at v18. Verify the actions against the managed policy version attached to
+your Agent Space role.
+
 If `rds:DescribeDBMajorEngineVersions` is denied, the skill falls back to the
 bundled calendars and says the dates are cached.
 
