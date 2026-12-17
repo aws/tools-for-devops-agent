@@ -2,6 +2,40 @@
 
 All notable changes to the RDS / Aurora Upgrade Advisor skill are documented here.
 
+## 1.3.0
+
+Fixes found by SME review and by testing in a sandbox Agent Space.
+
+- **Live dates actually used.** Phase 1 Step 4 no longer tells the agent to open the
+  open-source calendar files first. It calls `describe-db-major-engine-versions` per
+  engine and uses the calendars only as a labeled "cached fallback" when the call is
+  denied or returns no entry (including for a recommended target's dates). Reports
+  cite the API call as the source. Denied read calls are named, not retried, and no
+  findings are invented.
+- **Targets.** One rule for every engine: recommend the highest valid major and name
+  an alternative (LTS where confirmed, else the next-highest). Do not assume RDS only
+  offers LTS majors (MySQL 8.4 -> 9.7). Multi-hop "stepping stone" handling when the
+  target is itself in Extended Support (for example 5.7 -> 8.0 -> 8.4). Moved to
+  `references/target-selection.md`.
+- **Report content.** Needs-attention table shows end of Extended Support. Config view
+  requires license and backup retention, built from the full describe output.
+- **Upgrade evidence.** Events and retained log files are checked for every database
+  reported on; never "no failed upgrade" from events alone. Clusters are scanned in
+  every region.
+- **MySQL analysis.** `sql_mode` removed-mode blocker row (5.7 -> 8.0). Corrected 8.4
+  `temptable_*` defaults. User-set parameter values do not carry over to a new
+  parameter group. FreeableMemory threshold is 10% of the instance class's memory
+  (`ec2:DescribeInstanceTypes`, added to the IAM policy). The cost step no longer
+  calls the Price List API.
+- **IAM.** Removed unused `rds:DownloadCompleteDBLogFile`. Documented
+  `rds:DownloadDBLogFilePortion` as a required add-on to `AIDevOpsAgentAccessPolicy`.
+  README, policy and `evals/additional-permissions.json` list the same 16 actions.
+- **Oracle calendar.** 19c ends 2029-12-31 (BYOL Extended Support 2032-12-31), 21c
+  2027-07-31, 26ai 2031-12-31.
+- Moved the per-engine Phase 3 caveats to `references/engine-upgrade-caveats.md` to
+  keep `SKILL.md` under 500 lines.
+- Product name: "AWS Ops Agent (formerly AWS DevOps Agent)".
+
 ## 1.2.0
 
 - **Live lifecycle sourcing (open-source engines).** MySQL, Aurora MySQL,

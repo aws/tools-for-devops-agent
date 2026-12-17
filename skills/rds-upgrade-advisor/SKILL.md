@@ -15,7 +15,7 @@ description: Use this skill to assess Amazon RDS and Aurora databases for
   upgrade strategy. Read-only; it never modifies, upgrades, or initiates a change.
 metadata:
   author: leachwi
-  version: "1.2.0"
+  version: "1.3.0"
   aws-devops-agent-skills.agent-types: "Chat tasks, Evaluation"
   aws-devops-agent-skills.aws-services: "Amazon RDS"
   aws-devops-agent-skills.technical-domains: "Databases"
@@ -141,7 +141,9 @@ Where the dates come from depends on the engine:
   (`mysql` and `aurora-mysql` are separate calls). Do NOT open the mysql, postgresql
   or mariadb calendar files while that call succeeds and returns the major. Only if
   the call is denied, fails, or returns no lifecycle entry for that major, read the
-  engine's calendar file as a FALLBACK and label every date from it
+  engine's calendar file as a FALLBACK ([MySQL / Aurora MySQL](references/mysql-eol-calendar.md),
+  [PostgreSQL](references/postgresql-eol-calendar.md) or
+  [MariaDB](references/mariadb-eol-calendar.md)) and label every date from it
   "cached fallback" with the reason. If neither source has the major, report
   UNKNOWN. Never mix the two sources for one database. This also applies to the dates
   you show for a recommended TARGET major: if the live call has no entry for it, use
@@ -164,26 +166,9 @@ TODAY to the dates:
 Always record BOTH dates per database: end of standard support and end of Extended
 Support (or "no Extended Support tier"). The report shows both.
 
-**Target selection (all engines, one rule).** Recommend the HIGHEST valid major target
-and always name an alternative. Open-source engines: use `ValidUpgradeTarget` and the
-alternative rule in [the open-source lifecycle source](references/open-source-lifecycle-source.md).
-If the vendor LTS designation cannot be confirmed from a page you can read, say it is
-unverified and use the lower valid major with the latest standard-support end date as
-the alternative. Oracle, SQL Server and Db2: take the highest valid major that the
-engine's calendar file and edition/licensing constraints allow, and give the
-calendar's curated recommendation as the alternative when it differs. Show each
-major's support-end date and say which source it came from.
-
-**Multi-hop paths and stepping stones.** If the recommended target major is itself
-not SUPPORTED (EXTENDED_SUPPORT or UPCOMING_EOL), classify the target with the same
-rules, then say so explicitly: name the target's own standard and Extended Support
-end dates, state that the first hop is a stepping stone that stays on paid Extended
-Support (MySQL/PostgreSQL) or on a forced-upgrade clock (other engines), and show
-the onward hop from the target's own `ValidUpgradeTarget`. Example: MySQL 5.7 only
-offers 8.0 as a major target and 8.0 is in Extended Support, so report
-"5.7 -> 8.0 (stepping stone, itself in Extended Support until <date>) -> 8.4" and
-advise scheduling the second hop soon. Never present a stepping stone as the final
-destination.
+Then choose the recommended target and alternative, and handle multi-hop paths, by
+loading [the target-selection rules](references/target-selection.md) for every
+non-SUPPORTED database (and for any database the user asks about a target for).
 
 ### Step 5: Detect past FAILED/BLOCKED upgrade attempts (detection only)
 For each database check whether a past upgrade attempt FAILED or was BLOCKED and
@@ -236,7 +221,9 @@ and/or `8.0 -> 8.4`). Read the live parameter group(s) with `use_aws`:
   cluster-level only. Treat non-modifiable parameters as informational.
 
 Match the user-set parameters against the per-hop module from
-[the MySQL blocker catalog index](references/mysql-blockers-index.md) for the hop.
+[the MySQL blocker catalog index](references/mysql-blockers-index.md) for the hop:
+[5.7 -> 8.0](references/mysql-blockers-5.7-to-8.0.md) or
+[8.0 -> 8.4](references/mysql-blockers-8.0-to-8.4.md).
 For each match report the parameter, its risk level (BLOCKER / WARN / NOTICE),
 and why. Also surface the catalog's **Requires-SQL** checks — conditions this
 skill cannot confirm from the control plane (e.g. stored routines using removed
@@ -386,32 +373,9 @@ SQL Server/Oracle restricted matrices and the "no major skipping" MariaDB chain)
 If global database: note Blue/Green topology constraints and plan Region order.
 
 ### Step 3: Apply the engine-specific caveats (include the ones matching the engine)
-- **MySQL / Aurora MySQL**: upgrade read replicas BEFORE the source. Resolve all
-  ERROR precheck findings first. Reserved-word + removed-syntax routines are the
-  common blocker.
-- **PostgreSQL / Aurora PostgreSQL**: in-Region read replicas upgrade
-  AUTOMATICALLY with the primary (you CANNOT upgrade them first — the opposite of
-  MySQL); Multi-AZ DB CLUSTER replicas are not auto-upgraded. Prepare a
-  TARGET-version parameter group first. Upgrade EXTENSIONS (e.g. PostGIS) to a
-  target-compatible version first. Clear prepared transactions, logical
-  replication slots, `reg*` types, and invalid databases first.
-- **MariaDB**: no major skipping — upgrade along the chain (10.5->10.6->10.11->
-  11.4); 10.11/11.4 are LTS targets. No Aurora MariaDB. No Extended Support, so EOL
-  is a hard auto-upgrade deadline. Remove removed system variables from the
-  parameter group first.
-- **Oracle**: NO Blue/Green. Prepare a TARGET-version OPTION GROUP matching the
-  source options (OEM, APEX, SQLT, Spatial/Locator) first; options are
-  uninstalled/reinstalled across majors. Target RU must be same-month-or-later than
-  source RU. Honor licensing (BYOL/LI) and edition (26ai is EE-only). No downgrade.
-- **SQL Server**: NO Blue/Green. Confirm the target is in the upgrade matrix
-  (2016->2017/19/22/25; can't skip from 2008). Bind a target-version OPTION GROUP
-  (audit, native backup/restore, TDE) and parameter group. Edition can't change
-  during the upgrade. Review database compatibility level post-upgrade.
-- **Db2**: NO Blue/Green. Supported major path 11.5.9 -> 12.1. Read replicas
-  auto-upgrade WITH the source (like PostgreSQL, NOT MySQL). IBM Customer ID + Site
-  ID must be set in the parameter group for Standard/Advanced upgrades. Community
-  Edition is 12.1-only and compute-limited. No RDS Extended Support — IBM base EOS
-  is the deadline. Pre-11.5 migrates in via backup/restore (not in-place).
+Load [the engine-specific upgrade caveats](references/engine-upgrade-caveats.md)
+and include every caveat that matches the database's `Engine` (replica order, option
+groups, Blue/Green availability, upgrade paths, prerequisites).
 
 ### Step 4: Output ordered options with mandatory pre-steps
 List methods in ranked order with downtime, rationale, caveats. Universal
