@@ -77,7 +77,7 @@ Boundary with neighbouring skills:
 - `dynamodb-data-health-inspection`: items near the 400 KB limit, whether TTL is deleting anything,
   unused indexes and other item-level data health. This skill uses its hot-key finding when one
   exists and never samples items.
-- `dynamodb-latency`: p50 and p99 latency, `SuccessfulRequestLatency` alarms, timeouts without throttle
+- `dynamodb-latency`: p50 and p99 latency, `SuccessfulRequestLatency` alarms, non-connection timeouts without throttle
   events. That skill hands the "which ceiling" question to this one.
 - `service-quota-check`: quotas of every other service, Lambda concurrency included, and filing quota
   increases; rule 1 of section (n) in `references/RULES-AND-FIXES.md` names the owner of each

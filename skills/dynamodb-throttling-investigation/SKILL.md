@@ -62,7 +62,7 @@ Referred out (bidirectional boundary):
   limit, whether TTL is deleting anything, unused GSIs, item collections near the 10 GB LSI limit. It
   names hot keys from Contributor Insights, samples items with consent, and declines throttle ceiling
   classification. If it already named a hot key, cite that finding; never run its `Scan` sampling.
-- `dynamodb-latency` owns p50 and p99 latency, `SuccessfulRequestLatency` alarms and timeouts without
+- `dynamodb-latency` owns p50 and p99 latency, `SuccessfulRequestLatency` alarms and non-connection timeouts without
   throttle events. It detects throttling and hands off the question of which ceiling was hit.
 - `service-quota-check` owns quota use and filing for every other service, Lambda concurrency
   included; rule 1 of section (n) in `RULES-AND-FIXES.md` names the owner of each non-DynamoDB
