@@ -103,7 +103,8 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
 
 ## Limitations
 
-- It cannot simulate a policy or decode an encoded authorization message; both stay human steps.
+- It never simulates a policy or decodes an encoded authorization message (the default agent role
+  does not grant those calls); both stay human steps.
 - A session policy is not readable after the session starts; the caller of `AssumeRole` has to supply it.
 - A policy in another account (the table owner's resource-based policy, a bucket policy, a key policy)
   is readable by the agent's own calls only when it has access to that account; its owner can also

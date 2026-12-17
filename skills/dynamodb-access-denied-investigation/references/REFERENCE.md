@@ -655,7 +655,9 @@ cross-account Lambda event source mapping the principal is the function's execut
 cross-account access page says "Make sure to include the actions `dynamodb:DescribeStream`,
 `dynamodb:GetRecords`, and `dynamodb:GetShardIterator`."
 
-Merge the statement into the existing policy (`PutResourcePolicy` replaces the whole document). For an
+Merge the statement into the existing policy and apply the merged document: the `Policy` parameter of
+`PutResourcePolicy` is "An AWS resource-based policy document in JSON format" (PutResourcePolicy API
+reference). For an
 explicit deny in the resource-based policy, quote the `Deny` and narrow it so it no longer matches the
 principal.
 
@@ -1096,10 +1098,11 @@ Every read in (c) is granted to the default agent role through the AWS managed p
   identity layers
   take their tokens from section (a).
 - **Never called:** `iam:SimulatePrincipalPolicy`, `iam:SimulateCustomPolicy`,
-  `iam:GetContextKeysForPrincipalPolicy` and `sts:DecodeAuthorizationMessage`. They are not available to
-  the agent: it uses the policy documents instead, from its own calls in a live check or as the user
-  supplies them (the read definition in section (a)), and each layer takes its token from the token
-  order in section (a). The human runs the IAM policy
+  `iam:GetContextKeysForPrincipalPolicy` and `sts:DecodeAuthorizationMessage`. No
+  `AIDevOpsAgentAccessPolicy` statement grants them, so they are not available to the default agent
+  role, and the skill never calls them under any role: it uses the policy documents instead, from its
+  own calls in a live check or as the user supplies them (the read definition in section (a)), and
+  each layer takes its token from the token order in section (a). The human runs the IAM policy
   simulator in the console and decodes an encoded message with their own credentials.
 - **Readable by the agent's own calls only from the right account:** the agent's own calls can read
   Organizations policies from the management account or a delegated administrator. From any other
@@ -1205,3 +1208,5 @@ Every read in (c) is granted to the default agent role through the AWS managed p
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/privatelink-streams.html
 - DescribeImport API reference (`CloudWatchLogGroupArn`, `TableCreationParameters`):
   https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeImport.html
+- PutResourcePolicy API reference (the `Policy` parameter):
+  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_PutResourcePolicy.html

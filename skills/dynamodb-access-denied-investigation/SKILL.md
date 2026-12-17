@@ -32,9 +32,9 @@ give every layer one verdict token and write each scoped fix that Step 8 gives.
 - **Control-plane only.** No item data: never `GetItem`, `Query`, `Scan` or `PutItem` to reproduce a
   denial. The user repeats the denied call after the fix.
 - **No simulation, no decoding.** Never call `iam:SimulatePrincipalPolicy`, `iam:SimulateCustomPolicy`
-  or `sts:DecodeAuthorizationMessage`. They are not available to the agent: it uses the policy documents
-  that reach it by the two routes in Inputs and discovery instead, and each layer takes its token from
-  the token order in section (a) of the reference; the IAM policy simulator in the console stays a
+  or `sts:DecodeAuthorizationMessage`. They are not available to the agent (the default agent role
+  does not grant them, section (o) of the reference): it uses the policy documents that reach it by
+  the two routes in Inputs and discovery instead; the IAM policy simulator in the console stays a
   human verification step after the fix.
 
 ## Verdict tokens (closed set)
