@@ -1107,9 +1107,9 @@ Every read in (c) is granted to the default agent role through the AWS managed p
   The agent cannot call `sts:DecodeAuthorizationMessage` under any role. AWS Ops Agent (formerly
   AWS DevOps Agent) applies a permission guardrail to every session it creates, and
   Limiting Agent Access in an AWS Account puts three sets in it: the `AIDevOpsAgentAccessPolicy`
-  permissions ("These permissions are included in the
-  guardrail"), and "The guardrail also permits every action in the ReadOnlyAccess AWS managed policy,
-  plus a few additional permissions." The action is in none of the three (checked against version 18
+  permissions ("These permissions are included in the guardrail"), and "The guardrail
+  also permits every action in the ReadOnlyAccess AWS managed policy, plus a few
+  additional permissions." The action is in none of the three (checked against version 18
   of `AIDevOpsAgentAccessPolicy`, version 193 of `ReadOnlyAccess` and the page's table of the
   additional permissions), and the page says: "If you add a permission to your role that is not in
   the guardrail, the agent cannot use it."
