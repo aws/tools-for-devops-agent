@@ -82,6 +82,10 @@ Referred out (bidirectional boundary; some companion skills publish separately, 
   DynamoDB API denial stays here.
 - `aiml-access-diagnostics` owns Bedrock and SageMaker service role chains; attribute only the
   DynamoDB layer, and only when asked.
+- `serverless-operation-review` owns the Well-Architected review of a serverless workload and a
+  symptom on one Lambda function; its errors runbook reads `AccessDenied` as a missing execution-role
+  action. A DynamoDB access denied stays here, also in a Lambda function's logs, because the denying
+  layer can be any of L1 to L10 (reference section (c)).
 - `dynamodb-data-health-inspection` owns item-level data health and `dynamodb-latency` owns latency;
   both list access denied, IAM and cross-account failures as out of scope, so those stay here.
 
@@ -109,7 +113,7 @@ Load only the section the current step needs:
 - Load [references/REFERENCE.md](references/REFERENCE.md) section (n) DynamoDB API to IAM action mapping when the denied call is a batch, a transaction, PartiQL, a stream read or DAX, to name the IAM action the fix must allow.
 - Load [references/REFERENCE.md](references/REFERENCE.md) section (o) Permission tier of the agent's reads when a read is refused, when the principal is an IAM user, or when asked which reads the default agent role has.
 - Load [references/REFERENCE.md](references/REFERENCE.md) section Reference Links when the user asks for the AWS documentation behind a fact.
-- Load [assets/sample-auth-context.json](assets/sample-auth-context.json) only when the user asks for a worked example or wants the attribution tested without a live account; it is fictional data for the smoke test (six denials across two accounts of one organization).
+- Load [assets/sample-auth-context.json](assets/sample-auth-context.json) only when the user asks for a worked example or wants the attribution tested without a live account; it is fictional data for the smoke test.
 
 ## Inputs and discovery
 
@@ -291,10 +295,7 @@ examples that anchor each level when a severity is not obvious.
 Add the packet to the report when the operative layer stays `CANNOT_DETERMINE`, a denial is High or
 Critical, or the user asks what to put in a support case: what AWS Support or the other account's
 owner will ask for, pre-filled. Load section (l) of the reference for the field list and fill every
-field or mark it "not available"; it covers the principal ARN, action, resource ARN and Region, a UTC
-time window with the timezone stated and the exact error text, the CloudTrail event ID and whether data
-event logging was enabled, the per-layer verdict table with the policy documents read for each layer,
-and what changed before onset.
+field or mark it "not available".
 
 ## Validate before reporting
 

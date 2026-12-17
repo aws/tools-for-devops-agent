@@ -75,6 +75,9 @@ Boundary with neighbouring skills (some companion skills publish separately, so 
   layer that denies now and hands the timeline there.
 - `datalake-access-analyzer`: denials on a Lake Formation governed path.
 - `aiml-access-diagnostics`: Bedrock and SageMaker service role chains.
+- `serverless-operation-review`: the Well-Architected review of a serverless workload and a symptom
+  on one Lambda function. A DynamoDB access denied in a Lambda function's logs stays with this skill,
+  which names the layer that denies it.
 - `dynamodb-data-health-inspection` and `dynamodb-latency`: item-level data health and latency; both
   list access denied, IAM and cross-account failures as out of scope, and this skill covers them.
 
