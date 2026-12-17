@@ -116,12 +116,17 @@ B1  Is a guardrail in the path, and is it intervening?
       GuardrailVersion, over the window and over a baseline before it.
       block share = InvocationsIntervened / Invocations
     -> No guardrail on the call?   Not this section.
-    -> A guardrail is attached but the metrics have no datapoints?   Record `no-datapoints`, not
-         zero. AWS documents these metrics against the ApplyGuardrail operation ("Number of requests
-         to the ApplyGuardrail API operation"), and does not say they are published for a guardrail
-         attached to InvokeModel or Converse. Not yet confirmed against a live account. Count
-         invocation-log records with stopReason guardrail_intervened over the same windows instead,
-         and read the guardrail trace (B4)
+    -> Where do the numbers sit?   AWS documents these metrics against the ApplyGuardrail operation
+         ("Number of requests to the ApplyGuardrail API operation"). A guardrail attached to a
+         Converse or InvokeModel call is reported in the same metrics: Invocations appears under the
+         same dimensions as a direct ApplyGuardrail call (Operation=ApplyGuardrail;
+         GuardrailArn + GuardrailVersion; GuardrailContentSource Input or Output), once for each side
+         that is evaluated. One Converse call with both sides evaluated adds 2, so Invocations is
+         not the number of model calls.
+    -> InvocationsIntervened has no datapoints?   Record `no-datapoints`, not zero. Confirm that
+         InvocationsIntervened has datapoints for the guardrail before trusting the block share. If
+         it has none, count invocation-log records with stopReason guardrail_intervened over the
+         same windows instead, and read the guardrail trace (B4)
          ([guardrail metrics](https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-guardrails-cw-metrics.html)).
     -> Share unchanged against its own baseline?             Not a guardrail change. Back to the ladder.
     -> Share clearly above its own baseline?                 Continue. Use the baseline, not a fixed

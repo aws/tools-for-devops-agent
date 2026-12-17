@@ -27,7 +27,10 @@ fix handed to the user:
 - The 4xx/5xx **class** is an input to Step 6 only. It is never the answer to "what errors are you
   seeing" — codes are.
 - **Quota limit** (429 `ThrottlingException`, counted in `InvocationThrottles`) versus **service capacity**
-  (503, 529, `ModelNotReadyException`, counted in `InvocationServerErrors` or logged as a code). The
-  first is the account's and a quota increase can fix it; the second is the service's and cannot be
-  fixed that way. Within a quota limit, the **requests-per-minute** and **tokens-per-minute** quotas
+  (503 `ServiceUnavailableException`, 529 `overloaded_error`; read the code from the invocation log or
+  the caller) ([API error codes](https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html)).
+  The first is the account's and a quota increase can fix it; the second is the service's and cannot be
+  fixed that way. `ModelNotReadyException` is neither: it is HTTP 429, the model is not ready to serve
+  inference requests, and the AWS SDK retries it up to 5 times
+  ([Converse errors](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)). Within a quota limit, the **requests-per-minute** and **tokens-per-minute** quotas
   take different fixes. Decision trees: `references/lookalike-failures.md`.
