@@ -109,10 +109,10 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    - `LimitExceededException` ("Too many operations for a given subscriber.") is the control-plane
      concurrency limit (`L-1BB77E89`): at most 500 tables and indexes `CREATING`, `DELETING` or `UPDATING` at once.
      Name it in this report; a quota increase for it goes to `service-quota-check`.
-   - Connection timeouts with no throttle events go to `aws-db-connectivity-pathtrace`, other timeouts
-     with no throttle events and slow successful requests to `dynamodb-latency`, also for a DynamoDB call
-     from one Lambda function that times out with no DynamoDB throttle events. A Lambda function's own
-     throttle (Lambda throttling the function's invocations) goes to `serverless-operation-review`.
+   - For a DynamoDB call with no DynamoDB throttle events, also one from a Lambda function, connection
+     timeouts go to `aws-db-connectivity-pathtrace`, and other timeouts and slow successful requests go
+     to `dynamodb-latency`. A Lambda function's own throttle (Lambda throttling the function's
+     invocations) goes to `serverless-operation-review`.
      Quota use or a quota increase for Lambda concurrency or any service other than DynamoDB, and other
      throttling from another service, go to `service-quota-check`.
    - An owning skill that is not installed is handled as the companion-skill note of `SKILL.md`
