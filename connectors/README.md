@@ -232,7 +232,8 @@ metadata:
   tier: partner-managed
   # The agents that load the skill, comma-separated, from .github/scripts/skill-rules/agent-types.json: GENERIC (every
   # agent, never combined), CHAT, INCIDENT_TRIAGE, INCIDENT_RCA, INCIDENT_MITIGATION, INCIDENT_UI, PREVENTION,
-  # RELEASE_READINESS_REVIEW, RELEASE_TESTING. Without it the skill loads for every agent
+  # CODE_CHANGE_RISK_ANALYSIS, RELEASE_READINESS_REVIEW. RELEASE_TESTING is deprecated: an error as the only
+  # value, a warning beside another. Without the key the skill loads for every agent
   aws-devops-agent-skills.agent-types: "INCIDENT_TRIAGE, INCIDENT_RCA"
 ---
 ```
