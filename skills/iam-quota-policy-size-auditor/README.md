@@ -1,6 +1,6 @@
-# IAM Quota & Policy-Size Auditor (DevOps Agent skill)
+# IAM Quota & Policy-Size Auditor: AWS Ops Agent (formerly AWS DevOps Agent) skill
 
-Read-only, report-only DevOps Agent skill that audits an account's IAM roles,
+Read-only, report-only AWS Ops Agent skill that audits an account's IAM roles,
 users, and policies for objects approaching their IAM limits (managed policies
 per role/user, policy/inline/trust document size, versions, entity counts) and
 produces a prioritized consolidate-vs-draft-increase plan.
@@ -19,6 +19,6 @@ Taskei: V2392080106.
 
 ## Use
 
-Load into a DevOps Agent Agent Space (Chat tasks + Incident RCA), then ask it
+Load into an AWS Ops Agent Agent Space (Chat tasks + Incident RCA), then ask it
 to audit IAM limits. See `SKILL.md` for the full workflow and `evals/` for the
 evaluation scenarios.
