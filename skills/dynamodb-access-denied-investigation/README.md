@@ -48,8 +48,9 @@ The token order in `references/REFERENCE.md` section (a) gives every case of eac
   policy it goes in, who applies it and the check to run after; Step 8 says when a fix is conditional
   on a read).
 - Judges a cross-account denial by the cross-account rule in `references/REFERENCE.md` section (d);
-  for an operation that rule covers, both sides are checked. Cross-account access is not supported
-  for a table encrypted with an AWS managed KMS key (Report section of `SKILL.md`).
+  for an operation that rule covers, both sides are checked. Cross-account access through a
+  resource-based policy is not supported for a table encrypted with an AWS managed KMS key (Report
+  section of `SKILL.md`).
 
 ## Constraints
 
@@ -176,6 +177,4 @@ message gives the fastest answer.
 This skill is sample code, not intended for production use without additional review and testing.
 Users should validate in a non-production environment first.
 
-This skill is **read-only, recommend-only and control-plane only**. It never changes a policy, a key,
-an endpoint or a table, and never reads items. Review every statement it recommends before applying
-it, and verify the result with the same call or the IAM policy simulator.
+Review every statement the skill recommends before applying it.
