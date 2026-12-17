@@ -161,8 +161,14 @@ Every runbook in the catalog has a tier, derived from the API calls and actions 
 
 If a runbook runs a child runbook (`aws:executeAutomation`), its tier is the highest tier of
 itself and its children. A runbook whose script you can't read — an `aws:executeScript` step with
-an `Attachment` input keeps its code outside the document — is at least `mutating-reversible`,
-never `read-only`. Code embedded in an `aws:createStack` template counts like any other script.
+an `Attachment` input keeps its code outside the document, and some scripts download more code
+at run time — is at least `mutating-reversible`, never `read-only`. Code embedded in an
+`aws:createStack` template counts like any other script. That floor is not a verdict: when the
+code is unreadable and the runbook's description or parameters mention emptying, expiring,
+deleting, restoring or resetting something that exists before the run, treat it as `destructive`
+until its documentation shows otherwise. `AWSSupport-EmptyS3Bucket` is the cautionary example —
+its visible steps only suspend versioning, while the attachment expires every object in the
+bucket.
 
 ## What to report
 
