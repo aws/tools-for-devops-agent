@@ -27,7 +27,7 @@ A READ-ONLY advisor that assesses Amazon RDS and Aurora databases — across eng
 (MySQL, Aurora MySQL, PostgreSQL, Aurora PostgreSQL, MariaDB, Oracle, SQL Server,
 Db2) — for major-version upgrade readiness, from a single database up to accounts
 with hundreds of databases. It discovers resources with built-in AWS tools,
-classifies each engine version against authoritative per-engine support calendars,
+classifies each engine version against authoritative support dates (live from the RDS API for open-source engines, per-engine calendars for Oracle, SQL Server and Db2),
 reads and classifies any evidence a PAST upgrade attempt left behind, and
 recommends an ordered upgrade strategy. It NEVER modifies, upgrades, deletes, or
 reconfigures any resource — it only describes, reads logs, and recommends.
@@ -66,6 +66,10 @@ it UNKNOWN and recommend manual review.
 - Do NOT rely on memory for support dates. For open-source engines take them from the
   live lifecycle source; for Oracle, SQL Server and Db2 read the engine's calendar file.
   Never read dates off a documentation web page; quote the source that Step 4 names.
+- If any read call is denied (AccessDenied / not authorized), name the denied action,
+  say which part of the assessment could not be completed (for example the precheck
+  log), and continue with what you can see. Never fill the gap from memory or invent
+  findings.
 - READ-ONLY. Never recommend executing, nor initiate, any upgrade or remediation;
   those are separate, human-approved workflows.
 
@@ -89,7 +93,7 @@ See [the least-privilege IAM policy](references/iam-policy.json) when provisioni
 - [ ] Step 1: Discover databases and read their config.
 - [ ] Step 2: Count each database once (Aurora de-dup).
 - [ ] Step 3: Determine the tracked major version per engine.
-- [ ] Step 4: Classify each version against the engine's calendar.
+- [ ] Step 4: Classify each version against its support dates (live API for open-source engines; calendar file for Oracle, SQL Server, Db2).
 - [ ] Step 5: Detect past FAILED/BLOCKED upgrade attempts (detection only).
 
 ### Step 1: Discover databases and read config
@@ -127,20 +131,23 @@ Parse the major using the per-engine rule in
 not already. Aurora and RDS of the same community version can have DIFFERENT
 dates, so always use the correct engine section of the calendar.
 
-### Step 4: Classify each version against the engine's calendar
-For the open-source engines (`mysql`, `aurora-mysql`, `postgres`,
-`aurora-postgresql`, `mariadb`) source support dates LIVE from
-[the open-source lifecycle source](references/open-source-lifecycle-source.md) —
-the bundled calendars are FALLBACK only. For the commercial engines (`oracle-*`,
-`sqlserver-*`, `db2-*`) read the engine's calendar file.
-Open the engine's calendar file (identified in Step 3). Read the engine's EOL
-calendar when classifying that engine's version — load
-[mysql/Aurora MySQL](references/mysql-eol-calendar.md) for `mysql`/`aurora-mysql`,
-[PostgreSQL](references/postgresql-eol-calendar.md) for
-`postgres`/`aurora-postgresql`, [MariaDB](references/mariadb-eol-calendar.md) for
-`mariadb`, [Oracle](references/oracle-eol-calendar.md) for `oracle-*`,
-[SQL Server](references/sqlserver-eol-calendar.md) for `sqlserver-*`, or
-[Db2](references/db2-eol-calendar.md) for `db2-*`. For each resource, compare
+### Step 4: Classify each version against its support dates
+Where the dates come from depends on the engine:
+- **Open-source engines** (`mysql`, `aurora-mysql`, `postgres`, `aurora-postgresql`,
+  `mariadb`): load [the open-source lifecycle source](references/open-source-lifecycle-source.md)
+  and call `describe-db-major-engine-versions` once per engine value present
+  (`mysql` and `aurora-mysql` are separate calls). Do NOT open the mysql, postgresql
+  or mariadb calendar files while that call succeeds and returns the major. Only if
+  the call is denied, fails, or returns no lifecycle entry for that major, read the
+  engine's calendar file as a FALLBACK and label every date from it
+  "cached fallback" with the reason. If neither source has the major, report
+  UNKNOWN. Never mix the two sources for one database.
+- **Commercial engines** (`oracle-*`, `sqlserver-*`, `db2-*`): read the engine's
+  calendar file: [Oracle](references/oracle-eol-calendar.md),
+  [SQL Server](references/sqlserver-eol-calendar.md) or
+  [Db2](references/db2-eol-calendar.md). The API returns no lifecycle dates for them.
+
+For each resource, compare
 TODAY to the dates:
 - After end of Extended Support (or deprecated, no Extended tier) -> **DEPRECATED**.
 - After end of standard support but on/before end of Extended Support ->
@@ -148,6 +155,20 @@ TODAY to the dates:
   of standard support = DEPRECATED / forced-upgrade imminent).
 - Within 180 days before end of standard support -> **UPCOMING_EOL**.
 - Otherwise -> **SUPPORTED**. Major not in the table -> **UNKNOWN** (manual review).
+
+Always record BOTH dates per database: end of standard support and end of Extended
+Support (or "no Extended Support tier"). The report shows both.
+
+**Multi-hop paths and stepping stones.** If the recommended target major is itself
+not SUPPORTED (EXTENDED_SUPPORT or UPCOMING_EOL), classify the target with the same
+rules, then say so explicitly: name the target's own standard and Extended Support
+end dates, state that the first hop is a stepping stone that stays on paid Extended
+Support (MySQL/PostgreSQL) or on a forced-upgrade clock (other engines), and show
+the onward hop from the target's own `ValidUpgradeTarget`. Example: MySQL 5.7 only
+offers 8.0 as a major target and 8.0 is in Extended Support, so report
+"5.7 -> 8.0 (stepping stone, itself in Extended Support until <date>) -> 8.4" and
+advise scheduling the second hop soon. Never present a stepping stone as the final
+destination.
 
 ### Step 5: Detect past FAILED/BLOCKED upgrade attempts (detection only)
 For each database check whether a past upgrade attempt FAILED or was BLOCKED and

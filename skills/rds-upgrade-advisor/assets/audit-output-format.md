@@ -47,7 +47,10 @@ attention)". Within each engine section:
   a. One status tally line (counts only):
      "DEPRECATED 1 · EXTENDED_SUPPORT 1 · UPCOMING_EOL 0 · SUPPORTED 29".
   b. Needs-attention table — ONE ROW PER NON-SUPPORTED db (omit SUPPORTED):
-     `Database | Version | Status | EOSS (days) | Target`.
+     `Database | Version | Status | EOSS (days) | End of Extended Support | Target`.
+     (End of Extended Support is the date, or "none" when the engine has no Extended tier.)
+     The Target cell names the recommended major and, if it is a stepping stone (see
+     SKILL.md Step 4), the onward hop and that the target is itself in Extended Support.
   c. Past-upgrade findings, governed by DETAIL_THRESHOLD (applied PER ENGINE): if
      the engine's DBs-with-findings <= DETAIL_THRESHOLD, list each with its glyph +
      one-line footer counts + its ERROR findings (one-line remediation each). If
@@ -61,7 +64,13 @@ per-finding text to ONE line each (severity — object — fix). Do NOT dump the
 all-DB config view in chat; if total DBs > ~15, end with: "Full config view + all
 WARNING/NOTICE detail for every DB is in the artifact '<title>'." No prior
 attempts anywhere -> a single line "No prior upgrade attempts found." Cite a
-source URL once per unique support-date claim.
+source once per unique support-date claim. For open-source engines the source is
+the API call that returned the dates (for example `rds describe-db-major-engine-versions
+--engine mysql`, with the scan date), NOT a documentation page. Cite a calendar URL
+only for Oracle, SQL Server and Db2, or when a date is a labeled "cached fallback"
+(state why the live call was not used). If the report's Sources section lists only
+documentation URLs for an open-source engine, the live call was skipped: go back and
+make it.
 
 ## B) Artifact — the full, downloadable report (every invocation)
 ALWAYS produce the artifact, and it MUST have a title. The FIRST line of the

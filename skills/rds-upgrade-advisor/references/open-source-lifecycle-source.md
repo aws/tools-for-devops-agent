@@ -53,6 +53,13 @@ MySQL 9.x) as upgrade targets — only LTS — so the live target set is already
 LTS-only; no hardcoded LTS list is needed. No major target returned → the database
 is on the latest RDS-offered major → hand to Horizon.
 
+Always report the recommended major together with ALL other valid major targets and
+a one-line rationale (for example "highest valid LTS major"). If you recommend a
+lower major than the highest valid one, say that it is a judgment call and why
+(for example extension or application compatibility); do not present it as the API's
+answer. If the recommended major is itself past standard support, apply the
+stepping-stone rule in SKILL.md Step 4.
+
 ## Scope
 `DescribeDBMajorEngineVersions` returns `SupportedEngineLifecycles` only for the
 open-source engines above.
