@@ -33,7 +33,7 @@ architectural-debt report in that vocabulary.
 > a weekly + on-demand schedule, returning a severity-ranked backlog with an
 > "architectural resilience" category and agent-ready specs (Proactive Incident
 > Prevention). This skill does **not** re-implement topology discovery or
-> cross-incident correlation. Its distinct contribution is the layer DevOps
+> cross-incident correlation. Its distinct contribution is the layer AWS Ops
 > Agent does not provide: **classifying those findings against a named
 > architectural anti-pattern taxonomy and reporting the account's structural
 > debt in that language**, rather than a list of discrete incident-derived
