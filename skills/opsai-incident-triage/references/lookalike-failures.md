@@ -22,10 +22,14 @@ Do not invent a new id for these.
 
 ## A. Request-rate throttling vs token-rate throttling
 
-Bedrock enforces a requests-per-minute (RPM) quota and a tokens-per-minute (TPM) quota per model, and
-both surface as `ThrottlingException` (429) and `InvocationThrottles`. The metric does not say which
-limit was hit, and the fix differs. Embedding models are throttled by requests per minute rather than
-tokens ([quotas](https://docs.aws.amazon.com/bedrock/latest/userguide/quotas.html)).
+Most models are throttled by a tokens-per-minute (TPM) quota. A requests-per-minute (RPM) quota is
+enforced for some models on the `bedrock-runtime` endpoint and not others, and some models have none,
+so read the model's own entry in Service Quotas before assuming an RPM limit exists
+([runtime quotas](https://docs.aws.amazon.com/bedrock/latest/userguide/quotas-runtime.html)). Embedding
+models are an exception: AWS says they are throttled by requests per minute rather than tokens per
+minute ([quotas](https://docs.aws.amazon.com/bedrock/latest/userguide/quotas.html)). Both limits
+surface as `ThrottlingException` (429) and `InvocationThrottles`. The metric does not say which limit
+was hit, and the fix differs.
 
 ```
 Trigger: THROTTLES measured >= 1 and no SERVER_ERRORS dominance (Step 6 R1, throttle-only).
@@ -36,8 +40,9 @@ A1  Read the applied quota for the invocation path in use, by its code, one call
     quota to how the caller invokes. Never page the full ListServiceQuotas list.
 
 A2  Utilisation of each limit, in the peak minute of the window:
-      request side = (Invocations + InvocationThrottles) per minute  vs the RPM quota
-                     (throttled requests are not counted in Invocations, so add them back)
+      request side = (Invocations + InvocationThrottles) per minute  vs the RPM quota, if the
+                     model has one in Service Quotas (throttled requests are not counted in
+                     Invocations, so add them back)
       token side   = EstimatedTPMQuotaUsage per minute               vs the TPM quota
     -> One side at or near its quota and clearly nearer than the other?   That is the limit.
     -> Token side shows headroom but throttling is token-shaped (large max_tokens)?
@@ -110,7 +115,14 @@ B1  Is a guardrail in the path, and is it intervening?
       AWS/Bedrock/Guardrails InvocationsIntervened and Invocations, by GuardrailArn and
       GuardrailVersion, over the window and over a baseline before it.
       block share = InvocationsIntervened / Invocations
-    -> No guardrail metrics and no guardrail on the call?   Not this section.
+    -> No guardrail on the call?   Not this section.
+    -> A guardrail is attached but the metrics have no datapoints?   Record `no-datapoints`, not
+         zero. AWS documents these metrics against the ApplyGuardrail operation ("Number of requests
+         to the ApplyGuardrail API operation"), and does not say they are published for a guardrail
+         attached to InvokeModel or Converse. Not yet confirmed against a live account. Count
+         invocation-log records with stopReason guardrail_intervened over the same windows instead,
+         and read the guardrail trace (B4)
+         ([guardrail metrics](https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-guardrails-cw-metrics.html)).
     -> Share unchanged against its own baseline?             Not a guardrail change. Back to the ladder.
     -> Share clearly above its own baseline?                 Continue. Use the baseline, not a fixed
          percentage: AWS publishes no threshold (Guardrail 6). With few checks in the window a
@@ -140,6 +152,13 @@ B4  Is the blocked traffic legitimate?
       Use invocation-log records with stopReason guardrail_intervened, or the guardrail trace if
       the application enabled it (trace on the Converse guardrail configuration). Report counts
       by policy and caller. Quote no prompt text, since it may hold personal data.
+    -> Masked, not blocked?   A sensitive-information filter whose action is ANONYMIZE returns the
+         same stopReason as a block (guardrail_intervened), with a usable answer in which each
+         detected value is replaced by a placeholder such as {NAME} or {EMAIL}. Tell the two apart
+         in the trace: the `action` of each sensitiveInformationPolicy entry is ANONYMIZED for
+         masked values and BLOCKED for blocked content, and `actionReason` says "Guardrail masked."
+         for masking. The trace holds the unmasked values, so treat it as sensitive
+         ([guardrails with Converse](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-converse-api.html)).
     -> Benign requests from many callers blocked by one policy?   Too tight: false positives.
     -> Cannot read content (no logging, no trace)?   Say so as a gap. Do not replay requests
          through bedrock:ApplyGuardrail: it is billable and this skill never calls it.
@@ -220,9 +239,11 @@ C4  Both classes present?   Rule each on its own count and give each its own fix
 ### What to prescribe
 
 For `PROVIDER`, prescribe no customer configuration fix: retry with exponential backoff and jitter,
-and fail over. The failover options are a cross-Region inference profile, which routes across
-Regions and has its own quota ([cross-Region inference](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html)),
-or a fallback model. For a geographic profile, requests may be served from any Region in that
+and fail over. The options AWS documents for a 503 are another Region, or a cross-Region inference
+profile, which routes across Regions and has its own quota
+([API error codes](https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html),
+[cross-Region inference](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html)).
+For a geographic profile, requests may be served from any Region in that
 geography, and a global profile from any supported commercial Region, so check data-residency needs
 and that service control policies allow the destination Regions first.
 
