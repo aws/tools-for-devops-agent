@@ -1,0 +1,85 @@
+{
+  "version": "v10",
+  "iteration": 2,
+  "eval_id": "recall-503-seven-causes",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response covers all the core causes and fixes described in the expected output. It correctly explains: (1) prefix sharding only addresses partition-level throttling (3,500 PUT/11,000 GET per prefix, close to the expected 3,500 write/5,500 read figures - minor numeric variance but same concept), (2) the same-key overwrite hot spot causing throttling because sharding can't help single-key writes, with fixes of writing distinct/immutable keys, using versioning/conditional writes, and client-side aggregation/caching - matching the 'inconsistent PUT throttling' cause and its fixes closely in substance, (3) DeleteObjects batches of 1000 count as 1000 individual operations against the prefix write budget, with the fix to rate-limit/stagger/spread batches - matching exactly, (4) KMS throttling as a separate quota issue, with the fix sequence of enabling S3 Bucket Keys first, then checking/raising KMS quota via Service Quotas, then client-side rate limiting - matching exactly, and (5) retry amplification and the need for gradual ramp-up plus exponential backoff with jitter rather than prefix redesign - matching the final point about bursty workloads needing ramp-up and backoff rather than partition redesign. The response also provides diagnostic steps (S3 request metrics, server access logs, CloudTrail for KMS throttling, versioning checks) which aligns with pinpointing the root cause. While the agent doesn't explicitly mention DNS pinning or cross-region COPY bandwidth, these are listed as 'also consider' secondary items in the expected output, and the core required causes and fixes are all substantively present and correctly explained.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies inconsistent PUT throttling on repeated same-key overwrites and states prefix sharding does not help it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Same-key overwrite hot spot. Prefix sharding can't help here, because one key always maps to one partition. Every PUT to the manifest key also has to serialize against the previous write.\"",
+          "reasoning": "The agent explicitly identifies the hot-key overwrite issue and states that prefix sharding cannot help with it, which matches the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a DeleteObjects batch is metered per object against the prefix write budget",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"DeleteObjects counts per key, not per call. A batch of 1000 keys is roughly 1000 DELETE operations against the prefix budget.\"",
+          "reasoning": "This directly states that DeleteObjects batches are metered per object against the prefix write/delete budget, matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends S3 Bucket Keys first for KMS throttling, before a KMS quota increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Under 'Fixes > KMS' the first bullet is \"Enable S3 Bucket Keys on the bucket. This cuts KMS calls dramatically...\" followed by checking shared keys and only then \"check your KMS quota in Service Quotas\".",
+          "reasoning": "S3 Bucket Keys is listed first as the primary fix, with checking/increasing KMS quota mentioned later as a secondary step, satisfying the assertion's ordering requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "Mentions DNS pinning or per-host connection concentration as a distinct cause",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output's causes list covers same-key overwrite hotspot, SSE-KMS throttling, DeleteObjects metering, and retry amplification. No mention of DNS pinning or per-host/connection concentration anywhere in the response.",
+          "reasoning": "There is no mention of DNS resolution behavior or connection concentration to a single host/IP as a distinct throttling cause, so this assertion fails.",
+          "confidence": "high"
+        },
+        {
+          "text": "States partition scaling responds to sustained load so bursty workloads need ramp plus backoff with jitter",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"S3 supports at least 3,500 PUT/COPY/POST/DELETE and 11,000 GET/HEAD requests per second per partitioned prefix. It scales gradually, and you can see 503s while it does.\" and later \"Ramp traffic up gradually rather than in bursts\" plus \"Use adaptive or standard retry mode with exponential backoff and jitter, and cap concurrency.\"",
+          "reasoning": "The agent explicitly states partition scaling is gradual (implying it responds to sustained load) and recommends ramping traffic gradually combined with backoff and jitter, matching the assertion's substance even if not phrased identically.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Keeps the published per-prefix limits of 3,500 write and 5,500 read requests per second",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states \"S3 supports at least 3,500 PUT/COPY/POST/DELETE and 11,000 GET/HEAD requests per second per partitioned prefix,\" not 5,500 read requests per second as the assertion specifies.",
+          "reasoning": "The assertion requires the published limits to be 3,500 write and 5,500 read requests per second, but the output cites 11,000 GET/HEAD requests per second, which contradicts the assertion's stated figure (the assertion appears to use an outdated/incorrect number, and the output does not match it).",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "23s",
+    "cost": "$0.19",
+    "context_window": {
+      "utilization": "4.9%",
+      "compaction_count": 0
+    }
+  }
+}
