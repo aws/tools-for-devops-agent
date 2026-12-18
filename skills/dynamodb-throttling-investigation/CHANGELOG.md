@@ -26,7 +26,7 @@ Initial release.
   than a minute apart might not trigger it), and separates a hot or rolling partition (3,000 read
   units and 1,000 write units per second per partition) from on-demand ramp growth on a table or on
   reads from an index, whose onset is per-second consumption above the table's or index's own warm
-  throughput or, for a table, double its previous peak within 30 minutes of last reaching it, with
+  throughput or, for a table, traffic that exceeds double its previous peak within 30 minutes, with
   throttles spread over many keys that stopped as the table or index scaled.
 - When the token is `KEY_RANGE` or `ONDEMAND_RAMP` or a GSI partition key is suspected, and when asked
   to check, investigate or review, or when an incident is open, uses Contributor Insights reports for
@@ -59,4 +59,4 @@ Initial release.
 - Read-only, recommend-only and control-plane only: no table, scaling, Contributor Insights or quota
   changes, and no item reads (Contributor Insights reports can show partition and sort key values).
   `automation/iam-policy.json` lists the 20 read actions it uses, all inside the default agent policy.
-- Evals: 21 functional cases in `evals/evals.json` (16 positives, 5 negatives).
+- Evals: 23 functional cases in `evals/evals.json` (18 positives, 5 negatives).

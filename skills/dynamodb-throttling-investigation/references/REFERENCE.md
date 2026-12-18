@@ -124,9 +124,15 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   This is the skill's composition of four
   documented facts: throttling-key-range-limit-exceeded-mitigation.html defines the reason as
   per-partition throughput limits; that page and throttling-diagnosing-workflow.html list pre-warm
-  capacity as a remedy; on-demand-capacity-mode.html says on-demand instantly accommodates double the
-  previous peak on a table and throttling can occur past double within 30 minutes; new on-demand tables start at
-  4,000 writes per second and 12,000 reads per second.
+  capacity as a remedy; on-demand-capacity-mode.html gives the doubling rule and the 30-minute window that the
+  next bullet quotes; new on-demand tables start at 4,000 writes per second and 12,000 reads per second.
+- on-demand-capacity-mode.html, section "Initial throughput and scaling properties", in its own words:
+  "On-demand capacity mode instantly accommodates up to double the previous peak traffic on a table."
+  "However, throttling can occur if you exceed double your previous peak within 30 minutes." After the
+  example "50,000 reads per second is the previously reached traffic peak.": "We recommend that you either
+  pre-warm your table or space your traffic growth over at least 30 minutes before driving more than
+  100,000 reads per second." And: "If your peak traffic exceeds double the peak, make sure that this growth
+  occurs 30 minutes after you last reached the peak."
 - Pre-warming a table or a GSI is capped by the table-level quota (40,000 units per second by default).
   A pre-warm value that would pass that quota takes the quota prerequisite of section (j) of
   `RULES-AND-FIXES.md`, on its condition there: the quota is raised first and the warm throughput

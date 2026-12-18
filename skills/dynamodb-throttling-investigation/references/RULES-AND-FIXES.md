@@ -82,7 +82,7 @@ not the account-level provisioned quota.
 | `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded`, or, in the on-demand ramp case of section (o), that case's fix |
 | `ONDEMAND_MAX` | `MaxOnDemandThroughputExceeded` | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | on-demand | No. The owner-set `MaxReadRequestUnits` or `MaxWriteRequestUnits` |
 | `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Table-level quota: L-CF0CBE56 reads, L-AB614373 writes, default 40,000 each, adjustable |
-| `ONDEMAND_RAMP` | `KeyRangeThroughputExceeded` on a table, or on reads from an index, when every condition of rule 7 of section (n) holds, its onset condition included; that rule states them in full | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or, for growth past double a table's previous peak, spread it over at least 30 minutes |
+| `ONDEMAND_RAMP` | `KeyRangeThroughputExceeded` on a table, or on reads from an index, when every condition of rule 7 of section (n) holds, its onset condition included; that rule states them in full | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or, for traffic that exceeds double a table's previous peak, space the traffic growth over at least 30 minutes |
 | `INCONCLUSIVE` | no throttling reason and no cause-specific metric in the window | only `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` | any | Not known until the one check that would decide. Escalation packet (`SKILL.md`, Escalation packet and the inconclusive path) |
 | `NOT_A_THROTTLE` | not a table throughput throttle (rule 1 of section (n)) | none | any | No DynamoDB throughput quota increase. Name the real limit and its owner from rule 1 of section (n); another service's quota belongs to `service-quota-check` |
 
@@ -159,8 +159,8 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    of `REFERENCE.md` gives the composition and the documented on-demand rates. Decide it only when all
    hold: on-demand mode; a key-range reason or metric on a table, or on reads from an index; the onset
    condition: per-second consumption at onset above its own `WarmThroughput` (on a new table,
-   typically the launch rates in (e) of `REFERENCE.md`) or, for a table, double its previous peak
-   within 30 minutes of last reaching it; throttles spread over many keys; and throttling that stopped as the table or
+   typically the launch rates in (e) of `REFERENCE.md`) or, for a table, traffic that exceeds double its previous
+   peak within 30 minutes (on-demand-capacity-mode.html; (e) of `REFERENCE.md` quotes its sentences); throttles spread over many keys; and throttling that stopped as the table or
    index scaled. A dominant key makes it `KEY_RANGE`.
 8. **`INCONCLUSIVE`: nothing above decides.** No reason, and none of the eight cause-specific series
    is nonzero with correct dimensions and an active operation, so only aggregates show throttling. Do
@@ -252,8 +252,8 @@ the user applies.
   GSI that outgrew its scaling (the onset condition of rule 7 of section (n)), an `Update` for its `IndexName` in
   `GlobalSecondaryIndexUpdates` carrying `WarmThroughput` with the same two fields
   (API_UpdateTable.html). Warm throughput cannot be decreased once raised, and a proactive increase
-  is billed. Or, for growth past double a table's previous peak, spread the
-  traffic growth over at least 30 minutes. No Service Quotas increase fixes it; state the quota
+  is billed. Or, for traffic that exceeds double a table's previous peak, space the
+  traffic growth over at least 30 minutes (section (e) of `REFERENCE.md` quotes the recommendation). No Service Quotas increase fixes it; state the quota
   prerequisite of section (j) only on its condition there, which needs a known value the change sets.
 - **`INCONCLUSIVE`:** Recommend: the escalation packet (when it goes in: `SKILL.md`, Escalation packet and the
   inconclusive path) and the one check that would decide, from the list at the end of section (p) of
