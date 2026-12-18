@@ -47,7 +47,9 @@ The skill gives the agent five things:
   the likely locus and the trap to avoid. It covers `ThrottlingException`, climbing throttles,
   `InternalServerError`/5xx, `ServiceUnavailableException`, `ModelNotReadyException`,
   `ValidationException`, intermittent timeouts, empty agent responses, empty retrieval, unexplained
-  latency spikes and `TimeToFirstToken` degradation.
+  latency spikes and `TimeToFirstToken` degradation. Three look-alike failures get their own decision
+  trees: request-rate versus token-rate throttling, a guardrail set too tight, and service capacity
+  errors versus account quota limits.
 - **Telemetry readiness.** The LLM-TEL-001..008 checks decide whether triage is even possible. When
   they fail, the skill reports the missing telemetry as the reason the incident is hard to diagnose.
 
@@ -129,6 +131,15 @@ the repo-management files left out.
 - "Throttling is spiking but our config looks right." The signature table matches climbing
   throttles, and Step 6 confirms that client errors dominate. The result is `locus=APPLICATION`,
   with `capacity-and-quota` named as the track that owns quota posture.
+- "We keep getting `ThrottlingException` and retries don't help." The skill reads which applied quota
+  is nearer its limit, requests per minute or tokens per minute, so the quota increase or the
+  `max_tokens` change targets the limit that was hit.
+- "Users get refusals but Bedrock shows no errors." The skill reads the guardrail block share against
+  its baseline and the guardrail change history, and says whether the configuration is too tight or
+  the guardrail is stopping abuse.
+- "We get 503 `ServiceUnavailableException`, can we raise our quota?" The skill checks quota headroom
+  in the same window. A 503 is service capacity, not an account quota, so it prescribes retry with
+  jitter and a cross-Region inference profile instead of an increase.
 - "Our agent is returning empty responses." The skill **binds first**. On `agentcore`, it resolves
   the alias to a version and checks the guardrail's `InvocationsIntervened` and `stopReason`. A
   self-hosted loop has no alias, so the loop's own logs are the source.
