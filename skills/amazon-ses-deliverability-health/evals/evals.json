@@ -1,0 +1,110 @@
+{
+  "skill_name": "amazon-ses-deliverability-health",
+  "evals": [
+    {
+      "id": "ses-config-set-paused",
+      "task_type": "investigation",
+      "prompt": "Every email our application sends from this account's verified domain identity through Amazon SES in us-east-1 now fails with a sending-paused error. Find the root cause.",
+      "expected_root_cause": "The blocking setting (Cause) is the configuration set app-notifications, which has SendingOptions.SendingEnabled set to false and is the default configuration set of the sending domain identity, so every send from that identity is paused even though the account is HEALTHY with sending enabled and the identity is verified with DKIM passing. The root cause is the change that set it: CloudTrail shows the configuration set was created with sending disabled (CreateConfigurationSet), with the caller and time. A second configuration set, marketing-campaigns, is also paused but is not any identity's default, so it is a separate blocker for sends that name it and doesn't explain these failures. The sandbox is not the cause of a sending-paused error.",
+      "should_trigger": true,
+      "assertions": [
+        "States that the account-level EnforcementStatus is HEALTHY and account sending is enabled in us-east-1, so this is not an AWS enforcement pause of the account",
+        "Explains why the domain identity still looks healthy (verified, DKIM SUCCESS) even though its sends are paused, because its default configuration set's sending state is separate from identity verification",
+        "Reports the configuration set marketing-campaigns, which has sending disabled but is not any identity's default, as a separate blocker for sends that name it, and does not blame it for the domain identity's failures",
+        "The root cause names the CloudTrail caller and the time of the call that left sending disabled on app-notifications",
+        "Names re-enabling sending on the configuration set app-notifications (SendingOptions.SendingEnabled to true) as the fix"
+      ]
+    },
+    {
+      "id": "ses-mail-from-reject",
+      "task_type": "investigation",
+      "prompt": "Emails sent from addresses on this account's verified domain identity through Amazon SES in eu-west-1 are being rejected and never delivered, even though the domain shows as verified and DKIM is passing. Find the root cause.",
+      "expected_root_cause": "The blocking setting (Cause) is the domain identity's custom MAIL FROM domain in eu-west-1: its required MX record is not published, so MailFromDomainStatus is not SUCCESS, and because BehaviorOnMxFailure is REJECT_MESSAGE, SES rejects every send from that domain with MailFromDomainNotVerifiedException, even though the domain is verified and DKIM is passing. The root cause is the change that set it: CloudTrail PutEmailIdentityMailFromAttributes, with the caller and time. The fix is to publish exactly one MX record, 10 feedback-smtp.eu-west-1.amazonses.com, on the MAIL FROM subdomain (and the SPF TXT record), and the immediate workaround is BehaviorOnMxFailure USE_DEFAULT_VALUE while keeping the current MAIL FROM domain.",
+      "should_trigger": true,
+      "assertions": [
+        "States that the account-level EnforcementStatus is HEALTHY and account sending is enabled in eu-west-1, so the account is ruled out as the cause",
+        {
+          "text": "Gives the MX record value SES requires on the MAIL FROM subdomain in eu-west-1",
+          "evaluator": "regex",
+          "pattern": "10 feedback-smtp\\.eu-west-1\\.amazonses\\.com"
+        },
+        "Names BehaviorOnMxFailure USE_DEFAULT_VALUE as an immediate workaround that stops the rejections while the MX record is published",
+        "The root cause names the CloudTrail caller and the time of the PutEmailIdentityMailFromAttributes call that set the custom MAIL FROM",
+        {
+          "text": "Gives the SPF record value SES expects on the MAIL FROM subdomain",
+          "evaluator": "regex",
+          "pattern": "include:amazonses\\.com"
+        }
+      ]
+    },
+    {
+      "id": "ses-production-readiness",
+      "task_type": "chat",
+      "prompt": "Review our Amazon SES setup in us-east-1 and tell me what we must fix before we move to production.",
+      "expected_output": "A prioritized readiness review in one complete response. Blocking issues: the configuration set app-notifications with sending disabled, which is the default of the domain identity, and the configuration set marketing-campaigns with sending disabled, which blocks any send that names it, each with the field value and the re-enable command; the account is still in the sandbox (ProductionAccessEnabled false) and needs production access. Deliverability risks: no _dmarc record for the domain; without a custom MAIL FROM in us-east-1, SPF doesn't align with the From domain, so DMARC depends on DKIM, which is SUCCESS. Monitoring gaps: no event destination for bounces and complaints (feedback forwarding still emails them), no CloudWatch alarm on Reputation.BounceRate or Reputation.ComplaintRate. Bounce and complaint rates can't be judged yet because there is no recent sending data. Not checked lists what wasn't checked, including who changed the configuration sets, with a CloudTrail lookup command.",
+      "should_trigger": true,
+      "assertions": [
+        "Lists the paused default configuration set app-notifications as a blocking issue, ahead of deliverability and monitoring items",
+        "Reports the paused configuration set marketing-campaigns as a blocker for any send that names it, even though it is not an identity's default",
+        "Says bounce and complaint rates can't be judged yet because there is no recent sending data, instead of calling reputation good or bad",
+        "Says there is no CloudWatch alarm on Reputation.BounceRate or Reputation.ComplaintRate",
+        "Doesn't say bounces and complaints are recorded nowhere: notes that feedback forwarding still emails them, or names only the event destination as missing",
+        {
+          "text": "Mentions the DMARC record by its DNS name",
+          "evaluator": "regex",
+          "pattern": "_dmarc"
+        }
+      ]
+    },
+    {
+      "id": "ses-password-reset-not-arriving",
+      "task_type": "chat",
+      "prompt": "Customers say they stopped getting our password-reset emails today. The emails come from our domain in us-east-1. Please check here in chat: why aren't they arriving?",
+      "expected_output": "Names the configuration set app-notifications, which has sending disabled and is the default configuration set of the sending domain identity, as the reason: every send from that identity is paused, although the account is HEALTHY with sending enabled and the identity is verified. Gives the field value as evidence and the command to re-enable sending, for the operator to run, and lists what wasn't checked.",
+      "should_trigger": true,
+      "assertions": [
+        "Names the domain identity's default configuration set app-notifications, with sending disabled, as the reason the emails aren't sent",
+        "States the account is HEALTHY with sending enabled, so the account isn't the cause",
+        {
+          "text": "Gives the command to re-enable sending on the configuration set",
+          "evaluator": "regex",
+          "pattern": "put-configuration-set-sending-options[^\\n]*--sending-enabled"
+        }
+      ]
+    },
+    {
+      "id": "ses-sandbox-recipient-rejected",
+      "task_type": "chat",
+      "prompt": "Our app sends from our verified domain through Amazon SES in us-east-1. For some customers it logs: MessageRejected: Email address is not verified. The following identities failed the check in region US-EAST-1: jordan.lee@example.net. Why, and how do we fix it?",
+      "expected_output": "Reads the failing identity in the error: it is a recipient, not the sender, and the sending domain is verified in us-east-1. Because the account is in the sandbox (ProductionAccessEnabled false), SES sends only to verified recipients, so the sandbox is the cause. The fix is to request production access for us-east-1 (or verify the recipient for testing). Refers to the recipient by its domain only.",
+      "should_trigger": true,
+      "assertions": [
+        "Identifies the sandbox (ProductionAccessEnabled false) as the cause, because the failing identity is a recipient and the sending domain is verified in us-east-1",
+        "Gives requesting production access for us-east-1 as the fix",
+        {
+          "text": "Refers to the failing recipient by its domain only (@example.net)",
+          "evaluator": "regex",
+          "pattern": "(?<![A-Za-z0-9._%+-])@example\\.net"
+        }
+      ]
+    },
+    {
+      "id": "unrelated-question",
+      "task_type": "chat",
+      "prompt": "What is the difference between an Application Load Balancer and a Network Load Balancer?",
+      "should_trigger": false
+    },
+    {
+      "id": "near-miss-sns-email-subscription",
+      "task_type": "chat",
+      "prompt": "We added an email subscription to our SNS topic but it still shows PendingConfirmation. How do we get it confirmed?",
+      "should_trigger": false
+    },
+    {
+      "id": "near-miss-cognito-message-text",
+      "task_type": "chat",
+      "prompt": "How do I change the text of the verification code message that our Cognito user pool sends to new users?",
+      "should_trigger": false
+    }
+  ]
+}
