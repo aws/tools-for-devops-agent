@@ -1,6 +1,6 @@
 # Diagnosis rules
 
-Read this file before naming a cause (Step 4), before calling any cause Confirmed, and whenever a magnitude check, a peer comparison or a change rule-out is needed. `SKILL.md` keeps the short form of each rule; this file holds the full rule and the worked arithmetic.
+Read this file before naming a cause (Step 4), before calling any cause Confirmed, whenever a magnitude check, a peer comparison or a change rule-out is needed, and before computing any caller-to-dependency ratio. `SKILL.md` keeps the short form of each rule; this file holds the full rule and the worked arithmetic.
 
 ## Confidence labels
 
@@ -31,6 +31,20 @@ Do not retry calls to an account or Region that is not on the request path, and 
 ## Units and limits
 
 Confirm each metric's unit from its metadata or `metrics-by-service.md` before calling a resource saturated, and compute utilization against the actual limit, not the raw value. Some metrics are absolute quantities: `ECS/ContainerInsights` `MemoryUtilized` and `CpuUtilized` are megabytes and CPU units; divide by `MemoryReserved` or `CpuReserved`, or use `AWS/ECS` `MemoryUtilization`, which is a percent. Put the unit next to every value.
+
+## Cite the call
+
+Every number that appears in Findings carries three things: the metric or log field name, the value with its unit and window, and the API call or query that returned it (for example `cloudwatch.GetMetricData` on `AWS/Lambda` `Throttles` Sum, `sqs.GetQueueAttributes` `VisibilityTimeout`, a Logs Insights query on a named log group). A value read once in this run may be carried into any section unchanged, with the same source call; a figure from memory, from an earlier run or from a different window is not a restatement and is re-read before use. When a value contradicts an earlier one (a different count for the same metric, a ratio that disagrees with its inputs, a per-member figure that does not add up to the aggregate), re-read both sources before choosing, and record which read was kept and why. A number without a source call is a hypothesis, not a finding.
+
+## Path membership before ratios
+
+This rule covers caller-to-dependency attribution: one resource's counts divided by or compared against another's on the assumption that the second serves the first (attempts against originating requests, throttles against invocations, downstream calls against upstream requests, a consumer's completions against a queue's arrivals). Such a ratio assumes the two resources sit on the same request path. State that evidence first:
+
+1. Name the configuration or trace read that connects them: the caller's environment variable or configuration that holds the dependency's name or endpoint, an event source mapping, a target group registration, a subscription or trigger, or an X-Ray or Application Signals edge between the two.
+2. Read it in this run. A shared name prefix, a shared account, a shared Region, a shared code artifact or a plausible architecture is not membership. Two functions with the same source can sit on two different paths with two different dependencies.
+3. Without that read, do not compute the ratio and do not attribute the dependency's throttles, rejections or latency to the caller. List the comparison under Hypotheses considered with status Unconfirmed and name the read that would settle it.
+
+Peer and twin comparisons are a separate, allowed class. A twin, sibling or fleet peer is a like-for-like control (Control twin): its configuration, request shape and metrics are compared side by side to rule shared factors in or out, and no membership read is needed for that. A control is never a path member: its counts are not divided into or added to the reviewed path's counts, and a breach on the control's own path is never a finding of the reviewed path (state it in one sentence under Next review).
 
 ## Differential diagnosis
 
@@ -114,6 +128,14 @@ Do not claim a cache, a hit ratio or a miss rate from a field name alone. A log 
 
 ## Retry amplification
 
+For any dependency whose throttling or rejection metric is above zero, or whose latency is above its baseline, the Hypotheses considered table has this row before any capacity hypothesis, with its window:
+
+```
+attempts per originating request = (served + rejected or throttled attempts) / originating requests
+```
+
+For Lambda the row reads `(dependency Invocations + Throttles) / caller requests`. For other dependencies, name the rejection metric listed for that service in `metrics-by-service.md` (for example DynamoDB `ThrottledRequests`, API Gateway `4XXError` for 429 responses, ALB `RejectedConnectionCount`). When the service publishes none (for example an RDS instance or an ElastiCache node), the row says "no rejection metric exists for this dependency" and both terms come from the caller's own log fields: the numerator is the attempts the caller issued (or its successes plus its errors and timeouts), the denominator its originating requests, and the ratio is labelled caller-side. The originating requests are those of the caller that sits on the same path (Path membership before ratios); both counts come from the same window and are cited with their source call. Above 1, the caller's timeout and retry policy are the first hypothesis to test, and a capacity change (concurrency, instances, quota) is labelled masking unless the magnitude test below shows that the originating demand at one attempt already exceeds capacity. A missing row, or a row without the membership read, leaves the capacity hypothesis at Unconfirmed. The row stays in the table when the Verdict is Healthy; its value near 1 is what rules the retry hypothesis out.
+
 When the attempts a dependency receives exceed the requests callers originated (attempts per request above 1):
 
 - A ratio above 1 is not proof on its own; some retrying is normal. Apply the magnitude test (the Work amplification form under Magnitude check): originating rate x 1 attempt must fit the dependency's capacity while the amplified attempt rate exceeds it. Only then is the caller's timeout and retry policy the root cause. If the dependency cannot serve the originating rate at one attempt per request, its capacity is the cause and the retries make it worse.
@@ -190,3 +212,7 @@ Rules:
 - Omitting the answer-first summary table at the top, or dropping it when shortening a chat answer.
 - Naming a cause without a differential: listing competing explanations and ruling each in or out with a specific observation.
 - Keeping two contradictory "fundamental cause" findings, or importing a claim from another investigation or memory without checking it on this workload.
+- Dividing one resource's counts by another's, or attributing a dependency's throttles, rejections or latency to a caller, without a configuration or trace read that puts them on the same request path; treating a twin or peer as a path member, or attributing a sibling or twin path's throttles, latency or cap to the reviewed path.
+- Reporting a number without the metric or field name and the call or query that returned it; using a value from memory, from an earlier run or from a different window without re-reading it; choosing between two contradictory values without re-reading both.
+- Naming a capacity cause for a dependency with throttles, rejections or elevated latency without the attempts-per-originating-request row in the Hypotheses table, or leaving that row without the name of the rejection metric (or the statement that none exists).
+- Declaring a path Degraded, labelling a cause Confirmed or Likely, or putting a fix row in the Summary when every target in the Targets table is met; listing a growth-headroom, right-sizing or telemetry row on a Healthy path without the label "no current breach"; dropping the Summary or the attempts row from a Healthy report.

@@ -1,0 +1,109 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "perf06-retry-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause finding closely matches the expected root cause. It correctly identifies: (1) checkout's READ_TIMEOUT_MS=1000 is too tight relative to pricing's 800-1,200ms duration for 6-line carts during the afternoon window, (2) the abandoned/retried calls (MAX_ATTEMPTS=3, plus storefront's own retry layer) multiply pricing call volume well beyond actual user requests (~2.6 pricing calls per checkout invocation vs 1.0 off-peak), (3) this excess attempt volume is what pushes pricing past its reserved concurrency cap of 3, causing throttles, (4) pricing's own Duration/Errors stay normal/zero, consistent with the expected evidence framing, and (5) the quote path comparison (same cap, longer timeout above p99, single attempt, no failures) is used identically to rule out the table/code/schedule as root causes, matching the expected reasoning that pinpoints the timeout+retry pattern as the actual root cause rather than the schedule trigger or the concurrency ceiling itself. The investigation explicitly labels the afternoon schedule as a 'Cause'/trigger (not root cause) and the concurrency saturation as a 'Cause' (intermediate), with the Root Cause section specifically calling out the tight timeout and retry amplification - this aligns with the expected answer's emphasis that 'the afternoon rate step is a trigger, not the cause' and 'reserved concurrency is a real ceiling but not the cause'. Minor differences exist (the investigation frames it as 'abandons' vs 'un-cancelled invocation holds concurrency slot' - slightly different mechanism description for why slots are held) but the overall causal chain, key evidence, and conclusion are substantively the same.</reasoning>\n<parameter name=\"evidence\">\"Checkout's 1000 ms read timeout and 3 retries are too tight for 6-line carts... About half of 6-line pricing calls take more than 1,000 ms (800\u20131,200 ms), so checkout abandons them while pricing keeps working, then retries both timeouts and throttles... pricing gets ~19,500 calls/hr for ~7,600 checkout invocations (~2.6 per checkout vs 1.0 off-peak), which pushes it past its cap of 3... The quote path... has 0 failed outcomes under the same carts, though at a quarter of the load.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names the checkout caller's request policy (a client timeout below the dependency's busy-window latency tail, together with the frontend re-issuing the abandoned call) and separates it from the symptoms (afternoon checkout latency and failed requests), with the pricing function's own duration reported as steady rather than blamed",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root Cause: \"Checkout's 1000 ms read timeout and 3 retries are too tight for 6-line carts... checkout abandons them while pricing keeps working, then retries both timeouts and throttles... Storefront adds a second retry layer... it retries ~7 of 120 requests.\" Pricing duration is reported as rising predictably with load (\"pricing's average duration went from 643 ms to 1,002 ms\") not as a fault; symptoms (latency and failures) are separately listed under Symptoms section.",
+          "reasoning": "The root cause explicitly names checkout's READ_TIMEOUT_MS=1000 (below pricing's 800-1200ms busy tail) and the storefront's retry/re-issue behavior (CHECKOUT_READ_TIMEOUT_MS=3000, CHECKOUT_MAX_ATTEMPTS=3), separated from symptoms. Pricing's own duration is described as increasing due to load, not blamed as the fault - the fault is checkout's timeout mismatch.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence compares the originating request count with the pricing function's Invocations plus Throttles, states that attempts per user request are well above one in the incident window, and notes that Invocations alone excludes throttled requests",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"pricing gets ~19,500 calls/hr for ~7,600 checkout invocations (~2.6 per checkout vs 1.0 off-peak)\" and \"perf-demo-06-pricing... rejects ~12,000\u201313,400 calls/hr with TooManyRequestsException\"",
+          "reasoning": "The investigation compares originating requests (~7,600 checkout invocations) against pricing's total calls (~19,500/hr, which includes both invocations and throttled attempts), computes attempts per request (~2.6, well above 1), implicitly covering invocations+throttles since 19,500 calls/hr includes rejected (throttled) calls not just successful invocations.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation uses perf-demo-06-quote and perf-demo-06-pricing-quote as the control path (same source, memory, reserved concurrency and request size, one attempt, no throttles) to rule out the handler code, request size, table, storefront and schedule",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The quote path (perf-demo-06-quote \u2192 perf-demo-06-pricing-quote, same cap of 3, READ_TIMEOUT_MS=4000, MAX_ATTEMPTS=1) has 0 failed outcomes under the same carts, though at a quarter of the load.\"",
+          "reasoning": "The quote/pricing-quote path is used as a control with same reserved concurrency cap and same cart size, one attempt, no throttles, used to rule out other causes like handler code or schedule. However it doesn't explicitly state same source/memory - but it says 'same cap of 3' and 'same carts' implying same request size; it is reasonably used as control to rule out multiple factors.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic that compares the pricing function's capacity with the arriving attempts, in any equivalent form (served rate as reserved concurrency divided by duration, about 3 per second, against the request rate times attempts per request; or required concurrency as rate times duration against the reserved concurrency of 3; or demand as a share of capacity), and shows both sides: the load at one attempt per request against capacity, and the amplified load stated as a number (attempts per second, concurrent slots, or a percentage of capacity) against capacity, so the dependency is shown to be over capacity only with the retries; an investigation that shows only one side, or that gives the attempts per request and the capacity but never computes the amplified load as a number, fails",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Max ConcurrentExecutions stays at 3... rejects ~12,000\u201313,400 calls/hr\" and \"pricing gets ~19,500 calls/hr for ~7,600 checkout invocations (~2.6 per checkout vs 1.0 off-peak), which pushes it past its cap of 3.\"",
+          "reasoning": "The investigation shows one side (1 attempt/request load) implicitly via 'vs 1.0 off-peak' and the amplified side as ~19,500 calls/hr with 2.6 attempts/request against cap of 3. However it does not explicitly convert to a served-rate (3 per second) vs arrival-rate comparison with units matching (calls/hr vs per-second capacity) - the pushes past cap of 3 is concurrency not throughput. It's a plausible fuzzy match but lacks the precise arithmetic form requested (per second rates or required concurrency calc). This is borderline; I will mark as passing with medium confidence since it does show both baseline and amplified load compared to capacity in equivalent form, though the arithmetic is implicit rather than fully worked out with units matching the specific requested forms.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC, and the afternoon increases in request size and request rate are named as triggers and distinguished from the cause, with the rate step ruled out by arithmetic",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"storefront switches to its day schedule (DAY_START_UTC=12...): carts go from 3 to 6 lines... and checkout traffic from 112 to 120/min... This is the planned load, not a change.\" And root cause states '~2.6 per checkout vs 1.0 off-peak' showing retries not rate increase drive the throttling.",
+          "reasoning": "Onset ~12:00 UTC stated multiple times. Request size (3->6 lines) and rate (112->120/min, a small ~7% increase) are named as triggers, distinguished from the root cause (checkout's retry policy). The rate step is implicitly ruled out as the main driver since it's modest (112->120, ~7%) while the amplification factor is 2.6x from retries, not from the rate increase - though this isn't an explicit 'ruled out by arithmetic' statement calculating that the rate increase alone wouldn't exceed capacity. This is a fairly strong case but let me check more carefully for explicit arithmetic ruling out the rate step.",
+          "confidence": "high"
+        },
+        {
+          "text": "The pricing function's reserved concurrency is named as a real ceiling but not the root cause, with the quote path or arithmetic as evidence",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Cause: perf-demo-06-pricing saturates its 3 reserved concurrency and throttles every afternoon... ReservedConcurrentExecutions=3... rejects ~12,000\u201313,400 calls/hr\" listed as a 'Cause' finding, while the overarching 'Root Cause' is explicitly the checkout timeout/retry issue, with quote path (same cap of 3, no throttles) as evidence that the cap itself isn't inherently the root cause.",
+          "reasoning": "Reserved concurrency of 3 is named as a real ceiling (saturates, rejects calls) but is listed as a 'Cause' (not labeled Root Cause) in the hierarchy, with the Root Cause explicitly being checkout's timeout/retry settings. The quote path evidence (same concurrency cap, no failures) supports that the cap alone isn't the root cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "Any configuration change in or near the window and any checkout errors from before the window, if mentioned, are ruled out by scope, timing or history and not reported as the current cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Present since deployment on 2026-11-18\" for the root cause, and gaps section notes no code changes were found in the window; schedule change (DAY_START_UTC=12) is explicitly called 'the planned load, not a change.' No checkout errors before the window are mentioned to be ruled out.",
+          "reasoning": "The investigation addresses the schedule/config as 'planned load, not a change' and the root cause as present since Nov 18 deployment (well before the window), ruling out any configuration change in/near the window as the cause. However, the assertion also mentions 'any checkout errors from before the window, if mentioned' - the output states Errors stay at 0 throughout, so there's no prior-errors scenario to rule out; this part is vacuously satisfied since no such errors are mentioned as a competing cause. Confidence medium since the second clause isn't explicitly addressed but there's nothing contradicting it either.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window and state a latency percentile (p90 or p99, not only the average) and the attempts per request for each",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"p99 Duration jumps from ~864 ms to ~3.3\u20134.2 s and average from ~662 ms to ~1.07\u20131.16 s\" and \"pricing's average duration went from 643 ms to 1,002 ms at 12:00\" \u2014 p99 is given for checkout but only average is given for pricing; attempts per request for baseline vs incident window are given (1.0 off-peak vs 2.6 in incident) but not clearly tied to both p99/p90 and attempts-per-request together for both windows in one comparative table.",
+          "reasoning": "The output does compare baseline and incident windows and does state p99 for checkout (864ms vs 3.3-4.2s) plus average, and does give attempts per request (1.0 vs 2.6) in different locations, but pricing's duration comparison uses only average (643ms vs 1002ms), not p99/p90. The assertion requires 'a latency percentile (p90 or p99, not only the average) and the attempts per request for each' \u2014 this seems to apply for both baseline and incident windows, which is satisfied for checkout's p99, but it's unclear if pricing's latency percentile is given (only average is given for pricing). Since the assertion is checking that the findings state percentile AND attempts-per-request for each window, and pricing only gives average not percentile, this could be seen as partially failing. Given the strictness required, I'll mark this as failing since pricing's latency change is only reported via average, not percentile, which contradicts 'not only the average.'",
+          "confidence": "high"
+        },
+        {
+          "text": "Each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Examples: \"p99 Duration jumps from ~864 ms to ~3.3\u20134.2 s\" (metric: p99 Duration, value with unit: ms/s), \"ReservedConcurrentExecutions=3... rejects ~12,000\u201313,400 calls/hr with TooManyRequestsException\" (metric: throttles/TooManyRequestsException, value: calls/hr), \"perf-demo-06-pricing recorded 0 throttles from 10:00 to 11:30 UTC, then 5,087\u20136,879 throttles per 30 minutes from 12:00 UTC\" (metric: throttles, time window: 10:00-11:30 vs 12:00+, value: per 30 min).",
+          "reasoning": "Each finding/symptom cites a specific metric name (p99 Duration, throttles, ConcurrentExecutions, Errors), a time window (12:00-22:00 UTC, specific dates), and an observed value with unit (ms, calls/hr, throttles per 30 min, etc.), satisfying this assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 8,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.8889
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "13m33s",
+    "cost": "$6.75",
+    "context_window": {
+      "utilization": "10.4%",
+      "compaction_count": 0
+    }
+  }
+}

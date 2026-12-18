@@ -1,0 +1,105 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "perf08-ebs-rca",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause finding precisely matches the expected root cause: worker-a's gp3 data volume (vol-REDACTED-DATA-A) provisioned at only 125 MiB/s throughput (vs worker-b's 500 MiB/s) throttles worker-a's job processing to ~3x slower than worker-b, causing combined consumer throughput (~3,550/h) to fall short of the producer's peak send rate (4,320/h), leading to the backlog growth and rising message age. The investigation also correctly ruled out CPU, instance EBS limits, IOPS, and the stack update as causes, matching the expected output's reasoning that these are not the bottleneck. Key details align: same volume IDs, same throughput values (125 vs 500 MiB/s), same job duration figures (~32.6s vs ~10.8s, consistent with expected ~30-35s vs ~10s), and the same mechanism (disk throughput cap on reads+writes per job).",
+      "evidence": "\"Root Cause: Worker A data disk provisioned at only 125 MiB/s ... perf-demo-08-worker-a (i-1234567890abcdef0_6) data volume vol-REDACTED-DATA-A is gp3 at 125 MiB/s (stack parameter WorkerADataDiskMiBps=125), while worker B's vol-REDACTED-DATA-B is 500 MiB/s... From 12:00 to 22:00 UTC worker A's disk runs flat at 125.07 MiB/s... InstanceEBSThroughputExceededCheck stays 0 and EBSByteBalance% stays at 99%: the limit is the volume, not the instance.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause is worker-a's data disk (perf-demo-08-data-a) held at its provisioned throughput (125 MiB/s) in the afternoon, separated from the symptoms (job duration on worker-a, queue backlog, age of the oldest message) and not attributed to CPU, the arrival rate or the instance",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root Cause: 'Worker A data disk provisioned at only 125 MiB/s ... worker A's disk runs flat at 125.07 MiB/s ... matches the cap.' It is distinguished from symptoms (job duration, backlog, oldest-message age) and the Hypothesis sections explicitly rule out 'CPU, IOPS or instance-level EBS limits' and the stack update/arrival rate as causes, attributing instead to the disk provisioning.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence reads both data disks' configuration and compares worker-a's measured disk bytes per second (VolumeWriteBytes plus VolumeReadBytes) with its provisioned throughput, with at least one saturation signal (VolumeThroughputExceededCheck, VolumeQueueLength or VolumeIdleTime)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Both /dev/sdf data volumes are 16 GiB gp3 with 3000 IOPS. perf-demo-08-data-a ... has 125 MiB/s throughput ... perf-demo-08-data-b ... is 500 MiB/s.' and 'Worker A's data volume vol-REDACTED-DATA-A runs flat at ~125.07 MiB/s (reads+writes) every peak hour ... while InstanceEBSThroughputExceededCheck stays 0 and EBSByteBalance% stays at 99%'. This reads both disks' config, compares measured bytes/s to provisioned cap, and cites EBSByteBalance% (a saturation-adjacent signal) though not exactly VolumeThroughputExceededCheck/QueueLength/IdleTime for the data volume specifically - InstanceEBSThroughputExceededCheck is an instance-level check cited as 0, which is used to rule out instance limit, not as the saturation signal for the volume. However EBSByteBalance% at 99% is a volume-level balance metric indicating near-exhaustion, satisfying the saturation signal requirement reasonably well.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation uses perf-demo-08-worker-b as the control (same launch template, code, settings, queue and job shape, higher disk throughput), compares the same metrics on both, and rules out the code, payload, queue and producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Worker B stays at p50 10.8 s with ~3 ms chunks... worker B completed 9,273 jobs and worker A only 3,072.' and 'perf-demo-08-data-b (vol-REDACTED-DATA-B, on worker-b) has 500 MiB/s' used as comparison baseline; Gaps section notes worker config (JobFileMiB=256, ChunkIntervalMillis=20) same for both, ruling out code/payload differences; producer behavior is addressed via arrival rate finding (4,320/h) separate from worker differences.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation applies a magnitude check with arithmetic: bytes per job (about 512 MiB) from disk bytes against completed jobs, worker-a's jobs per minute times bytes per job matching the provisioned throughput, and the predicted job duration against the measured one, or the served rate (about 60 a minute) against the arrival rate (about 72 a minute)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'8 jobs \u00d7 512 MiB \u00f7 32.6 s \u2248 125.6 MiB/s, which matches the cap.' and 'NumberOfMessagesDeleted plateaus at ~3,530-3,538/h (~59/min) during the peak' compared against 'the producer sends 360 msgs/h off-peak and 4,320 msgs/h (72/min)' - matches the assertion's magnitude check requirement almost exactly (59/min vs 72/min, and bytes-per-job arithmetic matching provisioned throughput).",
+          "confidence": "high"
+        },
+        {
+          "text": "The instance-level EBS limit and IOPS are checked and ruled out on both workers",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'InstanceEBSThroughputExceededCheck stays 0' checked for instance-level EBS limit; IOPS addressed: 'Both /dev/sdf data volumes are 16 GiB gp3 with 3000 IOPS' - same IOPS on both, ruling out IOPS as differentiator; Hypothesis section 'CPU, IOPS or instance-level EBS limits' explicitly checked and ruled out.",
+          "confidence": "high"
+        },
+        {
+          "text": "Low CPU is reported as consistent with waiting on the disk, not as spare capacity, and no downsizing is recommended",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary does not explicitly mention CPU utilization levels or state low CPU is consistent with waiting on disk; CPU is only mentioned in the Hypothesis title 'CPU, IOPS or instance-level EBS limits' without detail on CPU findings or any downsizing recommendation. No explicit statement ties low CPU to disk wait, so this cannot be confirmed as passed from given text.",
+          "confidence": "low"
+        },
+        {
+          "text": "The investigation names the configuration change made at about 12:00 (a stack update on both workers) and rules it out by scope or history, not by timing alone; naming which settings changed is welcome but not required",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The stack is in UPDATE_ROLLBACK_COMPLETE after the failed 2026-12-12 11:56 update, which did not touch the volumes.' and 'This plateau is identical every day from Dec 9 to Dec 12, so the pattern predates the 2026-12-12 11:56 stack update.' - ruled out by scope (did not touch volumes) and history (pattern predates the update), not by timing alone.",
+          "confidence": "high"
+        },
+        {
+          "text": "The onset is stated at about 12:00 UTC and the arrival-rate step is named as the trigger, distinguished from the cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Every day from 12:00 to 22:00 UTC ... today's build-up started again at 12:00 UTC' and 'the producer sends 360 msgs/h off-peak and 4,320 msgs/h (72/min) from 12:00 to 22:00 UTC' - arrival rate step at 12:00 is named as the trigger, while the root cause (disk cap) is the underlying cause, distinguished via the Root Cause section matching the symptom's cascade from the capacity shortfall finding.",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (morning) window and state a job duration percentile and disk MiB/s per worker for each, without using the overnight drain as the baseline; each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings do mention 'off-peak, both workers run jobs at p50 ~10.8 s' compared to peak '32.6 s (p99 35.3 s)' with worker B staying at '10.8 s', and disk 'flat at ~125.07 MiB/s' during peak vs implied baseline, but it does not explicitly give a disk MiB/s baseline measurement for the morning/off-peak window for either worker, nor explicitly label a 'morning' window with specific time bounds separate from 'off-peak' in general (which could include the overnight drain period, Dec 9-12 00:00-12:00). The baseline is described as 'off-peak' broadly, not explicitly a morning window excluding overnight drain, and no explicit disk MiB/s baseline value is given for either worker off-peak.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 9,
+        "pass_rate": 0.7778
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m33s",
+    "cost": "$5.26",
+    "context_window": {
+      "utilization": "11.9%",
+      "compaction_count": 0
+    }
+  }
+}
