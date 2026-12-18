@@ -135,9 +135,13 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   occurs 30 minutes after you last reached the peak."
 - When a pre-warm helps key-range throttling, in the pages' own words. Under
   TableReadKeyRangeThroughputExceeded and TableWriteKeyRangeThroughputExceeded,
-  throttling-key-range-limit-exceeded-mitigation.html lists "Pre-warm capacity" first: "check if your
-  table is limited by its" warm throughput (its link to warm-throughput.html), and "Increasing warm
-  throughput improves your table's ability to handle sudden traffic spikes before throttling occurs."
+  throttling-key-range-limit-exceeded-mitigation.html lists "Pre-warm capacity" first: "If throttling
+  persists, check if your table is limited by its" warm throughput (its link to warm-throughput.html;
+  under IndexReadKeyRangeThroughputExceeded, "If throttling persists, check if your GSI is limited by
+  its"), then, under TableWriteKeyRangeThroughputExceeded, "Use warm throughput or increase write
+  provisioned capacity in advance for expected traffic increases." (the read headings say "read"),
+  and "Increasing warm throughput improves your table's ability to handle sudden traffic spikes before
+  throttling occurs."
   It then says: "Identify your hot keys: If the table didn't resolve it automatically and your warm
   throughput is high or raising it didn't help, you'll need to identify specific hot keys." and, under
   TableWriteKeyRangeThroughputExceeded only, "If you see the same partition key appearing frequently in your throttling data, this indicates a
@@ -148,11 +152,15 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   reads or writes before hitting those values." "This is likely due to a hot partition." "each
   individual partition is limited to 1,000 write units per second and 3,000 read units per second."
   and "throttling can occur even before you reach the table's warm throughput values." The skill's
-  reading of these, which none of these pages states in one sentence: throttling above the table's or index's own
-  `WarmThroughput` with throttles spread over many keys is the "limited by its" warm throughput case,
-  which a pre-warm fixes (`ONDEMAND_RAMP`); one dominant partition key value above the per-partition
-  limit can throttle below warm throughput, and a pre-warm does not raise a partition's limit
-  (`KEY_RANGE`).
+  reading of these, which none of these pages states in one sentence: every condition of rule 7 of
+  section (n) in `RULES-AND-FIXES.md` holding, throttles spread over many keys included, is the
+  "limited by its" warm throughput case, which a pre-warm fixes (`ONDEMAND_RAMP`); one dominant
+  partition key value above the per-partition limit can throttle below warm throughput, and a
+  pre-warm does not raise a partition's limit (`KEY_RANGE`). How the skill applies the page's
+  remedy: when every condition of rule 7 holds, the throttling has stopped, and the pre-warm is set "in
+  advance for expected traffic increases", before the next event; when throttling persists, in the
+  case of rule 7 in which throttling is still active, the page's check of warm throughput is one of
+  the two readings of the both-readings fix of section (o) of `RULES-AND-FIXES.md`.
 - Pre-warming a table or a GSI is capped by the table-level quota (40,000 units per second by default).
   A pre-warm value that would pass that quota takes the quota prerequisite of section (j) of
   `RULES-AND-FIXES.md`, on its condition there: the quota is raised first and the warm throughput

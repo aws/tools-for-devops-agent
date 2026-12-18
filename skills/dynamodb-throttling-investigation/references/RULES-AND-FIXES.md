@@ -161,12 +161,14 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    condition: per-second consumption at onset above its own `WarmThroughput` (on a new table,
    typically the launch rates in (e) of `REFERENCE.md`) or, for a table, traffic that exceeds double its previous
    peak within 30 minutes (on-demand-capacity-mode.html; (e) of `REFERENCE.md` quotes its sentences); throttles spread over many keys; and throttling that stopped as the table or
-   index scaled. A dominant key makes it `KEY_RANGE`. When every other condition holds but the key spread
-   cannot be read (Contributor Insights off and no other key data, so `SKILL.md` Step 5 reports the key
-   as not determinable), rule 7 does not hold and the verdict line carries `KEY_RANGE`, as the `KEY_RANGE`
-   row of section (j) gives it when the `ONDEMAND_RAMP` row does not hold; its fix in section (o) then names both readings. This needs a read or a pasted context
-   that shows Contributor Insights off; a described symptom keeps the pattern's token (`SKILL.md`, Verdict
-   discipline).
+   index scaled. A dominant key makes it `KEY_RANGE`. Two cases also fail rule 7 while every other
+   condition holds: the key spread cannot be read (no key data for the window: Contributor Insights
+   off, its rules created after the window, its report read denied, or its state not given), or the
+   throttles are spread over many keys but throttling is still active at the window's end. In either
+   case rule 7 does not hold and the verdict line carries `KEY_RANGE`, as the `KEY_RANGE` row of section
+   (j) gives it when the `ONDEMAND_RAMP` row does not hold; its fix is the both-readings fix of section
+   (o). This needs a read or a pasted context; a described symptom keeps the pattern's token
+   (`SKILL.md`, Verdict discipline).
 8. **`INCONCLUSIVE`: nothing above decides.** No reason, and none of the eight cause-specific series
    is nonzero with correct dimensions and an active operation, so only aggregates show throttling. Do
    not infer the class from `WriteThrottleEvents`, `ReadThrottleEvents` or `ThrottledRequests` alone.
@@ -183,9 +185,8 @@ the user applies.
   four-part answer, as not the fix). Nor does a pre-warm: for one dominant partition key value, never
   offer a pre-warm or warm throughput as the fix, because a hot partition can throttle "even before you
   reach the table's warm throughput values" (warm-throughput-scenarios.html; section (e) of
-  `REFERENCE.md` quotes the pages). The key-range page lists a pre-warm first, to check whether the table is
-  "limited by its" warm throughput, which the skill reads as every condition of rule 7 of section (n)
-  holding, throttles spread over many keys included: that is `ONDEMAND_RAMP` and its fix. Recommend: for one hot key, write sharding expands the key space. A random suffix
+  `REFERENCE.md` quotes the pages and says how the skill applies the key-range page's pre-warm
+  remedy). Recommend: for one hot key, write sharding expands the key space. A random suffix
   appends a number from a fixed range to the partition key value, for example `1` to `200` after a
   date (bp-partition-key-sharding.html: `2014-07-09.1` through `2014-07-09.200`); writes spread across partitions, but reading one day
   means a `Query` for every suffix and merging the results. A calculated suffix derives the number
@@ -194,13 +195,24 @@ the user applies.
   use half the read units. Rolling hot partition: rate-limit `Scan` reads below 3,000 read units per
   second per key range with parallel (segmented) scans, and rate-limit writes made in key order below
   1,000 write units per second per key range. Long term: a higher-cardinality partition key, which
-  means migrating the data. Key spread not read (the case that rule 7 of section (n) sends here): do not
-  give write sharding or a key redesign as the fix. Name the two readings, `KEY_RANGE` for one
-  dominant key and `ONDEMAND_RAMP` for throttles spread over many keys, and the check that decides
-  between them: the key spread, from Contributor Insights in throttled keys mode, which the user enables before the
-  next event because rules created after the window cannot show it (section (i) of `REFERENCE.md`).
-  Then give each reading's fix: for one dominant key, the hot-key fix above; for a wide spread, the
-  `ONDEMAND_RAMP` fix.
+  means migrating the data.
+  Both-readings fix (the two cases that rule 7 of section (n) sends here): do not give write sharding
+  or a key redesign as the fix, and do not call the throttle a hot key. Name the two readings that fit
+  and the check that decides between them, then give each reading's fix. In these cases the token's
+  fix in this section is both readings' fixes, so a requested change that is one reading's fix is not
+  a different fix in part 3 of `SKILL.md`'s four-part answer: write it out as the fix if that reading
+  holds. The readings and the check for each case:
+  - Key spread not read: one dominant key (`KEY_RANGE`, with the hot-key fix above) or throttles
+    spread over many keys (`ONDEMAND_RAMP`, with the `ONDEMAND_RAMP` fix). The check: the key spread,
+    from Contributor Insights in throttled keys mode, which the user enables before the next event
+    because rules created after the window cannot show it (section (i) of `REFERENCE.md`).
+  - Throttling still active with throttles spread over many keys: an on-demand ramp still in
+    progress, whose fix is the key-range page's remedy, "If throttling persists, check if your table
+    is limited by its" warm throughput (section (e) of `REFERENCE.md`), so check `WarmThroughput` and
+    raise it with the `UpdateTable` change of the `ONDEMAND_RAMP` fix; or a rolling hot partition from
+    key-ordered access (section (i) of `REFERENCE.md`), with the rolling hot partition fix above. The
+    check: whether the throttled keys move through the key order, and whether throttling stops as the
+    table or index scales.
 - **`PROVISIONED`:** Recommend: raise `ReadCapacityUnits` or `WriteCapacityUnits` on the named table, or on the
   named GSI through `GlobalSecondaryIndexUpdates`, with `UpdateTable`; `ProvisionedThroughput` carries
   both `ReadCapacityUnits` and `WriteCapacityUnits` (API_ProvisionedThroughput.html: each "Required:
@@ -244,10 +256,11 @@ the user applies.
   condition of rule 7 of section (n), with throttles spread over many keys that stopped as the
   GSI scaled, the fix is instead the GSI form of the `ONDEMAND_RAMP` fix below: a pre-warm of the
   GSI's `WarmThroughput` (its `WriteUnitsPerSecond`). When one GSI key dominates, the key redesign
-  stays the fix. When such a GSI meets every other condition but its key spread cannot be read, do not
-  give the key redesign as the fix: name both readings and the check that decides, the GSI's most
-  accessed keys (section (i) of `REFERENCE.md`), then each reading's fix, as the `KEY_RANGE` fix above
-  does for a key spread not read.
+  stays the fix. When such a GSI meets every other condition but its key spread cannot be read (no
+  key data for the window, as rule 7 of section (n) lists it, from a read or a pasted context), give
+  the both-readings fix of the `KEY_RANGE` line above: one dominant GSI key (the key redesign) or
+  throttles spread over many keys (the GSI pre-warm), and the check that decides, the GSI's most
+  accessed keys (section (i) of `REFERENCE.md`), which the user enables before the next event.
   For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
   attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
   GSI already projects only its keys. No Service Quotas increase fixes it; state the quota
@@ -334,6 +347,8 @@ its ceiling's token:
   across replicas of a global table):
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-switching-capacity-modes.html
 - Warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html
+- Warm throughput in different scenarios (uneven access patterns and hot partitions):
+  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput-scenarios.html
 - Checking warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/check-warm-throughput.html
 - Auto scaling: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html
 - Local secondary indexes and the 10 GB item collection limit:
