@@ -31,7 +31,10 @@ Initial release.
 - When the token is `KEY_RANGE` or `ONDEMAND_RAMP` or a GSI partition key is suspected, and when asked
   to check, investigate or review, or when an incident is open, uses Contributor Insights reports for
   key-level evidence: the most throttled keys and, for GSI key skew, the GSI's most accessed keys.
-  Reports the hot key as not determinable when Contributor Insights is off.
+  Reports the hot key as not determinable when Contributor Insights is off. For one dominant key it
+  never offers a pre-warm as the fix. When the key spread cannot be read and every other condition of
+  the on-demand ramp holds, it names both readings, `KEY_RANGE` and `ONDEMAND_RAMP`, with the check
+  that decides between them and each reading's fix.
 - For the table-level quota case (`ACCOUNT_LIMIT`; L-CF0CBE56 for reads, L-AB614373 for writes,
   default 40,000 each), hands the filing to the user or `service-quota-check`. When asked to check,
   investigate or review, or when an incident is open, it first reads both quota codes, checks for a
@@ -59,4 +62,4 @@ Initial release.
 - Read-only, recommend-only and control-plane only: no table, scaling, Contributor Insights or quota
   changes, and no item reads (Contributor Insights reports can show partition and sort key values).
   `automation/iam-policy.json` lists the 20 read actions it uses, all inside the default agent policy.
-- Evals: 23 functional cases in `evals/evals.json` (18 positives, 5 negatives).
+- Evals: 24 functional cases in `evals/evals.json` (19 positives, 5 negatives).

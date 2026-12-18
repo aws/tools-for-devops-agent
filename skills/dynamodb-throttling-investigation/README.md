@@ -26,7 +26,7 @@ the evidence behind it and the matching fix.
 
 | Token | Ceiling | Fix | DynamoDB throughput quota increase? (section (j) of `references/RULES-AND-FIXES.md`) |
 |---|---|---|---|
-| `KEY_RANGE` | one partition's key range | write sharding or a higher-cardinality partition key for one hot key, eventually consistent reads for hot reads, or rate-limiting scans and key-ordered writes for a rolling hot partition | No |
+| `KEY_RANGE` | one partition's key range | write sharding or a higher-cardinality partition key for one hot key, eventually consistent reads for hot reads, or rate-limiting scans and key-ordered writes for a rolling hot partition; never a pre-warm for one dominant key; when the key spread cannot be read and the rest of rule 7 of section (n) in `references/RULES-AND-FIXES.md` holds, the check that reads it and each reading's fix | No |
 | `PROVISIONED` | provisioned capacity on a table, or on reads from an index, including auto scaling lag | the table's or GSI's own capacity, auto scaling (a higher minimum, a lower target, a higher maximum, every GSI covered), or on-demand | No |
 | `GSI_BACKPRESSURE` | a GSI that cannot absorb base-table writes | the GSI's own write capacity or auto scaling when it lacks write capacity; a higher-cardinality partition key when a GSI partition is hot (either capacity mode); in the on-demand ramp case of section (o) of `references/RULES-AND-FIXES.md`, instead a pre-warm of the GSI's warm throughput; for either reason, fewer projected attributes when the GSI's projection is not `KEYS_ONLY` | No |
 | `ONDEMAND_MAX` | the owner-set on-demand maximum | raise it or set it to `-1`, after confirming with the owner, who set it on purpose | No |

@@ -124,7 +124,7 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   This is the skill's composition of four
   documented facts: throttling-key-range-limit-exceeded-mitigation.html defines the reason as
   per-partition throughput limits; that page and throttling-diagnosing-workflow.html list pre-warm
-  capacity as a remedy; on-demand-capacity-mode.html gives the doubling rule and the 30-minute window that the
+  capacity as a remedy (the bullet "When a pre-warm helps key-range throttling" below quotes when); on-demand-capacity-mode.html gives the doubling rule and the 30-minute window that the
   next bullet quotes; new on-demand tables start at 4,000 writes per second and 12,000 reads per second.
 - on-demand-capacity-mode.html, section "Initial throughput and scaling properties", in its own words:
   "On-demand capacity mode instantly accommodates up to double the previous peak traffic on a table."
@@ -133,6 +133,26 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   pre-warm your table or space your traffic growth over at least 30 minutes before driving more than
   100,000 reads per second." And: "If your peak traffic exceeds double the peak, make sure that this growth
   occurs 30 minutes after you last reached the peak."
+- When a pre-warm helps key-range throttling, in the pages' own words. Under
+  TableReadKeyRangeThroughputExceeded and TableWriteKeyRangeThroughputExceeded,
+  throttling-key-range-limit-exceeded-mitigation.html lists "Pre-warm capacity" first: "check if your
+  table is limited by its" warm throughput (its link to warm-throughput.html), and "Increasing warm
+  throughput improves your table's ability to handle sudden traffic spikes before throttling occurs."
+  It then says: "Identify your hot keys: If the table didn't resolve it automatically and your warm
+  throughput is high or raising it didn't help, you'll need to identify specific hot keys." and, under
+  TableWriteKeyRangeThroughputExceeded only, "If you see the same partition key appearing frequently in your throttling data, this indicates a
+  concentrated hot key." warm-throughput.html: "Warm throughput refers to the number of read and write
+  operations your DynamoDB table can instantaneously support." warm-throughput-scenarios.html, section
+  "Warm throughput and uneven access patterns": "A table might have a warm throughput of 30,000 read
+  units per second and 10,000 write units per second, but you could still experience throttling on
+  reads or writes before hitting those values." "This is likely due to a hot partition." "each
+  individual partition is limited to 1,000 write units per second and 3,000 read units per second."
+  and "throttling can occur even before you reach the table's warm throughput values." The skill's
+  reading of these, which none of these pages states in one sentence: throttling above the table's or index's own
+  `WarmThroughput` with throttles spread over many keys is the "limited by its" warm throughput case,
+  which a pre-warm fixes (`ONDEMAND_RAMP`); one dominant partition key value above the per-partition
+  limit can throttle below warm throughput, and a pre-warm does not raise a partition's limit
+  (`KEY_RANGE`).
 - Pre-warming a table or a GSI is capped by the table-level quota (40,000 units per second by default).
   A pre-warm value that would pass that quota takes the quota prerequisite of section (j) of
   `RULES-AND-FIXES.md`, on its condition there: the quota is raised first and the warm throughput
@@ -344,6 +364,8 @@ Contributor Insights in throttled keys mode before the next occurrence.
 - Maximum throughput for on-demand tables:
   https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html
 - Warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html
+- Warm throughput in different scenarios (uneven access patterns and hot partitions):
+  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput-scenarios.html
 - Checking warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/check-warm-throughput.html
 - Auto scaling: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html
 - Contributor Insights, how it works:
