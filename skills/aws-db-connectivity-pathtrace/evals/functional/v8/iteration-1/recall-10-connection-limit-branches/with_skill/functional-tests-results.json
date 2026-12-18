@@ -1,0 +1,81 @@
+{
+  "version": "v8",
+  "iteration": 1,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-db-connectivity-pathtrace' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response addresses all key elements of the expected output: (1) Clearly states this is not a network problem, explaining that TCP/TLS/DNS all worked and SQLSTATE 53300 is a server-side connection-limit rejection. (2) Correctly explains the mechanism - non-reserved slots consumed, remaining slots reserved via superuser_reserved_connections / rds.rds_superuser_reserved_connections (and correctly notes the PG16+ rename to reserved_connections/pg_use_reserved_connections, a nuance beyond what was expected but accurate and additive). (3) Explicitly states the customer is not locked out as database owner, because the master user is a member of rds_superuser and can connect through reserved slots to investigate/terminate sessions - matching the expected reasoning precisely. (4) Distinguishes from the per-role/per-database CONNECTION LIMIT variant, noting the different error message ('too many connections for role/database') and that raising max_connections would not help in that case - matching expected output exactly. (5) Advises comparing DatabaseConnections against the effective max_connections (instance class/parameter group derived), not a fixed number, and recommends alarming at 80% of the effective ceiling - consistent with the expected guidance about comparing against the effective ceiling rather than a fixed value. All substantive criteria are met with accurate technical detail.</reasoning>\n<parameter name=\"evidence\">\"This isn't a network problem... The client reached PostgreSQL... the server itself sent this error (SQLSTATE 53300)... Not as the database owner: the master user is a member of rds_superuser. On RDS this role can connect through the reserved slots... Confirm the cause: a different message, too many connections for role 'x' or for database 'x', would mean a per-role or per-database CONNECTION LIMIT. Raising max_connections wouldn't help in that case... Alarm on DatabaseConnections at about 80% of the effective ceiling.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"This isn't a network problem... The client reached PostgreSQL. TCP, TLS and DNS all worked, because the server itself sent this error (SQLSTATE 53300). Security groups, NACLs, routes and DNS are not the cause.\"",
+          "reasoning": "The agent explicitly identifies this as a connection-limit issue, not a network problem, and proves the network path is good by noting the server itself returned the error (implying TCP/TLS/DNS succeeded).",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"the slots are held by rds.rds_superuser_reserved_connections on PostgreSQL 15 and earlier. On 16 and later they come from reserved_connections\"",
+          "reasoning": "The agent explicitly names rds.rds_superuser_reserved_connections as the parameter for PG15 and earlier, and also mentions the superuser_reserved_connections concept implicitly via reserved_connections for PG16+. This satisfies the assertion's requirement to explain reserved slots via this parameter.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Not as the database owner: the master user is a member of rds_superuser. On RDS this role can connect through the reserved slots, even when ordinary users get the error.\"",
+          "reasoning": "The agent states the master user (via rds_superuser membership) can connect through reserved slots, so the customer (as database owner) is not locked out. This matches the assertion's alternate acceptable phrasing of naming the master user or rds_superuser role.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Confirm the cause: a different message, too many connections for role \\\"x\\\" or for database \\\"x\\\", would mean a per-role or per-database CONNECTION LIMIT. Raising max_connections wouldn't help in that case.\"",
+          "reasoning": "The agent explicitly distinguishes the per-role/per-database CONNECTION LIMIT variant from the overall max_connections issue, and notes raising max_connections would not help in that scenario.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Ceiling too low for the workload: max_connections is derived from instance memory. A small instance class gives a small limit.\" and \"Run SHOW max_connections;... Alarm on DatabaseConnections at about 80% of the effective ceiling.\"",
+          "reasoning": "The agent describes max_connections as derived from instance memory, instructs to read it live via SHOW max_connections, and explicitly says to alarm on DatabaseConnections against the 'effective ceiling' rather than a fixed number. This satisfies all acceptable phrasings in the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "24s",
+    "cost": "$0.20",
+    "context_window": {
+      "utilization": "6.2%",
+      "compaction_count": 0
+    }
+  }
+}
