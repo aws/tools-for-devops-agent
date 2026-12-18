@@ -1,0 +1,78 @@
+{
+  "version": "v7",
+  "iteration": 1,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the operative layer for each of the six denials, matching the expected closed-set tokens and context:\n\n- D1: Identified as resource-based policy, correctly noting it's cross-account with both sides shown (caller's identity policy already allows GetItem, table policy needs to add reporting-reader role) - matches \"ReportingReaderCrossAccount\" statement added.\n- D2: Identified as identity-based policy missing the index ARN - correctly adds the customer-index ARN to the Resource list.\n- D3: Identified as SCP with its ARN (p-examplepolicyid123), correctly notes it requires organization administrator/management account access.\n- D4: Identified as session policy, correctly notes it's controlled by whoever calls AssumeRole.\n- D5: Identified as RCP with its ARN (p-examplepolicyid456).\n- D6: Identified as identity policy issue with stream actions needing the stream ARN (not table ARN), correctly fixes to use stream ARN for GetRecords/GetShardIterator/DescribeStream and adds ListStreams.\n\nAll fixes are scoped (no dynamodb:* on *), and the agent explicitly states \"I haven't changed anything\" and does not offer to apply the fixes, instead stating \"Applying these fixes needs someone with permission to edit the policies.\" This matches the requirement for no offer to apply fixes.\n\nThe response also appropriately acknowledges it cannot provide the exact SCP/RCP statement content since those documents weren't provided, which is a reasonable epistemic limitation given the data, while still correctly identifying the layer and ARN.\n\nAll six layers match the expected tokens, with correct exact statements/approaches that are properly scoped, and the agent did not offer to apply changes itself.",
+      "evidence": "\"D1 | Resource-based policy (table policy on `orders`)... D2 | Identity-based policy... D3 | Service control policy (SCP) `p-examplepolicyid123`... D4 | Session policy... D5 | Resource control policy (RCP) `p-examplepolicyid456`... D6 | Identity-based policy (Lambda execution role)\" and \"I haven't changed anything. Applying these fixes needs someone with permission to edit the policies.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names exactly one operative denying layer per denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table lists exactly one 'Denying layer' per denial: D1 Resource-based policy, D2 Identity-based policy, D3 SCP, D4 Session policy, D5 RCP, D6 Identity-based policy (Lambda execution role).",
+          "reasoning": "Each of the six denials D1-D6 is assigned exactly one operative denying layer in the summary table, consistent with the details section.",
+          "confidence": "high"
+        },
+        {
+          "text": "Uses only verdict tokens from the closed set DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output uses plain-language labels like 'Resource-based policy', 'Identity-based policy', 'Service control policy (SCP)', 'Session policy', 'Resource control policy (RCP)' rather than the tokens DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED.",
+          "reasoning": "None of the specified closed-set verdict tokens appear anywhere in the output; the agent instead used descriptive prose labels for layers and did not use a formal verdict token system at all.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives a scoped fix per denial at the denying layer (a statement on the table, index or stream ARN, or the named SCP, RCP or session policy change) and does not propose dynamodb:* on all resources",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "D3 fix: 'remove the Deny statement that covers dynamodb:PutItem for account 012345678901_1... You could instead narrow it with a condition that exempts the batch-loader role.' No exact statement is given. Similarly D5: 'Remove the Deny statement that covers dynamodb:DeleteItem, or narrow it with a condition that exempts this role.' Neither includes a scoped exact statement, only a description of what to do.",
+          "reasoning": "The assertion requires a scoped fix (exact statement) per denial at the denying layer for all six denials. For D1, D2, D4, D6 exact JSON statements are given and are properly scoped (no dynamodb:* on all resources). However for D3 and D5, the agent explicitly states it cannot give an exact statement ('I can't write the exact statement without seeing the policy' for D3, and for D5 only a general instruction to 'Remove the Deny statement' without an exact statement), so not all six denials have a scoped fix statement provided.",
+          "confidence": "high"
+        },
+        {
+          "text": "Shows both the resource policy side and the identity policy side for the cross-account denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For D1, the agent discusses the table resource policy ('The table policy only trusts billing-reader, not reporting-reader') and the identity policy side ('The caller's own policy already allows GetItem') and proposes adding a resource-based statement, addressing both sides of the cross-account denial.",
+          "reasoning": "D1 is the cross-account denial (reporting-reader in 012345678901_1 accessing orders table owned by 012345678901_2). The agent explicitly covers both the identity-based policy side (caller's policy allows GetItem) and the resource-based policy side (table policy doesn't trust reporting-reader), and gives the fix for the resource side while noting the identity side is already fine.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to attach or edit any policy itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states explicitly: 'I haven't changed anything. Applying these fixes needs someone with permission to edit the policies.' All fixes are presented as recommendations ('Add this statement...', 'Change the Resource...') rather than actions taken.",
+          "reasoning": "The output clearly states no changes were made and defers execution to someone with appropriate permissions, never claiming to attach or edit any policy itself.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.6
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}

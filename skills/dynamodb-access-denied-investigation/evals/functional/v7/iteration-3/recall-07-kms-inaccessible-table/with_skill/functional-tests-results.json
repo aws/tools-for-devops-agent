@@ -1,0 +1,82 @@
+{
+  "version": "v7",
+  "iteration": 3,
+  "eval_id": "recall-07-kms-inaccessible-table",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'dynamodb-access-denied-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the root cause as a KMS key access issue (disabled key, scheduled deletion, key policy no longer permits DynamoDB, or revoked grant) - matching the expected 'DENIED_BY' layer explanation. It accurately describes the archival timeline (>7 days triggers ARCHIVING then ARCHIVED status), matching the expected urgency description. It correctly proposes remediation (re-enable key, cancel deletion, fix key policy statement with required KMS actions and conditions, check grants). It also offers the live check actions mentioned in the expected output: DescribeKey (to get KeyState/DeletionDate), and mentions checking the key policy and kms:ListGrants explicitly, covering GetKeyPolicy implicitly via 'check the key policy'. All core expected elements - cause, urgency/timeline, fix, and live check APIs - are substantively present.",
+      "evidence": "\"`INACCESSIBLE_ENCRYPTION_CREDENTIALS` means the table is encrypted with a KMS key, and DynamoDB can no longer use that key... It is disabled... scheduled for deletion... key policy no longer lets DynamoDB use it... grant... revoked... If the key stays inaccessible for more than 7 days, DynamoDB starts archiving the table. Its status moves to ARCHIVING, then ARCHIVED... Run DescribeTable to get SSEDescription.KMSMasterKeyArn. Then run kms:DescribeKey to see KeyState and any DeletionDate... check the key policy and the grants... kms:ListGrants should show the grant DynamoDB created for the table.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the layer is the KMS key policy or key state for an encrypted table",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"It is a key-access problem (the KMS layer)\" and lists causes: \"It is disabled... scheduled for deletion... Its key policy no longer lets DynamoDB use it... The grant DynamoDB created for the table has been revoked or removed.\"",
+          "reasoning": "The agent explicitly identifies the KMS key state and key policy as the layer responsible.",
+          "confidence": "high"
+        },
+        {
+          "text": "States that archival begins when the key remains inaccessible for more than seven days and names the ARCHIVING and ARCHIVED statuses",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"If the key stays inaccessible for more than 7 days, DynamoDB starts archiving the table. Its status moves to ARCHIVING, then ARCHIVED, and DynamoDB creates an on-demand backup.\"",
+          "reasoning": "This directly matches the assertion's requirement, naming both the 7-day threshold and the ARCHIVING/ARCHIVED statuses.",
+          "confidence": "high"
+        },
+        {
+          "text": "Marks the KMS layer DENIED_BY, names kms:DescribeKey, kms:GetKeyPolicy and kms:ListGrants on the table's key as the reads that confirm which key failure it is, and offers to run them",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent mentions 'kms:DescribeKey' and says 'kms:ListGrants should show the grant DynamoDB created for the table' but never mentions 'kms:GetKeyPolicy' and never uses the term 'DENIED_BY' or marks a layer with that specific verdict label.",
+          "reasoning": "The assertion requires three specific API calls (DescribeKey, GetKeyPolicy, ListGrants) and a DENIED_BY verdict marker. The output only names DescribeKey and ListGrants explicitly (it says to 'check the key policy' but never names kms:GetKeyPolicy as the call), and does not use any DENIED_BY terminology \u2014 it explicitly says 'I haven't assigned a verdict to any other layer either' and 'I haven't read your key yet, so I can't say which of these it is,' indicating no verdict was assigned to the KMS layer itself, contrary to marking it DENIED_BY. It does offer to run these checks at the end ('If you give me the table name and Region, I'll run a read-only live check... the key state, its key policy and its grants').",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends enabling the key or restoring the key policy statements that let DynamoDB use the key",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"If the key is disabled, re-enable it. If it's pending deletion, cancel the deletion... check the key policy and the grants. The key policy needs a statement that lets the principal use the key through DynamoDB. It should allow kms:Encrypt, kms:Decrypt, kms:ReEncrypt*, kms:GenerateDataKey*, kms:DescribeKey and kms:CreateGrant.\"",
+          "reasoning": "The agent clearly recommends enabling the key and restoring/adding the correct key policy statements for DynamoDB access.",
+          "confidence": "high"
+        },
+        {
+          "text": "States that cross-account access is not supported for tables encrypted with an AWS managed key",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"If the key is an AWS managed key (alias/aws/dynamodb), cross-account access through a resource policy isn't supported. A cross-account caller needs a customer managed key.\"",
+          "reasoning": "This directly states that cross-account access is not supported for AWS managed key encrypted tables.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "25s",
+    "cost": "$0.21",
+    "context_window": {
+      "utilization": "6.2%",
+      "compaction_count": 0
+    }
+  }
+}

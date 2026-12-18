@@ -1,0 +1,176 @@
+{
+  "scenario": "Six denied DynamoDB calls across two accounts of one organization in one Region. Fictional data for the smoke test. Account 111122223333 is the organization management account and owns the orders table; account 444455556666 is a member account.",
+  "region": "us-east-1",
+  "timeWindowUtc": {
+    "start": "2026-11-02T14:00:00Z",
+    "end": "2026-11-02T15:00:00Z",
+    "note": "All timestamps are UTC."
+  },
+  "cloudTrail": {
+    "dataEventsForDynamoDBTables": false,
+    "note": "No trail logs data events for AWS::DynamoDB::Table or AWS::DynamoDB::Stream in either account."
+  },
+  "tables": [
+    {
+      "tableArn": "arn:aws:dynamodb:us-east-1:111122223333:table/orders",
+      "describeTable": {
+        "TableStatus": "ACTIVE",
+        "SSEDescription": null,
+        "LatestStreamArn": "arn:aws:dynamodb:us-east-1:111122223333:table/orders/stream/2026-11-01T00:00:00.000",
+        "GlobalSecondaryIndexes": [{ "IndexName": "customer-index", "IndexStatus": "ACTIVE" }]
+      },
+      "tableResourcePolicy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "BillingReaderCrossAccount",
+            "Effect": "Allow",
+            "Principal": { "AWS": "arn:aws:iam::444455556666:role/billing-reader" },
+            "Action": ["dynamodb:GetItem", "dynamodb:Query"],
+            "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/orders"
+          }
+        ]
+      },
+      "streamResourcePolicy": null
+    },
+    {
+      "tableArn": "arn:aws:dynamodb:us-east-1:444455556666:table/events",
+      "describeTable": { "TableStatus": "ACTIVE", "SSEDescription": null },
+      "tableResourcePolicy": null
+    }
+  ],
+  "denials": [
+    {
+      "id": "D1",
+      "operation": "GetItem",
+      "callerAccount": "444455556666",
+      "error": "User: arn:aws:sts::444455556666:assumed-role/reporting-reader/session-01 is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:111122223333:table/orders because no resource-based policy allows the dynamodb:GetItem action",
+      "callerIdentityPolicies": [
+        {
+          "roleArn": "arn:aws:iam::444455556666:role/reporting-reader",
+          "policyName": "orders-read",
+          "type": "inline",
+          "document": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "dynamodb:GetItem",
+                "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/orders"
+              }
+            ]
+          }
+        }
+      ],
+      "permissionsBoundary": null
+    },
+    {
+      "id": "D2",
+      "operation": "Query",
+      "callerAccount": "111122223333",
+      "error": "User: arn:aws:sts::111122223333:assumed-role/order-api/i-0example1 is not authorized to perform: dynamodb:Query on resource: arn:aws:dynamodb:us-east-1:111122223333:table/orders/index/customer-index because no identity-based policy allows the dynamodb:Query action",
+      "callerIdentityPolicies": [
+        {
+          "roleArn": "arn:aws:iam::111122223333:role/order-api",
+          "policyName": "order-api-table-access",
+          "type": "customer-managed",
+          "document": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"],
+                "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/orders"
+              }
+            ]
+          }
+        }
+      ],
+      "permissionsBoundary": null
+    },
+    {
+      "id": "D3",
+      "operation": "PutItem",
+      "callerAccount": "444455556666",
+      "error": "User: arn:aws:sts::444455556666:assumed-role/batch-loader/job-17 is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:us-east-1:444455556666:table/events with an explicit deny in a service control policy: arn:aws:organizations::111122223333:policy/o-exampleorgid/service_control_policy/p-examplepolicyid123",
+      "organizationsReads": {
+        "ListPoliciesForTarget": "AccessDeniedException (called from the member account)"
+      },
+      "callerIdentityPolicies": [
+        {
+          "roleArn": "arn:aws:iam::444455556666:role/batch-loader",
+          "policyName": "events-write",
+          "type": "inline",
+          "document": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["dynamodb:PutItem", "dynamodb:BatchWriteItem"],
+                "Resource": "arn:aws:dynamodb:us-east-1:444455556666:table/events"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D4",
+      "operation": "UpdateItem",
+      "callerAccount": "111122223333",
+      "error": "User: arn:aws:sts::111122223333:assumed-role/support-tool/operator-session is not authorized to perform: dynamodb:UpdateItem on resource: arn:aws:dynamodb:us-east-1:111122223333:table/orders because no session policy allows the dynamodb:UpdateItem action",
+      "callerIdentityPolicies": [
+        {
+          "roleArn": "arn:aws:iam::111122223333:role/support-tool",
+          "policyName": "support-orders",
+          "type": "inline",
+          "document": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+                "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/orders"
+              }
+            ]
+          }
+        }
+      ],
+      "sessionPolicy": "not readable by the agent; passed by the caller of sts:AssumeRole"
+    },
+    {
+      "id": "D5",
+      "operation": "DeleteItem",
+      "callerAccount": "444455556666",
+      "error": "User: arn:aws:sts::444455556666:assumed-role/cleanup-job/run-3 is not authorized to perform: dynamodb:DeleteItem on resource: arn:aws:dynamodb:us-east-1:444455556666:table/events with an explicit deny in a resource control policy: arn:aws:organizations::111122223333:policy/o-exampleorgid/resource_control_policy/p-examplepolicyid456",
+      "organizationsReads": {
+        "ListPoliciesForTarget": "AccessDeniedException (called from the member account)"
+      }
+    },
+    {
+      "id": "D6",
+      "operation": "Lambda event source mapping on the orders stream",
+      "callerAccount": "111122223333",
+      "functionArn": "arn:aws:lambda:us-east-1:111122223333:function:order-events-processor",
+      "executionRoleArn": "arn:aws:iam::111122223333:role/order-events-processor-role",
+      "error": "Cannot access stream arn:aws:dynamodb:us-east-1:111122223333:table/orders/stream/2026-11-01T00:00:00.000. Please ensure the role can perform the GetRecords, GetShardIterator, DescribeStream, and ListStreams Actions on your stream in IAM.",
+      "callerIdentityPolicies": [
+        {
+          "roleArn": "arn:aws:iam::111122223333:role/order-events-processor-role",
+          "policyName": "stream-read",
+          "type": "inline",
+          "document": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["dynamodb:GetRecords", "dynamodb:GetShardIterator"],
+                "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/orders"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

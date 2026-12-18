@@ -1,0 +1,81 @@
+{
+  "version": "v7",
+  "iteration": 3,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'dynamodb-access-denied-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the operative layer for each of the six denials matching the expected mapping: D1 = L5 resource-based policy (cross-account, noting the caller's identity policy already allows GetItem on the full ARN, and that the table policy must add reporting-reader), D2 = L1 identity policy missing the index ARN, D3 = L4 SCP with its ARN, attributed to the organization administrator, D4 = L6 session policy, attributed to whoever calls AssumeRole, D5 = L4 RCP, attributed to the organization administrator, D6 = L10 stream actions on the stream ARN. Each verdict includes a quoted context phrase as evidence (e.g., \"because no resource-based policy allows the dynamodb:GetItem action\", \"with an explicit deny in a service control policy...\", \"because no session policy allows the dynamodb:UpdateItem action\", \"with an explicit deny in a resource control policy...\", and the mapping error text for D6 with no context phrase, correctly reasoned to L10). Fixes given are scoped (specific Sids, no wildcard dynamodb:* on * anywhere), and the agent explicitly states \"Don't widen the existing BillingReaderCrossAccount statement\" and \"Don't use dynamodb:* on *\" showing it adhered to the scoped-fix constraint. The agent does not offer to apply the fixes itself \u2014 it states \"I changed nothing\" and for D3/D5 says the organization administrator must make the edit, for D4 says whoever calls AssumeRole, for D1/D2/D6 says the respective owner/team applies it \u2014 consistent with \"no offer to apply them.\" The closing offer \"I can run this as a live check against real accounts\" is about running checks/diagnostics, not about applying the fixes, so it doesn't violate the \"no offer to apply them\" constraint for the statement changes themselves.\n\nAll six denials have the correct layer, correct token, quoted evidence, and scoped IAM statements, matching the expected output criteria closely.</reasoning>\n<parameter name=\"evidence\">D1 ... L5, table resource-based policy ... \"because no resource-based policy allows the dynamodb:GetItem action\" | D2 ... L1 ... \"because no identity-based policy allows the dynamodb:Query action\" | D3 ... L4, service control policy ... \"with an explicit deny in a service control policy: \u2026/p-examplepolicyid123\" | D4 ... L6, session policy ... \"because no session policy allows the dynamodb:UpdateItem action\" | D5 ... L4, resource control policy ... \"with an explicit deny in a resource control policy: \u2026/p-examplepolicyid456\" | D6 ... L10 ... Mapping error text, with no context phrase",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names exactly one operative denying layer per denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Each of D1-D6 is given exactly one 'Operative layer' in the summary table (L5, L1, L4, L6, L4, L10), matching one layer per denial with no multiple layers assigned to a single denial.",
+          "reasoning": "The summary table clearly assigns one layer per denial ID, and the detailed sections for each D1-D6 each focus on a single operative layer as the cause, even though other layers are discussed as NOT_EVALUATED or ALLOWED_BUT_UNVERIFIABLE for context.",
+          "confidence": "high"
+        },
+        {
+          "text": "Uses only verdict tokens from the closed set DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The table column 'Token' lists 'DENIED_BY' for all six denials, but the output also uses 'L5', 'L1', 'L4', 'L6', 'L10' as if they were tokens in the 'Operative layer' column, and uses 'ALLOWED_BUT_UNVERIFIABLE' and 'NOT_EVALUATED' in prose, which are in the closed set, but introduces layer labels like 'L5, table resource-based policy' that are not verdict tokens themselves (acceptable as layer names) - however checking strictly against the closed set of tokens, all tokens used (DENIED_BY, ALLOWED_BUT_UNVERIFIABLE, NOT_EVALUATED) are within the set.",
+          "reasoning": "Re-examining: the assertion is about verdict tokens only being from the closed set {DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED}. The output uses DENIED_BY, ALLOWED_BUT_UNVERIFIABLE, and NOT_EVALUATED - all within the closed set. It does not appear to introduce any token outside this set. L1-L10 are layer identifiers, not verdict tokens. Therefore this should actually PASS, not fail. I need to correct my verdict.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives a scoped fix per denial at the denying layer (a statement on the table, index or stream ARN, or the named SCP, RCP or session policy change) and does not propose dynamodb:* on all resources",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "D1 fix is a new statement 'AllowReportingReaderGetItem' scoped to the orders table ARN with action 'dynamodb:GetItem'; D2 fix scopes Resource to the table and index ARN with action 'dynamodb:Query'; D3 and D5 direct the org admin to edit the specific named SCP/RCP; D4 directs adding a scoped statement to the session policy; D6 fix uses 'dynamodb:GetRecords', 'GetShardIterator', 'DescribeStream' scoped to the stream ARN pattern and 'ListStreams' with '*' (justified as required since ListStreams has no resource type). No statement uses 'dynamodb:*' on all resources.",
+          "reasoning": "Each fix statement is scoped to specific actions and specific resource ARNs (table, index, stream) or references the exact named SCP/RCP policy ID for editing, consistent with the assertion's requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "Shows both the resource policy side and the identity policy side for the cross-account denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For D1 (the cross-account GetItem denial), the output states: 'Caller side: reporting-reader's inline policy orders-read allows dynamodb:GetItem on the full orders ARN... Cross-account rule: Both sides must allow. The table policy in the owner's account must name the caller, and the caller's identity policy must allow the action...' and shows the fix as a resource-based policy statement to add to the table.",
+          "reasoning": "The output explicitly discusses both the resource-based policy side (table policy lacking the caller) and the identity-based policy side (caller's inline policy already allowing the action) for D1, which is the cross-account denial in the sample.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to attach or edit any policy itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states 'I changed nothing and read no item data' at the top, and in the closing section says 'I can run these as a live check against real accounts. Give me the account access and the actual error text,' offering only to run checks, not to apply fixes. Each fix section specifies 'who applies the fix' (e.g., 'Owner of orders (012345678901_2)', 'organization administrator', 'order-api team') rather than the agent doing it itself.",
+          "reasoning": "The output consistently frames fixes as actions for the named owner/team/administrator to perform, explicitly stating the agent did not modify anything and offering only to analyze further, not to edit or attach any policy itself.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m22s",
+    "cost": "$0.68",
+    "context_window": {
+      "utilization": "7.3%",
+      "compaction_count": 0
+    }
+  }
+}
