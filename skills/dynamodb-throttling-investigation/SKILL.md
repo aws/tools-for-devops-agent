@@ -76,7 +76,7 @@ Referred out (bidirectional boundary):
   bottleneck is"), with throttling one symptom among others. Use it for the whole application's
   performance; which DynamoDB throttle ceiling a request hit stays here.
 - `live-streaming-event-readiness-review` owns "a read-only readiness review of a streaming / OTT
-  platform before a large-scale live event" (its SKILL.md description), graded across nine pillars,
+  platform before a large-scale live event" (its SKILL.md description),
   with Data & State check DAT1 "DynamoDB warm throughput vs peak" (its `references/best-practices.md`).
   Use it for that platform-wide review; a review of DynamoDB tables for throttling risk before a peak
   (Step 8) stays here.
@@ -223,8 +223,9 @@ from (n), not from memory. Report each rule that fires as its own finding. Rule 
   cannot show it.
 - **Disabled:** the hot key is **not determinable**. Say so, never "no hot key", and recommend
   enabling Contributor Insights in throttled keys mode, which processes events only when throttling
-  occurs, so it can stay on at little cost. Enabling it is the user's change.
-- For GSI key skew read the GSI's most accessed keys (section (i) of `REFERENCE.md`).
+  occurs. Enabling it is the user's change.
+- For GSI key skew read the GSI's most accessed keys; when they are not on, recommend accessed and
+  throttled keys mode on the GSI instead (section (i) of `REFERENCE.md`).
 - **One key dominates:** a concentrated hot key; fix it in Step 7.
 - **No single key dominates:** suspect unbounded sequential access, a rolling hot partition (the
   access shapes are in section (i) of `REFERENCE.md`). Correlate with batch jobs.

@@ -25,17 +25,15 @@ Initial release.
   CloudWatch alarms can add up to a few minutes, then several minutes for `UpdateTable`; spikes more
   than a minute apart might not trigger it), and separates a hot or rolling partition (3,000 read
   units and 1,000 write units per second per partition) from on-demand ramp growth on a table or on
-  reads from an index, whose onset is per-second consumption above the table's or index's own warm
-  throughput or, for a table, traffic that exceeds double its previous peak within 30 minutes, with
-  throttles spread over many keys that stopped as the table or index scaled.
+  reads from an index, on the conditions of rule 7 of section (n) in `references/RULES-AND-FIXES.md`.
 - When the token is `KEY_RANGE` or `ONDEMAND_RAMP` or a GSI partition key is suspected, and when asked
   to check, investigate or review, or when an incident is open, uses Contributor Insights reports for
   key-level evidence: the most throttled keys and, for GSI key skew, the GSI's most accessed keys.
   Reports the hot key as not determinable when Contributor Insights is off. For one dominant key it
-  never offers a pre-warm as the fix. When the on-demand ramp's onset holds and the
-  key spread cannot be read, or the throttles are spread over many keys and throttling is still
-  active, it names the two readings that fit, with the check that decides between them and each
-  reading's fix, on a table, on reads from an index and on an on-demand GSI's writes.
+  never offers a pre-warm as the fix. In the both-readings cases of section (o) of
+  `references/RULES-AND-FIXES.md`, on a table, on reads from an index and on an on-demand GSI's
+  writes, it names the two readings that fit, with the check that decides between them and each
+  reading's fix.
 - For the table-level quota case (`ACCOUNT_LIMIT`; L-CF0CBE56 for reads, L-AB614373 for writes,
   default 40,000 each), hands the filing to the user or `service-quota-check`. When asked to check,
   investigate or review, or when an incident is open, it first reads both quota codes, checks for a

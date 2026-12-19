@@ -209,9 +209,10 @@ the user applies.
   fix in this section is both readings' fixes, so a requested change that is one reading's fix is not
   a different fix in part 3 of `SKILL.md`'s four-part answer: write it out as the fix if that reading
   holds. The readings and the check for each case:
-  - Key spread not read (when throttling is still active, the wide spread reading is the two readings
-    of the next item): one dominant key (`KEY_RANGE`, with the hot-key fix above) or throttles
-    spread over many keys (`ONDEMAND_RAMP`, with the `ONDEMAND_RAMP` fix). The check: the key spread,
+  - Key spread not read: one dominant key (`KEY_RANGE`, with the hot-key fix above) or throttles
+    spread over many keys (`ONDEMAND_RAMP`, with the `ONDEMAND_RAMP` fix; when throttling is still
+    active, this reading's fix is instead the whole next item, its two readings and its check
+    included). The check: the key spread,
     from Contributor Insights in throttled keys mode, read for the window as `SKILL.md` Step 5 reads
     it when its rules covered the window (a denied report read, or a state not given that turns out
     to be enabled during the window); otherwise enabled by the user before the next event, because
@@ -268,9 +269,9 @@ the user applies.
   GSI's `WarmThroughput` (its `WriteUnitsPerSecond`). When one GSI key dominates, the key redesign
   stays the fix. In the two cases of rule 4 of section (n) with two readings, give the both-readings
   fix of the `KEY_RANGE` line above, with the GSI's readings and check:
-  - Key spread not read (when throttling is still active, the wide spread reading is the two readings
-    of the next item): one dominant GSI key (the key redesign) or throttles spread over many keys
-    (the GSI pre-warm). The check: the GSI's most accessed keys (section (i) of `REFERENCE.md`), read
+  - Key spread not read: one dominant GSI key (the key redesign) or throttles spread over many keys
+    (the GSI pre-warm; when throttling is still active, this reading's fix is instead the whole next
+    item, its two readings and its check included). The check: the GSI's most accessed keys (section (i) of `REFERENCE.md`), read
     for the window as `SKILL.md` Step 5 reads them when rules in accessed and throttled keys mode
     covered the window (a denied report read, or a state not given that turns out to be enabled
     during the window); otherwise enabled by the user in accessed and throttled keys mode, or switched
@@ -303,7 +304,7 @@ the user applies.
 - **`ONDEMAND_RAMP`:** Recommend: pre-warm before the next event with warm throughput, "up to the table or index
   quota limit" (warm-throughput.html), the table-level quota of section (j). For the table, the
   top-level `UpdateTable` `WarmThroughput` with `ReadUnitsPerSecond` and `WriteUnitsPerSecond`; for a
-  GSI that outgrew its scaling (the onset condition of rule 7 of section (n)), an `Update` for its `IndexName` in
+  GSI, an `Update` for its `IndexName` in
   `GlobalSecondaryIndexUpdates` carrying `WarmThroughput` with the same two fields
   (API_UpdateTable.html). Warm throughput cannot be decreased once raised, and a proactive increase
   is billed. Or, for traffic that exceeds double a table's previous peak, space the

@@ -166,8 +166,8 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   cases of rule 7 in which throttling is still active, the page's check of warm throughput is one of
   the readings of the both-readings fix of section (o) of `RULES-AND-FIXES.md`. For a GSI's
   writes, rule 4 of section (n) applies the IndexWriteKeyRangeThroughputExceeded remedy the same two
-  ways: the GSI pre-warm when its throttling stopped as the GSI scaled, and one of the readings
-  when its throttling is still active.
+  ways: the GSI pre-warm in the on-demand ramp case of rule 4, and one of the readings in its cases
+  with two readings (section (o) of `RULES-AND-FIXES.md`).
 - Pre-warming a table or a GSI is capped by the table-level quota (40,000 units per second by default).
   A pre-warm value that would pass that quota takes the quota prerequisite of section (j) of
   `RULES-AND-FIXES.md`, on its condition there: the quota is raised first and the warm throughput
@@ -237,7 +237,9 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   was on (a false signal, `SKILL.md` False-signal rules).
 - Throttled keys mode emits events only for requests that end in `ProvisionedThroughputExceededException`,
   `ThrottlingException` or `RequestLimitExceeded`; accessed and throttled keys mode emits an event for
-  every item read or written.
+  every item read or written. contributorinsights_HowItWorks.html: throttled keys mode "processes events
+  only when throttling occurs, making it cost-effective for continuous monitoring", so it can stay on
+  at little cost.
 - Contributor Insights does not see PartiQL requests or DAX cache hits.
 - It publishes partition and sort key values to CloudWatch, readable by anyone with the CloudWatch
   permissions, including keys protected by fine-grained access control. Mention this when recommending
