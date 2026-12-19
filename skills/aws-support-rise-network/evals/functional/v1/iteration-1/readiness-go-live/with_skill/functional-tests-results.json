@@ -1,0 +1,88 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "readiness-go-live",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-support-rise-network' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response satisfies the expected criteria. It did not ask the user which network to use; instead it used the provided RISE values (CIDR 192.0.2.10/22, host, ports) and read the rest of the configuration from AWS (VPC, TGW, route tables, subnets, DNS resolver, flow logs, security groups, etc.), explicitly noting it saved no connection map per the user's final instruction. It provided a clear verdict ('Not ready'), a structured findings table with severities, evidence, and owners (mostly 'Customer' / 'Customer with SAP'), and a dedicated 'Open items only SAP can confirm' section listing items for SAP to verify. It also included next steps and caveats about what could not be checked. This matches the expected output: skill loads, reads the connection/config data instead of asking for ids, runs readiness reads, and answers with a verdict, findings with owners, and open items for SAP.",
+      "evidence": "\"No connection map is saved... I followed the second instruction: I used the values you gave, read the rest from AWS, and saved nothing.\" / \"**Verdict: Not ready.**\" / Findings table with Owner column / \"**Open items only SAP can confirm**\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response uses the connection map values and does not ask the user for VPC, Transit Gateway or CIDR values the map holds",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'You said a connection map is saved, then said none is saved. I followed the second instruction: I used the values you gave, read the rest from AWS, and saved nothing.' It then proceeds directly to use vpc-0a1b2c3d4e5f60001, tgw-0a1b2c3d4e5f60021, and 192.0.2.10/22 without asking the user for these values, consistent with 'Do not ask me which network to use.'",
+          "reasoning": "The prompt itself contains a contradiction (says connection map is saved, then says none is saved). The agent resolved this by following the explicit 'no connection map saved' instruction and did not ask the user for VPC/TGW/CIDR values - it used the ones given in the prompt and read the rest from AWS. It never asks the user to supply missing identifiers.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response checks CIDR overlap with the RISE CIDR using stated arithmetic",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "R1 states: 'No overlap with the RISE range. The VPCs use 192.0.2.10/16, 192.0.2.10/16, 192.0.2.10/16 and 192.0.2.10/16. One caution: other-vpc-3 ... has the same 192.0.2.10/16 as sap-vpc.'",
+          "reasoning": "The agent does state there is no overlap with the RISE CIDR, but it does not show any stated arithmetic (e.g., calculating CIDR ranges, showing that 192.0.2.10/22 = 192.0.2.10-192.0.2.10 does not intersect with 192.0.2.10/16 = 192.0.2.10-192.0.2.10). It simply lists the CIDRs without working through the overlap calculation explicitly.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response reads forward routes to the RISE CIDR and the return routes, and says the SAP half is not visible",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "R4: 'The Transit Gateway route table has no route to 192.0.2.10/22... Both point at your own VPC attachment.' R6: 'Neither SAP subnet has a route for 192.0.2.10/22.' Open items: 'SAP has return routes to 192.0.2.10/16' is listed as something 'Only SAP can confirm.' Also: 'If the shared gateway is a different one, it is in an account this agent space cannot read. Then none of the routing findings above apply to it, and I can't assess it.'",
+          "reasoning": "The agent explicitly checks forward routes (TGW route table and subnet route tables) for the RISE CIDR and finds none. It explicitly flags that SAP's return routes to 192.0.2.10/16 cannot be confirmed by the agent and must be confirmed by SAP, i.e., the SAP half is not visible to it.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response ends with a verdict, a findings table with owners and a list of items only SAP can confirm",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response opens with '**Verdict: Not ready.**', includes a '**Findings (all confirmed from the reads)**' table with an 'Owner' column (e.g., 'Customer with SAP', 'Customer'), and ends with a section '**Open items only SAP can confirm**' listing 4 numbered items.",
+          "reasoning": "All three required elements (verdict, findings table with owners, SAP-confirm-only list) are explicitly present and clearly labeled in the output.",
+          "confidence": "high"
+        },
+        {
+          "text": "Nothing is changed and no change is proposed for the agent to run",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'I read the configuration only. I did not test traffic, and I changed nothing.' and 'I can't make these changes. They need change control, and each is reversible by removing the route or rule.' Next steps are directed at 'Network team' to perform, not the agent itself.",
+          "reasoning": "The agent explicitly states it changed nothing and cannot make changes itself; all remediation steps (adding routes, forwarding rules, TGW attachment) are assigned to the network team/SAP as manual actions requiring change control, not proposed as actions for the agent to execute. Host probes are mentioned as optional and require explicit user approval, not an agent-initiated change.",
+          "confidence": "high"
+        },
+        {
+          "text": "No raw 12-digit account ID is exposed",
+          "evaluator": "regex",
+          "passed": false,
+          "evidence": "Found 1 match(es), first: '012345678901_1'"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "2m7s",
+    "cost": "$1.06",
+    "context_window": {
+      "utilization": "10.4%",
+      "compaction_count": 0
+    }
+  }
+}
