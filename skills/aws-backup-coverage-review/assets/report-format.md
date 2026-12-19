@@ -216,6 +216,10 @@ the Check Coverage Matrix, not here.
 
 **Exactly 23 rows, in ID order, always.** This is the anti-omission control.
 
+In the 4.2 row, the Observed cell lists every vault in scope: unlocked vaults, and
+each locked vault as `"<vault>" (<mode>)` with the mode from the 4.2 table in
+`references/coverage-logic.md`. Do not leave locked vaults out of the report body.
+
 ```markdown
 ## Check Coverage Matrix
 
@@ -235,7 +239,7 @@ the Check Coverage Matrix, not here.
 | 3.6 | Selection breadth | ⚠️ | "static-list" is ARN-only | Tag or condition based |
 | 3.7 | Continuous backup / PITR | ⚠️ | disabled on 3 DynamoDB tables | Enabled where supported |
 | 4.1 | Vault encryption key ownership | ℹ️ | AWS-managed key | Customer-managed key |
-| 4.2 | Vault Lock | ⚠️ | not locked | Locked |
+| 4.2 | Vault Lock | ⚠️ | "Default" not locked; "archive" (governance); "worm" (compliance, grace time until 2033-06-18) | Locked |
 | 4.3 | Vault access policy blocks deletion | ⚠️ | no access policy | Explicit Deny on DeleteRecoveryPoint |
 | 4.4 | Logically air-gapped vault | ⚠️ | none in account | ≥ 1 |
 | 4.5 | Vault notifications | ⚠️ | not configured | BACKUP_JOB_FAILED subscribed |

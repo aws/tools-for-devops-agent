@@ -182,10 +182,26 @@ comparable with Audit Manager output.
 
 ## D4 · Vault posture
 
+**Vault type scope.** Read `DescribeBackupVault.VaultType` first. It is one of
+`BACKUP_VAULT`, `LOGICALLY_AIR_GAPPED_BACKUP_VAULT`, `RESTORE_ACCESS_BACKUP_VAULT`
+or `LOCAL_BACKUP_VAULT`. A `RESTORE_ACCESS_BACKUP_VAULT` is a view of a logically
+air-gapped vault in another account and holds no recovery points of its own, so
+checks 4.1, 4.2, 4.3 and 4.5 do not apply to it. List each one once under D4 as
+INFO with its `SourceBackupVaultArn` and the reason `restore access vault: no
+recovery points of its own`, and do not count it as a failing vault. A
+`LOCAL_BACKUP_VAULT` stores its recovery points on a backup appliance; evaluate it
+like a `BACKUP_VAULT`.
+
 ### 4.1 Vault encryption key ownership
 
-- **Source:** `DescribeBackupVault.EncryptionKeyArn` → `kms:DescribeKey.KeyManager`.
-- **Verdict:** Fail when `KeyManager == AWS` (AWS-managed key). Pass on `CUSTOMER`.
+- **Source:** `DescribeBackupVault.EncryptionKeyType` (`AWS_OWNED_KMS_KEY` or
+  `CUSTOMER_MANAGED_KMS_KEY`) and `VaultType`; `kms:DescribeKey.KeyManager` on
+  `EncryptionKeyArn` only when `EncryptionKeyType` is not `AWS_OWNED_KMS_KEY`.
+- **Verdict:** Pass when `EncryptionKeyType == AWS_OWNED_KMS_KEY` on a logically
+  air-gapped vault: an AWS owned key is that vault type's default and recommended
+  key, it has no key in the account to call `DescribeKey` on, and it is not a
+  failure. Otherwise call `DescribeKey`: fail when `KeyManager == AWS`
+  (AWS-managed key), pass on `CUSTOMER`.
 - **Severity:** LOW.
 - **Finding:** `Vault "<vault>" in <region> uses the AWS-managed key <key-arn>. A customer-managed key allows key policy control, independent rotation, and the ability to revoke access to recovery points.`
 
@@ -193,9 +209,19 @@ comparable with Audit Manager output.
 
 - **Source:** `DescribeBackupVault.Locked`, `LockDate`, `MinRetentionDays`,
   `MaxRetentionDays`.
-- **Verdict:** Fail when `Locked == false`. When locked, report the mode —
-  compliance mode when `LockDate` has passed and the lock is immutable,
-  governance mode otherwise — and pass.
+- **Verdict:** Fail when `Locked == false`. When locked, pass and report
+  exactly one mode per vault, chosen only from `LockDate`:
+
+  | `LockDate` | Mode to report |
+  |---|---|
+  | absent | `governance` |
+  | in the past | `compliance` (immutable) |
+  | in the future | `compliance, grace time until <LockDate>` (still removable) |
+
+  Write each locked vault as `"<vault>" (<mode>)` in the Observed cell of the
+  4.2 row of the Check Coverage Matrix. Do not put a second mode word
+  in the same entry, and do not infer the mode from the vault name or from any
+  other field. Never report a future `LockDate` as governance mode.
 - **Severity:** MEDIUM.
 - **Finding:** `Vault "<vault>" in <region> has no Vault Lock. Recovery points can be deleted by any principal with backup:DeleteRecoveryPoint, including before their retention period expires. Governance mode blocks deletion except by named roles; compliance mode blocks it absolutely, including by the account root.`
 
