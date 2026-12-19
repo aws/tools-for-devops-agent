@@ -163,10 +163,10 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   pre-warm does not raise a partition's limit (`KEY_RANGE`). How the skill applies the page's
   remedy: when every condition of rule 7 holds, the throttling has stopped, and the pre-warm is set "in
   advance for expected traffic increases", before the next event; when throttling persists, in the
-  case of rule 7 in which throttling is still active, the page's check of warm throughput is one of
-  the two readings of the both-readings fix of section (o) of `RULES-AND-FIXES.md`. For a GSI's
+  cases of rule 7 in which throttling is still active, the page's check of warm throughput is one of
+  the readings of the both-readings fix of section (o) of `RULES-AND-FIXES.md`. For a GSI's
   writes, rule 4 of section (n) applies the IndexWriteKeyRangeThroughputExceeded remedy the same two
-  ways: the GSI pre-warm when its throttling stopped as the GSI scaled, and one of the two readings
+  ways: the GSI pre-warm when its throttling stopped as the GSI scaled, and one of the readings
   when its throttling is still active.
 - Pre-warming a table or a GSI is capped by the table-level quota (40,000 units per second by default).
   A pre-warm value that would pass that quota takes the quota prerequisite of section (j) of

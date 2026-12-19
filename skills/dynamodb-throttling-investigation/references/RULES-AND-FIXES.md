@@ -136,10 +136,11 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    whose own writes meet the onset condition of rule 7, with throttles spread
    over many keys that stopped as the GSI scaled, the cause is writes that outgrew the GSI's
    scaling. Two cases of an on-demand GSI whose own writes meet that onset condition have two
-   readings and stay `GSI_BACKPRESSURE`: its key spread
-   cannot be read (no key data for the window, as rule 7 lists it), or its throttles are spread over
-   many keys but throttling is still active at the window's end. Each needs a read or a pasted
-   context, as in rule 7. Section (o) gives the fix for each cause and for these two cases. What `ThrottledRequests` counts, and why it
+   readings and stay `GSI_BACKPRESSURE`: its key spread cannot be read, whether or not throttling
+   stopped (no key data for the window, as rule 7 lists it, or Contributor Insights on the GSI in
+   throttled keys mode, which holds none of its most accessed keys: section (i) of `REFERENCE.md`),
+   or its throttles are spread over many keys but throttling is still active at the window's end.
+   Each needs a read or a pasted context, as in rule 7. Section (o) gives the fix for each cause and for these two cases. What `ThrottledRequests` counts, and why it
    hides this throttle: section (m) of `REFERENCE.md`; cite it in the finding.
 5. **`PROVISIONED`: `ProvisionedThroughputExceeded` on a table, or on reads from an index.** Consumed
    capacity at the provisioned value without auto scaling is under-provisioning; auto scaling at
@@ -165,8 +166,9 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    condition: per-second consumption at onset above its own `WarmThroughput` (on a new table,
    typically the launch rates in (e) of `REFERENCE.md`) or, for a table, traffic that exceeds double its previous
    peak within 30 minutes (on-demand-capacity-mode.html; (e) of `REFERENCE.md` quotes its sentences); throttles spread over many keys; and throttling that stopped as the table or
-   index scaled. A dominant key makes it `KEY_RANGE`. Two cases also fail rule 7 while every other
-   condition holds: the key spread cannot be read (no key data for the window: Contributor Insights
+   index scaled. A dominant key makes it `KEY_RANGE`. Two cases also fail rule 7 when on-demand mode,
+   a key-range reason or metric and the onset condition hold: the key spread cannot be read, whether
+   or not throttling stopped (no key data for the window: Contributor Insights
    off, its rules created after the window, its report read denied, or its state not given), or the
    throttles are spread over many keys but throttling is still active at the window's end. In either
    case rule 7 does not hold and the verdict line carries `KEY_RANGE`, as the `KEY_RANGE` row of section
@@ -207,13 +209,16 @@ the user applies.
   fix in this section is both readings' fixes, so a requested change that is one reading's fix is not
   a different fix in part 3 of `SKILL.md`'s four-part answer: write it out as the fix if that reading
   holds. The readings and the check for each case:
-  - Key spread not read: one dominant key (`KEY_RANGE`, with the hot-key fix above) or throttles
+  - Key spread not read (when throttling is still active, the wide spread reading is the two readings
+    of the next item): one dominant key (`KEY_RANGE`, with the hot-key fix above) or throttles
     spread over many keys (`ONDEMAND_RAMP`, with the `ONDEMAND_RAMP` fix). The check: the key spread,
-    from Contributor Insights in throttled keys mode, which the user enables before the next event
-    because rules created after the window cannot show it (section (i) of `REFERENCE.md`).
+    from Contributor Insights in throttled keys mode, read for the window as `SKILL.md` Step 5 reads
+    it when its rules covered the window (a denied report read, or a state not given that turns out
+    to be enabled during the window); otherwise enabled by the user before the next event, because
+    rules created after the window cannot show it (section (i) of `REFERENCE.md`).
   - Throttling still active with throttles spread over many keys: an on-demand ramp still in
-    progress, whose fix is the key-range page's remedy, "If throttling persists, check if your table
-    is limited by its" warm throughput (section (e) of `REFERENCE.md`), so check `WarmThroughput` and
+    progress, whose fix is the key-range page's "Pre-warm capacity" remedy for the table or index
+    (its words under each heading: section (e) of `REFERENCE.md`), so check `WarmThroughput` and
     raise it with the `UpdateTable` change of the `ONDEMAND_RAMP` fix; or a rolling hot partition from
     key-ordered access (section (i) of `REFERENCE.md`), with the rolling hot partition fix above. The
     check: whether the throttled keys move through the key order, and whether throttling stops as the
@@ -263,9 +268,14 @@ the user applies.
   GSI's `WarmThroughput` (its `WriteUnitsPerSecond`). When one GSI key dominates, the key redesign
   stays the fix. In the two cases of rule 4 of section (n) with two readings, give the both-readings
   fix of the `KEY_RANGE` line above, with the GSI's readings and check:
-  - Key spread not read: one dominant GSI key (the key redesign) or throttles spread over many keys
-    (the GSI pre-warm). The check: the GSI's most accessed keys (section (i) of `REFERENCE.md`),
-    which the user enables before the next event.
+  - Key spread not read (when throttling is still active, the wide spread reading is the two readings
+    of the next item): one dominant GSI key (the key redesign) or throttles spread over many keys
+    (the GSI pre-warm). The check: the GSI's most accessed keys (section (i) of `REFERENCE.md`), read
+    for the window as `SKILL.md` Step 5 reads them when rules in accessed and throttled keys mode
+    covered the window (a denied report read, or a state not given that turns out to be enabled
+    during the window); otherwise enabled by the user in accessed and throttled keys mode, or switched
+    to it from throttled keys mode, before the next event, because rules created after the window
+    cannot show it.
   - Throttling still active with throttles spread over many keys: a GSI ramp still in progress, whose
     fix is the key-range page's remedy under IndexWriteKeyRangeThroughputExceeded, "Pre-warm capacity:
     Check if your GSI is limited by its" warm throughput (section (e) of `REFERENCE.md`), so the GSI

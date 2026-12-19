@@ -32,7 +32,7 @@ Initial release.
   to check, investigate or review, or when an incident is open, uses Contributor Insights reports for
   key-level evidence: the most throttled keys and, for GSI key skew, the GSI's most accessed keys.
   Reports the hot key as not determinable when Contributor Insights is off. For one dominant key it
-  never offers a pre-warm as the fix. When every other condition of the on-demand ramp holds but the
+  never offers a pre-warm as the fix. When the on-demand ramp's onset holds and the
   key spread cannot be read, or the throttles are spread over many keys and throttling is still
   active, it names the two readings that fit, with the check that decides between them and each
   reading's fix, on a table, on reads from an index and on an on-demand GSI's writes.
