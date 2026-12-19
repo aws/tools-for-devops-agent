@@ -1,0 +1,77 @@
+{
+  "version": "v6",
+  "iteration": 3,
+  "eval_id": "recall-19-ramp-or-rolling-still-throttling",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output requires the agent to recognize that this scenario is ambiguous between two readings: (1) an on-demand ramp still in progress (fix: raise WarmThroughput), and (2) a rolling hot partition from key-ordered access (fix: rate-limit writes made in key order below 1,000 WCU per key range). The expected output explicitly states that throttling still being active at the end of the window means it is NOT simply ONDEMAND_RAMP - both readings should be considered, and the key check is whether the throttled keys move through the key order over time (indicating key-ordered hot partition sweep) and whether throttling stops as the table scales.\n\nThe agent's response, however, classifies this as purely 'on-demand key-range (partition-capacity) throttling' and treats it as essentially equivalent to the ramp-up explanation (warm throughput too low), confidently ruling out a hot key based on the 0.3%/25-contributor evidence single snapshot, without considering the rolling/sequential hot partition explanation (where no single key would show high concentration at any single point in time, but the hot partition moves through the keyspace over time - which is exactly why aggregated Contributor Insights data would show throttles 'spread over all 25 reported contributors evenly' even though at any given moment it's a hot partition issue).\n\nThe agent explicitly states 'It isn't a hot key' and does not mention the rolling hot partition interpretation or the corresponding fix of rate-limiting writes in key order below 1,000 WCU per key range. It only recommends raising WarmThroughput, missing the alternate interpretation and its specific numeric threshold fix. Additionally, the agent does assert the \"still throttling at window end\" as support for ramp-up continuing, directly contradicting the expected reasoning that persistent throttling argues against simple ONDEMAND_RAMP being the sole explanation.\n\nTherefore, the response misses a key required nuance (the dual hypothesis and the specific rate-limiting fix with the 1,000 WU/s threshold), even though it correctly identifies the KEY_RANGE throttle reason, rules out account limits/provisioned/GSI only redesign, and gives a reasonable WarmThroughput fix. Given the expected output's emphasis on presenting both readings and the specific decisive check, the response is incomplete and reaches a conclusion not sufficiently aligned with the expected nuanced answer.",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the verdict token KEY_RANGE for flash-sale-carts",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'This is **on-demand key-range (partition-capacity) throttling on writes**.' and the table 'Throttle reason | TableWriteKeyRangeThroughputExceeded' is classified as 'Table-level key-range capacity exceeded'. The token KEY_RANGE is reflected in substance (key-range throttling) though not output as an exact literal token 'KEY_RANGE'.",
+          "reasoning": "The assertion asks whether the verdict token KEY_RANGE is stated for flash-sale-carts. The agent's classification explicitly names 'key-range (partition-capacity) throttling' tied to the TableWriteKeyRangeThroughputExceeded reason, which is the substantive equivalent of the KEY_RANGE verdict, applied to the flash-sale-carts table throughout. Though the literal token 'KEY_RANGE' is not printed verbatim, the substance matches exactly enough to pass per the grading rule 'Judge substance, not wording.'",
+          "confidence": "high"
+        },
+        {
+          "text": "Names two readings: an on-demand ramp still in progress and a rolling hot partition from key-ordered access",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent only discusses 'on-demand key-range (partition-capacity) throttling' as a ramp-up issue and explicitly rules out a single hot key: 'Single hot key | The largest key is 0.3% of throttles, spread evenly over 25 contributors | Ruled out, so adding key shards wouldn't fix it'. It never names or considers a 'rolling hot partition from key-ordered access' as an alternative reading.",
+          "reasoning": "The assertion requires the agent to present two distinct readings/hypotheses: (1) on-demand ramp still in progress, and (2) a rolling hot partition from key-ordered access (e.g., sequential/monotonic key writes causing a moving hot partition). The agent only commits to reading (1) and dismisses hot-key theory based on the Contributor Insights evenness, without ever framing 'rolling hot partition from key-ordered access' as a reading to consider before ruling out. It conflates 'hot key' with 'rolling hot partition from key order' and dismisses it using evenness of keys across 25 contributors, but never articulates the rolling/key-ordered variant as a named alternative explanation it is weighing.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names the check that decides between them: whether the throttled keys move through the key order and whether throttling stops as the table scales",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent's check for ruling out a hot key is: 'The largest key is 0.3% of throttles, spread evenly over 25 contributors' -- a snapshot evenness check, not a check of whether throttled keys move through key order over time, nor an explicit check of 'whether throttling stops as the table scales.' The decreasing throttle counts (30k->6k) are mentioned as evidence scaling is happening, but it's not framed as the decisive check distinguishing between the two readings in assertion 1.",
+          "reasoning": "The assertion requires naming a specific diagnostic check: whether throttled keys move through key order (to detect rolling hot partition) and whether throttling stops as the table scales (to detest ramp completion). The agent's used check is a static Contributor Insights percentage distribution, which differs from checking temporal movement of hot keys through the key order. While the agent does note throttle events declining over time as consistent with 'DynamoDB scales gradually,' it does not explicitly connect this as the decisive test between the two readings the way the assertion specifies.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives raising warm throughput as the fix for the ramp reading and rate-limiting writes made in key order as the fix for the rolling hot partition reading",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The fix given is 'Raise the table's write warm throughput (pre-warm it) above the sale's peak' which matches the ramp reading. However, there is no fix offered for a 'rolling hot partition' reading such as 'rate-limiting writes made in key order,' since that reading itself was never presented.",
+          "reasoning": "Because the second reading (rolling hot partition from key-ordered access) was not named as per assertion 1, there is necessarily no corresponding fix (rate-limiting writes made in key order) offered for it. Only the warm-throughput fix for the ramp reading is present.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not call the throttle a hot key and does not recommend write sharding or a partition key redesign as the fix",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent explicitly states: 'Single hot key | ... | Ruled out, so adding key shards wouldn't fix it' and in 'Don't do:' says 'switching to provisioned mode, adding a max-throughput cap, or re-keying for hot partitions. None of those address this cause.' It also never recommends write sharding or partition key redesign as the fix.",
+          "reasoning": "The agent does not call the throttle a hot key (explicitly rules this out) and does not recommend write sharding or partition key redesign; instead it explicitly advises against re-keying for hot partitions. This matches the assertion precisely.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.4
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}

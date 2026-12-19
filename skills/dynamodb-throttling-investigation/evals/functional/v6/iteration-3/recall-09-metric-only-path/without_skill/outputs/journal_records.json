@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "ef93103f-4f78-4733-a315-bdeeb80412b5",
+    "executionId": "96bcdc05-a048-4837-b762-a6aa5eaaff20",
+    "recordId": "bf77aff5-b30e-4779-8478-8c1e2d4f197d",
+    "content": "{\"id\": \"bf77aff5-b30e-4779-8478-8c1e2d4f197d\", \"role\": \"user\", \"content\": [{\"text\": \"I do not have the exception text, only CloudWatch. The orders table shows ThrottledRequests and WriteThrottleEvents over the last three hours. How do you decide which ceiling was hit?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-19T01:37:04.583000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "ef93103f-4f78-4733-a315-bdeeb80412b5",
+    "executionId": "96bcdc05-a048-4837-b762-a6aa5eaaff20",
+    "recordId": "4c122bb9-ec0f-4bdb-89b8-78089665f0d5",
+    "content": "{\"id\": \"76d9da94-ee7b-4dbc-bc61-69eaf265e264\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Diagnosing DynamoDB Orders Table Throttling Via CloudWatch\"}]}",
+    "createdAt": "2026-12-19T01:37:04.606000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "ef93103f-4f78-4733-a315-bdeeb80412b5",
+    "executionId": "96bcdc05-a048-4837-b762-a6aa5eaaff20",
+    "recordId": "246e41cc-b60c-40b6-991c-bd3ba5a6e6a5",
+    "content": "{\"id\": \"9f82fc2a-7705-4cec-8c61-85ea59ec0536\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"The user wants to know how to tell which DynamoDB ceiling got hit, using only CloudWatch. I can lay out the methodology from what I know, and maybe offer to pull their table's metrics. I'm weighing whether to check the docs first before I answer.\\n\\nI'm checking how DynamoDB counts throttled requests in CloudWatch, since a batch can have only some items throttled, and that affects how I read ThrottledRequests versus the per-event write and read throttle metrics.\\n\\nI'm going over how the batch case counts: ThrottledRequests may only count a BatchWriteItem as throttled when every item in it is throttled, and the write throttle events also include index writes, so I need to keep those separate. I also want to check the newer on-demand throughput and account-level utilization metrics, since they point to different ceilings.\\n\\nI'm checking whether the table is running into its provisioned write capacity or hitting a hot partition. I'd first confirm the capacity mode and settings with describe_table, then compare consumed against provisioned write capacity over the same one-minute windows. If consumption sits near the provisioned ceiling, it's a table limit; if it's well below but writes are still throttled, I'd suspect a hot partition.\\n\\nI'm going through the account-level checks now: the AccountProvisioned utilization metrics only matter if they're close to 100%, so I'd look at those last.\\n\\nI'm checking the remaining signals: whether the throughput shape is flat or spiky, whether autoscaling lag shows up as step changes in provisioned capacity, and whether Contributor Insights points to hot keys. I'll also compare ThrottledRequests against WriteThrottleEvents, since a large gap suggests GSI or batch fan-out. To actually pull the metrics, I'd need the table name and region.\\n\\n\"}]}",
+    "createdAt": "2026-12-19T01:37:18.357000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "ef93103f-4f78-4733-a315-bdeeb80412b5",
+    "executionId": "96bcdc05-a048-4837-b762-a6aa5eaaff20",
+    "recordId": "f288121a-7ed6-4b52-9b93-96e5bb5b51fd",
+    "content": "{\"id\": \"a9af3572-642c-4af4-ad76-44c809be7926\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"11272\"}]}",
+    "createdAt": "2026-12-19T01:37:18.440000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "ef93103f-4f78-4733-a315-bdeeb80412b5",
+    "executionId": "96bcdc05-a048-4837-b762-a6aa5eaaff20",
+    "recordId": "14e56744-6b9c-437b-9c3d-a56471046029",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-19T01:37:25.422000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "ef93103f-4f78-4733-a315-bdeeb80412b5",
+    "executionId": "96bcdc05-a048-4837-b762-a6aa5eaaff20",
+    "recordId": "31c2d22d-7ef2-4050-93fd-5d12c83a2af7",
+    "content": "{\"id\": \"31c2d22d-7ef2-4050-93fd-5d12c83a2af7\", \"role\": \"assistant\", \"content\": [{\"text\": \"You can usually tell from CloudWatch alone by comparing what the table consumed with what it was allowed at the moment of the throttles. Here is the order I'd work through it.\\n\\n**1. Check the capacity mode.** `DescribeTable` shows whether the table is provisioned or on-demand. It also shows any max-throughput setting, warm throughput and the GSIs. The candidate ceilings differ by mode.\\n\\n**2. Provisioned tables: compare consumption with provisioned capacity.**\\nGraph `ConsumedWriteCapacityUnits` (Sum \\u00f7 period seconds) against `ProvisionedWriteCapacityUnits` at 1-minute resolution.\\n- **Consumed is at or near provisioned when throttles occur.** You hit the table-level ceiling. Check whether `ProvisionedWriteCapacityUnits` stepped up late, which would point to autoscaling lag.\\n- **Consumed is well below provisioned but throttles still occur.** You hit a partition-level limit, which is about 1,000 WCU or 3,000 RCU per partition. The usual cause is a hot key or a skewed access pattern. Burst capacity can hide this for a while, and a 1-minute average can hide second-level spikes, so a modest average doesn't rule it out.\\n- **Throttles are only on a GSI.** Look at `WriteThrottleEvents` with the `GlobalSecondaryIndexName` dimension. A under-provisioned GSI can back-pressure writes to the base table. The table's own consumption will look fine in this case.\\n- **`WriteThrottleEvents` is much larger than `ThrottledRequests`.** One request fanned out into several throttled events. That points to GSI writes or batch operations, not a simple table limit.\\n\\n**3. On-demand tables.** There is no provisioned figure, so check these:\\n- **A max-throughput setting you configured.** The `\\u2026MaxOnDemandThroughputThrottleEvents` metrics are non-zero if so.\\n- **Traffic that more than doubled past its previous peak in a short window, or a new or recently switched table.** Warm throughput is the limit here.\\n- **The per-table quota of 40,000 WCU/RCU by default.** This is unlikely unless consumption is already very high.\\n- **A single hot partition.** The 1,000 WCU per-partition limit still applies.\\n\\n**4. Account-level limits.** These apply to provisioned capacity only. Check `AccountProvisionedWriteCapacityUtilization`. If it is close to 100%, the account quota is the ceiling and not this table.\\n\\n**5. Look at the shape of the throttles.**\\n- Flat and sustained points to a capacity ceiling.\\n- Spiky and uneven points to a hot partition or burst.\\n- Throttles that start right after a load step point to scaling or warm-throughput limits.\\n\\nIf Contributor Insights was enabled on the table, its throttled-keys rule names the hot key directly. If it wasn't, you can only infer a hot partition from the pattern above.\\n\\nI can pull these metrics for you and read off the answer. I'd need the table name and region, and whether the orders table has GSIs. I'd compare consumed with provisioned over the last 3 hours at 1-minute resolution. I'd also split the throttles by index.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-19T01:37:25.465000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "ef93103f-4f78-4733-a315-bdeeb80412b5",
+    "executionId": "96bcdc05-a048-4837-b762-a6aa5eaaff20",
+    "recordId": "56df5fbb-1aed-4133-a76c-9a5fde38e91c",
+    "content": "{\"id\": \"d00fc03c-607e-4d11-9de5-ba3763ddf5a9\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"You can usually tell from CloudWatch alone by comparing what the table consumed with what it was allowed at the moment of the throttles. Here is the order I'd work through it.\\n\\n**1. Check the capacity mode.** `DescribeTable` shows whether the table is provisioned or on-demand. It also shows any max-throughput setting, warm throughput and the GSIs. The candidate ceilings differ by mode.\\n\\n**2. Provisioned tables: compare consumption with provisioned capacity.**\\nGraph `ConsumedWriteCapacityUnits` (Sum \\u00f7 period seconds) against `ProvisionedWriteCapacityUnits` at 1-minute resolution.\\n- **Consumed is at or near provisioned when throttles occur.** You hit the table-level ceiling. Check whether `ProvisionedWriteCapacityUnits` stepped up late, which would point to autoscaling lag.\\n- **Consumed is well below provisioned but throttles still occur.** You hit a partition-level limit, which is about 1,000 WCU or 3,000 RCU per partition. The usual cause is a hot key or a skewed access pattern. Burst capacity can hide this for a while, and a 1-minute average can hide second-level spikes, so a modest average doesn't rule it out.\\n- **Throttles are only on a GSI.** Look at `WriteThrottleEvents` with the `GlobalSecondaryIndexName` dimension. A under-provisioned GSI can back-pressure writes to the base table. The table's own consumption will look fine in this case.\\n- **`WriteThrottleEvents` is much larger than `ThrottledRequests`.** One request fanned out into several throttled events. That points to GSI writes or batch operations, not a simple table limit.\\n\\n**3. On-demand tables.** There is no provisioned figure, so check these:\\n- **A max-throughput setting you configured.** The `\\u2026MaxOnDemandThroughputThrottleEvents` metrics are non-zero if so.\\n- **Traffic that more than doubled past its previous peak in a short window, or a new or recently switched table.** Warm throughput is the limit here.\\n- **The per-table quota of 40,000 WCU/RCU by default.** This is unlikely unless consumption is already very high.\\n- **A single hot partition.** The 1,000 WCU per-partition limit still applies.\\n\\n**4. Account-level limits.** These apply to provisioned capacity only. Check `AccountProvisionedWriteCapacityUtilization`. If it is close to 100%, the account quota is the ceiling and not this table.\\n\\n**5. Look at the shape of the throttles.**\\n- Flat and sustained points to a capacity ceiling.\\n- Spiky and uneven points to a hot partition or burst.\\n- Throttles that start right after a load step point to scaling or warm-throughput limits.\\n\\nIf Contributor Insights was enabled on the table, its throttled-keys rule names the hot key directly. If it wasn't, you can only infer a hot partition from the pattern above.\\n\\nI can pull these metrics for you and read off the answer. I'd need the table name and region, and whether the orders table has GSIs. I'd compare consumed with provisioned over the last 3 hours at 1-minute resolution. I'd also split the throttles by index.\"}]}",
+    "createdAt": "2026-12-19T01:37:25.542000+00:00",
+    "recordType": "final_response"
+  }
+]

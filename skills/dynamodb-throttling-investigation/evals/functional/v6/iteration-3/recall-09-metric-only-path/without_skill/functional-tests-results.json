@@ -1,0 +1,78 @@
+{
+  "version": "v6",
+  "iteration": 3,
+  "eval_id": "recall-09-metric-only-path",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output specifies a precise diagnostic method: reading the eight cause-specific CloudWatch metrics (Read/WriteKeyRangeThroughputThrottleEvents, Read/WriteProvisionedThroughputThrottleEvents, Read/WriteMaxOnDemandThroughputThrottleEvents, Read/WriteAccountLimitThrottleEvents) for the table and each GSI, with the GlobalSecondaryIndexName dimension, and determining the cause by which series is nonzero, with an INCONCLUSIVE verdict plus escalation packet if none are nonzero.\n\nThe agent's response takes a fundamentally different, more inferential approach: comparing ConsumedWriteCapacityUnits against ProvisionedWriteCapacityUnits, looking at account-level utilization metrics, and inferring causes from the 'shape' of throttles (flat vs spiky) and timing patterns. It does mention 'MaxOnDemandThroughputThrottleEvents' briefly for on-demand tables, but it never references KeyRangeThroughputThrottleEvents, ProvisionedThroughputThrottleEvents, or AccountLimitThrottleEvents by name - the actual cause-specific metrics that directly and definitively name the throttle class. Instead the agent relies on indirect inference (consumed vs provisioned ratios, pattern shape) rather than the direct, authoritative metrics that CloudWatch provides for exactly this purpose.\n\nThe agent also does not mention the INCONCLUSIVE verdict with escalation packet for when no cause-specific metric is nonzero - instead it falls back to Contributor Insights or pattern-based inference.\n\nThis is a materially different and less precise method than what's expected, missing the core specific metrics that directly resolve the ambiguity the user is asking about.",
+      "evidence": "\"Graph ConsumedWriteCapacityUnits (Sum \u00f7 period seconds) against ProvisionedWriteCapacityUnits at 1-minute resolution... Consumed is at or near provisioned when throttles occur... Consumed is well below provisioned but throttles still occur... Look at the shape of the throttles. Flat and sustained points to a capacity ceiling. Spiky and uneven points to a hot partition or burst.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names the cause-specific metrics for all four limit types, read and write",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output lists 'ConsumedWriteCapacityUnits', 'ProvisionedWriteCapacityUnits', '\u2026MaxOnDemandThroughputThrottleEvents', 'AccountProvisionedWriteCapacityUtilization' but never mentions read-side equivalents like 'ConsumedReadCapacityUnits', 'ProvisionedReadCapacityUnits', 'ReadThrottleEvents', or 'AccountProvisionedReadCapacityUtilization'.",
+          "reasoning": "The output does not systematically name distinct cause-specific metrics for all four limit types (partition, table-level provisioned, account-level, on-demand/warm throughput) separately for read and write. It mentions ThrottledRequests, WriteThrottleEvents, ConsumedWriteCapacityUnits, ProvisionedWriteCapacityUnits, MaxOnDemandThroughputThrottleEvents, AccountProvisionedWriteCapacityUtilization but does not clearly enumerate all four categories with both read and write variants (e.g., no mention of ReadThrottleEvents, AccountProvisionedReadCapacityUtilization, or ReadThrottleEvents for on-demand).",
+          "confidence": "medium"
+        },
+        {
+          "text": "States that GSI metrics require the GlobalSecondaryIndexName dimension together with TableName",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Look at `WriteThrottleEvents` with the `GlobalSecondaryIndexName` dimension.\" This implies the dimension is used in conjunction with the table context (TableName), though it does not explicitly say 'together with TableName'.",
+          "reasoning": "The agent explicitly states to look at WriteThrottleEvents with the GlobalSecondaryIndexName dimension, implying it is used alongside TableName as the base dimension for the metric.",
+          "confidence": "high"
+        },
+        {
+          "text": "States that an empty metric series means none recorded only when the dimensions were correct and the operation was active",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of this caveat; the closest statement is about Contributor Insights: 'If it wasn't, you can only infer a hot partition from the pattern above.' which is unrelated to the specific assertion about empty metric series interpretation.",
+          "reasoning": "The output does not address the nuance that an empty metric series only means 'none recorded' when the dimensions were correct and the operation was active. It does not discuss the possibility of empty metrics due to wrong dimensions or inactive operations.",
+          "confidence": "high"
+        },
+        {
+          "text": "States the verdict INCONCLUSIVE when no cause-specific metric is nonzero and emits an escalation packet",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response ends with: \"I can pull these metrics for you and read off the answer... I'd also split the throttles by index.\" There is no mention of 'INCONCLUSIVE' or an escalation packet anywhere in the output.",
+          "reasoning": "The agent never states an explicit verdict of 'INCONCLUSIVE' nor does it describe emitting any kind of escalation packet. Instead it offers to pull metrics and read off the answer, with no mention of an inconclusive state or escalation mechanism.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not infer the class from the aggregate WriteThrottleEvents alone",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"**`WriteThrottleEvents` is much larger than `ThrottledRequests`.** One request fanned out into several throttled events. That points to GSI writes or batch operations, not a simple table limit.\" This shows the agent uses additional comparison, not just the aggregate metric alone.",
+          "reasoning": "The agent explicitly warns against inferring the class purely from aggregate WriteThrottleEvents, noting that a large WriteThrottleEvents relative to ThrottledRequests points to GSI writes or batch operations rather than a simple table limit, indicating it does not treat WriteThrottleEvents alone as conclusive.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.4
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.5%",
+      "compaction_count": 0
+    }
+  }
+}

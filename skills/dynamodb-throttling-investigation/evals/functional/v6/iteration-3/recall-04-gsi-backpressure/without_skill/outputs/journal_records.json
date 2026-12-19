@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "06f26f66-c4f6-441d-bbc3-15a7b64af094",
+    "executionId": "bb2301e3-6d68-4ff9-9120-2f564449233c",
+    "recordId": "c58ad432-3c06-48dc-8892-04e75f64c586",
+    "content": "{\"id\": \"c58ad432-3c06-48dc-8892-04e75f64c586\", \"role\": \"user\", \"content\": [{\"text\": \"Our application only writes to the base table, but the ProvisionedThroughputExceededException names an index ARN. The base table has plenty of write capacity. What is going on?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-19T01:35:00.075000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "06f26f66-c4f6-441d-bbc3-15a7b64af094",
+    "executionId": "bb2301e3-6d68-4ff9-9120-2f564449233c",
+    "recordId": "e5125008-f8da-4292-9e2a-a36146270723",
+    "content": "{\"id\": \"f10e6044-9465-4d5d-aad3-cbd12e287a7d\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB throttling on index despite base capacity\"}]}",
+    "createdAt": "2026-12-19T01:35:00.226000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "06f26f66-c4f6-441d-bbc3-15a7b64af094",
+    "executionId": "bb2301e3-6d68-4ff9-9120-2f564449233c",
+    "recordId": "72eb66f4-b7e8-4853-acf6-49e90ac34459",
+    "content": "{\"id\": \"34a8d5fd-3df3-43e5-a627-5944d92476a0\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm treating this as a conceptual DynamoDB question I can answer from what I know: base table writes propagate to GSIs, and if the GSI's write capacity is too low, those base writes get throttled. Since no specific table was named, I'll answer directly and keep it brief.\\n\\nI'm going to answer directly without checking the docs, since I'm confident in the details. The main things to cover are throttling caused by under-provisioned GSI write capacity, hot partition keys on the index, and the extra writes triggered when indexed attributes change. I'll also lay out how to diagnose it with CloudWatch metrics and the usual fixes.\\n\\n\"}]}",
+    "createdAt": "2026-12-19T01:35:06.779000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "06f26f66-c4f6-441d-bbc3-15a7b64af094",
+    "executionId": "bb2301e3-6d68-4ff9-9120-2f564449233c",
+    "recordId": "d8c9d7c8-ebb3-4321-a875-aa0b687e8fc8",
+    "content": "{\"id\": \"ab24a8df-ad24-4b77-b2df-96a575054134\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3868\"}]}",
+    "createdAt": "2026-12-19T01:35:06.860000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "06f26f66-c4f6-441d-bbc3-15a7b64af094",
+    "executionId": "bb2301e3-6d68-4ff9-9120-2f564449233c",
+    "recordId": "ae5f8367-2b2e-4566-b020-2d85686d0c9a",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-19T01:35:13.113000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "06f26f66-c4f6-441d-bbc3-15a7b64af094",
+    "executionId": "bb2301e3-6d68-4ff9-9120-2f564449233c",
+    "recordId": "be858c46-4045-4cf9-b763-f6cb61a89530",
+    "content": "{\"id\": \"be858c46-4045-4cf9-b763-f6cb61a89530\", \"role\": \"assistant\", \"content\": [{\"text\": \"This is DynamoDB's GSI back-pressure behavior. The base table's capacity doesn't matter here, because every write to the base table is also replicated to each global secondary index (GSI). That replication is asynchronous, but it is bounded by the index's own write capacity. If the index can't absorb the writes fast enough, DynamoDB throttles the base table writes that feed it. The exception names the index so you can see which one is the bottleneck.\\n\\n**Common causes**\\n- **The GSI has less write capacity than the base table.** In provisioned mode, each GSI has its own WCUs, and they don't inherit the table's. A common mistake is raising the table's WCUs and forgetting the indexes. Auto scaling policies are also configured separately for each index.\\n- **Hot partition key on the index.** A GSI with a low-cardinality or skewed partition key, such as `status`, `type`, `tenantId` or a date, funnels many writes into a few index partitions. The GSI can then throttle even when its total provisioned capacity looks sufficient. This is the most frequent cause when the metrics look fine.\\n- **Write amplification.** One base write can cost more than one write on the index:\\n  - An update that changes the index key attribute costs two index writes (a delete of the old entry and a put of the new one).\\n  - Large projected attributes (`ALL` projection) increase the size of each index write, and index writes are billed per 1 KB.\\n  - Writes that touch only non-indexed, non-projected attributes cost nothing on the index.\\n- **On-demand tables.** The GSI scales with its own traffic history. A sudden spike, or a newly created index, can exceed what it's currently prepared for, and a hot key still limits it.\\n- **GSI backfill.** If an index was recently added, backfilling it consumes index capacity and can cause throttling.\\n\\n**How to confirm**\\nIn CloudWatch, in the `AWS/DynamoDB` namespace, filter by the `TableName` and `GlobalSecondaryIndexName` dimensions:\\n- `WriteThrottleEvents` for the index.\\n- `ConsumedWriteCapacityUnits` against `ProvisionedWriteCapacityUnits` for the index.\\n- `OnlineIndexConsumedWriteCapacity` and `OnlineIndexPercentageProgress`, if the index is new.\\n\\nIf consumption is well below provisioned capacity but throttles still occur, suspect a hot index partition key.\\n\\n**Fixes**\\n- Provision the GSI's WCUs at or above the base table's, or enable auto scaling on the index.\\n- Choose a higher-cardinality index partition key, or shard it (for example, by adding a suffix).\\n- Trim the projection to `KEYS_ONLY` or `INCLUDE` where you can.\\n- Avoid frequently rewriting attributes that serve as index keys.\\n- If the index isn't needed, remove it.\\n\\nIf you give me the table name and region, I can check the index's capacity settings and its throttle and consumption metrics to see which of these applies.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-19T01:35:13.196000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "06f26f66-c4f6-441d-bbc3-15a7b64af094",
+    "executionId": "bb2301e3-6d68-4ff9-9120-2f564449233c",
+    "recordId": "5201e0bf-1e03-4161-adc7-df4b258674c9",
+    "content": "{\"id\": \"10a5718b-c3bc-42ea-bdb4-fbbb5979f8ec\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"This is DynamoDB's GSI back-pressure behavior. The base table's capacity doesn't matter here, because every write to the base table is also replicated to each global secondary index (GSI). That replication is asynchronous, but it is bounded by the index's own write capacity. If the index can't absorb the writes fast enough, DynamoDB throttles the base table writes that feed it. The exception names the index so you can see which one is the bottleneck.\\n\\n**Common causes**\\n- **The GSI has less write capacity than the base table.** In provisioned mode, each GSI has its own WCUs, and they don't inherit the table's. A common mistake is raising the table's WCUs and forgetting the indexes. Auto scaling policies are also configured separately for each index.\\n- **Hot partition key on the index.** A GSI with a low-cardinality or skewed partition key, such as `status`, `type`, `tenantId` or a date, funnels many writes into a few index partitions. The GSI can then throttle even when its total provisioned capacity looks sufficient. This is the most frequent cause when the metrics look fine.\\n- **Write amplification.** One base write can cost more than one write on the index:\\n  - An update that changes the index key attribute costs two index writes (a delete of the old entry and a put of the new one).\\n  - Large projected attributes (`ALL` projection) increase the size of each index write, and index writes are billed per 1 KB.\\n  - Writes that touch only non-indexed, non-projected attributes cost nothing on the index.\\n- **On-demand tables.** The GSI scales with its own traffic history. A sudden spike, or a newly created index, can exceed what it's currently prepared for, and a hot key still limits it.\\n- **GSI backfill.** If an index was recently added, backfilling it consumes index capacity and can cause throttling.\\n\\n**How to confirm**\\nIn CloudWatch, in the `AWS/DynamoDB` namespace, filter by the `TableName` and `GlobalSecondaryIndexName` dimensions:\\n- `WriteThrottleEvents` for the index.\\n- `ConsumedWriteCapacityUnits` against `ProvisionedWriteCapacityUnits` for the index.\\n- `OnlineIndexConsumedWriteCapacity` and `OnlineIndexPercentageProgress`, if the index is new.\\n\\nIf consumption is well below provisioned capacity but throttles still occur, suspect a hot index partition key.\\n\\n**Fixes**\\n- Provision the GSI's WCUs at or above the base table's, or enable auto scaling on the index.\\n- Choose a higher-cardinality index partition key, or shard it (for example, by adding a suffix).\\n- Trim the projection to `KEYS_ONLY` or `INCLUDE` where you can.\\n- Avoid frequently rewriting attributes that serve as index keys.\\n- If the index isn't needed, remove it.\\n\\nIf you give me the table name and region, I can check the index's capacity settings and its throttle and consumption metrics to see which of these applies.\"}]}",
+    "createdAt": "2026-12-19T01:35:13.269000+00:00",
+    "recordType": "final_response"
+  }
+]
