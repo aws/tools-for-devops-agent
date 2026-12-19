@@ -125,7 +125,6 @@ only the section the current step needs.
 - (l) Configuration reads: before Step 2, for the fields and dimensions each Describe call must return.
 - (m) Metric semantics: before the Step 3 reads and before interpreting any CloudWatch series, for the series to read and how to read each (GSI dimensions, empty series, what `ThrottledRequests` counts).
 - (p) Escalation packet fields: when the packet goes in (Escalation packet and the inconclusive path, below), for the fields to fill.
-- Reference Links: when the user asks for the AWS documentation behind a fact in these sections.
 
 [references/RULES-AND-FIXES.md](references/RULES-AND-FIXES.md):
 
@@ -133,8 +132,8 @@ only the section the current step needs.
 - (n) Classification rules: at Step 4, for each rule's conditions, mechanics and thresholds and the wording of the finding.
 - (o) Fixes per token: at Step 7 and in the four-part answer, for each token's fix with its parameters, ranges, sharding shapes and the pointer to the quota prerequisite of (j).
 - (q) Review mode risk checks: at Step 8, for the risks to check on each table.
-- Reference Links: when the user asks for the AWS documentation behind a fact in these sections.
 
+- Load [references/LINKS.md](references/LINKS.md) only when the user asks for the AWS documentation behind a fact this skill states.
 - Load [assets/sample-throttle-context.json](assets/sample-throttle-context.json) only when the user asks for a worked example or wants the classification tested without a live table; it is fictional data for the smoke test.
 
 ## Inputs and discovery

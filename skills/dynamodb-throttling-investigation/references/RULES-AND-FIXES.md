@@ -263,10 +263,9 @@ the user applies.
   partition, in either capacity mode), raising the GSI's provisioned write capacity does not move the
   per-partition ceiling: redesign the low-cardinality GSI partition key by combining it with a
   high-cardinality value (`ACTIVE#customer123` instead of `ACTIVE`) or by sharding the base-table
-  attribute that feeds it. On-demand ramp case: on an on-demand GSI whose own writes meet the onset
-  condition of rule 7 of section (n), with throttles spread over many keys that stopped as the
-  GSI scaled, the fix is instead the GSI form of the `ONDEMAND_RAMP` fix below: a pre-warm of the
-  GSI's `WarmThroughput` (its `WriteUnitsPerSecond`). When one GSI key dominates, the key redesign
+  attribute that feeds it. On-demand ramp case (writes that outgrew an on-demand GSI's scaling, on
+  the conditions of rule 4 of section (n)): the fix is instead the GSI form of the `ONDEMAND_RAMP` fix
+  below: a pre-warm of the GSI's `WarmThroughput` (its `WriteUnitsPerSecond`). When one GSI key dominates, the key redesign
   stays the fix. In the two cases of rule 4 of section (n) with two readings, give the both-readings
   fix of the `KEY_RANGE` line above, with the GSI's readings and check:
   - Key spread not read: one dominant GSI key (the key redesign) or throttles spread over many keys
@@ -334,62 +333,3 @@ its ceiling's token:
 - visibility gaps (not a ceiling, so no token): Contributor Insights off (hot keys not
   determinable), and no throttle alarm in `cloudwatch:DescribeAlarms` (such an alarm should treat
   missing data as not breaching).
-
-## Reference Links
-
-- Key range throughput exceeded (hot partitions, split-for-heat, rolling hot partitions, pre-warm):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-key-range-limit-exceeded-mitigation.html
-- Provisioned throughput exceeded (capacity and auto scaling options):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-provisioned-capacity-exceeded-mitigation.html
-- Account limits exceeded (quota codes L-CF0CBE56 and L-AB614373):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-account-limit-exceeded-mitigation.html
-- On-demand maximum throughput exceeded (`-1` removes the limit):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/throttling-ondemand-capacity-exceeded-mitigation.html
-- GSI write throttling and back pressure:
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html
-- CloudWatch throttling metrics (`ThrottledRequests` once per request):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TroubleshootingThrottling-cloudwatch.html
-- DynamoDB metrics and dimensions:
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/metrics-dimensions.html
-- Partition key design (3,000 read units and 1,000 write units per partition):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
-- Write sharding (random and calculated suffixes):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html
-- Burst and adaptive capacity:
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html
-- Quotas in Amazon DynamoDB (throughput quotas per capacity mode, the DynamoDB Streams write limit,
-  global tables):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html
-- DynamoDB endpoints and quotas (quota names and codes):
-  https://docs.aws.amazon.com/general/latest/gr/ddb.html
-- On-demand capacity mode (4,000 and 12,000, double the previous peak, 30 minutes, four switches):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html
-- Maximum throughput for on-demand tables:
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html
-- Switching capacity modes (table and GSI settings when switching to provisioned, maximum consumption
-  across replicas of a global table):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-switching-capacity-modes.html
-- Warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html
-- Warm throughput in different scenarios (uneven access patterns and hot partitions):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput-scenarios.html
-- Checking warm throughput: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/check-warm-throughput.html
-- Auto scaling: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html
-- Local secondary indexes and the 10 GB item collection limit:
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/LSI.html
-- Error handling (exception names and messages):
-  https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Programming.Errors.html
-- DescribeLimits (`AccountMaxReadCapacityUnits`, `AccountMaxWriteCapacityUnits`):
-  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeLimits.html
-- UpdateTable (`BillingMode`, initial provisioned values when switching from pay-per-request):
-  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateTable.html
-- ProvisionedThroughput (`ReadCapacityUnits` and `WriteCapacityUnits` both required):
-  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ProvisionedThroughput.html
-- DescribeTable (`Table` in the response, with `BillingModeSummary`, `ProvisionedThroughput` and
-  `StreamSpecification`):
-  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DescribeTable.html
-- TableDescription (`BillingModeSummary` and `ProvisionedThroughput` of a table):
-  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TableDescription.html
-- BillingModeSummary (`BillingMode` values `PROVISIONED` and `PAY_PER_REQUEST`):
-  https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BillingModeSummary.html
-- CloudWatch alarms and missing data:
-  https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html

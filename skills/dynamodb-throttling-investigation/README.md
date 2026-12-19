@@ -159,8 +159,8 @@ uploading to your Agent Space.
    > Do not zip the parent directory. Running `zip -r` from `skills/` wraps every file in a
    > `dynamodb-throttling-investigation/` prefix; the upload still succeeds and the skill
    > activates, but reference files are retrieved by their manifest paths
-   > (`references/REFERENCE.md` and `references/RULES-AND-FIXES.md`), which no longer match the
-   > stored paths. Every reference read then
+   > (`references/REFERENCE.md`, `references/RULES-AND-FIXES.md` and `references/LINKS.md`), which
+   > no longer match the stored paths. Every reference read then
    > fails with `Failed to get skill resource` and the skill runs on `SKILL.md` alone, with no error
    > surfaced at upload time.
 
