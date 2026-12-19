@@ -49,15 +49,10 @@ Each case above applies to throttling while usage looks below the quota. SKILL.m
 "When to use, and when another skill fits": "A request with no below-quota throttling to explain
 is not for these steps."
 
+This skill is also not for a live failure or slowdown with no below-quota question, or for a cut
+or breakdown of spend, quota headroom or Provisioned Throughput.
+
 Another skill fits better here (quoted words are from that skill's own SKILL.md):
-- `opsai-incident-triage`: a live failure with no below-quota question. It is for "a live failure
-  or slowdown where a model call is in the failing path", and for "broad status questions too,
-  such as "are we being throttled" or "any errors"".
-- `opsai-capacity-cost`: spend, including a request to cut it or break it down, headroom figures
-  and Provisioned Throughput. It is for a user who wants to "understand or cut Amazon Bedrock
-  spend", and covers "quota headroom (per-minute, per-day or bedrock-mantle quotas), throttling
-  capacity, token and quota alarms" and "idle, oversized or end-of-life Provisioned Throughput, or
-  a request to delete or resize it".
 - `bedrock-operation-review`: a "Comprehensive Amazon Bedrock review aligned with the AWS
   Well-Architected Framework and Bedrock best practices."
 - `bedrock-adoption-readiness`: a production readiness assessment, including "check my Bedrock
@@ -93,8 +88,8 @@ Another skill fits better here (quoted words are from that skill's own SKILL.md)
 - Read-only and recommend-only. It changes no setting and files no quota increase; the user
   files one.
 - Throttling (`ThrottlingException`, HTTP 429) only. A `ModelNotReadyException` is not a quota
-  case, and a 503 or 529 is a capacity error, not a quota problem: either goes to
-  `opsai-incident-triage`.
+  case, and a 503 or 529 is a capacity error, not a quota problem: neither is a
+  case for this skill.
 - Burndown rates come from section (b) of `references/REFERENCE.md`, read from the model cards
   and the How tokens are counted page on 2026-12-12, and the answer gives that date. For a model
   that section does not list, Ops Agent reads the model's card or asks for its rate.
