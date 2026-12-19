@@ -141,8 +141,12 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   its"), then, under TableWriteKeyRangeThroughputExceeded, "Use warm throughput or increase write
   provisioned capacity in advance for expected traffic increases." (the read headings say "read"),
   and "Increasing warm throughput improves your table's ability to handle sudden traffic spikes before
-  throttling occurs."
-  It then says: "Identify your hot keys: If the table didn't resolve it automatically and your warm
+  throttling occurs." Under IndexWriteKeyRangeThroughputExceeded the page lists "Redesign GSI partition
+  key" first, then "Pre-warm capacity: Check if your GSI is limited by its" warm throughput, with no
+  "If throttling persists", then "Use warm throughput or increase write provisioned capacity in
+  advance for expected traffic increases." and "Increasing warm throughput improves your GSI's ability
+  to handle sudden traffic spikes before throttling occurs."
+  For the table headings it then says: "Identify your hot keys: If the table didn't resolve it automatically and your warm
   throughput is high or raising it didn't help, you'll need to identify specific hot keys." and, under
   TableWriteKeyRangeThroughputExceeded only, "If you see the same partition key appearing frequently in your throttling data, this indicates a
   concentrated hot key." warm-throughput.html: "Warm throughput refers to the number of read and write
@@ -160,7 +164,10 @@ key-range, an on-demand-maximum or no reason at all. Read `ThrottlingReasons` wh
   remedy: when every condition of rule 7 holds, the throttling has stopped, and the pre-warm is set "in
   advance for expected traffic increases", before the next event; when throttling persists, in the
   case of rule 7 in which throttling is still active, the page's check of warm throughput is one of
-  the two readings of the both-readings fix of section (o) of `RULES-AND-FIXES.md`.
+  the two readings of the both-readings fix of section (o) of `RULES-AND-FIXES.md`. For a GSI's
+  writes, rule 4 of section (n) applies the IndexWriteKeyRangeThroughputExceeded remedy the same two
+  ways: the GSI pre-warm when its throttling stopped as the GSI scaled, and one of the two readings
+  when its throttling is still active.
 - Pre-warming a table or a GSI is capped by the table-level quota (40,000 units per second by default).
   A pre-warm value that would pass that quota takes the quota prerequisite of section (j) of
   `RULES-AND-FIXES.md`, on its condition there: the quota is raised first and the warm throughput

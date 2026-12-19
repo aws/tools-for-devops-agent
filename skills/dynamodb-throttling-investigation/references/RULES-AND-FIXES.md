@@ -79,7 +79,7 @@ not the account-level provisioned quota.
 |---|---|---|---|---|
 | `KEY_RANGE` | limit type `KeyRangeThroughputExceeded` on a table, or on reads from an index: a hot or rolling partition, unless the `ONDEMAND_RAMP` row holds | `ReadKeyRangeThroughputThrottleEvents`, `WriteKeyRangeThroughputThrottleEvents` | both | No. The per-partition ceiling is 3,000 read units and 1,000 write units per second |
 | `PROVISIONED` | `ProvisionedThroughputExceeded` on a table, or on reads from an index | `ReadProvisionedThroughputThrottleEvents`, `WriteProvisionedThroughputThrottleEvents` | provisioned | No. The capacity setting of the table, or of the index for reads, or auto scaling lag |
-| `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded`, or, in the on-demand ramp case of section (o), that case's fix |
+| `GSI_BACKPRESSURE` | `IndexWriteProvisionedThroughputExceeded` or `IndexWriteKeyRangeThroughputExceeded` while the application writes to the base table | the GSI's own series of the matching metric | both | No. The GSI's write capacity for `IndexWriteProvisionedThroughputExceeded`, the GSI's partition key for `IndexWriteKeyRangeThroughputExceeded`, or, in the on-demand ramp case of section (o), that case's fix, or, in the two cases of rule 4 of section (n) with two readings, the both-readings fix of section (o) |
 | `ONDEMAND_MAX` | `MaxOnDemandThroughputExceeded` | `ReadMaxOnDemandThroughputThrottleEvents`, `WriteMaxOnDemandThroughputThrottleEvents` | on-demand | No. The owner-set `MaxReadRequestUnits` or `MaxWriteRequestUnits` |
 | `ACCOUNT_LIMIT` | `AccountLimitExceeded` | `ReadAccountLimitThrottleEvents`, `WriteAccountLimitThrottleEvents` | on-demand | Yes. Table-level quota: L-CF0CBE56 reads, L-AB614373 writes, default 40,000 each, adjustable |
 | `ONDEMAND_RAMP` | `KeyRangeThroughputExceeded` on a table, or on reads from an index, when every condition of rule 7 of section (n) holds, its onset condition included; that rule states them in full | key-range events that stop once DynamoDB scales | on-demand | No. Pre-warm with warm throughput, or, for traffic that exceeds double a table's previous peak, space the traffic growth over at least 30 minutes |
@@ -135,7 +135,11 @@ a nonzero cause-specific series from Step 3 decides with the same mapping.
    is a low-cardinality GSI partition key such as `status` with a few values; on an on-demand GSI
    whose own writes meet the onset condition of rule 7, with throttles spread
    over many keys that stopped as the GSI scaled, the cause is writes that outgrew the GSI's
-   scaling. Section (o) gives the fix for each cause. What `ThrottledRequests` counts, and why it
+   scaling. Two cases of an on-demand GSI whose own writes meet that onset condition have two
+   readings and stay `GSI_BACKPRESSURE`: its key spread
+   cannot be read (no key data for the window, as rule 7 lists it), or its throttles are spread over
+   many keys but throttling is still active at the window's end. Each needs a read or a pasted
+   context, as in rule 7. Section (o) gives the fix for each cause and for these two cases. What `ThrottledRequests` counts, and why it
    hides this throttle: section (m) of `REFERENCE.md`; cite it in the finding.
 5. **`PROVISIONED`: `ProvisionedThroughputExceeded` on a table, or on reads from an index.** Consumed
    capacity at the provisioned value without auto scaling is under-provisioning; auto scaling at
@@ -196,7 +200,8 @@ the user applies.
   second per key range with parallel (segmented) scans, and rate-limit writes made in key order below
   1,000 write units per second per key range. Long term: a higher-cardinality partition key, which
   means migrating the data.
-  Both-readings fix (the two cases that rule 7 of section (n) sends here): do not give write sharding
+  Both-readings fix (the two cases that rule 7 of section (n) sends here, and the two GSI cases of
+  rule 4 that the `GSI_BACKPRESSURE` line below sends here): do not give write sharding
   or a key redesign as the fix, and do not call the throttle a hot key. Name the two readings that fit
   and the check that decides between them, then give each reading's fix. In these cases the token's
   fix in this section is both readings' fixes, so a requested change that is one reading's fix is not
@@ -256,11 +261,18 @@ the user applies.
   condition of rule 7 of section (n), with throttles spread over many keys that stopped as the
   GSI scaled, the fix is instead the GSI form of the `ONDEMAND_RAMP` fix below: a pre-warm of the
   GSI's `WarmThroughput` (its `WriteUnitsPerSecond`). When one GSI key dominates, the key redesign
-  stays the fix. When such a GSI meets every other condition but its key spread cannot be read (no
-  key data for the window, as rule 7 of section (n) lists it, from a read or a pasted context), give
-  the both-readings fix of the `KEY_RANGE` line above: one dominant GSI key (the key redesign) or
-  throttles spread over many keys (the GSI pre-warm), and the check that decides, the GSI's most
-  accessed keys (section (i) of `REFERENCE.md`), which the user enables before the next event.
+  stays the fix. In the two cases of rule 4 of section (n) with two readings, give the both-readings
+  fix of the `KEY_RANGE` line above, with the GSI's readings and check:
+  - Key spread not read: one dominant GSI key (the key redesign) or throttles spread over many keys
+    (the GSI pre-warm). The check: the GSI's most accessed keys (section (i) of `REFERENCE.md`),
+    which the user enables before the next event.
+  - Throttling still active with throttles spread over many keys: a GSI ramp still in progress, whose
+    fix is the key-range page's remedy under IndexWriteKeyRangeThroughputExceeded, "Pre-warm capacity:
+    Check if your GSI is limited by its" warm throughput (section (e) of `REFERENCE.md`), so the GSI
+    pre-warm of its `WarmThroughput` `WriteUnitsPerSecond`; or a rolling hot partition from
+    key-ordered access on the GSI key (section (i) of `REFERENCE.md`), with the rolling hot partition
+    fix of the `KEY_RANGE` line above. The check: whether the GSI's most accessed keys (section (i) of
+    `REFERENCE.md`) move through the key order, and whether throttling stops as the GSI scales.
   For either reason, when the GSI's `Projection` `ProjectionType` is not `KEYS_ONLY`, project fewer
   attributes: an update to an attribute the GSI does not project writes nothing to it. A `KEYS_ONLY`
   GSI already projects only its keys. No Service Quotas increase fixes it; state the quota

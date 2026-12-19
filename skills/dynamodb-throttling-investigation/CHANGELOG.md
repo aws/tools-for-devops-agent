@@ -35,7 +35,7 @@ Initial release.
   never offers a pre-warm as the fix. When every other condition of the on-demand ramp holds but the
   key spread cannot be read, or the throttles are spread over many keys and throttling is still
   active, it names the two readings that fit, with the check that decides between them and each
-  reading's fix.
+  reading's fix, on a table, on reads from an index and on an on-demand GSI's writes.
 - For the table-level quota case (`ACCOUNT_LIMIT`; L-CF0CBE56 for reads, L-AB614373 for writes,
   default 40,000 each), hands the filing to the user or `service-quota-check`. When asked to check,
   investigate or review, or when an incident is open, it first reads both quota codes, checks for a
@@ -63,4 +63,4 @@ Initial release.
 - Read-only, recommend-only and control-plane only: no table, scaling, Contributor Insights or quota
   changes, and no item reads (Contributor Insights reports can show partition and sort key values).
   `automation/iam-policy.json` lists the 20 read actions it uses, all inside the default agent policy.
-- Evals: 24 functional cases in `evals/evals.json` (19 positives, 5 negatives).
+- Evals: 25 functional cases in `evals/evals.json` (20 positives, 5 negatives).
