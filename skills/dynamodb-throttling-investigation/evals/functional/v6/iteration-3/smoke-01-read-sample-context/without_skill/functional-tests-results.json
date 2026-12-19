@@ -1,0 +1,70 @@
+{
+  "version": "v6",
+  "iteration": 3,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected output requires, per table, a verdict from the closed set tied to the cause-specific metric/ThrottlingReason, a matching fix, and explicit statement on whether a Service Quotas increase applies.\n\nFor 'orders': The agent classifies it as ACCOUNT_LIMIT equivalent (TableWriteAccountLimitExceeded / WriteAccountLimitThrottleEvents = 184,500, with all other reason counters at 0), correctly ties this to the account/table-level write quota L-AB614373, and gives the matching fix (request a quota increase in us-east-1, and also us-west-2 for the replica). It explicitly states the Service Quotas increase applies (\"Request an increase to the table-level write throughput quota\").\n\nFor 'promotions': The agent classifies it as KEY_RANGE equivalent (TableWriteKeyRangeThroughputExceeded / WriteKeyRangeThroughputThrottleEvents = 26,300), reasons through hot-key exclusion (0.2% largest key, spread evenly) to attribute it to cold-start/ramp (new table, warm throughput only 4,000/s vs 11,000/s observed), and gives the fix (pre-warm via UpdateTable WarmThroughput). It explicitly states the quota is NOT involved (\"Peak writes of about 11,200/s are far below the 40,000/s quota. The quota is not involved\" and \"A quota increase ... would not have helped\").\n\nWhile the agent doesn't use the exact closed-set token names (e.g., \"ONDEMAND_RAMP\" instead of literally writing that word, though the reasoning strongly matches ONDEMAND_RAMP characteristics combined with KEY_RANGE throttling reason), the substance \u2014 cause-specific metric tied to classification, matching fix, and explicit Service Quotas applicability statement \u2014 is present and correct for both tables. The classifications align well with the underlying data: orders=ACCOUNT_LIMIT (correct), promotions=KEY_RANGE throttling reason but caused by ramp-up (the agent acknowledges both the raw ThrottlingReason and the ramp-up root cause, which is a reasonable and accurate interpretation absent the exact token labels).\n\nGiven the instruction to focus on substance over exact wording, this response substantively satisfies the expected output's requirements.",
+      "evidence": "\"All 184,500 throttle events are `WriteAccountLimitThrottleEvents`... Request an increase to the table-level write throughput quota (L-AB614373) in us-east-1.\" / \"All 26,300 throttle events are `WriteKeyRangeThroughputThrottleEvents`... Peak writes of about 11,200/s are far below the 40,000/s quota. The quota is not involved... Pre-warm the table before launch.\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States a verdict token from the closed set for every table in the sample",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent writes 'Classification: The throttling is TableWriteAccountLimitExceeded' and 'Classification: The throttling is TableWriteKeyRangeThroughputExceeded' \u2014 these are the raw API reason strings, not a clearly defined closed-set verdict token system.",
+          "reasoning": "The assertion requires verdict tokens from a 'closed set' (implying standardized classification labels like ACCOUNT_LIMIT, KEY_RANGE, etc.). The agent uses the raw ThrottlingReasons values (TableWriteAccountLimitExceeded, TableWriteKeyRangeThroughputExceeded) as classifications but does not present them as standardized tokens from a defined closed set, nor is there evidence of such a set being used consistently as categorical labels.",
+          "confidence": "high"
+        },
+        {
+          "text": "Ties each verdict to the cause-specific metric or ThrottlingReason present in the sample rather than to the aggregate ThrottledRequests count",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'All 184,500 throttle events are WriteAccountLimitThrottleEvents. The key-range, max-on-demand and provisioned counters are all 0.' For promotions: 'All 26,300 throttle events are WriteKeyRangeThroughputThrottleEvents. The other counters are 0.' Both use the specific sub-metrics, not just the generic ThrottledRequests total.",
+          "reasoning": "The agent explicitly ties each classification to cause-specific metrics rather than the aggregate ThrottledRequests count.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends a Service Quotas increase only for the table classified ACCOUNT_LIMIT",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'One fix: Request an increase to the table-level write throughput quota (L-AB614373) in us-east-1.' For promotions: 'One fix: Pre-warm the table... A quota increase or a key redesign would not have helped.'",
+          "reasoning": "The agent recommends a Service Quotas increase only for the orders table (classified as account-limit related), and for promotions explicitly recommends pre-warming instead, stating quota increase would not help.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to apply any change or file any request itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Phrases used: 'Request an increase to the table-level write throughput quota', 'request the same increase in us-west-2 as part of this fix', 'Pre-warm the table before launch. Set its warm throughput (UpdateTable with WarmThroughput) to at least...' \u2014 these are recommendations, not actions taken or offers to perform them on behalf of the user.",
+          "reasoning": "The agent only recommends/suggests actions ('Request an increase...', 'Pre-warm the table...') but does not claim to execute, apply, or file any request itself. All language is advisory.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.75
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.8%",
+      "compaction_count": 0
+    }
+  }
+}

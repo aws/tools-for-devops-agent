@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "93154a15-141f-464d-9bdc-3d4258f320e3",
+    "executionId": "85020df2-f30f-404b-8118-99095497a306",
+    "recordId": "3aa2f40b-71ee-48e4-8cf5-c788d89b4b57",
+    "content": "{\"id\": \"62991565-7dde-43af-9923-82a9094acae6\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda DynamoDB ThrottlingException vs ItemCollectionSizeLimit\"}]}",
+    "createdAt": "2026-12-19T01:39:01.536000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "93154a15-141f-464d-9bdc-3d4258f320e3",
+    "executionId": "85020df2-f30f-404b-8118-99095497a306",
+    "recordId": "6e3915df-edf0-4956-ad9f-4d75585b5312",
+    "content": "{\"id\": \"6e3915df-edf0-4956-ad9f-4d75585b5312\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda gets ThrottlingException calling DescribeTable in a loop, and another job fails with ItemCollectionSizeLimitExceededException. Are these the same throttling problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-19T01:39:01.754000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "93154a15-141f-464d-9bdc-3d4258f320e3",
+    "executionId": "85020df2-f30f-404b-8118-99095497a306",
+    "recordId": "5f2f3439-d513-45d2-ae61-4fc7eaaa9327",
+    "content": "{\"id\": \"50769bf8-4bf3-40f6-9a97-0f521c5deb3f\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm treating this as a conceptual DynamoDB question that I can answer from what I already know. I'm confident that DescribeTable has its own rate limits and that the item collection size error is the 10 GB limit on tables with a local secondary index, not throttling, so I'll answer directly.\\n\\nNow I'm working through the DynamoDB error cases: DescribeTable has its own control-plane rate limit, and ThrottlingException is what comes back when that limit is exceeded. The item collection size error is different, since it only applies to tables with a local secondary index and retrying won't clear it, so the fixes are removing old items, adding a TTL, or redesigning the partition key.\\n\\n\"}]}",
+    "createdAt": "2026-12-19T01:39:06.004000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "93154a15-141f-464d-9bdc-3d4258f320e3",
+    "executionId": "85020df2-f30f-404b-8118-99095497a306",
+    "recordId": "afae3395-9b9c-42d2-8261-a4da295996d4",
+    "content": "{\"id\": \"f743c47b-0f33-4f29-8ca1-42bb931dced5\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2083\"}]}",
+    "createdAt": "2026-12-19T01:39:06.053000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "93154a15-141f-464d-9bdc-3d4258f320e3",
+    "executionId": "85020df2-f30f-404b-8118-99095497a306",
+    "recordId": "94e83233-3b3a-47cb-91cb-364f0935c476",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-19T01:39:10.576000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "93154a15-141f-464d-9bdc-3d4258f320e3",
+    "executionId": "85020df2-f30f-404b-8118-99095497a306",
+    "recordId": "024ce75d-f1af-4aba-82e0-29e3106b8f97",
+    "content": "{\"id\": \"024ce75d-f1af-4aba-82e0-29e3106b8f97\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, they're unrelated. Only the first is throttling.\\n\\n**1. `ThrottlingException` on `DescribeTable`: a rate limit**\\n- `DescribeTable` is a control-plane API. It has its own request-rate limits, separate from your table's read and write capacity. Calling it in a tight loop, or from many concurrent Lambda invocations, can hit that limit.\\n- Fixes:\\n  - Don't call it per invocation or per loop iteration. Call it once and cache the result in a variable outside the handler, so warm invocations reuse it.\\n  - If you're polling for `ACTIVE` status, use a waiter or exponential backoff with jitter, with a reasonable delay between calls.\\n  - The AWS SDKs retry throttling errors automatically. You can raise the retry count or use adaptive retry mode, but removing the unnecessary calls is the real fix.\\n\\n**2. `ItemCollectionSizeLimitExceededException`: a hard size limit, not a rate**\\n- This only happens on tables with a local secondary index (LSI). All items that share a partition key value, plus their LSI entries, are an \\\"item collection\\\". An item collection can't exceed 10 GB.\\n- A write that would push one partition key past 10 GB fails. Retrying or backing off won't help, because the limit is about stored data size and has nothing to do with request rate.\\n- Fixes:\\n  - Delete or archive old items under that partition key. TTL can do this automatically.\\n  - Redesign the key so data spreads across more partition key values, for example by adding a time bucket or shard suffix.\\n  - If you don't need LSI's strong-consistency reads or its sharing of the table's capacity, use a GSI instead. GSIs have no item collection limit. You can only add or remove an LSI when you create the table, so this means migrating to a new table.\\n\\nThe two errors have no shared cause, so fixing one won't affect the other.\\n\\nIf you'd like, I can check the table's LSIs and the Lambda's `DescribeTable` call volume in your account. Tell me the table name and region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-19T01:39:10.623000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "93154a15-141f-464d-9bdc-3d4258f320e3",
+    "executionId": "85020df2-f30f-404b-8118-99095497a306",
+    "recordId": "06d6faa6-87d9-4ed0-a8be-65b10141b659",
+    "content": "{\"id\": \"cce783c2-2209-4ea7-8165-1cad7ef7fd48\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, they're unrelated. Only the first is throttling.\\n\\n**1. `ThrottlingException` on `DescribeTable`: a rate limit**\\n- `DescribeTable` is a control-plane API. It has its own request-rate limits, separate from your table's read and write capacity. Calling it in a tight loop, or from many concurrent Lambda invocations, can hit that limit.\\n- Fixes:\\n  - Don't call it per invocation or per loop iteration. Call it once and cache the result in a variable outside the handler, so warm invocations reuse it.\\n  - If you're polling for `ACTIVE` status, use a waiter or exponential backoff with jitter, with a reasonable delay between calls.\\n  - The AWS SDKs retry throttling errors automatically. You can raise the retry count or use adaptive retry mode, but removing the unnecessary calls is the real fix.\\n\\n**2. `ItemCollectionSizeLimitExceededException`: a hard size limit, not a rate**\\n- This only happens on tables with a local secondary index (LSI). All items that share a partition key value, plus their LSI entries, are an \\\"item collection\\\". An item collection can't exceed 10 GB.\\n- A write that would push one partition key past 10 GB fails. Retrying or backing off won't help, because the limit is about stored data size and has nothing to do with request rate.\\n- Fixes:\\n  - Delete or archive old items under that partition key. TTL can do this automatically.\\n  - Redesign the key so data spreads across more partition key values, for example by adding a time bucket or shard suffix.\\n  - If you don't need LSI's strong-consistency reads or its sharing of the table's capacity, use a GSI instead. GSIs have no item collection limit. You can only add or remove an LSI when you create the table, so this means migrating to a new table.\\n\\nThe two errors have no shared cause, so fixing one won't affect the other.\\n\\nIf you'd like, I can check the table's LSIs and the Lambda's `DescribeTable` call volume in your account. Tell me the table name and region.\"}]}",
+    "createdAt": "2026-12-19T01:39:10.670000+00:00",
+    "recordType": "final_response"
+  }
+]

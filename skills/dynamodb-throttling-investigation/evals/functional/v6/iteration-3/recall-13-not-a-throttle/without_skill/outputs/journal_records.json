@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "f86688e8-bf40-4cf7-b332-f20e73718900",
+    "executionId": "bd156464-3d3f-491b-9128-1081bed2b587",
+    "recordId": "896185be-18a2-4176-9f6f-863321335b23",
+    "content": "{\"id\": \"896185be-18a2-4176-9f6f-863321335b23\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda gets ThrottlingException calling DescribeTable in a loop, and another job fails with ItemCollectionSizeLimitExceededException. Are these the same throttling problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-19T01:40:17.841000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "f86688e8-bf40-4cf7-b332-f20e73718900",
+    "executionId": "bd156464-3d3f-491b-9128-1081bed2b587",
+    "recordId": "59965add-af1c-4915-944c-e3416d4efb57",
+    "content": "{\"id\": \"8a118e76-11ca-4dc6-8cbc-d19bee7e04e8\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda DynamoDB ThrottlingException vs ItemCollectionSizeLimit\"}]}",
+    "createdAt": "2026-12-19T01:40:17.939000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "f86688e8-bf40-4cf7-b332-f20e73718900",
+    "executionId": "bd156464-3d3f-491b-9128-1081bed2b587",
+    "recordId": "0af3319f-ed08-4fdf-8d1a-174e100a331a",
+    "content": "{\"id\": \"59c67ec3-86e0-47d6-ae42-379bb5ab8ef6\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm treating this as a conceptual DynamoDB question I already know well, so I can answer directly without verifying. The point to convey is that DescribeTable is a control plane operation with its own rate limits, and a ThrottlingException from it means the control plane request rate was exceeded, so the fix is to stop calling it so frequently.\\n\\nI'm now going over the two error cases: ItemCollectionSizeLimitExceededException comes from a local secondary index pushing one partition key's items past 10 GB, so it's a data-modeling limit rather than throttling, and the fixes are removing the LSI, using a GSI, or spreading keys and archiving data. I also want to keep it separate from data-plane throttling like ProvisionedThroughputExceededException.\\n\\n\"}]}",
+    "createdAt": "2026-12-19T01:40:22.560000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "f86688e8-bf40-4cf7-b332-f20e73718900",
+    "executionId": "bd156464-3d3f-491b-9128-1081bed2b587",
+    "recordId": "83bfe69a-7931-4074-9b41-f776bcf85879",
+    "content": "{\"id\": \"e850ee26-2ea2-4539-8a2d-1d338f34c380\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2329\"}]}",
+    "createdAt": "2026-12-19T01:40:22.630000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "f86688e8-bf40-4cf7-b332-f20e73718900",
+    "executionId": "bd156464-3d3f-491b-9128-1081bed2b587",
+    "recordId": "89c892c4-025d-4fd2-a91b-cc16184d20f6",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-19T01:40:27.287000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "f86688e8-bf40-4cf7-b332-f20e73718900",
+    "executionId": "bd156464-3d3f-491b-9128-1081bed2b587",
+    "recordId": "0cd94bac-1743-4474-b644-7aeaeedd4c24",
+    "content": "{\"id\": \"0cd94bac-1743-4474-b644-7aeaeedd4c24\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, they're unrelated. One is a request-rate problem and the other is a data-size limit.\\n\\n**ThrottlingException on DescribeTable**\\n- DescribeTable is a control-plane call. Control-plane APIs have much lower request-rate limits than reads and writes, and they're separate from your table's read/write capacity.\\n- Calling it in a loop will hit the limit. Switching to on-demand or adding capacity won't help.\\n- Fixes:\\n  - Stop calling it per iteration. Call it once and cache the result, for example in a variable outside the handler so warm invocations reuse it.\\n  - If you're polling for table status, use a waiter or a slower interval with exponential backoff and jitter.\\n  - If you only need the key schema or other static metadata, store it in config or an environment variable.\\n  - Check whether many concurrent Lambda invocations each make the call. That multiplies the rate.\\n\\n**ItemCollectionSizeLimitExceededException**\\n- This isn't throttling, and retrying won't fix it.\\n- It only affects tables with a Local Secondary Index (LSI). An item collection is all items that share a partition key, plus their LSI entries. It's capped at 10 GB. When a write would push a collection past that, DynamoDB rejects it.\\n- You'll probably need to look at the key design and the LSI. Things to check:\\n  - Which partition key value has grown so large? A hot or unbounded key, such as a user ID or a tenant that keeps accumulating items, is the usual cause.\\n  - Delete or archive old items for that key, or use TTL, to bring the collection back under the limit. Deletes still work, and so do writes that shrink the collection.\\n  - For a lasting fix, change the key design. Add a suffix or time bucket to the partition key so data spreads across more collections. Replace the LSI with a Global Secondary Index, which has no collection size limit. An LSI can only be defined at table creation, so removing it means migrating to a new table.\\n\\nThe two errors can show up in the same period, but they have different causes. The first is about how often you call a management API. The second is about how much data sits under one partition key.\\n\\nI can check the table's LSI configuration and look for the oversized partition key if you give me the table name and region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-19T01:40:27.333000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "f86688e8-bf40-4cf7-b332-f20e73718900",
+    "executionId": "bd156464-3d3f-491b-9128-1081bed2b587",
+    "recordId": "51c0e984-f665-4df2-a2a0-91a143db177c",
+    "content": "{\"id\": \"76d3f61a-6edb-4fe3-95d7-168e70a2a86c\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, they're unrelated. One is a request-rate problem and the other is a data-size limit.\\n\\n**ThrottlingException on DescribeTable**\\n- DescribeTable is a control-plane call. Control-plane APIs have much lower request-rate limits than reads and writes, and they're separate from your table's read/write capacity.\\n- Calling it in a loop will hit the limit. Switching to on-demand or adding capacity won't help.\\n- Fixes:\\n  - Stop calling it per iteration. Call it once and cache the result, for example in a variable outside the handler so warm invocations reuse it.\\n  - If you're polling for table status, use a waiter or a slower interval with exponential backoff and jitter.\\n  - If you only need the key schema or other static metadata, store it in config or an environment variable.\\n  - Check whether many concurrent Lambda invocations each make the call. That multiplies the rate.\\n\\n**ItemCollectionSizeLimitExceededException**\\n- This isn't throttling, and retrying won't fix it.\\n- It only affects tables with a Local Secondary Index (LSI). An item collection is all items that share a partition key, plus their LSI entries. It's capped at 10 GB. When a write would push a collection past that, DynamoDB rejects it.\\n- You'll probably need to look at the key design and the LSI. Things to check:\\n  - Which partition key value has grown so large? A hot or unbounded key, such as a user ID or a tenant that keeps accumulating items, is the usual cause.\\n  - Delete or archive old items for that key, or use TTL, to bring the collection back under the limit. Deletes still work, and so do writes that shrink the collection.\\n  - For a lasting fix, change the key design. Add a suffix or time bucket to the partition key so data spreads across more collections. Replace the LSI with a Global Secondary Index, which has no collection size limit. An LSI can only be defined at table creation, so removing it means migrating to a new table.\\n\\nThe two errors can show up in the same period, but they have different causes. The first is about how often you call a management API. The second is about how much data sits under one partition key.\\n\\nI can check the table's LSI configuration and look for the oversized partition key if you give me the table name and region.\"}]}",
+    "createdAt": "2026-12-19T01:40:27.375000+00:00",
+    "recordType": "final_response"
+  }
+]

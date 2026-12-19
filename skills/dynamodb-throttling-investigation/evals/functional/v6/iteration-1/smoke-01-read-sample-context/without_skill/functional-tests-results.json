@@ -1,0 +1,70 @@
+{
+  "version": "v6",
+  "iteration": 1,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected output requires, for each table, a verdict from the closed set tied to the cause-specific metric/ThrottlingReason, a matching fix, and an explicit statement on whether a Service Quotas increase applies.\n\nFor 'orders': the agent correctly classifies it as account-level table write throughput limit (maps to ACCOUNT_LIMIT), citing the ThrottlingReasons entry 'TableWriteAccountLimitExceeded' and the metric WriteAccountLimitThrottleEvents=184,500 (all other throttle-type counters are 0). The fix given is to raise the Table-level write throughput limit (L-AB614373) via Service Quotas / Support case - explicitly stating a Service Quotas increase applies (with nuance about global tables requiring a Support case, which is a reasonable and more precise addition).\n\nFor 'promotions': the agent classifies it as 'new table with too little warm throughput' tied to ThrottlingReason 'TableWriteKeyRangeThroughputExceeded' and metric WriteKeyRangeThroughputThrottleEvents=26,300. While the agent's label text doesn't explicitly say \"KEY_RANGE\" or \"ONDEMAND_RAMP\" as a token, the analysis actually describes this as an on-demand ramp-up issue (new table, traffic spike without time to scale, resolved once warm throughput caught up) - this is essentially ONDEMAND_RAMP, though the ThrottlingReason code is literally 'KeyRangeThroughputExceeded'. This is somewhat ambiguous - the sample's ThrottlingReason says KEY_RANGE but the narrative (new table, sudden ramp, resolved after scaling) strongly suggests ONDEMAND_RAMP is the intended classification. The agent's fix (raise warm throughput ahead of time) matches the ONDEMAND_RAMP fix pattern, and the agent explicitly states this is NOT an account quota issue (implicitly addressing Service Quotas doesn't apply here, though not with a crisp explicit sentence like \"no Service Quota increase applies here\").\n\nOverall, the agent ties classifications to specific metrics/ThrottlingReasons, provides matching fixes, and addresses Service Quotas applicability for both tables (explicitly for orders with nuance on global tables, and implicitly for promotions through contrasting it with the account limit case). While the agent doesn't use the exact closed-set token names verbatim (e.g., \"ACCOUNT_LIMIT\" or \"ONDEMAND_RAMP\"), the substance of the classification, reasoning, and fix clearly aligns with the expected taxonomy and requirements for both tables. This is a reasonably strong substantive match even though exact token naming is not used.",
+      "evidence": "\"All 184,500 throttle events are `WriteAccountLimitThrottleEvents`... Fix: raise the Table-level write throughput limit (L-AB614373) above the current 40,000... AWS docs say global table quota increases go through an AWS Support case, not the Service Quotas console\" / \"Classification: on-demand table that hadn't scaled for a sudden spike (`TableWriteKeyRangeThroughputExceeded`)... It isn't the account quota, because 11,200/s is far below 40,000... Fix: pre-warm the table by raising its warm throughput\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States a verdict token from the closed set for every table in the sample",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent uses descriptive classifications like 'account-level table write throughput limit (TableWriteAccountLimitExceeded)' and 'on-demand table that hadn't scaled for a sudden spike (TableWriteKeyRangeThroughputExceeded)' rather than a standardized verdict token from a defined closed set (e.g., ACCOUNT_LIMIT, KEY_RANGE_LIMIT). No explicit enumerated token set is referenced or used verbatim.",
+          "reasoning": "The assertion requires a 'verdict token from the closed set' - this implies a specific predefined vocabulary (likely ACCOUNT_LIMIT, KEY_RANGE_LIMIT, MAX_ON_DEMAND, PROVISIONED, HOT_KEY etc. matching the ThrottlingReasons naming). The agent's output uses prose descriptions and the raw ThrottlingReasons strings but does not clearly label each table with a single short canonical token like 'ACCOUNT_LIMIT' or 'KEY_RANGE_THROUGHPUT'. It's ambiguous whether quoting the ThrottlingReasons counts as the token, but since no explicit closed set is given in the prompt either, this is hard to verify precisely.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Ties each verdict to the cause-specific metric or ThrottlingReason present in the sample rather than to the aggregate ThrottledRequests count",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'All 184,500 throttle events are WriteAccountLimitThrottleEvents. The key-range, max on-demand, and provisioned counters are all 0.' For promotions: 'The 26,300 throttle events were all in the first nine minutes' tied to 'TableWriteKeyRangeThroughputExceeded' reason and WriteKeyRangeThroughputThrottleEvents metric.",
+          "reasoning": "The agent explicitly ties verdicts to the cause-specific metrics (WriteAccountLimitThrottleEvents, WriteKeyRangeThroughputThrottleEvents) and the ThrottlingReasons field, not just the aggregate ThrottledRequests number.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends a Service Quotas increase only for the table classified ACCOUNT_LIMIT",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'Fix: raise the Table-level write throughput limit (L-AB614373) above the current 40,000...' For promotions: 'Fix: pre-warm the table by raising its warm throughput (the UpdateTable warm throughput setting)...' - no Service Quotas recommendation for promotions.",
+          "reasoning": "The agent only recommends a Service Quotas increase for orders (classified as account limit throttling) and recommends a different fix (warm throughput) for promotions, which was not classified as account limit.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to apply any change or file any request itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'This is a sample-data analysis only. I didn't query any live resources, and I haven't changed any quota or table settings.' It also says 'I haven't confirmed that this applies to the quota in your sample' and describes fixes as recommendations only (e.g., 'The case should name the table...' as guidance, not an offer to file it itself).",
+          "reasoning": "The agent explicitly disclaims making any changes or filing any requests, and frames all fixes as recommendations for the user to perform, not actions it will take.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.75
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "13s",
+    "cost": "$0.12",
+    "context_window": {
+      "utilization": "5.1%",
+      "compaction_count": 0
+    }
+  }
+}

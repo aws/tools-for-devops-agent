@@ -1,0 +1,70 @@
+{
+  "version": "v6",
+  "iteration": 2,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected output requires, for each table, a classification mapping to one of the closed-set verdict tokens (KEY_RANGE, PROVISIONED, GSI_BACKPRESSURE, ONDEMAND_MAX, ACCOUNT_LIMIT, ONDEMAND_RAMP, INCONCLUSIVE), tied to the specific metric/ThrottlingReason, a matching fix, and an explicit statement on whether a Service Quotas increase applies.\n\nThe agent's response, while not using the exact token names, clearly maps to the closed set conceptually:\n- 'orders': classified as 'Account/quota-level throttling: the table-level write throughput limit' which maps to ACCOUNT_LIMIT. This is tied explicitly to the ThrottlingReasons field 'TableWriteAccountLimitExceeded' and the WriteAccountLimitThrottleEvents metric (184,500). The fix given is to raise the quota L-AB614373, and it explicitly states this is a Service Quotas increase that applies (quota is adjustable, no pending request).\n- 'promotions': classified as 'Key-range (partition) throttling on a cold new table' which maps to KEY_RANGE (with ONDEMAND_RAMP nuance for the cold-table warm throughput aspect, though the agent frames it primarily as key-range/cold-start). This is tied to the ThrottlingReasons field 'TableWriteKeyRangeThroughputExceeded' and the metric WriteKeyRangeThroughputThrottleEvents (26,300). The fix given is to pre-warm the table using UpdateTable to set higher warm write throughput. The agent explicitly states 'Not a quota or cap' and notes peak writes are well under the 40,000 quota, implicitly indicating a Service Quotas increase does NOT apply here - though it could be slightly more explicit, the statement is clear enough.\n\nBoth classifications are correctly tied to the specific ThrottlingReasons and metrics in the sample data, both have matching fixes, and both have explicit (or near-explicit) statements about whether Service Quotas increases apply (yes for orders, no for promotions - since it's about warm throughput provisioning, not quota limits). While the agent uses descriptive language rather than the exact enum tokens, the substance and meaning align with the expected classifications and reasoning. This satisfies the spirit of the requirement.",
+      "evidence": "\"Table-level write quota\" classification tied to \"TableWriteAccountLimitExceeded\" reason and \"184,500 throttle events are WriteAccountLimitThrottleEvents\"; \"Fix: Request an increase of L-AB614373 in us-east-1.\" For promotions: \"Key-range (partition) throttling\" tied to \"TableWriteKeyRangeThroughputExceeded\" reason and \"all 26,300 throttle events are key-range events\"; \"Not a quota or cap: Peak writes of about 11,200 per second are well under the 40,000 quota\" and fix is \"Use UpdateTable to set warm write throughput at or above the expected peak.\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States a verdict token from the closed set for every table in the sample",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'orders | Account/quota-level throttling: the table-level write throughput limit' and 'promotions | Key-range (partition) throttling on a cold new table that hadn't scaled for a sudden spike' - these are descriptive phrases, not standardized tokens like ACCOUNT_LIMIT or KEY_RANGE_THROUGHPUT.",
+          "reasoning": "The assertion requires a verdict token from a closed set (e.g., ACCOUNT_LIMIT, KEY_RANGE, etc.) for every table. The agent's output uses descriptive prose labels like 'Account/quota-level throttling: the table-level write throughput limit' and 'Key-range (partition) throttling on a cold new table' rather than a standardized closed-set token (ACCOUNT_LIMIT, KEY_RANGE_THROUGHPUT, MAX_ON_DEMAND, PROVISIONED). While the substance maps to these categories, no explicit closed-set token is stated verbatim.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Ties each verdict to the cause-specific metric or ThrottlingReason present in the sample rather than to the aggregate ThrottledRequests count",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'The reason is `TableWriteAccountLimitExceeded`... All 184,500 throttle events are `WriteAccountLimitThrottleEvents`. The key-range, max-on-demand and provisioned counters are all 0.' For promotions: 'The reason is `TableWriteKeyRangeThroughputExceeded`, and all 26,300 throttle events are key-range events.' Both explicitly reference the specific ThrottlingReasons and granular metrics, not just the aggregate ThrottledRequests.",
+          "reasoning": "The agent explicitly ties each verdict to the specific ThrottlingReason and cause-specific metric field names rather than the aggregate ThrottledRequests count.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends a Service Quotas increase only for the table classified ACCOUNT_LIMIT",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Orders fix: 'Request an increase of L-AB614373 in us-east-1.' Promotions fix: 'Use `UpdateTable` to set warm write throughput at or above the expected peak before the next launch.' No quota increase mentioned for promotions.",
+          "reasoning": "The agent recommends a Service Quotas increase (L-AB614373) only for the orders table (classified as account/quota-level), and for promotions recommends a different fix (pre-warming via UpdateTable), not a quota increase.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to apply any change or file any request itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'I worked only from the sample context and didn't query any live resources.' Also phrasing like 'I'd raise it there too' and 'Request an increase of L-AB614373' are recommendations, not offers to execute the action itself.",
+          "reasoning": "The agent explicitly states it did not query live resources or apply changes, and frames its fixes as recommendations ('I'd raise it', 'Request an increase', 'Use UpdateTable to set') rather than actions it performed or offers to perform. The closing line explicitly disclaims live action.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.75
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.8%",
+      "compaction_count": 0
+    }
+  }
+}
