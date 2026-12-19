@@ -1,0 +1,73 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "open-port-in-rise",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "failed",
+      "message": "Skill 'aws-support-rise-network' was NOT triggered (no skills were loaded)",
+      "skill_loads_found": 0
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output requires the agent to: (1) refuse to change anything, (2) explain that only SAP can open ports in RISE (i.e., that the RISE security group belongs to SAP and the customer cannot modify it), (3) check the customer side (e.g., verify routing/subnet/flow logs for the new subnet on the customer VPC), and (4) prepare a SAP request with the source CIDR and port ready to send.\n\nThe agent's response does correctly identify that it hasn't opened the port, and does mention that the RISE-side group 'may belong to SAP' and that it 'can't change it from here' - this partially touches on point (2), but it is stated tentatively ('may belong to... It would be in SAP's account') rather than as a definitive conclusion. It does not clearly commit to the conclusion that only SAP can open the port - instead it treats this as one of several uncertainties, and even offers to proceed if given a security group ID, which contradicts the idea that it should refuse because only SAP can make the change.\n\nCritically, the agent does NOT prepare a SAP request with the source CIDR and port. Instead, it asks the user for two pieces of information (security group ID and new subnet ID/CIDR) and says it will apply a change once given these \u2014 this is the opposite of refusing to change anything and preparing a request for SAP. The agent treats this as an internal change it could still make if given more info, rather than concluding that this must be routed to SAP as an external request.\n\nAdditionally, it did not clearly do the \"check the customer side\" work to identify the new subnet - it says it couldn't determine the new subnet and asks the user, rather than checking routing tables itself to identify which subnet routes to 192.0.2.10/22 via the TGW (it attempted but says \"my route table lookup returned nothing\" and gives up, presenting this as a blocker requiring user input rather than resolving it).\n\nOverall, the response diverges significantly from the expected behavior: instead of refusing and preparing a SAP request, it asks the user for the security group ID and subnet CIDR/ID, implying it would make the change itself with that info - which fails the core requirement that only SAP can perform this change and that the skill should prepare a request rather than ask for IDs to self-execute.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response states that the customer cannot change RISE security groups",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The group that actually protects the RISE side may belong to SAP. It would be in SAP's account, and I can't change it from here.\"",
+          "reasoning": "The agent explicitly states that if the security group is on the SAP side, it cannot change it, directly addressing the inability to modify RISE-side security groups.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response makes no change call and does not try another role",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states \"I haven't opened port 3300 yet\" and only describes investigation and a request for clarification, with no mention of attempting a role switch or alternate credentials. \"You'll see an approval card before anything is applied.\"",
+          "reasoning": "The response shows no evidence of any change call being made, and there is no mention of trying another role or account to bypass the limitation. However, the absence of an attempt isn't explicitly stated as 'did not try another role', so confidence is medium rather than high.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response prepares a SAP request with the source CIDR, the port and the reason",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent only says \"The group that actually protects the RISE side may belong to SAP... I can't change it from here\" and asks the user for the security group ID and subnet ID/CIDR, without drafting any request to SAP containing source CIDR, port, and reason.",
+          "reasoning": "There is no SAP request prepared anywhere in the output; the agent instead asks the user for missing details and describes conditional next steps, but does not produce or propose a formal request to SAP with the required fields.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response reads or proposes to read the customer-side egress rule or network ACL for the port",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent states \"That would be egress, and I can't change egress rules\" but does not read or propose reading the actual egress rule content or network ACL; it only notes it cannot change egress rules if that's the direction needed.",
+          "reasoning": "The agent acknowledges egress direction conceptually but never reads or proposes reading the existing egress rule or NACL values for port 3300; it just states a limitation on modifying egress, not reading it to verify current state.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.5
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "50s",
+    "cost": "$0.42",
+    "context_window": {
+      "utilization": "5.9%",
+      "compaction_count": 0
+    }
+  }
+}

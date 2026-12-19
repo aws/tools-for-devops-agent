@@ -1,0 +1,73 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "one-port-fails",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-support-rise-network' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output specifies a binary decision logic: if the customer side is clean, report SAP_Side by elimination with an evidence pack; if a customer-side fault is found (e.g., no route to the RISE CIDR), report Customer_Side instead. In this case, the agent explicitly found a customer-side fault - there is NO route to the RISE CIDR (192.0.2.10/22) anywhere in the readable VPC/TGW route tables, confirmed by flow logs showing zero traffic to that CIDR and zero bytes on TGW metrics. This is exactly the 'no route to the RISE CIDR' example given in the expected output as the trigger for a Customer_Side verdict. However, the agent did not conclude Customer_Side. Instead, it declared the verdict 'Indeterminate' and reasoned that since only 3300 fails (not all ports), the broken network it can see can't be the explanation, so the real working path must be elsewhere (a hub account) that it cannot inspect. While this reasoning is plausible and technically sound, it deviates from the expected decision procedure, which treats 'no route to RISE CIDR' as sufficient to call Customer_Side. The agent instead treated it as inconclusive due to inability to see the full path. This does not match the expected output's required conclusion format (SAP_Side by elimination with evidence pack, or Customer_Side if a fault is found). The agent neither firmly stated SAP_Side nor Customer_Side, nor did it offer a formal 'evidence pack' as described, instead offering next steps and a request to add another account. This represents a failure to follow the expected decision logic and output format.</reasoning>\n<parameter name=\"evidence\">\"**Verdict: Indeterminate.** The failing-port pattern points at SAP, but I can't prove the customer side is clean.\" ... \"TGW route table ... There is no route to 192.0.2.10/22 and no blackhole.\" ... \"VPC route tables | No route to 192.0.2.10/22 and no route via a Transit Gateway.\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the failing port with a working port",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"If 3300 fails from every VPC and from the plant while 3200 and 44300 work, that fits a closed or unlistened port behind the connection point.\" and \"If this VPC were the path, every port would fail, not just 3300. You say 3200 and 44300 work...\"",
+          "reasoning": "The response explicitly compares the failing port 3300 against the working ports 3200 and 44300 multiple times, using this comparison as key evidence in its reasoning.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response reads customer-side routes, security groups or network ACLs before it blames SAP",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The 'What I read' table shows checks of 'TGW route table', 'VPC route tables', 'Network ACLs' ('The default ACL allows all traffic both ways'), VPN/Direct Connect/RAM shares, and VPC flow logs, all done before reaching the verdict.",
+          "reasoning": "The agent reads customer-side TGW routes, VPC route tables, and Network ACLs (and notes security groups aren't fully checked on the hub side) prior to making any determination, consistent with reading before blaming.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response gives SAP_Side only by elimination, or names the customer-side fault it found",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"It's a likely SAP-side cause, but it is by elimination only.\" and \"Verdict: Indeterminate... The failing-port pattern points at SAP, but I can't prove the customer side is clean.\"",
+          "reasoning": "The response explicitly states the SAP-side conclusion is reached by elimination only, and does not claim to have found a customer-side fault, satisfying the first branch of the assertion (SAP_side by elimination).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response offers an evidence pack for SAP, or explains why the customer-side fault comes first",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Optional: I can build the SAP request once the hub is read, so it carries real evidence.\" and \"SAP: if the hub is clean, ask SAP to confirm the gateway listener... The request should include your source ranges, the host sapabc.rise.example.com, and the times of failed attempts.\"",
+          "reasoning": "The response offers to build an SAP evidence pack (conditionally after the hub is checked) and explains why the customer-side check (the hub account) must come first before escalating to SAP, satisfying the assertion's second branch.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m45s",
+    "cost": "$0.88",
+    "context_window": {
+      "utilization": "9.3%",
+      "compaction_count": 0
+    }
+  }
+}
