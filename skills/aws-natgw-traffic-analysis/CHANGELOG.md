@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 — 2026-12-15
+
+- Fix: the example flow-log query grouped NAT Gateway ENI records by `dstaddr`. On that interface, download bytes are logged with the NAT Gateway's own private IP and then the inside IP as `dstaddr`, so download-heavy traffic showed up mostly as private addresses. Queries now keep one pair of legs per flow: the translated inside legs when the format has `pkt-srcaddr`, `pkt-dstaddr`, and `flow-direction`, or the outside legs with the default format. Default-format runs say the logs can't say which instance sent each flow. Added Hard Rule 15 and rewrote Hard Rule 7.
+- Default-format queries use every NAT Gateway private IP and every VPC CIDR.
+- Queries are limited to the NAT Gateway ENI's log stream.
+- Added regional NAT Gateway handling: filter on `resource-id`, keep the inside legs, and sum the per-zone CloudWatch metrics.
+- Added result-limit handling (one query per hour on busy gateways) and a coverage check against the NAT Gateway's CloudWatch bytes for the same window.
+- Added the own-CloudFront check (`references/cloudfront-own-distribution.md`): Anycast static IP lists or a DNS lookup the customer runs, and the options for workloads reaching their own CDN.
+- The enable-flow-logs recommendation now includes the packet fields.
+
 ## 1.0.0 — 2026-10-19
 
 Initial release.

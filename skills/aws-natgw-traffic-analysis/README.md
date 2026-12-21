@@ -9,18 +9,22 @@ An AWS NAT Gateway traffic analysis skill. It traces NAT Gateway traffic to its 
 * Checks Interface Endpoint coverage for other AWS service traffic: identifies which APIs cross NAT from CloudTrail, then whether existing endpoints are actually used (private DNS, VPC DNS attributes, AZ coverage), including the ECR image-pull pattern.
 * Gates any Cross-Region S3 Interface Endpoint recommendation on a CopyObject/UploadPartCopy activity check, since enabling one without checking can break cross-region copies VPC-wide.
 * Traces customer-owned public IPs (including BYOIP) back through ASN ownership, EIP/ENI mapping, peering status, and route table coverage to find traffic that should be on a private path.
+* Reads the NAT Gateway ENI's flow logs leg by leg, so download traffic is attributed to its real remote address instead of the NAT Gateway's own private IP, and checks the result against the NAT Gateway's CloudWatch bytes.
+* Checks whether large CloudFront destinations are the account's own distributions, and gives the options for workloads reaching their own CDN through the NAT Gateway.
 * Flags non-addressable traffic (CDN, legitimate internet egress) so it isn't chased as a false "optimization opportunity."
 
 ## Prerequisites
 
 * No write permissions required — the skill is read-only.
-* VPC Flow Logs that capture the **NAT Gateway ENI specifically** (not instance ENIs — see SKILL.md Hard Rule 5 for why this distinction matters). Flow logs on the NAT Gateway ENI, its subnet, or its VPC all work; the skill finds them with `describe-flow-logs` and filters every query to the NAT Gateway ENI.
+* VPC Flow Logs that capture the **NAT Gateway ENI specifically** (not instance ENIs — see SKILL.md Hard Rule 5 for why this distinction matters). Flow logs on the NAT Gateway ENI, its subnet, or its VPC all work; the skill finds them with `describe-flow-logs` and limits every query to the NAT Gateway ENI.
+* For a full run, a custom flow-log format that adds `pkt-srcaddr`, `pkt-dstaddr`, and `flow-direction`. With the default format, the skill still gives a complete destination breakdown, but can't say which instance sent each flow. Regional NAT Gateways also need `resource-id` in the format.
 * Where the flow logs are delivered decides how the skill reads them:
   * **CloudWatch Logs** — read with CloudWatch Logs Insights. Works with read-only logging permissions.
   * **Amazon S3** — needs an existing Athena table over the flow-log bucket, plus permissions that are not in the default agent policy (`s3:GetObject`/`s3:ListBucket` on the bucket, `kms:Decrypt` for customer managed keys, or `athena:StartQueryExecution` with a workgroup that uses managed query results). Without them, the skill asks you for a per-destination summary.
   * **No flow logs** — the skill says so, recommends enabling them, and reports only what CloudWatch metrics and configuration checks can show.
 * `ce:GetCostAndUsage` on the account being analyzed — the CopyObject/UploadPartCopy check that runs before any Cross-Region S3 Interface Endpoint recommendation calls `aws ce get-cost-and-usage` (see `references/endpoint-coverage-and-cross-region.md`, Step 3).
 * To run the suggested validation commands, read-only access to the relevant networking and logging APIs (e.g., `ec2:Describe*`, managed prefix-list reads, CloudTrail lookups).
+* For the own-CloudFront check, read access to CloudFront distributions and Anycast static IP lists (`cloudfront:ListDistributions`, `cloudfront:ListAnycastIpLists`, `cloudfront:GetAnycastIpList`, `cloudfront:ListDistributionsByAnycastIpListId`).
 
 ## Uploading to AWS DevOps Agent
 

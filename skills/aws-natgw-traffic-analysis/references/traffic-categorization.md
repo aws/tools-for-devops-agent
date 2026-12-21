@@ -6,7 +6,7 @@ For each VPC's flow log data, categorize destination IPs into one of four bucket
 
 1. **AWS Service IPs** — Look up via `ip-ranges.amazonaws.com` to confirm the IP is AWS-owned and to get its region. Only a few services have their own service code in that file (for example `S3`, `DYNAMODB`, `EC2`, `CLOUDFRONT`, `ROUTE53`); most AWS API endpoints (container registry, credential, key, logging, monitoring, and Systems Manager APIs, among others) appear only under the generic `AMAZON` code. Label those destinations **"AWS (service unidentified)"** and identify the service through CloudTrail as described in [the Interface Endpoint guide](interface-endpoints.md) — never infer a specific API service from the IP range alone.
 2. **Customer-owned public IPs** — First check the account's own Elastic IPs with `describe-addresses` (see [the customer IP tracing guide](customer-ip-tracing.md)). For an IP not found there, give the customer an ASN lookup to run (`dig TXT <reversed-ip>.origin.asn.cymru.com`) — the agent has no shell to run it. Check whether the ASN is an AWS-owned ASN (AS16509 or AS14618 — meaning the IP is hosted *in* AWS, likely BYOIP or an AWS-managed service with a public endpoint) versus the customer's own non-AWS infrastructure.
-3. **RFC1918 (10.x, 172.16–31.x, 192.168.x)** — Always the flow's *initiator*, never a destination. See "NAT egress attribution" below for the exact handling.
+3. **RFC1918 (10.x, 172.16–31.x, 192.168.x)** — The inside end of a flow: the sender in the VPC, or the NAT Gateway's own private IP. Never a destination. If private addresses hold a large share of bytes in a destination breakdown, the query grouped by `dstaddr` on the NAT Gateway ENI — rerun it with the leg selection (Hard Rule 15). See "NAT egress attribution" below for the exact handling.
 4. **Third-party IPs** — CDNs (Fastly = 146.75.x/16, Cloudflare, Akamai) and other SaaS/partner infrastructure not owned by AWS or the customer.
 
 ## NAT egress attribution — classify on the destination (public) IP
@@ -14,7 +14,7 @@ For each VPC's flow log data, categorize destination IPs into one of four bucket
 Every flow has a source (initiator) and a destination. Classify egress category using the **destination** IP only; the RFC1918 address is the initiator and must never be classified as a destination category.
 
 - **Aggregated summary format:** source and destination may be bundled into a single pipe-delimited `src|dst` field (a known export artifact). Split on the pipe and use the destination side for categorization.
-- **Raw VPC Flow Logs format:** use the `dstaddr` column as the destination; `srcaddr` is the initiator — do not swap them.
+- **Raw VPC Flow Logs from a NAT Gateway ENI:** don't take `dstaddr` as the destination. Download bytes are logged with the NAT Gateway's own private IP, and then the inside IP, as `dstaddr` (Hard Rule 15). Use the remote address from the leg selection in [the flow log location guide](flow-log-location.md): with the packet fields, `pkt-srcaddr` on egress rows and `pkt-dstaddr` on ingress rows; with the default format, the side of each outside leg that isn't a NAT Gateway private IP.
 
 In both formats: do not classify the RFC1918 address as "RFC1918 egress" (it isn't egress, it's the source), and do not double-count a `src|dst` pair as two separate flows.
 
