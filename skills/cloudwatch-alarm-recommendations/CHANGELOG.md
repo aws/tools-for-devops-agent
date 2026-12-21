@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0
+
+- Initial version: read-only CloudWatch alarm coverage review for a workload, with architecture-aware suppression, two-track thresholds, drift detection on existing alarms, composite alarm recommendations and a fixed ten-section report
+- Fallback for a denied `lambda:GetFunctionConcurrency` read, which the managed policy `AIDevOpsAgentAccessPolicy` does not grant: the review recommends `ClaimedAccountConcurrency` once per account and Region, states that per-function reserved concurrency could not be read, and reports the per-function `ConcurrentExecutions` items as suppressed instead of unresolved. The action is in the Prerequisites table as an optional read, and the skill does not use `lambda:GetFunction`
+- IAM action names replace API operation names: `apigateway:GET` for the API Gateway reads and `s3:GetMetricsConfiguration` and `s3:GetReplicationConfiguration` in the references, and `cloudfront:GetDistribution` and `cloudfront:GetDistributionConfig` in place of `cloudfront:Get*` in the Prerequisites table
+- IAM action names also replace the SDK client names in two references: `apigateway:GET` for the HTTP and WebSocket API reads, the `elasticloadbalancing:Describe*` actions for the load balancer reads, and `tag:GetResources` for the workload tag lookup
+- Display title `CloudWatch Alarm Recommendations` in the frontmatter
+- Evals: both positive prompts ask for one reply in chat with no status message first. The prompt of `negative-alarm-firing-now` asks the agent to answer in chat itself, without an investigation, a sub-agent, a status message or a question, so that each run ends with one answer
+- Evals: five assertions that the agent also passed without the skill now require what the skill prescribes. In `empty-target-group-degraded-state`, the Auto Scaling group at zero capacity has to be reported as a priority finding with the ALB target-health alarms still recommended, and the composite alarm has to name its child alarms and say which alarms stay diagnostic. In `genai-stack-incident-no-alarm`, the scope statement has to give the Region, the scoping method, the run timestamp and the exclusions, every recommended alarm has to carry its own `TreatMissingData` setting, and the Region has to appear under the `## 0. Scope statement` heading
+- Evals: the outside-in assertion of `genai-stack-incident-no-alarm` is removed, because it did not separate runs with the skill from runs without it reliably. The expected output of that eval still asks for the outside-in finding
