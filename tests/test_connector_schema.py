@@ -1,7 +1,7 @@
-"""Tests for the string rules in connectors/schema/v1/.
+"""Tests for the string and URL rules in connectors/schema/v1/.
 
 Standard library only, so the repository's test job runs them without a JSON Schema
-dependency. A small evaluator covers the keywords the string rules use; the schemas
+dependency. A small evaluator covers the keywords these rules use; the schemas
 as a whole are validated by the connector check that consumes them.
 """
 
@@ -41,24 +41,52 @@ def resolve(schema: dict) -> dict:
     return resolve({**node, **{k: v for k, v in schema.items() if k != "$ref"}})
 
 
-def accepts(schema: dict, value: str) -> bool:
-    """Whether ``value`` satisfies a string schema built from the keywords below."""
+TYPES = {"string": str, "array": list, "object": dict}
+
+
+def accepts(schema: dict, value) -> bool:
+    """Whether ``value`` satisfies a schema built from the keywords below.
+
+    As in JSON Schema, string, array and object keywords apply only to values of that type.
+    """
     schema = resolve(schema)
+    if "type" in schema and not isinstance(value, TYPES[schema["type"]]):
+        return False
     checks = [
-        "minLength" not in schema or len(value) >= schema["minLength"],
-        "maxLength" not in schema or len(value) <= schema["maxLength"],
-        "pattern" not in schema or re.search(schema["pattern"], value) is not None,
         "const" not in schema or value == schema["const"],
         all(accepts(s, value) for s in schema.get("allOf", [])),
         "anyOf" not in schema or any(accepts(s, value) for s in schema["anyOf"]),
+        "oneOf" not in schema or sum(accepts(s, value) for s in schema["oneOf"]) == 1,
         "not" not in schema or not accepts(schema["not"], value),
     ]
+    if isinstance(value, str):
+        checks += [
+            "minLength" not in schema or len(value) >= schema["minLength"],
+            "maxLength" not in schema or len(value) <= schema["maxLength"],
+            "pattern" not in schema or re.search(schema["pattern"], value) is not None,
+        ]
+    if isinstance(value, list):
+        checks += [
+            "minItems" not in schema or len(value) >= schema["minItems"],
+            "maxItems" not in schema or len(value) <= schema["maxItems"],
+            not schema.get("uniqueItems") or len({json.dumps(v, sort_keys=True) for v in value}) == len(value),
+            "items" not in schema or all(accepts(schema["items"], v) for v in value),
+        ]
+    if isinstance(value, dict):
+        checks += [
+            "minProperties" not in schema or len(value) >= schema["minProperties"],
+            "propertyNames" not in schema or all(accepts(schema["propertyNames"], k) for k in value),
+            # shortcut: no "properties" support; add it before testing a schema that has both.
+            "additionalProperties" not in schema or all(accepts(schema["additionalProperties"], v) for v in value.values()),
+        ]
     return all(checks)
 
 
 DEFS = CONNECTOR["$defs"]
 PREFIX = DEFS["apiKeyAuth"]["properties"]["headers"]["items"]["properties"]["prefix"]
 CONFIG_PATTERN = DEFS["mcp"]["properties"]["config"]["items"]["properties"]["pattern"]
+AUTHORIZATION_SERVER = DEFS["dynamicClientRegistrationAuth"]["properties"]["authorization_server"]
+OLD, NEW = "https://auth.acme.example/oauth", "https://login.acme.example"
 
 
 class SchemaFilesTests(unittest.TestCase):
@@ -121,6 +149,45 @@ class StringRuleTests(unittest.TestCase):
             good=["0.0.0", "1.4.0", "1234567890.0.1"],
             bad=["1.0", "01.0.0", "1.0.0-beta", "12345678901.0.0", "v1.0.0"],
         )
+
+    def test_a_dcr_authorization_server_is_one_or_two_https_urls_per_label(self):
+        self.check(
+            AUTHORIZATION_SERVER,
+            good=[
+                OLD,
+                [NEW],
+                [OLD, NEW],
+                {"US": [OLD, NEW], "EU": ["https://auth.eu.acme.example", "https://login.eu.acme.example"]},
+                {"US": [OLD, NEW], "EU": "https://auth.eu.acme.example"},
+                {"US": OLD},
+            ],
+            bad=[
+                [OLD, NEW, "https://third.acme.example"],
+                [OLD, OLD],
+                [],
+                "http://auth.acme.example",
+                [OLD, "http://login.acme.example"],
+                {"US": ["http://auth.acme.example"]},
+                {"US": [OLD, NEW, "https://third.acme.example"]},
+                {"US": [OLD, OLD]},
+                {"US": []},
+                {},
+                {"": OLD},
+                [[OLD]],
+            ],
+        )
+
+    def test_a_list_is_only_for_authorization_server(self):
+        for auth, field in [("oauth3loAuth", "exchange_url"), ("oauth3loAuth", "authorization_url"),
+                            ("oauthClientCredentialsAuth", "exchange_url")]:
+            schema = DEFS[auth]["properties"][field]
+            with self.subTest(auth=auth, field=field):
+                self.assertEqual(schema, {"$ref": "#/$defs/urlOrLabelMap"})
+                self.assertTrue(accepts(schema, OLD))
+                self.assertTrue(accepts(schema, {"US": OLD}))
+                self.assertFalse(accepts(schema, [OLD]))
+                self.assertFalse(accepts(schema, [OLD, NEW]))
+                self.assertFalse(accepts(schema, {"US": [OLD, NEW]}))
 
     def test_names_are_slugs(self):
         self.check(

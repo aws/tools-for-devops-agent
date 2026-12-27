@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Added serverless workload support via the `serverless-operation-review` skill — Lambda and its event sources, API Gateway, Step Functions, and DynamoDB
+- Documented that serverless reviews need `serverless-operation-review` uploaded with "All agents" selected, and the three Lambda read actions `AIDevOpsAgentAccessPolicy` does not grant
+- Noted the `serverless-operation-review` report schema (its own report template, `INFO` severity tier, and a check id on every finding) in the severity and report-schema deference guidance, and added a serverless artifact naming example
+
 ## 1.1.0
 
 - Migrated from `eks-operation-review` to `aws-eks-operations-review` skill (288 checks vs basic)

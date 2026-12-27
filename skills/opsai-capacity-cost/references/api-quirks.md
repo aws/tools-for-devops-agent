@@ -83,7 +83,7 @@ Read-only API responses whose obvious reading is **wrong** or misleading for cos
 
 - **Trap:** Reading the quota metric as "% of quota used" and alarming at `> 80`.
 - **Correct reading:** `EstimatedTPMQuotaUsage` is a **Count** of estimated tokens-per-minute quota use, not a percentage. There is no `EstimatedQuotaConsumption` metric; that name returns no datapoints.
-- **Headroom** = peak per-minute value ÷ the model's **applied** TPM quota (not the AWS default), read with `GetServiceQuota` per the lookup procedure below.
+- **Utilization** = peak per-minute value ÷ the model's **applied** TPM quota (not the AWS default), read with `GetServiceQuota` per the lookup procedure below. **Remaining headroom** = applied quota − peak (as a percentage, 1 − utilization).
 - **Approximation:** it ignores the up-front reservation (input tokens + `max_tokens`) that drives throttling, so a large `max_tokens` can throttle a workload whose estimate looks comfortable. Never use it as the only capacity signal.
 - **Statistic and period:** the per-minute figure is `Sum` at 60 s. `Maximum` is the largest single request; longer periods add up several minutes. Always state statistic, period and window.
 - **API:** pull 60 s data with `GetMetricData`. `GetMetricStatistics` at 60 s fails (`InvalidParameterCombination`) past 1,440 datapoints, about one day.

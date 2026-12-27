@@ -12,9 +12,9 @@ description: Triage a live failure or slowdown where a model call is in the fail
   path.
 metadata:
   author: "aws/aws-support"
-  version: "1.0.2"
+  version: "1.0.3"
   tier: "aws-support-managed"
-  summary: "An incident triage skill for Bedrock, SageMaker, AgentCore and self-hosted model calls. Classifies errors, throttling and latency in AI workloads to find the root cause and the fix."
+  summary: "An incident triage skill for Bedrock, SageMaker, AgentCore and self-hosted model calls. Classifies errors, throttling and latency in AI workloads to find the likely cause and the next step."
   aws-devops-agent-skills.agent-types: "GENERIC"
   aws-devops-agent-skills.aws-services: "Amazon Bedrock, Amazon SageMaker AI, Amazon Bedrock AgentCore, Amazon CloudWatch"
   aws-devops-agent-skills.technical-domains: "AI/ML, Observability, Operations"
@@ -27,8 +27,9 @@ return two things an investigation needs: where the fault sits, and whether it i
 classifier is the point of this skill.
 
 **Answer in this chat.** Run this skill's read-only checks yourself and answer here, in one reply. Do
-not launch a sub-agent for a chat answer, not even for logs or CloudTrail: a sub-agent returns after
-your turn ends, and the operator gets your interim line instead of the ruling. Do not stop to offer an
+not launch a sub-agent for a chat answer: make every read yourself, logs and CloudTrail included. A
+sub-agent returns after your turn ends, and the operator gets your interim line instead of the ruling.
+Do not stop to offer an
 investigation or to ask whether to keep going, and do not send an interim status line: the first text
 you send is the finished answer. Ask the user only when an input the checks need is missing (for
 example which Region or resource), and give what you can answer without it in the same reply.

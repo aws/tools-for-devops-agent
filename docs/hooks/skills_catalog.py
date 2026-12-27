@@ -74,6 +74,7 @@ AGENT_TYPE_LABELS = {
     "INCIDENT_MITIGATION": "Incident mitigation",
     "INCIDENT_UI": "Incident UI",
     "PREVENTION": "Improvement",
+    "CODE_CHANGE_RISK_ANALYSIS": "Code change risk analysis",
     "RELEASE_READINESS_REVIEW": "Release readiness review",
     "RELEASE_TESTING": "Release testing",
 }

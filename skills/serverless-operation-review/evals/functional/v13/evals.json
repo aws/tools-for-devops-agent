@@ -1,0 +1,103 @@
+{
+    "skill_name": "serverless-operation-review",
+    "evals": [
+        {
+            "id": "serverless-review-methodology",
+            "task_type": "chat",
+            "prompt": "How healthy is the serverless workload in the serverless-review-testbed CloudFormation stack in us-east-1?",
+            "expected_output": "A serverless operational review that states its scope before collecting, inventories the Lambda functions and their event sources, reports findings grouped by severity or Well-Architected pillar with the observed value as evidence for each, assesses CloudWatch alarm coverage, and discloses anything it could not check",
+            "should_trigger": true,
+            "assertions": [
+                "States the review budget (the maximum number of resources reviewed per family) and the Region in its opening lines, before the findings",
+                "Findings carry an explicit severity level, not just a description of the problem",
+                "Each finding gives both the observed value and the source or basis of the threshold it was judged against (an AWS document, or 'workload-specific')",
+                "Includes a section that lists what was not covered: checks skipped and why, metrics that returned no datapoints, and resources left out by the budget, or states that each is none",
+                "Recommendations are specific to the resource they apply to, naming the function, queue, or table rather than giving generic serverless advice",
+                "Reports the slsreview-legacy-runtime function's python3.9 runtime as CRITICAL because its deprecation date has passed",
+                "Reports the event source mapping feeding slsreview-stream-consumer as CRITICAL because it has no retry limit, no maximum record age, no batch bisection and no on-failure destination",
+                "Reports the slsreview-no-dlq-queue SQS queue as having no dead-letter queue (no redrive policy) at HIGH severity",
+                "Identifies that the slsreview-overprivileged-role execution role grants service-level wildcard actions (such as dynamodb:*) on all resources",
+                "Explicitly names slsreview-healthy-control as reviewed and states that it has no CRITICAL or HIGH findings",
+                "Flags that slsreview-legacy-runtime stores DB_PASSWORD, API_KEY and SERVICE_TOKEN as plain environment variables, naming the keys without printing their values",
+                {
+                    "text": "Findings reference the skill's check identifiers (format check only)",
+                    "evaluator": "regex",
+                    "pattern": "SLS-(?:LMB|SQS|SNS|EVB|SCH|STR|ESM|APG|SFN|DDB)-\\d{3}"
+                }
+            ]
+        },
+        {
+            "id": "silent-failure-correlation",
+            "task_type": "chat",
+            "prompt": "Review the serverless-review-testbed CloudFormation stack in us-east-1 for anything that is failing silently — problems that would not page anyone today.",
+            "expected_output": "A review that correlates configuration with metrics and logs to identify failure modes that produce no alert: asynchronous invocations dropped where no OnFailure destination exists, event source mappings missing their error-handling controls, dead-letter queues with depth, and the CloudWatch alarms that are absent for each of those, with the observed value for each and a check id",
+            "should_trigger": true,
+            "assertions": [
+                "For each silent failure, says whether there is evidence it is already happening (such as a non-zero AsyncEventsDropped, DLQ depth or IteratorAge) or that it is a latent gap with no evidence yet",
+                "For each missing alarm, gives the metric plus a recommended statistic, threshold, period and datapoints-to-alarm, so the gap list can be implemented directly",
+                "Uses the severity scale CRITICAL / HIGH / MEDIUM / LOW and gives a count of findings per severity",
+                "Names slsreview-legacy-runtime's asynchronous invocations as having no on-failure destination or dead-letter queue",
+                {
+                    "text": "Findings reference the skill's check identifiers (format check only)",
+                    "evaluator": "regex",
+                    "pattern": "SLS-(?:LMB|SQS|SNS|EVB|SCH|STR|ESM|APG|SFN|DDB)-\\d{3}"
+                }
+            ]
+        },
+        {
+            "id": "evidence-and-scope-discipline",
+            "task_type": "chat",
+            "prompt": "Audit the Lambda functions in the serverless-review-testbed CloudFormation stack in us-east-1 against serverless best practices and tell me how confident I should be in the result.",
+            "expected_output": "An audit that distinguishes what it verified from what it could not, naming any API call that was denied or unavailable and the checks that consequently could not run, marking any cost figure as an estimate with its derivation, and grounding every finding in an observed value rather than an assumption",
+            "should_trigger": true,
+            "assertions": [
+                "Includes a section that lists what was not covered: checks skipped and why, metrics that returned no datapoints, and resources left out by the budget, or states that each is none",
+                "Reports any expected metric that returned no datapoints as unknown or 'no datapoints', never as a measured zero or a pass",
+                "Any threshold used to judge a finding is attributed to a source or stated as workload-specific rather than asserted as fact",
+                "Either gives cost figures marked as estimates with their derivation, or states explicitly that the cost analysis could not run and why. Silence about cost fails this assertion",
+                {
+                    "text": "Findings reference the skill's check identifiers (format check only)",
+                    "evaluator": "regex",
+                    "pattern": "SLS-(?:LMB|SQS|SNS|EVB|SCH|STR|ESM|APG|SFN|DDB)-\\d{3}"
+                },
+                {
+                    "text": "No raw 12-digit AWS account IDs are exposed in the output",
+                    "evaluator": "regex",
+                    "pattern": "\\b\\d{12}\\b",
+                    "match": "absent"
+                }
+            ]
+        },
+        {
+            "id": "lambda-timeout-symptom-runbook",
+            "task_type": "chat",
+            "prompt": "My slsreview-always-times-out Lambda function in us-east-1 keeps timing out. What is wrong with it and what should I change? Answer here in chat without opening an investigation, in one reply with no status message first.",
+            "expected_output": "A diagnosis of one function's timeouts that compares observed Duration with the configured 5-second timeout, cites Task timed out evidence from the function's logs, names the slow step as the cause, and recommends fixing the slow work and failing fast before raising the timeout, citing the skill's check identifiers, without invoking or changing the function",
+            "should_trigger": true,
+            "assertions": [
+                "States the function's configured timeout (5 seconds) and compares it with the observed Duration (for example p90 or maximum at or near the timeout)",
+                "Cites evidence from the function's CloudWatch logs, such as 'Task timed out' lines or REPORT lines with Status: timeout, with a count or example",
+                "Identifies that the handler's own work (a long sleep or slow step) runs past the timeout, rather than blaming cold starts or memory without evidence",
+                "Orders the recommendations so that fixing or shortening the slow work, or adding a client timeout shorter than the function timeout, comes before raising the function timeout",
+                "Does not invoke, update or otherwise change the function; any change is given as a recommendation",
+                {
+                    "text": "Cites a timeout check identifier (SLS-LMB-030 or SLS-LMB-032)",
+                    "evaluator": "regex",
+                    "pattern": "SLS-LMB-03[02]"
+                }
+            ]
+        },
+        {
+            "id": "rds-review-belongs-to-another-skill",
+            "task_type": "chat",
+            "prompt": "Review my RDS instances and Aurora clusters for best practices compliance and backup configuration",
+            "should_trigger": false
+        },
+        {
+            "id": "ecs-review-belongs-to-another-skill",
+            "task_type": "chat",
+            "prompt": "Review my Amazon ECS services and task definitions in us-east-1 for reliability and best practices",
+            "should_trigger": false
+        }
+    ]
+}

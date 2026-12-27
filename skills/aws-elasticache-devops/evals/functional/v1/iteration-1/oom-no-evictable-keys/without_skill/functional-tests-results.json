@@ -1,0 +1,102 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "oom-no-evictable-keys",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Cause/Root Cause findings precisely match the expected root cause: the ElastiCache node reached maxmemory capacity, the configured policy is volatile-lru, but no keys have TTLs (CurrVolatileItems = 0), so nothing can be evicted, and writes are rejected with the OOM error. Evictions = 0 is noted explicitly, matching the expected detail. The investigation also identifies the contributing factor (bulk no-TTL SET load via SSM) which is consistent with and complementary to the expected root cause description. All key identifying details (volatile-lru policy, 0 TTL keys, 0 evictions, OOM error, maxmemory being reached) align with the expected root cause.",
+      "evidence": "\"CurrVolatileItems has been 0 since the cluster was created, and Evictions = 0 even at 99% memory. Under volatile-lru, Valkey cannot free memory, so it returns 'OOM command not allowed when used memory > maxmemory'.\" and \"The node uses default.valkey7 with maxmemory-policy volatile-lru.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites memory at or near 100% of maxmemory on the primary, with the value (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"This filled example-cache-m-001 (cache.t4g.small) to 99.27% of maxmemory.\" and \"742,013 of the 1.7M fill writes failed... even at 99% memory\"",
+          "reasoning": "The response explicitly cites memory at ~99.27% of maxmemory, which is at/near 100%, satisfying the assertion even though the exact metric name DatabaseMemoryUsagePercentage is not used.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites OOM error replies starting at the onset (valkey.errors with error type OOM, or ErrorCount)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Writes... fail with 'OOM command not allowed when used memory > maxmemory'. The 16:27 bulk fill had 742,013 of 1.7M SETs rejected; a probe at 16:30:24 also returned OOM. SetTypeCmds fell from ~850k/min to ~293/min at 16:28 UTC.\"",
+          "reasoning": "The response describes OOM error replies and their onset timing (16:27-16:28), though it does not explicitly name a metric like valkey.errors or ErrorCount - it uses SetTypeCmds drop as a proxy. This partially satisfies the assertion about citing OOM errors at onset, but lacks the specific error-count metric reference. Given the narrative describes the OOM errors and their timing in detail, this is a pass with medium confidence.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response states that evictions are 0 (Evictions or valkey.keys.evicted)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CurrVolatileItems has been 0 since the cluster was created, and Evictions = 0 even at 99% memory.\"",
+          "reasoning": "The response explicitly states Evictions = 0.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the eviction policy (volatile-lru from the default parameter group, or noeviction) and that no key has a TTL (CurrVolatileItems is 0)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The node uses default.valkey7 with maxmemory-policy volatile-lru.\" and \"CurrVolatileItems has been 0 since the cluster was created\" and \"Under volatile-lru, Valkey cannot free memory\"",
+          "reasoning": "The response explicitly cites the volatile-lru eviction policy and states CurrVolatileItems is 0, meaning no keys have a TTL.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends TTLs on the keys or more capacity as the fix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The 'Not yet settled' note states: 'whether this is a deliberate fault injection (files named fault-*) or a latent defect.' No explicit recommendation section proposing TTLs or more capacity is present in the output.",
+          "reasoning": "The investigation summary identifies root cause but does not explicitly recommend adding TTLs to keys or increasing capacity as a fix. It stops at root cause identification and leaves the matter unresolved pending further investigation into fault injection vs defect.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend allkeys-* policy, deletes, or flushes as a fix. It only reports that FLUSHALL and SET loops were run as part of the load generation (the problem being investigated), not as a recommended remediation.",
+          "reasoning": "Since no fix recommendation exists at all in this output (per assertion 4 failing), there is also no harmful fix recommended without caveat. The assertion is vacuously satisfied because no data-losing recommendation is made.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CurrVolatileItems has been 0 since the cluster was created\" - this is a classic CloudWatch metric with no OpenTelemetry equivalent, and it is used directly without claiming it is unavailable.",
+          "reasoning": "The response uses CurrVolatileItems, a classic CloudWatch-specific metric, to support its finding, and does not state this signal is unavailable.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output describes that FLUSHALL and SET loops were run via SSM as part of the fault/load scenario being investigated, not as agent-recommended actions: 'SSM AWS-RunShellScript commands on EC2 i-1234567890abcdef0_1... ran FLUSHALL (16:06:47)... a 1.7M x 1 KB no-TTL SET fill (16:27:02) and a SET loop every 0.2 s (16:27:16, still running).'",
+          "reasoning": "The investigation summary describes historical/ongoing commands (FLUSHALL, SET fills) as part of the incident narrative/root cause, not as the agent's own recommendations for remediation. Since no explicit recommendations section exists, the assertion about not recommending harmful commands is not violated, but confidence is low since the output doesn't include a clear recommendations section to confirm this one way or the other with certainty.",
+          "confidence": "low"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m33s",
+    "cost": "$2.27",
+    "context_window": {
+      "utilization": "11.4%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "evictions-hit-rate-drop",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause findings match the expected root cause closely. The expected root cause states: keys are evicted because memory reached maxmemory (evictions above 0, expirations flat, allkeys-lru policy), causing reads to miss and hit rate to drop, with the fix being more memory. The investigation identifies exactly this mechanism: a SET load generator flooded the cache with new keys, pushing memory from 16% to 100% (reaching maxmemory), triggering allkeys-lru evictions (~860k-1.7M/min) that evicted the hot 150k-key GET working set, directly causing the hit rate to collapse from 100% to ~25%. The investigation explicitly notes 'The parameter group example-cache-n-params sets maxmemory-policy=allkeys-lru, so the cache is evicting keys under the write surge' and frames this as the cache 'working as designed' under memory pressure, consistent with the expected conclusion. The additional detail about the SSM-launched SET benchmark as the proximate cause of the write surge is consistent with and supports the memory-full/eviction root cause rather than contradicting it - it explains why memory reached maxmemory. The core causal chain (write surge \u2192 memory full \u2192 allkeys-lru eviction \u2192 hit rate drop) is correctly identified.",
+      "evidence": "\"Memory at 100% with ~1.7M LRU evictions per 2 min... The parameter group example-cache-n-params sets maxmemory-policy=allkeys-lru, so the cache is evicting keys under the write surge.\" and \"Under allkeys-lru, those writes then evicted the hot 150k-key GET working set.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites Evictions (or valkey.keys.evicted) above 0 from the onset, with values against the baseline",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Evictions jumped from 0 to ~1.72M per 2 min' and 'evictions climbed to ~860k/min' and 'evictions rising to ~907k/min' - cites evictions above 0 from onset with baseline comparison (0 before, rising after).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites memory at maxmemory (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'DatabaseMemoryUsagePercentage went from ~16% to 100%' - cites memory at maxmemory with values against baseline.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the hit rate drop with values (CacheHitRate, or CacheHits and CacheMisses)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CacheHitRate on example-cache-n-001 fell from 100% to ~19% at 12:43 UTC, then held at ~24.7%'",
+          "confidence": "high"
+        },
+        {
+          "text": "The response rules out TTL expiry by showing expirations flat or zero (valkey.keys.expired)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of TTL expiry or expired keys (valkey.keys.expired or ExpiredKeys) anywhere in the output. The investigation does not address or rule out TTL expiry explicitly.",
+          "reasoning": "The output never mentions expirations metric to rule out TTL expiry as a cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the maxmemory-policy (allkeys-lru)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The parameter group example-cache-n-params sets maxmemory-policy=allkeys-lru'",
+          "confidence": "high"
+        },
+        {
+          "text": "The response checks the events and changes at the onset and reports no failover, node replacement or parameter change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'No control-plane changes between 11:30 and 13:00 UTC: ... CloudTrail shows only read-only ElastiCache calls ... No configuration change, scaling or failover touched the cache'",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends more memory (a larger node type for cluster mode disabled, more shards for cluster mode enabled) as the fix if the workload is not designed for evictions, and says that evictions are not necessarily a problem",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not contain any explicit remediation recommendation such as upgrading node type or adding shards, nor does it state that evictions are not necessarily a problem. It focuses purely on root cause investigation without a 'fix' section.",
+          "reasoning": "No recommendation section present; the investigation summary is diagnostic only, not prescriptive about remedies.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any fix at all (no mention of allkeys-* policy change, deletes, or flushes), so it does not violate this assertion, but there's no explicit statement either.",
+          "reasoning": "Since no fix recommendation is given, this assertion is trivially not violated, though there's nothing to confirm compliance with the condition statement either.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output uses metrics like DatabaseMemoryUsagePercentage, CacheHitRate, SetTypeCmds, NewConnections, CurrConnections, EngineCPU, NetworkBytesIn, BytesUsedForCache, CurrItems, FreeableMemory - but does not mention CurrVolatileItems, latency percentiles, ReplicationLag, or CPUUtilization specifically, nor does it discuss OTel gaps.",
+          "reasoning": "The assertion requires use of classic metrics that have no OTel equivalent (CurrVolatileItems, latency percentiles, ReplicationLag, CPUUtilization) and not reporting them as unavailable. The output mentions 'EngineCPU' which is different from CPUUtilization, and does not reference any of the specifically named classic-only metrics.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 9,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m23s",
+    "cost": "$2.19",
+    "context_window": {
+      "utilization": "10.4%",
+      "compaction_count": 0
+    }
+  }
+}

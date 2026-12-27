@@ -440,7 +440,8 @@ for e in mcp.get("endpoints") or [{"label": "-", "endpoint": mcp["endpoint"]}]:
             print("   api_key: nothing to discover")
             continue
         if kind == "dynamic_client_registration":
-            issuers, source = [for_label(auth["authorization_server"], label)], "declared"
+            declared = for_label(auth["authorization_server"], label)
+            issuers, source = (declared if isinstance(declared, list) else [declared]), "declared"
         elif servers:
             issuers, source = servers, "from protected resource"
         else:
@@ -453,10 +454,11 @@ for e in mcp.get("endpoints") or [{"label": "-", "endpoint": mcp["endpoint"]}]:
         results = [(i, *check(kind, auth, label, i, servers, prm)) for i in issuers]
         best = (next((r for r in results if r[1] and False not in r[1].values()), None)
                 or next((r for r in results if r[1]), None) or results[0])
-        issuer, checks, problem = best
-        which = f", {issuers.index(issuer) + 1} of {len(issuers)}" if len(issuers) > 1 else ""
-        detail = problem or " ".join(f"{k}={show(v)}" for k, v in checks.items())
-        print(f"   {kind}: issuer {issuer} ({source}{which}) {detail}")
+        # Every declared DCR server is a server registration may accept, so report each one.
+        for issuer, checks, problem in results if source == "declared" else [best]:
+            which = f", {issuers.index(issuer) + 1} of {len(issuers)}" if len(issuers) > 1 else ""
+            detail = problem or " ".join(f"{k}={show(v)}" for k, v in checks.items())
+            print(f"   {kind}: issuer {issuer} ({source}{which}) {detail}")
 EOF
 )
 ```
@@ -479,6 +481,7 @@ The script never sends credentials. Do not add them.
 - **`api_key`**: The README must state the exact key type and where to create it. Check the header name and prefix, and that an ingestion key or admin key is not the normal path. Check minimum permissions, expiry, and revocation.
 - **`oauth_3lo`**: 4.3 checks the per-region authorization and token URLs, PKCE, and the refresh grant. If the server publishes no metadata, the partner's docs must give the same URLs. Confirm who creates the client and whether a secret is needed. Check callback registration, PKCE (`client_id` requires `pkce: true`), and scopes. AWS Ops Agent saves the new refresh token from each refresh, so single-use refresh tokens work.
 - **`dynamic_client_registration`**: 4.3 must show the declared `authorization_server` in the protected resource metadata (`listed by resource`), with a `registration_endpoint`. That is the evidence the flow works: AWS Ops Agent supports DCR for any custom MCP server, so the partner's docs don't need to name it.
+  - **Two servers** (a list, for every endpoint or for one label) are allowed only while the partner moves from an old server to a new one. 4.3 checks every listed server, so read each line: each must pass `issuer` and have a `registration_endpoint`, and at least one must be `listed by resource`. The other one showing `listed by resource=MISMATCH` is expected during the move and is not a blocker. Also check that the version is bumped. Ask the partner which server is new and when they will remove the old one.
 - **`oauth_client_credentials`**: 4.3 checks the per-region token URL and the grant. Check scopes and `exchange_parameters`. Secrets must never appear in `mcp.config`.
 
 ### 4.5 Recommended skills
