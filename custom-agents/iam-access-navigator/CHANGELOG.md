@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.1] - 2026-12-28
+### Changed
+- Drift prompt recognizes `principal_conditions_changed` from `iam-drift-diff` 1.0.2 (an identity guard that now admits more, such as an ExternalId set to `*`) as a high-risk trust change, quotes its keys and the before/after condition values, and no longer treats a transport or MFA condition as a guard.
+
 ## [1.0.0] - 2026-11-02
 ### Pre-release hardening (security)
 - System prompt and drift prompt now treat all tool output (IAM names, policy text, MCP results) as untrusted data and never follow instructions found in it.

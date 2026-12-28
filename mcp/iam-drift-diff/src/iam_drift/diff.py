@@ -231,15 +231,81 @@ def _policy_body_change(before_doc: Any, after_doc: Any) -> dict[str, Any]:
             "direction": direction}
 
 
+# Condition keys that limit WHO can assume a role (confused-deputy and identity
+# guards). Other keys -- aws:SecureTransport, aws:MultiFactorAuthPresent,
+# aws:RequestedRegion, aws:CurrentTime -- constrain HOW a call is made, not who
+# makes it, so they do not make an outside or federated principal "guarded".
+_GUARD_CONDITION_KEYS = frozenset({
+    "sts:externalid",
+    "aws:principalorgid", "aws:principalorgpaths", "aws:principalaccount",
+    "aws:principalarn",
+    "aws:sourceaccount", "aws:sourcearn", "aws:sourceorgid", "aws:sourceorgpaths",
+})
+# Web-identity and SAML claim keys, e.g. token.actions.githubusercontent.com:sub,
+# cognito-identity.amazonaws.com:aud, accounts.google.com:aud, SAML:aud.
+_GUARD_CLAIM_SUFFIXES = (":sub", ":aud", ":amr")
+
+
+def _is_guard_key(key: Any) -> bool:
+    k = str(key).lower()
+    return k in _GUARD_CONDITION_KEYS or k.endswith(_GUARD_CLAIM_SUFFIXES)
+
+
+def _stmt_guards(stmt: dict) -> dict[str, frozenset]:
+    """Effective identity guards on one Allow statement: guard key -> allowed values.
+
+    Not a guard: a non-identity key (see _GUARD_CONDITION_KEYS); a negated
+    operator (StringNotEquals, ArnNotLike, ...); an ...IfExists operator, which
+    passes when the key is absent; Null; and a value that is only "*".
+    """
+    out: dict[str, frozenset] = {}
+    cond = stmt.get("Condition")
+    if not isinstance(cond, dict):
+        return out
+    for op, kv in cond.items():
+        o = str(op).lower()
+        if "not" in o or o.endswith("ifexists") or o == "null" or not isinstance(kv, dict):
+            continue
+        for k, v in kv.items():
+            if not _is_guard_key(k):
+                continue
+            vals = frozenset(str(x) for x in _as_list(v))
+            if not vals or vals <= {"*"}:
+                continue
+            key = str(k).lower()
+            out[key] = out.get(key, frozenset()) | vals
+    return out
+
+
 def _unguarded_principals(doc: Any) -> set[str]:
-    """Principals granted by at least one Allow statement that has NO Condition."""
+    """Principals granted by at least one Allow statement with no effective
+    identity guard (see _stmt_guards). A statement guarded only by a transport,
+    MFA or region condition still lets an outside principal assume the role."""
     out: set[str] = set()
     if not isinstance(doc, dict):
         return out
-    for stmt in doc.get("Statement", []) or []:
-        if not isinstance(stmt, dict) or stmt.get("Effect") != "Allow" or stmt.get("Condition"):
+    for stmt in _as_list(doc.get("Statement", []) or []):
+        if not isinstance(stmt, dict) or stmt.get("Effect") != "Allow" or _stmt_guards(stmt):
             continue
         out |= _principals({"Statement": [stmt]})
+    return out
+
+
+def _guard_values(doc: Any) -> dict[str, dict[str, frozenset]]:
+    """For each Allow principal: effective guard key -> the values allowed across
+    the statements granting it. Used to spot a guard that now admits more, such
+    as an ExternalId set to "*" or a PrincipalOrgID pointed at another org."""
+    out: dict[str, dict[str, frozenset]] = {}
+    if not isinstance(doc, dict):
+        return out
+    for stmt in _as_list(doc.get("Statement", []) or []):
+        if not isinstance(stmt, dict) or stmt.get("Effect") != "Allow":
+            continue
+        guards = _stmt_guards(stmt)
+        for p in _principals({"Statement": [stmt]}):
+            cur = out.setdefault(p, {})
+            for k, vals in guards.items():
+                cur[k] = cur.get(k, frozenset()) | vals
     return out
 
 
@@ -297,10 +363,12 @@ def _trust_analysis(before_doc: Any, after_doc: Any, own_account: str | None = N
     """Explain a trust-policy change and give it a direction.
 
     up   = a principal was added, a wildcard "*" appeared, a condition was
-           removed or lost by a principal, or a Deny was removed (any of which
+           removed or lost by a principal, an identity guard now admits more
+           (principal_conditions_changed), or a Deny was removed (any of which
            widens who can assume the role)
     down = principals only removed, conditions not reduced
-    lateral = changed but neither of the above (e.g. condition values edited)
+    lateral = changed but neither of the above (e.g. a non-identity condition
+              value edited, or a guard narrowed)
     """
     b, a = _principals(before_doc), _principals(after_doc)
     added, removed = sorted(a - b), sorted(b - a)
@@ -312,20 +380,35 @@ def _trust_analysis(before_doc: Any, after_doc: Any, own_account: str | None = N
     principal_conditions_lost = {
         p: sorted(bg[p] - ag[p]) for p in sorted(set(bg) & set(ag)) if bg[p] - ag[p]
     }
+    # Per-principal: which identity guards that a surviving principal kept now
+    # admit more than before? A key's value set growing or changing (ExternalId
+    # -> "*", PrincipalOrgID -> another org) counts; a narrower value set (a
+    # subset of before) does not. Keys already reported as lost are skipped.
+    bv, av = _guard_values(before_doc), _guard_values(after_doc)
+    principal_conditions_changed: dict[str, list[str]] = {}
+    for p in sorted(set(bv) & set(av)):
+        already_lost = {s.split(":", 1)[1] for s in principal_conditions_lost.get(p, [])}
+        keys = sorted(
+            k for k, vals in bv[p].items()
+            if k not in already_lost and not (av[p].get(k) and av[p][k] <= vals)
+        )
+        if keys:
+            principal_conditions_changed[p] = keys
     deny_removed = len(_deny_statements(before_doc) - _deny_statements(after_doc))
     conditions_removed = (_condition_count(after_doc) < _condition_count(before_doc)
                           or bool(principal_conditions_lost))
-    if added or wildcard_new or conditions_removed or deny_removed:
+    if added or wildcard_new or conditions_removed or principal_conditions_changed or deny_removed:
         direction = "up"
     elif removed:
         direction = "down"
     else:
         direction = "lateral"
     # Deterministic high-risk flag (so the model doesn't have to judge it):
-    # a wildcard principal, a removed condition, or a newly added principal
-    # from ANOTHER account granted by an unconditioned statement (no
-    # ExternalId / OrgID / SourceArn guard). Guarded additions -- typical of
-    # platform-managed roles -- are 'up' but not high risk.
+    # a wildcard principal, a removed condition, an identity guard that now
+    # admits more, or a newly added principal from ANOTHER account granted by a
+    # statement with no identity guard (no ExternalId / OrgID / SourceArn ...;
+    # a transport or MFA condition alone is not a guard). Guarded additions --
+    # typical of platform-managed roles -- are 'up' but not high risk.
     unguarded = _unguarded_principals(after_doc)
     unguarded_external_added = sorted(
         p for p in added
@@ -335,14 +418,15 @@ def _trust_analysis(before_doc: Any, after_doc: Any, own_account: str | None = N
     # identity from that provider assume the role.
     unguarded_federated_added = sorted(
         p for p in added if p in unguarded and p.startswith("Federated:"))
-    high_risk = bool(wildcard_new or conditions_removed or unguarded_external_added
-                     or unguarded_federated_added or deny_removed)
+    high_risk = bool(wildcard_new or conditions_removed or principal_conditions_changed
+                     or unguarded_external_added or unguarded_federated_added or deny_removed)
     return {
         "principals_added": added,
         "principals_removed": removed,
         "wildcard_principal_added": wildcard_new,
         "conditions_removed": conditions_removed,
         "principal_conditions_lost": principal_conditions_lost,
+        "principal_conditions_changed": principal_conditions_changed,
         "deny_statements_removed": deny_removed,
         "unguarded_external_principals_added": unguarded_external_added,
         "unguarded_federated_principals_added": unguarded_federated_added,

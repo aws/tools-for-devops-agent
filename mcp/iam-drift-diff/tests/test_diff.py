@@ -460,6 +460,54 @@ def test_trust_deny_removed_is_high_risk():
     assert c["direction"] == "up"
 
 
+# ---- trust: only identity conditions guard; guard values that widen --------
+def test_external_principal_guarded_only_by_secure_transport_is_high_risk():
+    """aws:SecureTransport limits HOW the call is made, not WHO makes it, so it
+    does not guard a new outside principal."""
+    transport_only = {"Effect": "Allow", "Principal": {"AWS": _EXT}, "Action": "sts:AssumeRole",
+                      "Condition": {"Bool": {"aws:SecureTransport": "true"}}}
+    c, t = _trust_change([_SELF], [_SELF, transport_only])
+    assert t["unguarded_external_principals_added"] == [f"AWS:{_EXT}"]
+    assert t["high_risk"] is True and c["direction"] == "up"
+
+
+def test_external_id_ifexists_does_not_guard_added_principal():
+    """...IfExists passes when the key is absent, so it guards nothing."""
+    ifexists = {"Effect": "Allow", "Principal": {"AWS": _EXT}, "Action": "sts:AssumeRole",
+                "Condition": {"StringEqualsIfExists": {"sts:ExternalId": "example-id"}}}
+    _, t = _trust_change([_SELF], [_SELF, ifexists])
+    assert t["unguarded_external_principals_added"] == [f"AWS:{_EXT}"]
+    assert t["high_risk"] is True
+
+
+def test_external_id_value_set_to_wildcard_is_high_risk():
+    """Same operator and key, but the value now matches any ExternalId."""
+    before = dict(_EXT_GUARDED, Condition={"StringLike": {"sts:ExternalId": "example-id"}})
+    after = dict(_EXT_GUARDED, Condition={"StringLike": {"sts:ExternalId": "*"}})
+    c, t = _trust_change([_SELF, before], [_SELF, after])
+    assert t["principal_conditions_lost"] == {}
+    assert t["principal_conditions_changed"] == {f"AWS:{_EXT}": ["sts:externalid"]}
+    assert t["high_risk"] is True and t["direction"] == "up" and c["direction"] == "up"
+
+
+def test_principal_org_id_pointed_at_another_org_is_high_risk():
+    def org(org_id):
+        return {"Effect": "Allow", "Principal": {"AWS": "*"}, "Action": "sts:AssumeRole",
+                "Condition": {"StringEquals": {"aws:PrincipalOrgID": org_id}}}
+    _, t = _trust_change([org("o-example1111")], [org("o-other22222")])
+    assert t["principal_conditions_changed"] == {"*": ["aws:principalorgid"]}
+    assert t["high_risk"] is True and t["direction"] == "up"
+
+
+def test_narrowed_external_id_is_not_high_risk():
+    """Dropping one of two allowed ExternalIds is a tightening, not a widening."""
+    before = dict(_EXT_GUARDED, Condition={"StringEquals": {"sts:ExternalId": ["id-a", "id-b"]}})
+    after = dict(_EXT_GUARDED, Condition={"StringEquals": {"sts:ExternalId": ["id-a"]}})
+    _, t = _trust_change([_SELF, before], [_SELF, after])
+    assert t["principal_conditions_changed"] == {}
+    assert t["high_risk"] is False and t["direction"] == "lateral"
+
+
 # ---- policy bodies: NotAction / NotResource / Deny ------------------------
 def _body_change(b, a):
     d = diff_snapshots(_snap(_auth(roles=[_role("r", inline={"p": b})])),

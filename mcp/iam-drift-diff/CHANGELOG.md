@@ -1,4 +1,9 @@
 # Changelog
+## [1.0.2] - 2026-12-28
+### Fixed (security review)
+- Trust `high_risk` now counts only identity conditions as guards: `sts:ExternalId`, `aws:PrincipalOrgID` / `PrincipalOrgPaths` / `PrincipalAccount` / `PrincipalArn`, `aws:SourceAccount` / `SourceArn` / `SourceOrgID` / `SourceOrgPaths`, and federated `:sub` / `:aud` / `:amr` claims. A new outside or federated principal guarded only by a transport, MFA or region condition, an `...IfExists` or negated operator, `Null`, or a bare `*` value is now reported as unguarded and sets `high_risk`.
+- New `principal_conditions_changed`: an identity guard kept by a surviving principal whose allowed values now admit more (for example an ExternalId set to `*`, or a PrincipalOrgID pointed at another org) sets `high_risk` and direction `up`. 1.0.1 reported these as `lateral` with no recommendation. A narrowed guard (a subset of the previous values) is not flagged.
+- Drift prompt quotes `principal_conditions_changed` and the before/after condition values.
 ## [1.0.1] - 2026-11-16
 ### Fixed (security review)
 - Roles under `/service-role/` are now fully fingerprinted and diffed. 1.0.0 treated that path as AWS-reserved and skipped their trust, attached, inline and boundary fields, so changes to them showed as "no drift". Only `/aws-service-role/` (service-linked roles) is recorded by presence only. Snapshot `schema` is now 2; the first diff after upgrading reports each `/service-role/` role once as `fingerprint_scope_changed` (direction `info`).
