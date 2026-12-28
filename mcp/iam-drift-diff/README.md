@@ -89,6 +89,27 @@ because the older snapshot has nothing to compare against. Review their
 current state once (`iam_snapshot_get_entity`); later diffs compare them
 normally.
 
+### Not covered
+
+The capture reads `GetAccountAuthorizationDetails` (filters `User`, `Role`,
+`Group`, `LocalManagedPolicy`) and nothing else. It fingerprints trust
+policies, attached and inline policies, permissions boundaries, paths, group
+membership and customer-managed policy documents. A change to anything below
+**never appears in a diff**, so a clean diff says nothing about it:
+
+- **Access keys** (creation, state, age, last use). The iam-access-navigator
+  custom agent's access-key hygiene job covers them
+  (`custom-agents/iam-access-navigator/key-hygiene-prompt.md`).
+- **Console passwords** (login profiles).
+- **MFA devices.**
+- **Principal tags**, and so tag-based access control (ABAC). Tags are returned
+  but not fingerprinted.
+- **AWS-managed policy content.** Attaching or detaching one is covered; AWS
+  changing a managed policy's document is not.
+- **Service control policies and resource control policies** (AWS Organizations).
+- **Resource-based policies** (S3 bucket, KMS key, Lambda, SQS, SNS, Secrets
+  Manager and others). IAM Access Analyzer covers external access through these.
+
 ## Architecture & security
 
 - Python 3.12, FastMCP, **Streamable HTTP**, served at **`/mcp`**.

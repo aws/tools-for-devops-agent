@@ -653,3 +653,31 @@ def test_template_alarms_cover_errors_throttles_and_duration():
     timeout_ms = tpl["Globals"]["Function"]["Timeout"] * 1000
     assert duration["Threshold"] < timeout_ms
     assert tpl["Parameters"]["AlarmTopicArn"]["Default"] == ""
+
+
+# ---- the Function URL is SigV4-only and nothing opens it to the public (M1) --
+def test_function_url_requires_iam_auth_and_has_no_public_grant():
+    tpl = _load_template()
+    res = tpl["Resources"]
+    url = res["IamDriftDiffFunction"]["Properties"]["FunctionUrlConfig"]
+    assert url["AuthType"] == "AWS_IAM"
+    # No other Function URL, and no resource policy statement on the function:
+    # a Lambda::Permission (for example Principal "*" with
+    # FunctionUrlAuthType NONE) would grant invoke outside the invoke role.
+    assert {k for k, v in res.items() if "FunctionUrlConfig" in v.get("Properties", {})} == {"IamDriftDiffFunction"}
+    assert not [k for k, v in res.items() if v["Type"] in ("AWS::Lambda::Permission", "AWS::Lambda::Url")]
+    # The only identity granted invoke is the invoke role, trusted only by the
+    # AWS Ops Agent service principal with both confused-deputy conditions.
+    role = res["McpInvokeRole"]["Properties"]
+    trust = role["AssumeRolePolicyDocument"]["Statement"]
+    assert [s["Principal"] for s in trust] == [{"Service": "aidevops.amazonaws.com"}]
+    assert set(trust[0]["Condition"]["StringEquals"]) == {"aws:SourceAccount"}
+    assert set(trust[0]["Condition"]["ArnLike"]) == {"aws:SourceArn"}
+    invoke = [s for p in role["Policies"] for s in p["PolicyDocument"]["Statement"]]
+    actions = set()
+    for s in invoke:
+        branches = s["If"][1:] if isinstance(s, dict) and "If" in s else [s]
+        for b in branches:
+            actions |= set(b["Action"] if isinstance(b["Action"], list) else [b["Action"]])
+            assert b["Resource"] == {"GetAtt": "IamDriftDiffFunction.Arn"}, b
+    assert actions == {"lambda:InvokeFunctionUrl", "lambda:InvokeFunction"}

@@ -155,10 +155,14 @@ def normalize_role(role: dict[str, Any]) -> dict[str, Any]:
 
 
 def normalize_user(user: dict[str, Any]) -> dict[str, Any]:
-    """Normalize one UserDetailList entry. Access-key STATE/age is in scope;
-    last-used is intentionally out (keeps the call count bounded -- key metadata
-    comes from GetAccountAuthorizationDetails + optional ListAccessKeys, never a
-    per-key GetAccessKeyLastUsed fan-out here)."""
+    """Normalize one UserDetailList entry: attached and inline policies,
+    permissions boundary, path and group membership.
+
+    Not captured: access keys, console login profiles and MFA devices
+    (GetAccountAuthorizationDetails does not return them, and this server makes
+    no other IAM call), and user tags (returned but not fingerprinted). Drift in
+    those never appears in a diff; see README "Not covered". Access keys are the
+    custom agent's access-key hygiene job's scope, not this server's."""
     fp: dict[str, Any] = {
         "type": "user",
         "name": user["UserName"],
