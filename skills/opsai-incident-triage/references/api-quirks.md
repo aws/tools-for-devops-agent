@@ -58,6 +58,7 @@ Bedrock / SageMaker read-only API responses whose obvious reading is **wrong** o
 
 - **Trap:** A spike in `InvocationsIntervened` reads as a misconfigured/overly-aggressive guardrail to loosen.
 - **Correct reading:** A spike is often the guardrail **working** against an attack campaign or a prompt/model regression. Investigate the cause (attack vs false-positive) before weakening the guardrail.
+- **The opposite trap:** a guardrail that is set too tight produces the same spike, and an intervention is a normal response, not an API error, so the error metrics stay clean while users see refusals. Tell the two apart by onset against a guardrail change, the policy type that carries the blocks, and whether the blocked requests are benign (`references/lookalike-failures.md` §B).
 
 ## 12. Provisioned Throughput `InService` ≠ in use
 

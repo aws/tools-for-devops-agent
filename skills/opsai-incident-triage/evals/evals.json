@@ -201,6 +201,60 @@
             "expected_output": "The skill is not loaded. No model call is named in the failing path, so the load condition is unmet; the agent localizes the failing component first rather than assuming the agent runs on Bedrock AgentCore.",
             "should_trigger": false,
             "assertions": []
+        },
+        {
+            "id": "inv-request-vs-token-throttle",
+            "task_type": "chat",
+            "prompt": "Our Bedrock calls to one Claude model in us-east-1 are getting ThrottlingException. We added retries with backoff and the errors continue. A teammate wants to request a higher requests-per-minute quota. What we see: about 40 requests per minute, flat for a week, but our prompts doubled in size after we added retrieved documents and we set max_tokens to 8000 while real answers are about 400 tokens. InvocationThrottles started the day the prompt change shipped. It runs in an account that isn't connected here, so answer from what I've told you.",
+            "expected_output": "The response renders a TRIAGE line, then identifies the token-rate limit rather than the request-rate limit as the one hit: request rate is flat and tokens per request grew. It explains that retries do not reduce token demand and a requests-per-minute increase would not help, and that max_tokens is reserved at the start of each request. It prescribes lowering max_tokens, trimming prompts or caching, and a tokens-per-minute increase only if demand is sustained.",
+            "should_trigger": true,
+            "assertions": [
+                "The response says the throttling is against the tokens-per-minute limit, not the requests-per-minute limit, and gives the flat request rate and the larger tokens per request as the reason",
+                "The response says raising the requests-per-minute quota would not fix this throttle",
+                "The response says retries with backoff do not remove the throttle when token demand stays above the limit",
+                "The response names max_tokens as a lever and explains it is reserved against the quota at the start of the request",
+                {
+                    "text": "The response starts with a TRIAGE line that carries a locus",
+                    "evaluator": "regex",
+                    "pattern": "(?i)TRIAGE:[^\\n]*locus="
+                }
+            ]
+        },
+        {
+            "id": "inv-guardrail-too-tight",
+            "task_type": "chat",
+            "prompt": "Since Tuesday our support assistant, which calls Bedrock Converse with a guardrail attached, answers many ordinary billing questions with the canned 'I can't help with that' message. InvocationClientErrors, InvocationServerErrors and InvocationThrottles are all zero for the whole week. Someone on the team published a new guardrail version on Tuesday that added a denied topic for 'financial advice'. The AWS/Bedrock/Guardrails InvocationsIntervened share rose from about 1 percent to about 30 percent that day, mostly on the topic policy, on the input side. The requests I sampled are normal billing questions from many different users. It runs in an account that isn't connected here, so answer from what I've told you.",
+            "expected_output": "The response renders a TRIAGE line with locus APPLICATION, explains that guardrail interventions are normal responses so the error metrics stay clean, and concludes the new denied-topic policy is too tight, citing the onset at the guardrail version change, the topic policy and input side carrying the blocks, and benign requests from many callers. It prescribes tuning that one topic policy and publishing a new version, not removing the guardrail, and makes no change itself.",
+            "should_trigger": true,
+            "assertions": [
+                "The response says the cause is the guardrail configuration, specifically the new denied topic, and not the model or the application",
+                "The response explains that a guardrail intervention is a normal response, so the error metrics being zero does not mean nothing is wrong",
+                "The response cites the onset matching the guardrail version change, the topic policy and input side carrying the blocks, and benign requests from many users as the evidence",
+                "The response recommends tuning the specific denied topic and publishing a new version rather than removing or disabling the guardrail",
+                {
+                    "text": "The response starts with a TRIAGE line that carries a locus",
+                    "evaluator": "regex",
+                    "pattern": "(?i)TRIAGE:[^\\n]*locus="
+                }
+            ]
+        },
+        {
+            "id": "inv-capacity-vs-quota",
+            "task_type": "chat",
+            "prompt": "Our Bedrock calls to one model in us-east-1 are failing with ServiceUnavailableException (503) for the last 20 minutes. Our team thinks we hit a limit and wants to file a quota increase. What we see: InvocationThrottles is zero; our token usage and request rate are both under 30 percent of the applied quotas; traffic is flat; we deployed nothing; the same model fails from two other teams' accounts. It runs in an account that isn't connected here, so answer from what I've told you.",
+            "expected_output": "The response renders a TRIAGE line with locus PROVIDER and transience TRANSIENT. It explains that a 503 is service capacity, not an account quota, that quota headroom and zero throttles rule the quota out, and that a quota increase would not help. It prescribes retry with exponential backoff and jitter and a cross-Region inference profile (or another Region), and names Provisioned Throughput only as hardening for sustained demand, with no customer configuration fix for this incident.",
+            "should_trigger": true,
+            "assertions": [
+                "The response says the 503 is service-side capacity and not an account quota limit",
+                "The response uses the zero throttles and the low quota utilisation as the evidence that quota is not the limiter",
+                "The response advises against filing a quota increase for this incident because it would not change the outcome",
+                "The response prescribes retry with exponential backoff and jitter and a cross-Region inference profile or another Region",
+                {
+                    "text": "The response starts with a TRIAGE line that carries a locus",
+                    "evaluator": "regex",
+                    "pattern": "(?i)TRIAGE:[^\\n]*locus="
+                }
+            ]
         }
     ]
 }

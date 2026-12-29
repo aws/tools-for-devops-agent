@@ -38,7 +38,7 @@ Namespace: `AWS/Bedrock/Guardrails`. Dimensions typically include guardrail iden
 | `InvocationLatency` | Added latency contributed by guardrail evaluation |
 | `TextUnitCount` | Text units processed (billing/throughput signal) |
 
-A spike in `InvocationsIntervened` can indicate an attack campaign or a prompt/model regression — alarm on it (see alarm reference).
+A spike in `InvocationsIntervened` can indicate an attack campaign, a prompt/model regression or a guardrail configuration that is too tight — alarm on it (see alarm reference). Dimensions that split it: `GuardrailArn` + `GuardrailVersion`, `GuardrailPolicyType` (content, topic, word, sensitive information, contextual grounding) and `GuardrailContentSource` (`Input` or `Output`). A guardrail attached to a Converse or InvokeModel call is reported under the same dimensions as `ApplyGuardrail` (`Operation=ApplyGuardrail`, `GuardrailArn` + `GuardrailVersion`, `GuardrailContentSource`), and `Invocations` counts each evaluated side once, so input and output are two. The block share is `InvocationsIntervened` / `Invocations` on the same dimensions; read it against its own baseline. If `InvocationsIntervened` has no datapoints, record `no-datapoints`, not zero, and count `stopReason` `guardrail_intervened` in the invocation log instead. How to tell too-tight from attack: `references/lookalike-failures.md` §B.
 
 ---
 
