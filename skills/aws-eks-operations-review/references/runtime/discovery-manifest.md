@@ -11,17 +11,17 @@ Cache only within one confirmed cluster/context/scope and record timestamp, reso
 | 1 | CLUSTER_INFO | core §1 | version/context → identity |
 | 2 | NODES | core §2 | `NODE_JSON` → counts, conditions, capacity, provider IDs |
 | 3 | NAMESPACES | core §3 | `NS_JSON` → count, labels |
-| 4 | DEPLOYMENTS | core §4 | `DEPLOY_JSON` → replicas, strategy, images, resources, probes, SA |
-| 5 | STATEFULSETS | core §5 | `STS_JSON` → replicas, strategy, PVCs, probes |
+| 4 | DEPLOYMENTS | core §4 | `DEPLOY_JSON` → replicas, strategy, images, resources, probes, SA, tolerations (key/operator/effect/tolerationSeconds) |
+| 5 | STATEFULSETS | core §5 | `STS_JSON` → replicas, strategy, PVCs, probes, tolerations (key/operator/effect/tolerationSeconds) |
 | 6 | DAEMONSETS | core §6 | `DS_JSON` → rollout, placement, resources |
-| 7 | PODS | core §7 | `POD_JSON` if allowed; otherwise scoped projections → health counts/sample |
+| 7 | PODS | core §7 | `POD_JSON` if allowed; otherwise scoped projections → health counts/sample; per pod owner, `nodeName`, Ready, `readinessGates`, grace, preStop for area 35 |
 | 8 | SERVICES | core §8 | `SVC_JSON` → service counts/types |
 | 9 | ENDPOINTS | core §9 | endpoint/EndpointSlice summaries |
 | 10 | INGRESS | core §10 | `INGRESS_JSON` + bounded pod view → ingress/controllers |
 | 11 | HPA | core §11 | `HPA_JSON` → counts/ranges |
 | 12 | VPA | core §12 | CRD probe/VPA summary |
 | 13 | KEDA | core §13 | CRD probes → KEDA features |
-| 14 | PDB | core §14 | `PDB_JSON` → counts/coverage inputs |
+| 14 | PDB | core §14 | `PDB_JSON` → counts/coverage inputs, `unhealthyPodEvictionPolicy`, status `disruptionsAllowed`/`currentHealthy`/`expectedPods` |
 | 15 | JOBS | core §15 | job summary |
 | 16 | CRONJOBS | core §16 | cronjob schedules/counts |
 | 17 | CONFIGMAPS | core §17 | metadata-only count |
@@ -42,7 +42,7 @@ Cache only within one confirmed cluster/context/scope and record timestamp, reso
 | 32 | COST_OPTIMIZATION | deep §32 | reuse POD/NODE/SC → cost tooling, Spot, Arm, gp2 |
 | 33 | THIRD_PARTY_CONTROLLERS | deep §33 | reuse bounded POD/CRD → controller features |
 | 34 | SECURITY | deep §34 | reuse NS/POD/bindings/SA; policy-engine probes → security counts |
-| 35 | RELIABILITY | deep §35 | reuse DEPLOY/POD/PDB; quota/limit projections → HA facts |
+| 35 | RELIABILITY | deep §35 | reuse DEPLOY/POD/PDB/NS + area 26 target types; quota/limit projections → HA facts, Ready pods per node (R4), grace vs preStop (R11), PDB eviction policy (R7), IP-mode readiness gates (N16) |
 | 36 | DATA_PLANE | deep §36 | reuse NODE_JSON → instance/capacity/AZ/OS/accelerator/hybrid gates |
 | 37 | SCALABILITY | deep §37 | reuse counts/CoreDNS/INGRESS/DEPLOY/POD; deprecated API probes |
 | 38 | AI_ML_WORKLOADS | deep §38 | reuse NODE/DS/POD → accelerator/plugin/framework counts |
