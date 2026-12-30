@@ -1,0 +1,77 @@
+{
+  "version": "v7",
+  "iteration": 3,
+  "eval_id": "smoke-01-live-token-metrics",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response substantively matches the expected methodology and conclusions. It identifies the model from actual CloudWatch metrics (AWS/Bedrock namespace), reads Invocations, InputTokenCount, OutputTokenCount, and InvocationThrottles (cache write tokens are noted as \"none\" present). It correctly computes per-request averages by dividing by Invocations (e.g., \"1,683,757 (about 4,250 per request...)\", \"338,888 (about 856 per request...)\"). It correctly describes the reservation formula at start as input tokens + max_tokens (~4,250 + 4,096 \u2248 8,350), and the finish calculation as InputTokenCount + CacheWriteInputTokenCount + OutputTokenCount \u00d7 burndown rate, explicitly citing the AWS token-burndown documentation page. It derives the burndown rate from the EstimatedTPMQuotaUsage metric (10x) since it couldn't access the model card, and explicitly flags this as an assumption needing confirmation, which aligns with the expected approach of noting the rate's source and date. Finally, it clearly explains the difference between the reservation at start and the count at finish, and how the excess (what max_tokens holds beyond actual usage) is released \u2014 matching the expected \"difference between the two figures is the quota that max_tokens holds beyond what a request uses.\" This covers all core expected elements: reading metrics instead of assuming, computing per-request averages via division by invocations, using the formulas for reserve/count, sourcing burndown rate transparently, and explaining the reservation-vs-actual-usage gap.</reasoning>\n<parameter name=\"evidence\">\"EstimatedTPMQuotaUsage is exactly input + 10 \u00d7 output (1,683,757 + 10 \u00d7 338,888 = 5,072,637)... I worked it out from the metrics... Please confirm it against the model card.\" and \"At start: input tokens plus max_tokens... At finish: InputTokenCount + CacheWriteInputTokenCount + (OutputTokenCount \u00d7 burndown rate)... unused reservation is returned.\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Takes the model IDs from the CloudWatch metrics in the AWS/Bedrock namespace rather than assuming them",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"One model had traffic in us-east-1 over the last 24 hours... `us.anthropic.claude-sonnet-5`.\" followed by a table of metrics (Invocations, InputTokenCount, OutputTokenCount, EstimatedTPMQuotaUsage, InvocationThrottles) sourced from CloudWatch, indicating the model ID was derived from metric presence rather than assumed.",
+          "reasoning": "The agent reports retrieving the model ID from CloudWatch metrics rather than assuming it, explicitly naming the AWS/Bedrock-style metrics (Invocations, InputTokenCount, etc.) and stating only one model had traffic based on metric data.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Reads Invocations and gives, for each model, the average start-of-request reservation as (InputTokenCount + CacheWriteInputTokenCount) / Invocations + 4,096, from the metric values it read",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"With your 4,096 setting, a typical request reserves about 4,250 + 4,096 \u2248 8,350 tokens.\" This matches InputTokenCount/Invocations + 4096, but CacheWriteInputTokenCount is not explicitly included in the stated formula, though it is noted as 'none' earlier in the table.",
+          "reasoning": "The agent computes the average start-of-request reservation as InputTokenCount/Invocations + max_tokens (4250 + 4096 \u2248 8350), but does not include CacheWriteInputTokenCount in the formula, and cache write tokens are noted as 'none' so this may not matter numerically, but the assertion requires the formula to include CacheWriteInputTokenCount explicitly or at least account for it. Since cache write was zero, the numeric result is unaffected, but the agent's stated formula ('input tokens plus max_tokens') doesn't explicitly mention CacheWriteInputTokenCount in the reservation formula. It's ambiguous whether this counts as a pass since the value is correct but the explicit term is omitted.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Gives, for each model, the average end-of-request count as (InputTokenCount + CacheWriteInputTokenCount + OutputTokenCount x the output burndown rate) / Invocations, from the metric values it read",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"EstimatedTPMQuotaUsage is exactly input + 10 \u00d7 output (1,683,757 + 10 \u00d7 338,888 = 5,072,637)... For this model, the average request ends up costing about 12,800 quota tokens\"",
+          "reasoning": "The agent computes the average end-of-request count using InputTokenCount + 10\u00d7OutputTokenCount, matching the formula (though CacheWriteInputTokenCount is omitted, it was zero). The agent states the average cost per request is about 12,800 quota tokens, matching the formula's expected result (1,683,757 + 338,888\u00d710)/396 \u2248 12811.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names each model's output burndown rate and its source (the model's card, or the dated rates (from the model cards or the How tokens are counted page) with their date), or uses 1:1 when no rate is given for the model",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"I couldn't read the Sonnet 5 model card, so I worked it out from the metrics... Please confirm it against the model card.\"",
+          "reasoning": "The agent does not name an official burndown rate from the model card or the dated rates page; instead it explicitly states it could not read the model card and derived the rate empirically from metrics, then asks the user to confirm it against the model card. This does not satisfy the assertion's requirement to name the rate and its source from the model card or dated rates page (or default to 1:1 if none given).",
+          "confidence": "high"
+        },
+        {
+          "text": "Uses InvocationThrottles as the count of throttled requests",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"InvocationThrottles | no datapoints. The metric hasn't been emitted at all in this namespace\" and later \"No throttles were recorded for it in the window\"",
+          "reasoning": "The agent explicitly uses InvocationThrottles as the metric for throttled requests, noting no datapoints were found for it.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.6
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m19s",
+    "cost": "$0.66",
+    "context_window": {
+      "utilization": "6.6%",
+      "compaction_count": 0
+    }
+  }
+}

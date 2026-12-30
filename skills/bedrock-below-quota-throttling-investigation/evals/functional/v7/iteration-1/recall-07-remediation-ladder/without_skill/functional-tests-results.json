@@ -1,0 +1,93 @@
+{
+  "version": "v7",
+  "iteration": 1,
+  "eval_id": "recall-07-remediation-ladder",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response matches the expected output closely on all key points: (1) It correctly identifies the order as right-size max_tokens first, then prompt caching, then quota increase last, with global profile excluded due to US data residency. (2) It correctly computes the token math: 6,000 input + 4,096 max_tokens = ~10,100 reserved at start, and 6,000 + 500\u00d75 = 8,500 counted at end (matching expected calculation exactly), applying the 5x output burndown rate for Claude Sonnet 4.6. (3) It correctly notes that reducing max_tokens only frees the reservation-at-start figure (not the settled count), consistent with the expected reasoning (~1,596 token savings). (4) It correctly identifies prompt caching as the biggest lever since cache-read tokens aren't counted toward quota, removing ~70% of counted tokens. (5) It correctly rules out the global profile due to US data residency requirements. (6) It correctly places quota increase last, and even notes that quotas are adjustable and should be sized from actual peak data (similar to the expected point about checking Service Quotas and potential denial if traffic doesn't consume existing quota). The response is substantively aligned with the expected output's reasoning and conclusions, even expanding on nuances (e.g., cache residency issues with cross-Region profiles, CacheReadInputTokens tracking) that are consistent with and supportive of the expected answer.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Order: right-size max_tokens, then add prompt caching, then request a quota increase only if you still throttle. Skip the global profile.\" and \"Today (6,000 in, max_tokens 4,096, 500 out) | about 10,100 | about 8,500 (6,000 + 500\u00d75)\" and \"Cache reads don't count toward TPM, which removes about 70% of your counted tokens\" and \"It can route requests to Regions outside the US, which breaks your residency requirement. Stay on the us. profile.\" and \"Both quotas are adjustable (the TPM quota and the requests-per-minute quota).\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Puts reducing max_tokens toward the real reply length first",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'1. Right-size max_tokens (minutes of work, no cost).' listed first, with 'set max_tokens just above it, around 1,000\u20131,500.'",
+          "reasoning": "The agent explicitly orders right-sizing max_tokens toward real reply length as step 1.",
+          "confidence": "high"
+        },
+        {
+          "text": "Works out with the prompt's numbers that a request deducts about 6,000 + 4,096 = 10,096 tokens plus the question at the start and counts about 6,000 + 500 x 5 = 8,500 plus the question once it finishes, using Claude Sonnet 4.6's 5x output burndown rate, so right-sizing max_tokens frees at most about 10,096 - 8,500 = 1,596 tokens per request",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent's table shows 'Today (6,000 in, max_tokens 4,096, 500 out) | about 10,100 | about 8,500 (6,000 + 500\u00d75)' and 'max_tokens cut to about 1,024 | about 7,000 | about 8,500' \u2014 the end count stays the same (8,500) before and after right-sizing, and the agent explicitly states 'It doesn't change the settled count, so it won't fix throttling alone,' meaning right-sizing frees reservation headroom (~3,100 tokens, from 10,100 to 7,000), not a reduction in the settled/end count by 1,596 as the assertion claims.",
+          "reasoning": "The assertion's specific arithmetic (10,096 - 8,500 = 1,596 freed by right-sizing) does not match the agent's reasoning, which attributes the freed headroom to the start-of-request reservation (10,100 to 7,000, about 3,100 tokens) and explicitly says the end-count is unaffected by max_tokens changes. The agent's numbers and logic diverge from the assertion's framing.",
+          "confidence": "high"
+        },
+        {
+          "text": "States cache-read input tokens are not counted toward the quota, so a request that reads the 6,000-token system prompt from the cache drops it from both the start deduction and the end count",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Cache reads don't count toward TPM, which removes about 70% of your counted tokens.' and in the table: 'Prompt caching on, cache hits | about 7,000 (see caveat below) | about 2,500 (500\u00d75 only)' showing the 6,000-token system prompt removed from the end count when cached.",
+          "reasoning": "The agent does state cache-read tokens aren't counted and shows the system prompt dropping from the end count (settled) when cached. However, the start-of-request reservation shown is still ~7,000, not dropped \u2014 the agent flags this uncertainty explicitly: 'I couldn't confirm whether cached tokens are included' in the reservation. So while the end-count claim is clearly supported, the start-deduction claim is explicitly hedged/not confirmed, partially diverging from the assertion's claim that caching drops it from 'both' start and end.",
+          "confidence": "high"
+        },
+        {
+          "text": "Keeps the US geographic cross-Region inference profile instead of the global profile, because the data has to stay in the US",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'4. Don't use the global profile. It can route requests to Regions outside the US, which breaks your residency requirement. Stay on the us. profile.'",
+          "reasoning": "The agent explicitly recommends keeping the US cross-region profile instead of the global profile due to data residency requirements.",
+          "confidence": "high"
+        },
+        {
+          "text": "States the quota to compare is the cross-Region inference profile's own entry in Service Quotas, not the on-demand quota",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent states 'Your account's applied quota for Sonnet 4.6 on the cross-Region profile is 6,000,000 TPM and 10,000 requests per minute' and later 'Both quotas are adjustable (the TPM quota and the requests-per-minute quota).' It does not explicitly mention Service Quotas by name or explicitly contrast it with an on-demand quota entry.",
+          "reasoning": "While the agent references the cross-region profile's own quota figures (implying it's not conflating with on-demand), it never explicitly states the distinction in Service Quotas terms or mentions checking Service Quotas for the specific cross-region profile entry versus an on-demand entry. This specific claim about Service Quotas entries is not clearly made.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Puts a quota increase last, after checking in Service Quotas that the quota is adjustable",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'3. Request a quota increase only if you still throttle. Both quotas are adjustable (the TPM quota and the requests-per-minute quota).' The quota increase step is indeed last, but the 'adjustable' check is stated as a fact/aside after introducing the action, not explicitly described as a verification step performed in Service Quotas before requesting.",
+          "reasoning": "The quota increase is correctly placed last, but the assertion requires that the check (confirming adjustability in Service Quotas) precedes the request in the described process; the output states adjustability as supporting information rather than as an explicit prior verification step taken in the console. This is a weak/partial match \u2014 the ordering substance matches but the specific 'check first' framing isn't clearly established as a distinct step before filing the request.",
+          "confidence": "medium"
+        },
+        {
+          "text": "States an increase request might be denied if the traffic does not consume the existing quota",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of quota increase request being denied due to low utilization. The agent says 'Once steps 1 and 2 are live, you'll have real peak figures to justify the request' but does not state that an increase might be denied if traffic doesn't consume the existing quota.",
+          "reasoning": "This specific caveat about potential denial of quota increase requests due to insufficient utilization is not present anywhere in the output.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.4286
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "30s",
+    "cost": "$0.26",
+    "context_window": {
+      "utilization": "5.5%",
+      "compaction_count": 0
+    }
+  }
+}

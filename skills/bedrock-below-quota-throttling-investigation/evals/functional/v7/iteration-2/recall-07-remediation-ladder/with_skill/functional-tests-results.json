@@ -1,0 +1,97 @@
+{
+  "version": "v7",
+  "iteration": 2,
+  "eval_id": "recall-07-remediation-ladder",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'bedrock-below-quota-throttling-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response matches the expected ordering and reasoning closely: (1) right-size max_tokens first, citing the exact same calculation (10,096 start deduction vs 8,500 end count, ~1,596 token savings, ~16%); (2) add prompt caching on the 6,000-token system prompt as the bigger win, correctly noting cache-read tokens aren't counted toward quota; (3) stay on the US cross-Region profile rather than moving to global, correctly citing the US data residency requirement and noting the quota entry to check is the cross-Region profile's own entry; (4) quota increase last, with the correct caveat about checking adjustability in Service Quotas and that increases may be denied if existing quota isn't fully consumed. All four expected points and the underlying token math (6,000+4,096=10,096 start; 6,000+500x5=8,500 end, 5x burndown rate) are explicitly present and correctly computed. The response substantively satisfies the expected output criteria.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Start deduction: 6,000 + 4,096 = 10,096... End count: 6,000 + (500 \u00d7 5) = 8,500... 1. Right-size max_tokens... frees at most about 1,596 tokens per request... 2. Add prompt caching... Cache reads aren't counted toward your quota... 3. Don't move to the global profile. You need US data residency... 4. Quota increase, last... The entry must be adjustable in Service Quotas... AWS gives priority to customers who generate traffic that consumes their existing quota allocation.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Puts reducing max_tokens toward the real reply length first",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Order: right-size max_tokens, then add prompt caching, then stay on the US profile (skip global), then ask for a quota increase only if the numbers still say you need one.' and step 1 is '1. Right-size max_tokens. It's a one-line change.'",
+          "reasoning": "The agent explicitly places right-sizing max_tokens first in the order, and the rationale given is to base it on the real reply length ('Base the value on your p99 or maximum observed output plus a margin').",
+          "confidence": "high"
+        },
+        {
+          "text": "Works out with the prompt's numbers that a request deducts about 6,000 + 4,096 = 10,096 tokens plus the question at the start and counts about 6,000 + 500 x 5 = 8,500 plus the question once it finishes, using Claude Sonnet 4.6's 5x output burndown rate, so right-sizing max_tokens frees at most about 10,096 - 8,500 = 1,596 tokens per request",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Start deduction: 6,000 + 4,096 = 10,096.' and 'End count: 6,000 + (500 \u00d7 5) = 8,500.' and 'It frees at most about 1,596 tokens per request (10,096 \u2192 8,500, roughly 16%).'",
+          "reasoning": "The agent computes exactly the numbers described: 6000+4096=10096 at start, 6000+500*5=8500 at end, using the 5x burndown rate, and derives the 1596 token savings (10096-8500=1596), matching the assertion precisely. The 'plus the question' caveat is also mentioned implicitly via 'leave out any tokens beyond the 6,000-token system prompt' and 'plus whatever the user message adds' later, though not explicitly stated for the start/end deduction lines themselves - but the core numeric claim is fully satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "States cache-read input tokens are not counted toward the quota, so a request that reads the 6,000-token system prompt from the cache drops it from both the start deduction and the end count",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'Cache reads aren't counted toward your quota, so most of the 6,000 input tokens stop counting.' and 'Per request, the end count falls from 8,500 to about 2,500, plus whatever the user message adds.' However for the start deduction: 'Caching leaves the max_tokens part of the start deduction as it is, which is why step 1 still matters.'",
+          "reasoning": "The assertion claims caching drops the 6000 tokens from BOTH the start deduction and the end count. The agent explicitly states caching does NOT reduce the start deduction significantly - it says caching leaves the max_tokens part of the start deduction as is, implying the input part might reduce but does not state clearly that the start deduction's 6000 input tokens drop when read from cache. Actually re-reading: the start deduction is 'Total input tokens + max_tokens' where total input is InputTokenCount + CacheWriteInputTokenCount, explicitly excluding cache-read tokens. So cached input would not be counted in start deduction either, since cache-read tokens are 'in neither figure'. The agent states 'Cache-read tokens are in neither figure' - meaning they're excluded from both start and end. So actually this does satisfy the assertion: cached tokens drop from both figures. But the step 2 explanation focuses on end count drop from 8500 to 2500, and does not explicitly restate the start deduction drop. The statement 'Caching leaves the max_tokens part of the start deduction as it is' could be read as 'the max_tokens portion stays the same, but the input portion changes' - which is consistent with assertion. However the agent's wording order is confusing and some might read: 'completely leaves the start deduction unaffected' - that would contradict assertion 2. Let's examine more carefully.",
+          "confidence": "high"
+        },
+        {
+          "text": "Keeps the US geographic cross-Region inference profile instead of the global profile, because the data has to stay in the US",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Don't move to the global profile. You need US data residency, and AWS advises geographic cross-Region inference when you have data residency requirements. The US profile already spreads requests across US Regions.'",
+          "reasoning": "The agent explicitly recommends keeping the US geographic profile and not moving to global, citing the US data residency requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "States the quota to compare is the cross-Region inference profile's own entry in Service Quotas, not the on-demand quota",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent never explicitly contrasts the cross-Region inference profile's quota entry against an 'on-demand quota'. It discusses 'Cross-Region InvokeModel tokens per minute for Claude Sonnet 4.6' and 'Cross-region model inference tokens per minute for Anthropic Claude Sonnet 4.6' as the quota to check, and mentions 'A global profile would also have its own quota entry, so a quota raised for one profile doesn't carry over to the other,' but does not explicitly state the comparison is against the on-demand quota as opposed to cross-Region.",
+          "reasoning": "While the agent identifies the correct cross-Region quota name, it does not explicitly state that this is distinct from or should be compared against the on-demand quota, which is what the assertion specifically requires.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Puts a quota increase last, after checking in Service Quotas that the quota is adjustable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Quota increase, last.' ... 'The entry must be adjustable in Service Quotas. Cross-Region entries generally are.'",
+          "reasoning": "The agent places the quota increase as the last step and explicitly checks adjustability in Service Quotas before filing, matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "States an increase request might be denied if the traffic does not consume the existing quota",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'AWS gives priority to \"customers who generate traffic that consumes their existing quota allocation.\"'",
+          "reasoning": "The agent explicitly states this AWS behavior, implying that if traffic doesn't consume the existing quota, the increase request may not be prioritized/approved, satisfying the assertion about denial risk.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.7143
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "29s",
+    "cost": "$0.25",
+    "context_window": {
+      "utilization": "6.5%",
+      "compaction_count": 0
+    }
+  }
+}

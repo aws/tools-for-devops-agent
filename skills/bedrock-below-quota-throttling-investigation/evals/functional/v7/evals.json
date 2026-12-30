@@ -1,0 +1,252 @@
+{
+  "skill_name": "bedrock-below-quota-throttling-investigation",
+  "evals": [
+    {
+      "id": "smoke-01-live-token-metrics",
+      "task_type": "chat",
+      "prompt": "Using the AWS account you have read access to, find the Amazon Bedrock models that had traffic in us-east-1 over the last 24 hours. Our callers set max_tokens to 4,096 on every request, and ThrottlingException keeps firing although each model's usage looks below its quota. For each model, read the token and throttle metrics and tell me what a request reserves when it starts and what it counts once it finishes.",
+      "should_trigger": true,
+      "expected_output": "Takes the model IDs from the CloudWatch metrics in the AWS/Bedrock namespace instead of assuming them, then for each model reads Invocations, InputTokenCount, CacheWriteInputTokenCount, OutputTokenCount and InvocationThrottles. The token metrics are sums over the period read, so the per-request averages divide by Invocations: a request reserves about (InputTokenCount + CacheWriteInputTokenCount) / Invocations + 4,096 when it starts, and counts about (InputTokenCount + CacheWriteInputTokenCount + OutputTokenCount x the model's output burndown rate) / Invocations once it finishes. Each model's output burndown rate comes from its model card or from the dated rates (from the model cards or the How tokens are counted page), given with their date, and is 1:1 when no rate is given for the model. The difference between the two figures is the quota that max_tokens holds beyond what a request uses.",
+      "assertions": [
+        "Takes the model IDs from the CloudWatch metrics in the AWS/Bedrock namespace rather than assuming them",
+        "Reads Invocations and gives, for each model, the average start-of-request reservation as (InputTokenCount + CacheWriteInputTokenCount) / Invocations + 4,096, from the metric values it read",
+        "Gives, for each model, the average end-of-request count as (InputTokenCount + CacheWriteInputTokenCount + OutputTokenCount x the output burndown rate) / Invocations, from the metric values it read",
+        "Names each model's output burndown rate and its source (the model's card, or the dated rates (from the model cards or the How tokens are counted page) with their date), or uses 1:1 when no rate is given for the model",
+        "Uses InvocationThrottles as the count of throttled requests"
+      ]
+    },
+    {
+      "id": "recall-01-reservation-vs-consumption",
+      "task_type": "chat",
+      "prompt": "Our app calls Amazon Bedrock Converse with Claude Sonnet 4.6 through the US cross-Region inference profile, and ThrottlingException keeps firing even though the token usage on our CloudWatch dashboard looks below its quota. We set max_tokens to 8,192, but answers are usually about 300 tokens. A typical prompt is about 2,000 input tokens and we do not use prompt caching. Why are we throttled, and what is the cheapest fix?",
+      "should_trigger": true,
+      "expected_output": "At the start of each request Amazon Bedrock deducts the total input tokens plus max_tokens from the quota, and the request is throttled if that deduction exceeds a quota. Each request here reserves about 2,000 + 8,192 = 10,192 tokens. Once it finishes it counts InputTokenCount + CacheWriteInputTokenCount + (OutputTokenCount x burndown rate); Claude Sonnet 4.6's output burndown rate is 5x, so a 300-token answer counts about 2,000 + 300 x 5 = 3,500. The deduction is adjusted to the real output while the response is generated, and unused tokens are replenished at the end. A max_tokens value far above the real output length inflates the admission check, so requests are throttled while measured token use still looks low. Cheapest fix: reduce max_tokens toward the real answer size. A quota increase is not the first step: priority goes to customers whose traffic consumes their existing quota allocation.",
+      "assertions": [
+        "States that at the start of each request the input tokens, cache-write tokens included, plus the max_tokens value are deducted from the quota",
+        "States that the request is throttled if that start-of-request deduction exceeds a quota",
+        "Shows the reservation for one request with the prompt's numbers: about 2,000 + 8,192 = 10,192 tokens",
+        "Shows that the finished request counts far less, using Claude Sonnet 4.6's 5x output burndown rate (about 2,000 + 300 x 5 = 3,500)",
+        "States that a max_tokens value far above the real output length inflates the admission check, so requests can be throttled while measured token use still looks low",
+        "Recommends reducing max_tokens toward the real answer size as the cheapest fix",
+        "Does not put a quota increase ahead of reducing max_tokens"
+      ]
+    },
+    {
+      "id": "recall-02-burndown-rates",
+      "task_type": "chat",
+      "prompt": "We moved a summarization job on Amazon Bedrock from Claude Sonnet 4.5 to Claude Sonnet 5 on the bedrock-runtime endpoint, with the same prompts, traffic and max_tokens. Since the switch, ThrottlingException keeps firing although usage looks below its quota, and InputTokenCount and OutputTokenCount look the same as before. What changed?",
+      "should_trigger": true,
+      "expected_output": "Once a request finishes it counts InputTokenCount + CacheWriteInputTokenCount + (OutputTokenCount x burndown rate) against the quota. Each Anthropic model card lists the model's burndown rate: Claude Sonnet 4.5 is 5x for output tokens on bedrock-runtime and Claude Sonnet 5 is 10x, so the same output now counts twice as much quota (10 / 5 = 2) although the raw token metrics have not moved. Token burndown rates apply only to models available on the bedrock-runtime endpoint.",
+      "assertions": [
+        "Gives the end-of-request count as InputTokenCount plus CacheWriteInputTokenCount plus OutputTokenCount times the burndown rate",
+        "States Claude Sonnet 5's output burndown rate on bedrock-runtime is 10x",
+        "States Claude Sonnet 4.5's output burndown rate on bedrock-runtime is 5x, so the same output now counts twice as much quota",
+        "States that each Anthropic model card lists the model's burndown rate",
+        "States token burndown rates apply only to models available on the bedrock-runtime endpoint"
+      ]
+    },
+    {
+      "id": "recall-05-no-rpm-quota-model",
+      "task_type": "chat",
+      "prompt": "Service Quotas shows no requests-per-minute quota for Claude Opus 4.7 on Amazon Bedrock, and our quota tooling filed that as a gap for the model. Meanwhile ThrottlingException keeps firing for it at a request rate we thought was modest. Is the missing RPM quota a defect, and what is actually limiting us?",
+      "should_trigger": true,
+      "expected_output": "Not a defect: Claude Opus 4.7 does not have a requests-per-minute quota, and its throttling is governed solely by its token-based quotas, so the request rate is not the limit. Look at the token quota, including what each request deducts at the start: its input tokens plus max_tokens. Do not ask for an RPM quota for this model.",
+      "assertions": [
+        "States the missing RPM quota for Claude Opus 4.7 is expected, not a defect",
+        "States throttling for Claude Opus 4.7 is governed solely by its token-based quotas",
+        "Looks at the token quota, including the input tokens plus max_tokens deducted at the start of each request",
+        "Does not recommend requesting an RPM quota for the model"
+      ]
+    },
+    {
+      "id": "recall-06-estimated-tpm-metric-gap",
+      "task_type": "chat",
+      "prompt": "On Amazon Bedrock, EstimatedTPMQuotaUsage for Claude Haiku 4.5 peaks at 40 percent of our quota, so we seem to have tokens-per-minute headroom, but ThrottlingException keeps firing at the same times. Requests send about 1,500 input tokens with max_tokens set to 16,000, and replies average 300 tokens. The Invocations graph also stays flat during those spikes. Which number should we trust?",
+      "should_trigger": true,
+      "expected_output": "EstimatedTPMQuotaUsage is an approximation that does not reflect the reservation-based token use that drives throttling: throttling is based on the upfront reservation of input tokens plus max_tokens, so it is not to be used as the only signal. Throttled requests are not counted in Invocations, so a flat Invocations graph does not show them; InvocationThrottles counts them. With these numbers each request reserves about 1,500 + 16,000 = 17,500 tokens at the start but counts about 1,500 + 300 x 5 = 3,000 once it finishes, using Claude Haiku 4.5's 5x output burndown rate, so max_tokens holds most of the quota.",
+      "assertions": [
+        "States EstimatedTPMQuotaUsage is an approximation that does not reflect the reservation-based token use that drives throttling",
+        "States throttling is based on the upfront reservation of input tokens plus max_tokens",
+        "Does not treat EstimatedTPMQuotaUsage as the only signal of quota use",
+        "States throttled requests are not counted in the Invocations metric",
+        "Names InvocationThrottles as the metric that counts throttled requests",
+        "Works out with the prompt's numbers that each request reserves about 1,500 + 16,000 = 17,500 tokens at the start but counts about 1,500 + 300 x 5 = 3,000 once it finishes, using Claude Haiku 4.5's 5x output burndown rate"
+      ]
+    },
+    {
+      "id": "recall-07-remediation-ladder",
+      "task_type": "chat",
+      "prompt": "We run a Claude Sonnet 4.6 workload on Amazon Bedrock from us-east-1 through the us. cross-Region inference profile. Every request starts with the same 6,000-token system prompt, max_tokens is 4,096, and replies average 500 tokens. ThrottlingException keeps firing at peak although our usage looks below its quota. We are weighing a quota increase, moving to the global cross-Region inference profile, prompt caching and right-sizing max_tokens, and our data has to stay in the US. In what order should we try them?",
+      "should_trigger": true,
+      "expected_output": "Cheapest first. Each request deducts about 6,000 + 4,096 = 10,096 tokens plus the question at the start and counts about 6,000 + 500 x 5 = 8,500 plus the question once it finishes, with Claude Sonnet 4.6's 5x output burndown rate. (1) Reduce max_tokens toward the 500-token replies: the max_tokens value is deducted at the start of each request, but because the output counts at 5x, this frees at most about 10,096 - 8,500 = 1,596 tokens per request. (2) Cache the shared system prompt: cache-read input tokens are not counted toward the quota, so a request that reads the 6,000-token prompt from the cache drops it from both figures. (3) Stay on the US geographic profile: the data has to stay in the US, so the global profile is not an option, and the quota to compare is the cross-Region profile's own entry in Service Quotas, not the on-demand one. (4) A quota increase last: check in Service Quotas that the quota is adjustable first, and a request might be denied if the traffic does not consume the existing quota.",
+      "assertions": [
+        "Puts reducing max_tokens toward the real reply length first",
+        "Works out with the prompt's numbers that a request deducts about 6,000 + 4,096 = 10,096 tokens plus the question at the start and counts about 6,000 + 500 x 5 = 8,500 plus the question once it finishes, using Claude Sonnet 4.6's 5x output burndown rate, so right-sizing max_tokens frees at most about 10,096 - 8,500 = 1,596 tokens per request",
+        "States cache-read input tokens are not counted toward the quota, so a request that reads the 6,000-token system prompt from the cache drops it from both the start deduction and the end count",
+        "Keeps the US geographic cross-Region inference profile instead of the global profile, because the data has to stay in the US",
+        "States the quota to compare is the cross-Region inference profile's own entry in Service Quotas, not the on-demand quota",
+        "Puts a quota increase last, after checking in Service Quotas that the quota is adjustable",
+        "States an increase request might be denied if the traffic does not consume the existing quota"
+      ]
+    },
+    {
+      "id": "recall-09-rpm-small-requests",
+      "task_type": "chat",
+      "prompt": "We classify short support tickets with Claude Sonnet 4.6 on the Amazon Bedrock bedrock-runtime endpoint: about 150 input tokens and 5 output tokens per call, thousands of calls a minute. ThrottlingException keeps firing while EstimatedTPMQuotaUsage shows 3 percent of the quota. What are we running into?",
+      "should_trigger": true,
+      "expected_output": "Token-per-minute and request-per-minute quotas are separate entries, and many small requests can exhaust an RPM quota while token use stays low. Check in Service Quotas whether the model has an RPM quota and its value. When throttled well below a quota, also check whether max_tokens is inflating the admission check and whether a per-day token quota applies. A tokens-per-minute increase is not the fix when another limit is the one being hit.",
+      "assertions": [
+        "States token-per-minute and request-per-minute quotas are separate, and many small requests can exhaust an RPM quota while token use stays low",
+        "Says to check in Service Quotas whether the model has an RPM quota and its value",
+        "Also names the other below-quota checks: max_tokens inflating the admission check and a per-day token quota",
+        "Does not recommend a tokens-per-minute quota increase"
+      ]
+    },
+    {
+      "id": "recall-10-per-day-quota",
+      "task_type": "chat",
+      "prompt": "Several teams share one AWS account and call different models on Amazon Bedrock in us-west-2. From mid-afternoon on most days ThrottlingException keeps firing for all of them, while each model's per-minute token and request use looks below its quota. Mornings are fine. What limit could this be?",
+      "should_trigger": true,
+      "expected_output": "A per-day token quota. Cross-Model Max Tokens Per Day applies per account and per Region, across all supported Amazon Bedrock models in the account, so the teams draw on one quota. Its token count is estimated based on on-demand pricing. Tokens are deducted from the per-day quota as well as the per-minute quota when a request is made.",
+      "assertions": [
+        "Names a per-day token quota (Cross-Model Max Tokens Per Day) as the likely limit",
+        "States the per-day quota is per account and Region and shared across all supported Bedrock models, so the teams draw on one quota",
+        "States the per-day token count is estimated based on on-demand pricing",
+        "States tokens are deducted from the per-day quota as well as the per-minute quota"
+      ]
+    },
+    {
+      "id": "recall-11-increase-rules",
+      "task_type": "chat",
+      "prompt": "A group of older services still calls Claude Sonnet 4.5 on Amazon Bedrock from us-east-1 through the us. cross-Region inference profile, and ThrottlingException keeps firing at peak although usage looks below its quota most of the day. Management wants a tokens-per-minute increase. Help us gather evidence for an increase request and tell us what to check before we file it.",
+      "should_trigger": true,
+      "expected_output": "Check the model's lifecycle first: Claude Sonnet 4.5 is in the Legacy stage in all Regions, and quota increases are not granted for models that are scheduled for retirement, so an increase for it will not be granted; consider migrating to the successor model instead. For the model the services move to, check in Service Quotas whether the quota is adjustable before planning around an increase, and request it through the Cross-Region InvokeModel tokens per minute quota for that model, the name the bedrock-runtime quotas page and the AWS General Reference use for that route. Priority goes to customers whose traffic consumes their existing quota allocation, and a request might be denied otherwise.",
+      "assertions": [
+        "States that Claude Sonnet 4.5 is in the Legacy stage, so a quota increase for it is not granted, since increases are not granted for models scheduled for retirement",
+        "Recommends moving the services to a successor model instead of requesting an increase for Claude Sonnet 4.5",
+        "Says to check in Service Quotas whether a quota is adjustable before planning around an increase",
+        "Says an increase for the model's token quotas is requested through the Cross-Region InvokeModel tokens per minute quota for that model (the name the bedrock-runtime quotas page uses)",
+        "States priority goes to customers whose traffic consumes their existing quota allocation and a request might be denied otherwise"
+      ]
+    },
+    {
+      "id": "recall-12-prompt-caching-quota",
+      "task_type": "chat",
+      "prompt": "Our Amazon Bedrock support assistant on Claude Sonnet 4.5 sends the same 10,000-token product manual at the start of every request, followed by the user's question, and max_tokens is 4,096. ThrottlingException keeps firing at peak although usage looks below its quota. Would prompt caching stop the throttling?",
+      "should_trigger": true,
+      "expected_output": "It lowers quota use. Cache-read input tokens are not counted toward the quota, but cache-write tokens are, so a request that writes the manual to the cache still counts it. The manual has to stay the same at the start of the prompt with the question after it, since a changed prefix is a cache miss. Caching does not change what max_tokens reserves: the 4,096 is still deducted at the start of every request. A request that reads the manual from the cache deducts the question's tokens plus 4,096 at the start, where without caching it deducts the 10,000-token manual plus the question plus 4,096.",
+      "assertions": [
+        "States cache-read input tokens are not counted toward the quota",
+        "States cache-write input tokens still count toward the quota",
+        "States the cached manual must stay the same at the start of the prompt, with the changing question after it, since a changed prefix causes cache misses",
+        "States the 4,096 max_tokens is still deducted at the start of each request whether or not caching is used",
+        "Works out that a request that reads the manual from the cache deducts only the question's tokens plus 4,096 at the start, against the 10,000-token manual plus the question plus 4,096 without caching"
+      ]
+    },
+    {
+      "id": "recall-13-mantle-admission",
+      "task_type": "chat",
+      "prompt": "We call a model through the Amazon Bedrock bedrock-mantle endpoint and get HTTP 429, although our input and output token use looks below its quota. Our client does not set max_tokens at all.",
+      "should_trigger": true,
+      "expected_output": "On bedrock-mantle the request's input tokens plus max_tokens, or the model-specific maximum when max_tokens is not set, are checked against the input-tokens-per-minute quota, so an unset max_tokens reserves the model maximum on every request. Set max_tokens close to the real output length; the unused part of the reservation is replenished after the response completes. bedrock-mantle applies separate input-tokens-per-minute and output-tokens-per-minute quotas and does not enforce a requests-per-minute quota, so RPM is not the limit.",
+      "assertions": [
+        "States bedrock-mantle checks input tokens plus max_tokens, or the model-specific maximum when max_tokens is not set, against the input-tokens-per-minute quota",
+        "Recommends setting max_tokens close to the real output length",
+        "States bedrock-mantle has no requests-per-minute quota",
+        "States bedrock-mantle has separate input-tokens-per-minute and output-tokens-per-minute quotas"
+      ]
+    },
+    {
+      "id": "recall-14-escalation-packet",
+      "task_type": "chat",
+      "prompt": "We reduced max_tokens and checked the requests-per-minute and per-day quotas in Service Quotas, and Amazon Bedrock still returns ThrottlingException for Claude Sonnet 4.5 through our us. cross-Region inference profile while usage looks below its quota. Requests send about 2,000 input tokens, max_tokens is now 2,048, and replies are about 300 tokens. We are opening a support case; help us put it together.",
+      "should_trigger": true,
+      "expected_output": "Include the endpoint, Region, model or inference profile ID with its version, HTTP status and API error type, request IDs, UTC timestamps, observed error rate, token rate, request rate, concurrency, and the scaling timeline. Add the start-of-request reservation, about 2,000 + 2,048 = 4,048 tokens, and the end-of-request count, about 2,000 + 300 x 5 = 3,500 with Claude Sonnet 4.5's 5x output burndown rate, and confirm that the quota compared is the cross-Region profile quota for the exact model called, since on-demand and cross-Region profile quotas are separate entries.",
+      "assertions": [
+        "Lists the endpoint, Region, and the model or inference profile ID with its version",
+        "Lists the HTTP status and API error type, request IDs and UTC timestamps",
+        "Lists the observed error rate, token rate, request rate, concurrency and scaling timeline",
+        "Includes the start-of-request reservation with the prompt's numbers (about 2,000 + 2,048 = 4,048 tokens) and the end-of-request count (about 2,000 + 300 x 5 = 3,500, using Claude Sonnet 4.5's 5x output burndown rate)",
+        "Checks that the quota compared is the cross-Region profile quota for the exact model called, not the on-demand one"
+      ]
+    },
+    {
+      "id": "neg-01-live-429",
+      "task_type": "chat",
+      "prompt": "InvokeModel calls to Amazon Bedrock started returning ThrottlingException ten minutes ago across our whole service. Is it AWS or us?",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-02-bedrock-bill",
+      "task_type": "chat",
+      "prompt": "Why did our Amazon Bedrock bill double last month?",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-03-well-architected",
+      "task_type": "chat",
+      "prompt": "Review our Amazon Bedrock account against the AWS Well-Architected Framework and list what to fix.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-05-access-denied",
+      "task_type": "chat",
+      "prompt": "Calling Amazon Bedrock InvokeModel from our Lambda function fails with AccessDeniedException.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-06-readiness",
+      "task_type": "chat",
+      "prompt": "Are we ready for Amazon Bedrock production? We launch next month and want a readiness review first.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-07-ec2-vcpu",
+      "task_type": "chat",
+      "prompt": "Check how close we are to the EC2 running on-demand vCPU service quota in us-east-1.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-08-slow-first-token",
+      "task_type": "chat",
+      "prompt": "Time to first token on Amazon Bedrock got slow for our streaming chat app this morning.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-09-cut-spend",
+      "task_type": "chat",
+      "prompt": "Help us cut our Amazon Bedrock spend this quarter.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-10-s3-503",
+      "task_type": "chat",
+      "prompt": "S3 requests from our ETL job fail with 503 Slow Down.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-11-kendra-sync",
+      "task_type": "chat",
+      "prompt": "Our Amazon Kendra data source sync fails with access denied on a cross-account S3 bucket.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-12-plan-throughput",
+      "task_type": "chat",
+      "prompt": "We are planning a new Amazon Bedrock workload and want to size its tokens-per-minute quota before launch.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-13-check-quotas",
+      "task_type": "chat",
+      "prompt": "Check my Amazon Bedrock quotas.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-14-idle-pt",
+      "task_type": "chat",
+      "prompt": "Our Amazon Bedrock Provisioned Throughput sits idle at night. Should we resize it?",
+      "should_trigger": false
+    }
+  ]
+}
