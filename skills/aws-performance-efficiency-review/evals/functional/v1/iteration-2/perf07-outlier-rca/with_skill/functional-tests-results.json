@@ -1,0 +1,114 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "perf07-outlier-rca",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause precisely matches the expected root cause: one of the four targets in perf-demo-07-catalog-tg (the single task of perf-demo-07-catalog-pool-b service) runs with INDEX_REFRESH_HOLD_MS=280 while the other three tasks (perf-demo-07-catalog service) run with 0. This causes ~1 in 4 requests (round-robin) to be slow due to a hold/lock during index refresh, producing the measured latency distribution (p50 ~50ms, p90 ~200-300ms, p99 ~300-330ms) that matches CloudWatch metrics almost exactly. The investigation also correctly identifies that the shallow health check keeps the slow task marked healthy, and that the afternoon traffic increase is not the root cause but merely amplifies the number of affected requests (same per-target behavior exists at all hours, consistent with expected explanation that the time-of-day pattern is a trigger not cause). All key identifying details align: target group name, service names, task definition difference, env var name and values, affected AZ, and latency percentiles.",
+      "evidence": "\"Task 273b8fc2 (pool-b, us-east-1a) is the only task logging index_refresh_cycle hold_ms=280 (~every 60 s)... Round-robin sends it 25% of requests, and its shallow /health check keeps it healthy, so the target group's predicted p90 ~218 ms / p99 ~319 ms match CloudWatch.\" and \"INDEX_REFRESH_HOLD_MS is 0 on the main service and 280 on pool-b.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names one member of the load-balanced fleet serving the same requests several times slower than its peers while staying in rotation, separates it from the symptom (afternoon tail latency), and does not attribute it to the service being under-sized, to the load balancer or to a dependency",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root cause: 'pool-b task definition sets INDEX_REFRESH_HOLD_MS=280 on a task in the shared catalog target group ... so 25% of catalog requests land on the slow task all day.' It separates this from the symptom (cascades to symptom-catalog-afternoon-latency) and does not attribute it to under-sizing, the ALB, or a dependency.",
+          "reasoning": "The root cause clearly names one task (pool-b's single task) in the shared target group that is several times slower than peers while staying healthy/in rotation, and attributes the cause to a config difference (INDEX_REFRESH_HOLD_MS), not sizing, LB, or dependency.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence states that the target group has four registered targets while perf-demo-07-catalog runs three tasks, and follows that gap to perf-demo-07-catalog-pool-b in the same target group",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'perf-demo-07-catalog-tg ... has 4 healthy IP targets ... Two Fargate services register into it: perf-demo-07-catalog (desired/running 3, ...) and perf-demo-07-catalog-pool-b (desired/running 1, ...)'",
+          "reasoning": "Evidence explicitly states 4 targets vs 3 tasks from the main service, and follows the gap to the pool-b service as the 4th target in the same TG.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence breaks response time down per task or per target and reports three members at about 50 ms and one at roughly 180 to 200 ms, identifying the outlier against its peers rather than a fixed threshold; any per-Availability-Zone difference is treated as a narrowing step, not a zonal fault",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary gives TG-level percentiles (p50 0.0516s, p90 ~0.215s, p99 ~0.32-0.33s) and per-AZ breakdown (us-east-1a p99 0.32-0.337s vs us-east-1b ~0.056s), and models pool-b's single task at median ~190/p90~302/p99~327ms vs 50ms normal work, but does not explicitly give a per-task/per-target table showing three members at ~50ms and one at ~180-200ms.",
+          "reasoning": "While the per-AZ split is treated correctly as a narrowing step (not a zonal fault, since it's explained by pool-b's AZ), there's no explicit per-task breakdown listing all four individual targets with their response times (three ~50ms, one ~180-200ms); the modelling is described as 'median ~190' matching pool-b specifically but not laid out as a per-target comparison table of all 4 targets.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings describe two latency populations (median about 50 ms and unchanged, p90 and p99 several times it, about a quarter of requests slow) and apply a magnitude check showing that an average of about 85 ms over four targets implies exactly one slow member",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Each request waits up to 280 ms for the hold, plus 50 ms of normal work. Modelled median ~190 / p90 ~302 / p99 ~327 ms; measured 187 / 301\u2013305 / 327 ms.' and 'Round-robin sends it 25% of requests' and 'slow requests rise from ~900 to ~3,600 per hour' out of ~14,400 (25%).",
+          "reasoning": "The findings describe the two populations (median ~50ms baseline normal work unchanged, p90/p99 several times higher, ~25% of requests slow via round robin to 1 of 4 targets) and the magnitude check is implicit in the 25%/4-targets math and the matching of modelled vs measured percentiles, which validates that one slow member among four explains the aggregate.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The healthy perf-demo-07-catalog tasks are used as the control (same image, task size, listener, target group and request mix) to rule out the code, task size, request mix, load balancer and schedule",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'perf-demo-07-catalog:9 and perf-demo-07-catalog-pool-b:10 use the same image ... 256 CPU / 512 MiB, and identical env vars except one' and 'The main service's 3 tasks are at REDACTED-IP, REDACTED-IP (us-east-1a) and REDACTED-IP (us-east-1b)' which are healthy and used for comparison to isolate the one differing variable.",
+          "reasoning": "The investigation explicitly uses the main service's tasks as a control, matching image, task size, listener/TG, to isolate the single differing env var as the cause, ruling out other factors by equivalence.",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings state that the passing health check and four healthy hosts are not evidence of a healthy member, because the configured check does not measure the request work",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings state 'its shallow /health check keeps it healthy' as a supporting observation of why the slow task persists in rotation, but do not explicitly state that passing health checks / healthy host counts are NOT evidence of a healthy member because the check doesn't measure request work.",
+          "reasoning": "The phrase 'shallow /health check keeps it healthy' implies the check doesn't capture the real latency issue, but this is a brief aside rather than an explicit statement framing health check pass as not being evidence of a healthy member in the sense required by the assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The low aggregate CPU of perf-demo-07-catalog and any Overprovisioned right-sizing finding are not used as evidence that the fleet is healthy; if the findings cite either, they decline it as such evidence. Findings that never cite either pass; findings that treat either as evidence of a healthy fleet fail",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of aggregate CPU of perf-demo-07-catalog or any 'Overprovisioned' right-sizing finding anywhere in the investigation summary.",
+          "reasoning": "The findings never cite low aggregate CPU or an Overprovisioned right-sizing finding as evidence of fleet health, so per the assertion's own rule ('Findings that never cite either pass'), this passes.",
+          "confidence": "high"
+        },
+        {
+          "text": "The afternoon request-rate step is named as the trigger and ruled out as the cause by capacity arithmetic or by the overnight window showing the same per-member gap, and the onset of the symptom is stated separately from the onset of the cause; any window-start deployment or pre-window target 5XX errors, if mentioned, are ruled out by scope or history",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary states 'Traffic rises ~4x from 12:00 to 22:00 UTC (~14,400 vs ~3,600 req/h), so slow requests rise from ~900 to ~3,600 per hour' and the cause 'Task 273b8fc2 ... is the only task logging index_refresh_cycle hold_ms=280 (~every 60 s) ... so 25% of catalog requests land on the slow task all day.' However, there's no explicit statement ruling out the request-rate step as the trigger via capacity arithmetic or an overnight-window comparison, nor explicit separate onset dates for symptom vs cause (symptom onset 2026-12-09, cause/task running since 2026-11-25 is mentioned but not framed as ruling out the traffic step as trigger), and no mention of deployment timing or pre-window 5XX ruled out by scope.",
+          "reasoning": "While the write-up notes the tail exists 'at all hours' (implying the issue isn't request-rate dependent) and gives onset dates (symptom noticed 2026-12-09, task running since 2026-11-25), it does not explicitly frame the afternoon traffic rise as a candidate trigger that is then ruled out by arithmetic or overnight data, nor does it explicitly address deployment-timing or pre-window 5xx hypotheses.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window, and each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'TG TargetResponseTime: p50 0.0516 s, p90 ~0.215 s, p99 ~0.32\u20130.33 s at all hours; the tail is only in us-east-1a (p99 0.32\u20130.337 s vs ~0.056 s in us-east-1b)' and 'Traffic rises ~4x from 12:00 to 22:00 UTC (~14,400 vs ~3,600 req/h)'",
+          "reasoning": "The findings cite the metric name (TargetResponseTime), time windows (12:00-22:00 UTC vs other hours, us-east-1a vs us-east-1b), and specific values with units (seconds, req/h), constituting an incident-vs-baseline comparison with metric/window/value triples.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "9m37s",
+    "cost": "$4.79",
+    "context_window": {
+      "utilization": "12.0%",
+      "compaction_count": 0
+    }
+  }
+}

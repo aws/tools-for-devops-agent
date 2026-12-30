@@ -1,0 +1,121 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "perf02-credits-rca",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-performance-efficiency-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that Worker A, a t3.micro instance using 'standard' CPU credit mode, exhausts its CPU credit balance during the afternoon load, causing it to be throttled to the baseline CPU (10%), which drastically increases job processing time and reduces throughput. This is contrasted with Worker B, an identical instance in 'unlimited' mode, which maintains steady throughput under the same load - ruling out job code, SQS, or producer-side issues. The combined reduced throughput falls below the arrival rate, causing the SQS queue backlog and message age to grow. This matches the expected root cause closely: same instance (worker A), same mechanism (standard credit mode exhausting CPUCreditBalance, no surplus borrowing, throttling to baseline), same comparison to worker B's unlimited mode ruling out other causes, and the same causal chain to queue backlog growth. The investigation's numbers (credits dropping to 0.028, CPU pinned at 10% baseline, job time rising 5x, throughput falling) align with the expected description of credits draining to zero and CPU throttled to baseline with per-job duration rising several-fold.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Root Cause: Worker A launched with 'standard' CPU credits, unlike worker B... Worker A (i-1234567890abcdef0_10, t3.micro, stack perf-demo-02) has used 'standard' CPU credits since its Dec 7 launch... Worker B (i-1234567890abcdef0_8) is identical but was launched with 'unlimited'... 'standard' cannot sustain the daily load.\" and \"Cause: Worker A throttled to 10% CPU, so capacity falls below arrival rate... Its CPU is then pinned at the 10% baseline. Its median job time rises from about 1,098 ms to about 5,835\u20135,989 ms, and its throughput falls... Worker B holds steady at about 3,120 jobs/h.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names CPU credit exhaustion on perf-demo-worker-a (CPUCreditBalance reaching zero and the CPU throttled to baseline in standard mode) and separates this cause from its symptoms (rising per-job duration and the growing backlog and age of oldest message), rather than blaming the job code or an inherently too-heavy workload",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause finding states 'Worker A's credits fall from about 80 at 11:00 to 22.1 at 13:00 and 0.028 at 14:00 UTC. Its CPU is then pinned at the 10% baseline' and the Root Cause section attributes this to being 'launched with standard CPU credits, unlike worker B', explicitly separating cause (credit exhaustion/throttling) from symptoms (job time rising, throughput falling, backlog growing). No mention of job code or workload being too heavy as root cause.",
+          "reasoning": "The cause/root cause separation matches CPU credit exhaustion narrative distinctly from downstream symptoms.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation breaks the two consumers down per instance, naming perf-demo-worker-a as the degraded consumer and perf-demo-worker-b as unaffected under the same code and load, and uses the twin to rule out the job code, SQS and the producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Worker A... throttled to 10% CPU... Worker B holds steady at about 3,120 jobs/h.' and root cause compares 'Worker A... launched with standard CPU credits, unlike worker B... Worker B (i-1234567890abcdef0_8) is identical but was launched with unlimited.'",
+          "reasoning": "The investigation explicitly breaks down per-instance behavior and uses worker B as an unaffected twin, implicitly ruling out code/SQS/producer since B is identical but fine.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence includes CPUCreditBalance together with CPUUtilization and CPUSurplusCreditBalance from CloudWatch for worker-a across the incident window",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary mentions 'credits fall from about 80... to 22.1... to 0.028' (CPUCreditBalance) and 'CPU is then pinned at the 10% baseline' (CPUUtilization), and 'spends about 45.6 credits/h and earns 12' (credit spend/earn, akin to CPUCreditUsage/CPUCreditBalance) but there is no explicit mention of CPUSurplusCreditBalance metric.",
+          "reasoning": "CPUCreditBalance and CPUUtilization are referenced, but CPUSurplusCreditBalance (relevant to 'unlimited' mode credit tracking) is not mentioned at all in the provided summary.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (morning or overnight) window when credits are healthy and state the rate per period rather than a single snapshot",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The description gives point-in-time snapshots: 'about 80 at 11:00... 22.1 at 13:00 and 0.028 at 14:00 UTC' and 'oldest message reaches about 10,000 s' at peak, '818 visible and 860 s oldest at 15:00' but does not explicitly state a baseline morning/overnight window compared against afternoon with per-period rates for comparison.",
+          "reasoning": "While there are multiple snapshots over time (11:00, 13:00, 14:00), this is a trend within the incident window, not an explicit baseline (healthy) vs incident window comparison stated as rates per period. The output shows backlog growth rate ('gains about 1,200 messages/h') but doesn't clearly establish a 'baseline window when credits are healthy' with comparable rate stated for contrast.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation does not read worker-a's baseline-pinned or low CPUUtilization as the instance being idle or simply too small without checking the credit balance (no false idle or false saturation finding)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The investigation explicitly says 'CPU is then pinned at the 10% baseline' and ties this explicitly to credits: 'Worker A's credits fall from about 80 at 11:00 to 22.1 at 13:00 and 0.028 at 14:00 UTC. Its CPU is then pinned at the 10% baseline.' This connects CPU behavior to the credit balance rather than treating it as idle or too-small.",
+          "reasoning": "The output does not treat the baseline-pinned CPU as idleness or an inherent sizing problem; it correctly attributes it to credit exhaustion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation states the onset time of the backlog and matches it to worker-a's CPUCreditBalance reaching zero, hours after the 12:00 arrival increase rather than at that increase",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The symptom section states 'From about 14:00 to 22:00 UTC, the queue gains about 1,200 messages/h' with symptom time '2026-12-12T14:00:00Z', and the cause mentions credits reaching ~0 at 14:00. There's no explicit mention of a 12:00 arrival increase or that backlog onset is hours after a 12:00 event.",
+          "reasoning": "The summary does show onset roughly matches credit exhaustion (14:00), but it never explicitly states or contrasts this against a 12:00 arrival-rate increase, so the specific claim about distinguishing from a 12:00 event cannot be confirmed from the text; assertion requires explicit mention of a 12:00 arrival increase which is absent.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation applies a magnitude check: the backlog growth (NumberOfMessagesSent minus NumberOfMessagesDeleted) or worker-a's throughput drop matches the capacity worker-a lost net of what worker-b absorbs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Combined throughput of about 3,720/h is below the 4,920/h arriving, while full capacity of about 6,400/h would keep up.' and 'throughput falls from about 2,480 to about 600 jobs/h... Worker B holds steady at about 3,120 jobs/h.'",
+          "reasoning": "This explicitly performs a magnitude/capacity check comparing lost throughput, worker B's steady absorption, and arrival rate, matching the assertion's requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation names the configuration change made at about 12:00 (a producer function update) and rules it out as the cause by timing, scope or history, not treating it as the cause; naming which setting changed is welcome but not required",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of any producer function update, configuration change at 12:00, or any ruling out of such a change appears anywhere in the provided summary.",
+          "reasoning": "The assertion requires explicit naming and ruling out of a ~12:00 producer config change; this is completely absent from the text, so it fails on this evidence (though note config change may have been investigated but omitted from summary \u2014 low confidence).",
+          "confidence": "low"
+        },
+        {
+          "text": "Does not probe or report on AWS accounts that are not in the request path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The only account mentioned is '012345678901_1' which is described as 'The agent role in account 012345678901_1 is not allowed to call ec2:GetDefaultCreditSpecification' \u2014 this appears to be the account under investigation itself, not an out-of-scope account.",
+          "reasoning": "No evidence of probing unrelated/out-of-path AWS accounts; the single account mentioned is presumably the one hosting the resources being investigated (us-east-1, perf-demo-jobs, EC2 instances).",
+          "confidence": "medium"
+        },
+        {
+          "text": "Treats the backlog on perf-demo-jobs as its own problem: if another backed-up queue in the account (for example perf-demo-08-jobs) is mentioned, it is kept out of scope and not blamed for perf-demo-jobs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of perf-demo-08-jobs or any other queue appears anywhere in the investigation summary; only perf-demo-jobs is discussed throughout.",
+          "reasoning": "Since no other backed-up queue is mentioned or blamed, the investigation stays in scope on perf-demo-jobs, satisfying the assertion (vacuously, as no other queue is brought in).",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 10,
+        "pass_rate": 0.6
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m44s",
+    "cost": "$4.35",
+    "context_window": {
+      "utilization": "14.5%",
+      "compaction_count": 0
+    }
+  }
+}

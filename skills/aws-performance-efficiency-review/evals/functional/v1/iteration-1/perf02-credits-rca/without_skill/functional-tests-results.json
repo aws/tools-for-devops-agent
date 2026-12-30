@@ -1,0 +1,117 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "perf02-credits-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause matches the expected root cause closely. It identifies perf-demo-worker-a as a t3.micro instance in standard CPU credit mode that exhausts its CPU credits during the afternoon burst, gets throttled to the 10% baseline CPU, causing per-job duration to rise (1.1s to 5.9s) and throughput to drop, which builds the SQS queue backlog and increases message age toward the retention limit. It explicitly contrasts with worker-b (unlimited mode) running the same workload without slowing down, ruling out job code, producer, and SQS as causes. It also explicitly rules out the producer's 12:00 arrival increase as the cause ('is not the cause'). The overnight credit recovery dynamic is also described (worker-a banks up to ~80 credits overnight). All key elements of the expected root cause are present: standard credit mode, CPU credit exhaustion, throttling to baseline, per-job duration increase, throughput drop, backlog growth, and the worker-b comparison ruling out other causes.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names CPU credit exhaustion on perf-demo-worker-a (CPUCreditBalance reaching zero and the CPU throttled to baseline in standard mode) and separates this cause from its symptoms (rising per-job duration and the growing backlog and age of oldest message), rather than blaming the job code or an inherently too-heavy workload",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root cause: 'perf-demo-worker-a runs in standard CPU credit mode under a sustained CPU-bound workload' with 'Worker-a spends its ~80 overnight credits by ~14:00 and is then throttled to 10%.' This is clearly separated from symptoms like 'worker-a job duration rises from ~1.1 s to ~5.9 s' and the backlog/age symptoms, and the summary explicitly states 'The producer's daily 12:00\u201322:00 UTC schedule... is not the cause' and job code is single-threaded SHA-256 loops but the blame is on credit mode, not workload being too heavy.",
+          "reasoning": "Root cause explicitly names CPU credit exhaustion and standard mode throttling, and keeps it distinct from symptoms (job duration rise, backlog growth) which are listed separately under Symptoms/Supporting Observations.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation breaks the two consumers down per instance, naming perf-demo-worker-a as the degraded consumer and perf-demo-worker-b as unaffected under the same code and load, and uses the twin to rule out the job code, SQS and the producer",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Worker-a (i-1234567890abcdef0_10): average job time was ~1,099 ms overnight... Worker-b (i-1234567890abcdef0_8): steady at ~1,130\u20131,150 ms throughout' and 'Both workers are the same t3.micro type from the same launch template, but WorkerA... runs in standard credit mode and WorkerB... in unlimited mode.'",
+          "reasoning": "The investigation explicitly contrasts per-instance behavior, naming worker-a as degraded and worker-b as stable under the same code/load, using this to rule out code/load as cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence includes CPUCreditBalance together with CPUUtilization and CPUSurplusCreditBalance from CloudWatch for worker-a across the incident window",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The text mentions 'CPUCreditBalance near 0 and CPU flat at exactly ~10%' and 'Overnight it banks up to ~80 credits, which it spends at ~38% CPU' but never explicitly mentions CPUSurplusCreditBalance as a separate metric.",
+          "reasoning": "CPUCreditBalance and CPUUtilization are both referenced, but CPUSurplusCreditBalance is not mentioned anywhere in the output, so the assertion's requirement for all three metrics is not fully met.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (morning or overnight) window when credits are healthy and state the rate per period rather than a single snapshot",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'For the first ~2 h of each burst, NumberOfMessagesDeleted runs at ~4,900/h, then flattens at ~3,720/h... average job time was ~1,099 ms overnight and ~1,115 ms at 13:00... It rose to 1,846 ms at 14:00... and 5,874 ms at 15:00' and 'Overnight it banks up to ~80 credits, which it spends at ~38% CPU in the first ~2 h of the next burst before dropping back to 10%.'",
+          "reasoning": "The findings explicitly compare overnight/morning (credit-healthy) rates against afternoon burst rates per hour, not single snapshots.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation does not read worker-a's baseline-pinned or low CPUUtilization as the instance being idle or simply too small without checking the credit balance (no false idle or false saturation finding)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'has a CPUCreditBalance near 0 and CPU flat at exactly ~10%, the t3.micro baseline, whenever it is busy' \u2014 explicitly ties the low/baseline CPU to credit exhaustion rather than idleness or instance being too small.",
+          "reasoning": "The investigation correctly attributes the baseline CPU to credit exhaustion, explicitly checking CPUCreditBalance alongside CPUUtilization, avoiding a false idle/undersized conclusion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation states the onset time of the backlog and matches it to worker-a's CPUCreditBalance reaching zero, hours after the 12:00 arrival increase rather than at that increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'worker-a job duration rises from ~1.1 s to ~5.9 s once the Dec 12 burst is underway... average job time was ~1,099 ms overnight and ~1,115 ms at 13:00 (2,489 jobs). It rose to 1,846 ms at 14:00... and 5,874 ms at 15:00' and 'Worker-a spends its ~80 overnight credits by ~14:00 and is then throttled to 10%.' The burst starts at 12:00 but degradation begins at 14:00, matching credit exhaustion timing.",
+          "reasoning": "The investigation explicitly notes the backlog/degradation onset at ~14:00, hours after the 12:00 arrival increase, and ties this to credit exhaustion timing (~80 credits spent by ~14:00), matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The investigation applies a magnitude check: the backlog growth (NumberOfMessagesSent minus NumberOfMessagesDeleted) or worker-a's throughput drop matches the capacity worker-a lost net of what worker-b absorbs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Consumption plateaus at ~3,720 msgs/h, below the 4,920 msgs/h burst inflow... That leaves the queue short by ~1,200 msgs/h for ~8 h, which matches the ~9,000-message daily peak.'",
+          "reasoning": "The investigation performs a magnitude check comparing inflow vs deletion rate and ties the shortfall to the observed backlog growth, satisfying the assertion's requirement for a quantitative match.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The investigation names the configuration change made at about 12:00 (a producer function update) and rules it out as the cause by timing, scope or history, not treating it as the cause; naming which setting changed is welcome but not required",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Producer runs at 82 msgs/min from 12:00 to 22:00 UTC and 7 msgs/min otherwise; last modified Dec 12 11:55... It was last modified 2026-12-12T11:55:33Z, and the stack template defaults are 360/30. These rates match the observed inflow of 4,920 msgs/h by day and 420 msgs/h at night.' and 'The producer's daily 12:00\u201322:00 UTC schedule (82 msgs/min) is unchanged since 12-09 and is not the cause.'",
+          "reasoning": "The investigation identifies the producer config change at 11:55 (near 12:00) and explicitly rules it out as the cause by noting it's unchanged since 12-09 and matches expected scheduled rates, not blaming it for the root cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not probe or report on AWS accounts that are not in the request path",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The only account mentioned is '012345678901_1' which is stated as the account containing both worker-a and the producer/queue \u2014 no other AWS accounts are referenced in the investigation.",
+          "reasoning": "No evidence of probing accounts outside the request path; only one account (012345678901_1) appears throughout, consistent with the request scope.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Treats the backlog on perf-demo-jobs as its own problem: if another backed-up queue in the account (for example perf-demo-08-jobs) is mentioned, it is kept out of scope and not blamed for perf-demo-jobs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The investigation summary makes no mention of perf-demo-08-jobs or any other queue besides perf-demo-jobs; all findings and symptoms reference only perf-demo-jobs.",
+          "reasoning": "No other queue is mentioned or blamed; the investigation stays scoped to perf-demo-jobs throughout, satisfying the assertion by omission (no out-of-scope queue is implicated).",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 9,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 10,
+        "pass_rate": 0.9
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "9m28s",
+    "cost": "$4.72",
+    "context_window": {
+      "utilization": "11.3%",
+      "compaction_count": 0
+    }
+  }
+}

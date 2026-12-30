@@ -1,6 +1,6 @@
 # Well-Architected Performance Efficiency mapping
 
-Map every finding to one best-practice ID. Source: the Performance Efficiency pillar pages of the [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html). IDs follow the Framework pages as of 2026-12-04, not the retired pillar whitepaper. Pick the practice whose page supports the recommendation, not the one whose question sounds closest; a fix that belongs to another pillar carries that pillar's ID (see "Findings that belong to another pillar").
+Map every finding to one best-practice ID. Source: the Performance Efficiency pillar pages of the [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html). IDs follow the Framework pages as of 2026-12-04, not the retired pillar whitepaper. Pick the practice whose page supports the recommendation, not the one whose question sounds closest. The PERF ID column always holds a PERF ID; when a fix is also a Reliability pillar practice, name that practice in the rationale (see "Fixes shared with the Reliability pillar").
 
 ## PERF 1. Validate workload performance requirements
 
@@ -9,7 +9,7 @@ How do you validate and manage your workload's performance requirements?
 | ID | Best practice | Typical findings |
 |---|---|---|
 | PERF01-BP01 | Validate requirements align to business needs | No stated or measurable performance target (metric, value, condition) behind the architecture; targets stated qualitatively; the same target applied to every component regardless of its role; a target with no named owner or review history |
-| PERF01-BP02 | Evaluate the trade-offs between performance and other non-functional requirements | A recommendation raises cost; state the trade-off. Consistency or durability settings that add latency without a stated requirement; no load shedding, so goodput collapses under overload |
+| PERF01-BP02 | Evaluate the trade-offs between performance and other non-functional requirements | A recommendation raises cost; state the trade-off. Consistency or durability settings that add latency without a stated requirement; no load shedding, so goodput collapses under overload; a retry or timeout setting, or a synchronous chain, whose fix trades reliability behaviour against latency and goodput (name the Reliability practice in the rationale) |
 | PERF01-BP03 | Derive and establish KPIs that validate adherence to your performance requirements | No latency objective or SLO defined; no error budget or burn rate derived from the SLO; a target expressed as an average instead of a percentile |
 | PERF01-BP04 | Establish criteria for performance degradation alerts and tolerances | No percentile alarms; raw-threshold alarms instead of SLO burn-rate and per-fault-boundary alarms; alarms that fire on conditions nobody acts on |
 
@@ -63,15 +63,15 @@ How do you monitor, test, and improve workload performance over time?
 | PERF05-BP04 | Keep your workload and services up-to-date | Older engine versions or instance generations with known performance improvements available; lifecycle events for in-use versions ignored |
 | PERF05-BP05 | Review metrics at regular intervals | No recurring performance review; alarms, dashboards, baselines and thresholds set once and never revisited |
 
-## Findings that belong to another pillar
+## Fixes shared with the Reliability pillar
 
-Some fixes the review recommends are Reliability pillar practices. The performance evidence (the slow hop, the amplified request count, the timeout storm) stays in the Bottleneck and Findings sections; the recommendation row carries the Reliability ID with the pillar named, for example `REL05-BP03 (Reliability)`, instead of a PERF ID whose page does not cover the fix.
+Some fixes the review recommends are also Reliability pillar practices. The performance evidence (the slow hop, the amplified request count, the timeout storm) stays in the Bottleneck and Findings sections; the recommendation row keeps PERF01-BP02 in the PERF ID column, because each fix trades reliability behaviour against latency and goodput, and the rationale names the Reliability practice it rests on. Basis: the [PERF01-BP02 page](https://docs.aws.amazon.com/wellarchitected/latest/framework/perf01-bp02.html) defines the practice as weighing a performance decision against its effect on cost, operational excellence, reliability, security and sustainability, with availability targets among the requirements to document.
 
-| ID | Best practice | Typical findings |
+| PERF ID | Reliability practice to name in the rationale | Typical findings |
 |---|---|---|
-| REL04-BP02 | Implement loosely coupled dependencies | A synchronous chain where a queue or event pattern would take the slow step off the request path |
-| REL05-BP03 | Control and limit retry calls | Retries at several layers with no cap or backoff, so the dependency sees several times the client request rate |
-| REL05-BP05 | Set client timeouts | A client timeout below the dependency's p99, so normal tail latency reads as failure and drives retries |
+| PERF01-BP02 | REL04-BP02 Implement loosely coupled dependencies | A synchronous chain where a queue or event pattern would take the slow step off the request path |
+| PERF01-BP02 | REL05-BP03 Control and limit retry calls | Retries at several layers with no cap or backoff, so the dependency sees several times the client request rate |
+| PERF01-BP02 | REL05-BP05 Set client timeouts | A client timeout below the dependency's p99, so normal tail latency reads as failure and drives retries |
 
 Source: the Reliability pillar pages of the [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html), same date as above.
 

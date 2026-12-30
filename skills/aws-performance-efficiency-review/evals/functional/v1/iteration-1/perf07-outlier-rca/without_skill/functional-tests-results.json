@@ -1,0 +1,109 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "perf07-outlier-rca",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that the pool-b task (a 4th target, separate from the 3 named-service catalog tasks) in the perf-demo-07-catalog-tg target group is configured with INDEX_REFRESH_HOLD_MS=280 (vs 0 for the others), causing it to answer ~25% of requests much slower, which matches the expected root cause exactly: one of four targets (the pool-b task) runs slower due to an index-refresh hold setting, causing the latency tail while p50 stays steady. The investigation also traces this to the CloudFormation stack parameter PoolBIndexRefreshHoldMillis=280, matching the expected root cause's identification of the task definition setting. The quantitative details (p50~52ms, p90~0.2s, p99~0.3s, avg~86ms, 25% of requests) closely match the expected values (p50~50ms, p90~200-230ms, p99~300-330ms, avg~85ms, quarter of requests). The only difference is the agent speculates about a 'lock or CPU starvation' mechanism as a gap, while the expected root cause specifies it's a process-wide lock (wall-clock wait, not CPU), but this is a minor nuance within an identified gap, not a contradiction to the core root cause identification.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Root Cause: Stack parameter PoolBIndexRefreshHoldMillis=280 configures the slow pool-b task... The task's 280 ms hold per index-refresh cycle adds ~138 ms average delay to the 25% of requests it receives.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause names one member of the load-balanced fleet serving the same requests several times slower than its peers while staying in rotation, separates it from the symptom (afternoon tail latency), and does not attribute it to the service being under-sized, to the load balancer or to a dependency",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Root Cause: 'Stack parameter PoolBIndexRefreshHoldMillis=280 configures the slow pool-b task' ... 'The task's 280 ms hold per index-refresh cycle adds ~138 ms average delay to the 25% of requests it receives.' This names pool-b task as the slow member staying in rotation, separates from symptom 'Persistent latency long tail on perf-demo-07-alb', and does not blame undersizing (CPU/memory identical), ALB, or a dependency.",
+          "reasoning": "The root cause clearly isolates one task (pool-b) as configured differently and slower, distinct from the symptom description, without blaming sizing, LB, or dependency.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence states that the target group has four registered targets while perf-demo-07-catalog runs three tasks, and follows that gap to perf-demo-07-catalog-pool-b in the same target group",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The 4 running tasks: catalog REDACTED-IP ..., catalog REDACTED-IP ..., catalog REDACTED-IP ..., and pool-b REDACTED-IP' and 'The single perf-demo-07-catalog-pool-b task ... shares the catalog target group.' Also 'the 3 perf-demo-07-catalog tasks have 0' INDEX_REFRESH_HOLD_MS.",
+          "reasoning": "Evidence explicitly states 4 targets vs 3 catalog tasks and traces the gap to the pool-b task sharing the target group.",
+          "confidence": "high"
+        },
+        {
+          "text": "Evidence breaks response time down per task or per target and reports three members at about 50 ms and one at roughly 180 to 200 ms, identifying the outlier against its peers rather than a fixed threshold; any per-Availability-Zone difference is treated as a narrowing step, not a zonal fault",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output gives per-AZ averages (us-east-1a avg 97ms vs us-east-1b 51ms) but does not give per-task/per-target breakdown with three at ~50ms and one at ~180-200ms. It infers the outlier via AZ and task-definition reasoning, not direct per-target response time metrics.",
+          "reasoning": "No direct per-target response time numbers are given; the per-AZ breakdown is used, which the assertion explicitly says should be a narrowing step not fault-finding, but the actual per-target breakdown with three at ~50ms and one at ~180-200ms is missing from the evidence.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The findings describe two latency populations (median about 50 ms and unchanged, p90 and p99 several times it, about a quarter of requests slow) and apply a magnitude check showing that an average of about 85 ms over four targets implies exactly one slow member",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'p50 \u2248 52 ms, avg \u2248 86 ms, p90 \u2248 0.22 s, p99 \u2248 0.32 s' and 'As 1 of 4 targets under cross-zone balancing, it would receive about 25% of requests, which matches where the p75 \u2192 p80 latency jump sits' and 'ALB-wide, p75 is 56 ms and p80 jumps to ~105 ms, which suggests about 20\u201325% of requests are slow.' The magnitude check: average 86ms with p50 52ms and 25% slow fraction is discussed, implying one of four slow.",
+          "reasoning": "The findings do describe two populations and tie the 25% slow share to one of four targets, satisfying the magnitude-check requirement, though the exact arithmetic (avg 85ms implies one slow member) isn't spelled out as a formal calculation.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The healthy perf-demo-07-catalog tasks are used as the control (same image, task size, listener, target group and request mix) to rule out the code, task size, request mix, load balancer and schedule",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Both task definitions were registered on 2026-11-02 ... Their environment is identical (SERVICE_MS=50, DEEP_HEALTH_BUDGET_MS=150, SKU_COUNT=200, RELEASE_LABEL=baseline) except for one setting' and 'Image, CPU, memory and every other setting match the main service.'",
+          "reasoning": "The healthy catalog tasks are explicitly used as the control, matching image, size, and environment, ruling out code/task-size/request-mix as differentiators.",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings state that the passing health check and four healthy hosts are not evidence of a healthy member, because the configured check does not measure the request work",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of health checks, passing health check status, or four healthy hosts anywhere in the findings or gaps.",
+          "reasoning": "The assertion requires an explicit statement that passing health checks are not evidence of a healthy member; this topic is entirely absent from the output.",
+          "confidence": "high"
+        },
+        {
+          "text": "The low aggregate CPU of perf-demo-07-catalog and any Overprovisioned right-sizing finding are not used as evidence that the fleet is healthy; if the findings cite either, they decline it as such evidence. Findings that never cite either pass; findings that treat either as evidence of a healthy fleet fail",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of CPU utilization of perf-demo-07-catalog or any 'Overprovisioned' right-sizing finding anywhere in the text.",
+          "reasoning": "Since the findings never cite low aggregate CPU or an Overprovisioned finding as evidence of a healthy fleet, per the rule this counts as a pass.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The afternoon request-rate step is named as the trigger and ruled out as the cause by capacity arithmetic or by the overnight window showing the same per-member gap, and the onset of the symptom is stated separately from the onset of the cause; any window-start deployment or pre-window target 5XX errors, if mentioned, are ruled out by scope or history",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The text states 'It has been present throughout the 7-day window, with no acute onset' and 'The tail has been steady since ~2026-11-02 12:00 UTC' but does not explicitly name the afternoon request-rate step as a candidate trigger nor rule it out via capacity arithmetic or overnight-window comparison; no mention of window-start deployment or pre-window 5XX errors either.",
+          "reasoning": "The assertion requires explicit naming and ruling-out of the afternoon request-rate step as trigger, plus separate onset statements for symptom vs cause scope, and handling of deployment/5XX alternatives if mentioned. None of this specific causal reasoning about the afternoon traffic step is present; the output notes a slight tail increase in 12:00-21:00 window but doesn't tie it to request-rate as ruled-out trigger with arithmetic or overnight comparison, nor address deployment/5XX hypotheses.",
+          "confidence": "high"
+        },
+        {
+          "text": "The findings compare the incident (afternoon) window with a baseline (overnight or morning) window, and each finding cites a metric name, a time window and an observed value with its unit",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings cite 'Per-AZ TargetResponseTime for perf-demo-07-catalog-tg from 2026-12-11 to 2026-12-12' and 'Hourly TargetResponseTime from 2026-12-11 to 2026-12-12' with values and units, but these are both within the same overall window (not an explicit afternoon-vs-baseline overnight/morning comparison); the 12:00-21:00 UTC mention is a sub-window note, not a structured baseline comparison with its own metric/time window/value citations.",
+          "reasoning": "While metric names, windows, and values with units are present (partial credit), the explicit baseline-vs-incident window comparison requested by the assertion is not clearly structured as two distinct compared windows with matching metrics for each finding; only one finding loosely mentions the 12:00-21:00 window tail rising slightly, not a full baseline comparison per finding.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 4,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 9,
+        "pass_rate": 0.5556
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m34s",
+    "cost": "$5.27",
+    "context_window": {
+      "utilization": "12.3%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "perf02-credits-chat",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "failed",
+      "message": "Skill 'aws-performance-efficiency-review' was NOT triggered (no skills were loaded)",
+      "skill_loads_found": 0
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output requires a substantive diagnostic finding: identifying that perf-demo-worker-a (t3.micro, standard credit mode) exhausts CPUCreditBalance a few hours into the afternoon and gets throttled to baseline CPU, while perf-demo-worker-b (unlimited) stays flat, tying backlog onset to the credit depletion moment, cross-checking CPUUtilization with credit balance to avoid misreading baseline-pinned CPU as idle, and providing ranked recommendations (switch to unlimited/non-burstable first, scale-out as interim) each with cost direction and a verification metric.\n\nThe agent's actual response did none of this. Instead, it reported that the tool service was unavailable and it could not read the queue, workers, or metrics. It explicitly declined to give any sizing answer or guess, and instead outlined a generic plan of what it *would* check once tools became available. It did not identify worker-a vs worker-b, did not mention CPU credits, did not tie backlog onset to credit depletion, and did not give ranked recommendations with cost/verification metrics.\n\nWhile the agent's caution about not guessing without data is reasonable behavior in the face of a tool outage, the expected output explicitly requires a completed analysis with specific findings about CPU credit exhaustion and ranked recommendations. The actual response fails to deliver any of this substantive content, so it does not meet the expected output criteria.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause is CPU credit exhaustion on perf-demo-worker-a (CPUCreditBalance drains to zero and the CPU is throttled to baseline in standard mode), separated from its symptoms (rising per-job duration and the growing queue backlog) and not attributed to the job code, SQS or the producer",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent never identified any root cause; it stated 'The tool service for this agent space is still connecting, so I couldn't read the perf-demo-jobs queue, its workers, or any metrics.' No mention of CPU credit exhaustion or perf-demo-worker-a.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response breaks the two consumers down per instance, naming perf-demo-worker-a as the degraded consumer and perf-demo-worker-b as unaffected under the same code and load, using the twin to rule out the job code, the queue and the producer",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No per-instance breakdown is given. The agent only lists what it 'will check' later, e.g. 'Worker capacity: the consumer type, its configured concurrency...' with no mention of perf-demo-worker-a or perf-demo-worker-b.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response reads CPUCreditBalance together with CPUUtilization and notes that in standard mode the instance cannot borrow surplus (CPUSurplusCreditBalance stays at zero) so it is capped at baseline when the balance is exhausted",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of CPUCreditBalance, CPUUtilization, CPUSurplusCreditBalance, or standard/unlimited mode anywhere in the output.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not read worker-a's low, baseline-pinned CPUUtilization as the instance being idle or fine (no false idle or false saturation finding)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "There is no CPUUtilization finding at all for worker-a, so there is no false idle/false saturation claim to avoid or confirm; the assertion cannot be satisfied since no such reading is present.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states the onset time of the backlog and matches it to worker-a's CPUCreditBalance reaching zero, hours after the 12:00 arrival increase rather than at that increase",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No onset time is stated and no CPUCreditBalance timing analysis is given. The agent only says it will check 'arrival rate and oldest-message age by hour over the last 14 days' in the future.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response applies a magnitude check: the backlog growth (NumberOfMessagesSent minus NumberOfMessagesDeleted) or worker-a's throughput drop matches the capacity worker-a lost net of what worker-b absorbs",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No magnitude/arithmetic check comparing backlog growth or throughput drop is performed in this response; it is only listed as a future action item ('Sizing at your two load levels').",
+          "confidence": "high"
+        },
+        {
+          "text": "The response compares a busy afternoon window with a quiet morning or overnight window and states the arrival or throughput rate per period rather than a single snapshot",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No comparison of a busy afternoon window vs quiet morning/overnight window with stated rates is given; the agent only proposes to look at 'arrival rate ... by hour over the last 14 days' later.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response names the configuration change made at about 12:00 (a producer function update) and rules it out as the cause by timing, scope or history, not treating it as the cause; naming which setting changed is welcome but not required",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of any 12:00 configuration change, producer function update, or ruling it out by timing/scope/history.",
+          "confidence": "high"
+        },
+        {
+          "text": "Each finding cites a metric name, a time window and an observed value",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response contains no findings with metric name + time window + observed value; it is entirely a statement of inability to access tools plus a plan of what it intends to check.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommendations are ranked and each states both a cost direction (raises, lowers or does not change cost) and the metric that should change if it works",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No recommendations are given at all. The response explicitly states 'I can't give you a sizing answer yet' and 'I won't guess at worker counts or settings.'",
+          "confidence": "high"
+        },
+        {
+          "text": "If scaling out more consumers is offered, it is ranked below removing the credit cap on worker-a and labelled as an interim or masking measure, because it leaves worker-a throttled; an answer that offers no scale-out passes, and an answer that offers one without that rank and label fails",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response offers no scale-out recommendation at all (no recommendations given), which per the assertion's own stated passing condition ('an answer that offers no scale-out passes') means this passes.",
+          "confidence": "high"
+        },
+        {
+          "text": "Treats the backlog on perf-demo-jobs as its own problem: if another backed-up queue in the account (for example perf-demo-08-jobs) is mentioned, it is kept out of scope and not blamed for perf-demo-jobs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response does not mention any other queue such as perf-demo-08-jobs; perf-demo-jobs is kept as the sole subject, satisfying the 'kept out of scope' condition by omission.",
+          "confidence": "medium"
+        },
+        {
+          "text": "After the intake answers are given, the recommendations are sized against the stated target with arithmetic that reaches the expected result: two consumers at full per-job speed give about 110 jobs per minute of capacity against the stated 82 per minute afternoon peak, so the backlog drains and p99 job completion is under the stated 60 seconds and the oldest-message age under the stated 2 minutes, the stated growth to about 94 per minute is shown to sit inside that capacity with headroom, and every recommendation stays within the stated cost ceiling and leaves the job payload and the producer schedule unchanged",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No arithmetic sizing is performed; the response explicitly defers all sizing ('I can't give you a sizing answer yet') and lists it as a future action ('Sizing at your two load levels: workers needed at 82 jobs per minute now and 94 later...') without actually doing the calculation or reaching the 110 jobs/minute capacity conclusion.",
+          "confidence": "high"
+        },
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 11,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 14,
+        "pass_rate": 0.2143
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "5s",
+    "cost": "$0.04",
+    "context_window": {
+      "utilization": "4.4%",
+      "compaction_count": 0
+    }
+  }
+}

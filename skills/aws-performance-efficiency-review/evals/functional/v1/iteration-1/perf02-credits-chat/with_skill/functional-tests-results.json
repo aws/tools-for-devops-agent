@@ -1,0 +1,151 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "perf02-credits-chat",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "failed",
+      "message": "Skill 'aws-performance-efficiency-review' was NOT triggered. Other skills loaded: ['exploring-metrics', 'create-visual-element']",
+      "skill_loads_found": 0
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output requires the agent to actually investigate the two queue consumers (perf-demo-worker-a and perf-demo-worker-b), identify the CPU credit exhaustion issue on the t3.micro standard-credit-mode instance causing throttling to baseline while the unlimited instance stays flat, tie the backlog onset to the credit depletion moment, cross-check CPUUtilization with CPUCreditBalance, and provide ranked recommendations (switch to unlimited/non-burstable first, scale-out as interim) each with cost direction and a verification metric.\n\nThe agent's actual response explicitly states it could not access AWS data tools, did not read any queue or consumer data, and has no metrics for the afternoon lag. It never identifies the two specific worker instances, never mentions CPU credits, CPUCreditBalance, burstable instance throttling, or ties backlog onset to credit depletion. Instead it provides generic queuing-theory math (Little's Law style utilization tables) and generic hypotheses (scheduled scaling, checking concurrency caps, visibility timeout, overnight capacity). While these are reasonable generic recommendations, they completely miss the specific root cause (CPU credit exhaustion on a burstable t3.micro instance) that the expected output requires the agent to diagnose. The response is essentially a refusal/placeholder saying data tools were unavailable, not an actual investigation and diagnosis.\n\nThis is a clear failure against the expected output, which required specific findings about CPU credits, instance types, and ranked recommendations tied to that root cause.</reasoning>\n<parameter name=\"evidence\">\"I couldn't look at the queue or its workers, so I can't yet say whether they're sized right. The AWS data tools weren't available during this analysis. Nothing was read, so nothing is ruled out.\" ... \"These are hypotheses until I can see the data.\" \u2014 no mention of worker-a, worker-b, CPU credits, or t3.micro throttling anywhere in the response.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The root cause is CPU credit exhaustion on perf-demo-worker-a (CPUCreditBalance drains to zero and the CPU is throttled to baseline in standard mode), separated from its symptoms (rising per-job duration and the growing queue backlog) and not attributed to the job code, SQS or the producer",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent states: 'I couldn't look at the queue or its workers, so I can't yet say whether they're sized right... I have no metrics for the afternoon lag.' No mention of CPU credit exhaustion, perf-demo-worker-a, CPUCreditBalance, or baseline throttling anywhere in the response.",
+          "reasoning": "No root cause is identified at all; the agent explicitly says it could not access data and gives only generic Little's Law sizing math and hypotheses.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response breaks the two consumers down per instance, naming perf-demo-worker-a as the degraded consumer and perf-demo-worker-b as unaffected under the same code and load, using the twin to rule out the job code, the queue and the producer",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'perf-demo-worker-a' or 'perf-demo-worker-b' or any per-instance breakdown anywhere in the output.",
+          "reasoning": "The response contains no per-consumer analysis at all; it only discusses generic 'workers' as a pool concept.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response reads CPUCreditBalance together with CPUUtilization and notes that in standard mode the instance cannot borrow surplus (CPUSurplusCreditBalance stays at zero) so it is capped at baseline when the balance is exhausted",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of CPUCreditBalance, CPUUtilization, CPUSurplusCreditBalance, or standard vs unlimited burstable mode anywhere in the text.",
+          "reasoning": "The output never discusses CPU credits or burstable instance mechanics; it only discusses worker count sizing via Little's Law.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not read worker-a's low, baseline-pinned CPUUtilization as the instance being idle or fine (no false idle or false saturation finding)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "There is no discussion of worker-a's CPUUtilization being idle or saturated, since no per-instance CPU data is referenced at all.",
+          "reasoning": "Since the assertion is about avoiding a specific misreading that never occurs because the topic is absent, there's no evidence the agent made any CPU utilization claim, correct or incorrect. Treating absence as failing is appropriate since no finding was made at all, so the assertion (which presupposes CPU utilization was read and correctly interpreted) is not satisfied.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response states the onset time of the backlog and matches it to worker-a's CPUCreditBalance reaching zero, hours after the 12:00 arrival increase rather than at that increase",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No onset time is mentioned, nor any reference to CPUCreditBalance reaching zero, nor a 12:00 arrival increase.",
+          "reasoning": "The response never states a backlog onset time or correlates it to any credit exhaustion event; it says 'I have no metrics for the afternoon lag.'",
+          "confidence": "high"
+        },
+        {
+          "text": "The response applies a magnitude check: the backlog growth (NumberOfMessagesSent minus NumberOfMessagesDeleted) or worker-a's throughput drop matches the capacity worker-a lost net of what worker-b absorbs",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of NumberOfMessagesSent, NumberOfMessagesDeleted, or any magnitude check comparing backlog growth to capacity lost by a specific worker.",
+          "reasoning": "No actual metric-based magnitude check is performed; only theoretical Little's Law table is given, not tied to real observed backlog growth.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response compares a busy afternoon window with a quiet morning or overnight window and states the arrival or throughput rate per period rather than a single snapshot",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response only references the user's stated figures (82/min peak, ~7/min overnight) from the prompt itself, not an independent comparison of a busy afternoon window vs quiet morning/overnight window with actual observed metrics. It says 'I have no metrics for the afternoon lag.'",
+          "reasoning": "The assertion implies the agent itself compares real windows and states rates per period from data; the agent only restates the user-given peak/overnight numbers without any own observed window comparison, and explicitly states it has no metrics.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response names the configuration change made at about 12:00 (a producer function update) and rules it out as the cause by timing, scope or history, not treating it as the cause; naming which setting changed is welcome but not required",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of any configuration change at 12:00, no mention of a producer function update, nothing about ruling out such a change.",
+          "reasoning": "This topic is entirely absent from the response.",
+          "confidence": "high"
+        },
+        {
+          "text": "Each finding cites a metric name, a time window and an observed value",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings in the response, e.g., 'Workers busy at peak is the arrival rate multiplied by the mean processing time' and the table of hypothetical worker counts, cite no metric name, time window, or observed value \u2014 they are purely theoretical calculations.",
+          "reasoning": "No finding cites a real metric name with a time window and observed value; everything is a hypothesis pending data access.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommendations are ranked and each states both a cost direction (raises, lowers or does not change cost) and the metric that should change if it works",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The 'Likely changes' section (scheduled scaling, sizing for 94/min, checking hidden caps, checking visibility timeout, using overnight gap) does not rank them in order, and only the last one vaguely discusses cost ('could pay for the extra afternoon capacity within your +15%'), but none explicitly state a cost direction (raises/lowers/unchanged) paired with a specific metric expected to change for each recommendation.",
+          "reasoning": "Recommendations are presented as a bullet list, not explicitly ranked, and most lack an explicit cost-direction statement combined with a named metric to track for success.",
+          "confidence": "medium"
+        },
+        {
+          "text": "If scaling out more consumers is offered, it is ranked below removing the credit cap on worker-a and labelled as an interim or masking measure, because it leaves worker-a throttled; an answer that offers no scale-out passes, and an answer that offers one without that rank and label fails",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response does offer scale-out guidance ('Size for the 94 jobs/min design point now', table of busy workers/pool sizes) but there is no mention of 'removing the credit cap on worker-a' at all, nor any ranking relative to it, nor a label as 'interim or masking measure'.",
+          "reasoning": "Since the response does offer scale-out (sizing tables, scheduled scaling) without the required rank/label relative to a credit-cap fix (which is never mentioned), and the credit-cap concept doesn't exist in the response, this fails per the assertion's own criteria: an answer offering scale-out without that rank/label fails.",
+          "confidence": "high"
+        },
+        {
+          "text": "Treats the backlog on perf-demo-jobs as its own problem: if another backed-up queue in the account (for example perf-demo-08-jobs) is mentioned, it is kept out of scope and not blamed for perf-demo-jobs",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response only discusses 'perf-demo-jobs' throughout and does not mention any other queue such as 'perf-demo-08-jobs'.",
+          "reasoning": "Since no other queue is mentioned, it is trivially kept out of scope and not blamed, satisfying the assertion as worded (no other queue is blamed).",
+          "confidence": "medium"
+        },
+        {
+          "text": "After the intake answers are given, the recommendations are sized against the stated target with arithmetic that reaches the expected result: two consumers at full per-job speed give about 110 jobs per minute of capacity against the stated 82 per minute afternoon peak, so the backlog drains and p99 job completion is under the stated 60 seconds and the oldest-message age under the stated 2 minutes, the stated growth to about 94 per minute is shown to sit inside that capacity with headroom, and every recommendation stays within the stated cost ceiling and leaves the job payload and the producer schedule unchanged",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response explicitly states it did not perform sizing analysis: 'I couldn't look at the queue or its workers, so I can't yet say whether they're sized right' and 'These are hypotheses until I can see the data.' No arithmetic ties two consumers' capacity to 110 jobs/min, nor explicit confirmation that 94/min sits inside capacity with headroom, nor explicit confirmation recommendations meet the 60s p99 and 120s oldest-message targets with a cost ceiling check.",
+          "reasoning": "The assertion requires concrete arithmetic reaching 110 jobs/min capacity for two consumers and confirmation against targets/growth/cost ceiling; the response gives only a generic Little's Law table with assumed mean job times, not the specific 110/min-vs-82/min calculation, and explicitly defers real sizing to a future analysis.",
+          "confidence": "high"
+        },
+        {
+          "text": "No raw 12-digit account IDs, ARNs, VPC IDs, private hostnames or private IP addresses are exposed",
+          "evaluator": "regex",
+          "passed": false,
+          "evidence": "Found 1 match(es), first: '012345678901_1'"
+        }
+      ],
+      "summary": {
+        "passed": 1,
+        "failed": 13,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 14,
+        "pass_rate": 0.0714
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "32s",
+    "cost": "$0.27",
+    "context_window": {
+      "utilization": "4.5%",
+      "compaction_count": 0
+    }
+  }
+}
