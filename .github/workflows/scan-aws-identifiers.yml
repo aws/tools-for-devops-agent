@@ -1,9 +1,19 @@
 name: Scan for AWS identifiers
 
-# Gates pull requests on the lines they add carrying no unredacted AWS account
-# IDs (twelve digits) or EC2 instance IDs (`i-` plus eight or seventeen
-# hexadecimal characters). An identifier committed here names a real resource in
+# Gates pull requests on the lines they add carrying no unredacted AWS
+# identifiers: an account ID (twelve digits, reported only where something
+# proves it is one), an EC2 instance ID, an access key ID, an IAM unique ID or
+# an AWS Organizations ID. An identifier committed here names a real resource in
 # a real account, and once it is on `main` it is in the public history for good.
+#
+# The same job also reports a word this repository does not publish, on added
+# lines and in the paths a pull request introduces. The word is the three
+# letters that abbreviate the Well-Architected Framework Review, and the reason
+# is not the abbreviation (the AWS style guide settles that by requiring WAFR)
+# but the word those letters spell, which reads very differently to someone
+# living through what it names. It rides along here because this is the job that
+# already reads every added line; the job name stays as it is, because the name
+# is the status-check context branch protection matches on.
 #
 # Only the lines the pull request *adds* are scanned (see
 # .github/scripts/scan_aws_identifiers.py). `main` already carries real-looking
@@ -17,7 +27,7 @@ name: Scan for AWS identifiers
 # into the repository tree — only into the artifact directory on the runner,
 # $GITHUB_OUTPUT and $GITHUB_STEP_SUMMARY.
 #
-# Three ways to resolve a finding, all in the author's hands:
+# Three ways to resolve an identifier finding, all in the author's hands:
 #
 #   1. Redact the value.
 #   2. Add it to .github/aws-identifier-allowlist.json with a reason explaining
@@ -26,6 +36,14 @@ name: Scan for AWS identifiers
 #      the check rather than silently waiving one.
 #   3. Put an `aws-id-ok: <reason>` comment on the line, in a file type that has
 #      a comment syntax.
+#
+# A word finding is resolved by using another word — `WAFR` for the review,
+# `incident room` for an incident room — by renaming the file or resource that
+# carries it. An `aws-term-ok: <reason>` comment is for the line that has to name
+# the word itself, as this repository's documentation of the rule does; output a
+# tool wrote is not an exception, since the author can edit it exactly as they
+# would redact an identifier from it. The allowlist does not reach the word at
+# all, so every exception is a per-line judgement a reviewer reads in the diff.
 #
 # A companion workflow (label-aws-identifiers-result.yml) applies or removes the
 # `needs-id-redact` label based on this job's outcome. It has to be a separate
@@ -90,7 +108,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Scan the added lines for AWS identifiers
+      - name: Scan the added lines and new paths
         id: scan
         # Never fails the step: the outcome is recorded, published for the
         # labeling workflow, and only then turned into a job failure. Without
@@ -139,7 +157,7 @@ jobs:
       - name: Publish outcome for the labeling workflow
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Three outcomes, not two. The scanner separates "found identifiers"
+          # Three outcomes, not two. The scanner separates "found something"
           # (exit 1) from "could not complete" (exit 2, and an empty value when
           # the step died outright), and that separation has to survive to the
           # labeling workflow: `needs-id-redact` is a claim about the pull
@@ -160,7 +178,7 @@ jobs:
       - name: Fail the job when identifiers were found
         if: steps.scan.outputs.code == '1'
         run: |
-          echo "::error::Unredacted AWS identifiers were found in the lines this pull request adds. The annotations above name each one, and the job summary lists them with the three ways to resolve a finding."
+          echo "::error::Unredacted AWS identifiers, or a word this repository avoids, were found in what this pull request adds. The annotations above name each one, and the job summary lists them with the ways to resolve each kind of finding."
           exit 1
 
       # Fails the job too, so a broken scan can never be mistaken for a clean

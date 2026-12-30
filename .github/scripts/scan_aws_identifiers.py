@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Scan the lines a pull request adds for AWS account IDs and EC2 instance IDs.
+"""Scan the lines a pull request adds for AWS identifiers and avoided words.
 
 The point of the check is to keep unredacted identifiers out of the repository:
-an AWS account ID or an EC2 instance ID committed in a skill, an eval result, a
-workflow or a document names a real resource in a real account, and once it is
-on ``main`` it is in the public history for good.
+an AWS account ID, an access key ID, an IAM unique ID, an organization ID or an
+EC2 instance ID committed in a skill, an eval result, a workflow or a document
+names a real resource in a real account, and once it is on ``main`` it is in the
+public history for good.
+
+The same pass also reports a word this repository does not publish, which is not
+an identifier but is caught here because this is the check that already reads
+every added line. See "Avoided words" below.
 
 **An account ID is reported only when something proves it is one.** Twelve
 digits on their own are not evidence. Measured against the open pull requests in
@@ -51,10 +56,30 @@ in a part of the file the pull request never touched.
 * Any occurrence of an account ID that pass one proved, anywhere on an added
   line, in any file type. This is what catches the same account written bare in
   prose or in a field this scan does not read.
-* An EC2 instance ID: ``i-`` followed by either eight hexadecimal characters
-  (the old form) or seventeen (the current form). An instance ID is
-  self-evidencing — its prefix and length are the proof — so it needs no pass
-  one.
+* Four **self-evidencing** identifiers, which carry their own proof in their
+  prefix and their length and so need no pass one:
+
+  - An EC2 instance ID: ``i-`` followed by either eight hexadecimal characters
+    (the old form) or seventeen (the current form).
+  - An access key ID: ``AKIA`` (long-term) or ``ASIA`` (temporary STS
+    credentials) followed by sixteen uppercase alphanumerics.
+  - An IAM unique ID: ``AROA`` (role), ``AIDA`` (user), ``AGPA`` (group),
+    ``ANPA`` / ``ANVA`` (managed policy, policy version) or ``AIPA`` (instance
+    profile) followed by sixteen or more uppercase alphanumerics. A session
+    name after a colon (``AROA…:<session>``, how an assumed-role
+    ``principalId`` is written) is reported **with** the ID, because that name
+    is an employee alias often enough that leaving it behind would miss the
+    point of the finding.
+  - An AWS Organizations ID: ``o-`` followed by ten to thirty-two lowercase
+    alphanumerics.
+
+  These four mirror what the skill evaluation tool redacts from eval artifacts
+  (``cli/devops_agent_cli/eval/redact.py`` in DevOpsAgentSDKCLI), so a value
+  its redaction pass misses is still caught on the way in. The tool also
+  rewrites email addresses and internal Amazon hostnames; neither is scanned
+  here. Addresses belong in this repository — every partner connector carries a
+  support address — and internal hostnames are already reported, as a warning,
+  by ``check_added_content`` in skill_checks.py.
 
 **An ARN with no account field is not reported.** ``arn:aws:s3:::my-bucket`` and
 ``arn:aws:iam::aws:policy/ReadOnlyAccess`` name no account, and there is no
@@ -70,6 +95,37 @@ one is a human reviewer's.
 account ID that appears only as prose in a file that is not a journal — "the
 cluster in account 123456789012", with no ARN anywhere in that file — is proved
 by none of the three sources and is not reported.
+
+**Avoided words.** One word is reported on an added line and in a path, in any
+mix of upper and lower case and with an optional trailing ``s``, with its literal
+spelling kept in ``AVOIDED_WORDS`` and nowhere else in this file: the three
+letters that abbreviate the Well-Architected Framework Review.
+
+The reason is **not** the abbreviation. The AWS style guide's usage dictionary
+settles that by requiring ``WAFR``, and a reviewer can read a wrong abbreviation
+as easily as a check can. The reason is that the same three letters spell a word
+that reads very differently to someone living through what it names, and this
+repository is public. So the rule is about the word, not about what it stands
+for: a bucket or scenario named for an incident room is reported exactly as a
+sentence is, and ``incident room`` says the same thing. A second word would be
+another entry in ``AVOIDED_WORDS`` and nothing else.
+
+Hyphens and underscores are boundaries rather than part of the word, so a name
+built out of it is reported like a sentence containing it, and ``software``,
+``warning`` and ``forward`` are left alone.
+
+The word rules are also the only ones applied to **paths** as well as lines, over
+the paths a pull request introduces — a new file, or a rename target. A directory
+name is published with the repository and read by everyone who browses it, and
+the pull request that chooses the name is the one that can still change it
+cheaply. ``introduced_paths`` is narrower than ``changed_paths`` on purpose:
+editing a line inside a file whose name already carries the word adds no name to
+the repository, so it is backlog rather than this pull request's doing, the same
+principle that limits line reporting to added lines. Identifiers are deliberately
+not looked for in a path (see ``introduced_paths``).
+
+One consequence worth stating plainly: a word split across two lines is not
+reported, since the reporting pass reads one line at a time.
 
 **Scope: only the lines the pull request adds are reported on.** The diff is read
 with ``git diff --find-renames --unified=0 <base-ref>...<head-ref>``; only the
@@ -96,22 +152,41 @@ the allowlist, so the bare placeholder and every indexed form of it are treated
 alike. The finding reports the token as written; only the comparison is
 normalized.
 
-**Three ways a match is suppressed:**
+**Three ways an identifier match is suppressed:**
 
 1. The file being scanned *is* the allowlist. Added lines in
    ``.github/aws-identifier-allowlist.json`` are skipped, so adding an entry to
    the allowlist does not trip the scanner on that very entry.
-2. An entry in the allowlist file, which must carry a reason. An allowlisted
-   account ID is dropped from the proven set, which suppresses both the bare
-   occurrences of it and any ARN that names it.
+2. An entry in the allowlist file, which must carry a reason. Each of the five
+   identifier kinds has its own object there, and all five must be present. An
+   allowlisted account ID is dropped from the proven set, which suppresses both
+   the bare occurrences of it and any ARN that names it.
 3. An ``aws-id-ok: <reason>`` marker on the line. Honored in file types that
    have a comment syntax — ``.md``, ``.yaml``, ``.yml``, ``.py``, ``.sh``,
    ``.ts``, ``.js``, ``.html``, ``.htm``, ``.xml``. JSON has no comment syntax,
    which is why the allowlist is the route for JSON content.
 
-The allowlist-path skip comes first, and the marker is checked last, after the
-patterns have run: a line naming the marker but holding no identifier suppresses
-nothing, so it is left alone rather than treated as an opt-out.
+A word match on a line has one route, the ``aws-term-ok: <reason>`` marker,
+honored in the same file types. The allowlist deliberately does not reach it: an
+identifier can be safe to publish, while an avoided word is avoided wherever it
+appears, and the only line that needs it is one that has to name the word —
+the pattern below, and the table in CONTRIBUTING.md that tells contributors
+what is reported. Output a tool wrote is not an exception: it is a file in the
+repository like any other, and editing it is what redacting an identifier out
+of the same file already amounts to. The two markers are separate so that
+neither silences the other's findings on a line that carries both.
+
+A match in a **path** has no suppression route at all. There is no line in a
+path to carry a comment, and a name is published whatever a file says about it,
+so the only remedy is to rename the file. The same goes for a word inside
+recorded agent output, which is JSON and so cannot carry a marker either: rename
+the resource in the evaluation account and run the evaluation again, or rewrite
+the recorded name the way an identifier is redacted.
+
+The allowlist-path skip comes first, and the markers are checked last, after the
+patterns have run: a line naming a marker but holding nothing that marker
+covers suppresses nothing, so it is left alone rather than treated as an
+opt-out.
 
 Exit codes: ``0`` when nothing was found, including a pull request that adds no
 lines at all; ``1`` when there are findings; ``2`` when the scan could not be
@@ -227,6 +302,51 @@ INSTANCE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# An access key ID: ``AKIA`` for a long-term key, ``ASIA`` for the temporary one
+# an STS call returns, each followed by sixteen uppercase alphanumerics for
+# twenty characters in all. Matched case-sensitively, because that is the only
+# form AWS issues and a lowercase run of the same letters in prose is not a key.
+#
+# A secret access key is deliberately not matched: it is forty characters of
+# base64 with no prefix and no checkable shape, so a pattern for it would report
+# every hash and token in the repository. GitHub's own push protection covers
+# the AKIA/secret pair, and a key that reaches this check has already been
+# exposed to whoever can read the branch — rotate it rather than redact it.
+ACCESS_KEY_RE = re.compile(
+    r"(?<![0-9A-Za-z])((?:AKIA|ASIA)[0-9A-Z]{16})(?:_([0-9]+))?(?![0-9A-Za-z])"
+)
+
+# An IAM unique ID — the value a principal keeps for life, which is why it shows
+# up in a journal's ``principalId`` and in CloudTrail output. The six prefixes
+# are role, user, group, managed policy, policy version and instance profile.
+#
+# Real IDs are twenty-one characters; sixteen or more after the prefix leaves
+# room for other lengths while staying long enough that a word starting with one
+# of the prefixes cannot reach it.
+#
+# The optional ``:<session>`` tail is part of the match, and so part of the
+# reported value, for the reason an ARN is reported whole: in
+# ``AROAEXAMPLEID:<session>`` the session name of an assumed role is frequently
+# the employee's alias or email address, so a remedy that removed only the ID
+# would publish the name anyway. The character class is the one IAM allows in a
+# role session name.
+IAM_UNIQUE_ID_RE = re.compile(
+    r"(?<![0-9A-Za-z])((?:AROA|AIDA|AGPA|ANPA|ANVA|AIPA)[0-9A-Z]{16,})"
+    r"(?:_([0-9]+))?(?![0-9A-Za-z])"
+    r"(?::(?P<session>[\w+=,.@-]+))?"
+)
+
+# An AWS Organizations ID: ``o-`` plus ten to thirty-two lowercase
+# alphanumerics, matched case-sensitively, which is the only form AWS issues.
+# Both guards exclude ``-`` as well as alphanumerics, so the ``o-`` has to start
+# a token rather than sit inside a hyphenated name — ``micro-optimization``
+# yields nothing, and neither does ``obs-example-cache-o-maxmemory-policy``, an
+# ElastiCache finding id this repository's eval output already carries forty-one
+# times.
+ORGANIZATION_ID_RE = re.compile(
+    r"(?<![0-9A-Za-z-])(o-[a-z0-9]{10,32})(?:_([0-9]+))?(?![0-9A-Za-z-])"
+)
+
 # The only file name whose contents are read for the two journal sources of
 # evidence. DevOps Agent writes its journal to this name, and the two field
 # positions below are part of that journal's schema — so reading them out of
@@ -265,10 +385,75 @@ JOURNAL_ACCOUNT_FIELD_RE = re.compile(
 ACCOUNT_KIND = "AWS account ID"
 ARN_KIND = "ARN naming an AWS account"
 INSTANCE_KIND = "EC2 instance ID"
+ACCESS_KEY_KIND = "AWS access key ID"
+IAM_UNIQUE_ID_KIND = "IAM unique ID"
+ORGANIZATION_ID_KIND = "AWS Organizations ID"
 
-# Per-line opt-out. A line carrying this marker is skipped entirely.
+# The abbreviation and the full name the AWS style guide's usage dictionary
+# requires, quoted in the two findings as the remedy.
+WAFR_ABBREVIATION = "WAFR"
+WAFR_NAME = "Well-Architected Framework Review"
+
+WORD_KIND = "word to avoid"
+WORD_PATH_SUFFIX = " in the file path"
+
+# (pattern, kind) for each word this repository does not publish, matched
+# case-insensitively. **The literal spelling lives here and nowhere else in this
+# file**, so that the scanner does not report itself; the pattern's own line
+# carries the marker, because a pattern for a word cannot avoid spelling it.
+#
+# The one word, for now, is the three letters that abbreviate the
+# Well-Architected Framework Review. The reason is not the abbreviation, which
+# the AWS style guide settles by requiring WAFR: it is that the same three
+# letters spell a word that reads very differently to someone living through what
+# it names, and this repository is public. Hence the rule catches the word
+# wherever it is used, whether or not it stands for a review — a bucket named for
+# an incident room is reported just as a sentence is, and "incident room" is
+# always available instead. A second word would be another entry here, nothing
+# more.
+#
+# The pattern takes an optional trailing ``s``, and `-` and `_` are boundaries
+# rather than part of the word, so the word is reported inside a longer name too:
+# an eval scenario directory, an AgentCore runtime name, a bucket name. The
+# boundaries also keep ``software``, ``warning`` and ``forward`` untouched.
+AVOIDED_WORDS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"(?<![0-9A-Za-z])(wars?)(?![0-9A-Za-z])",  # aws-term-ok: the rule
+            re.IGNORECASE,
+        ),
+        WORD_KIND,
+    ),
+)
+
+
+def path_kind(kind: str) -> str:
+    """The kind label for a word found in a path rather than on a line."""
+    return f"{kind}{WORD_PATH_SUFFIX}"
+
+
+# Every kind the word rules can report, on a line or in a path. Used to pick the
+# right remedy and to keep the two per-line markers from crossing over.
+WORD_KINDS = frozenset(
+    {kind for _, kind in AVOIDED_WORDS}
+    | {path_kind(kind) for _, kind in AVOIDED_WORDS}
+)
+WORD_PATH_KINDS = frozenset(path_kind(kind) for _, kind in AVOIDED_WORDS)
+
+# Per-line opt-outs, one per class of finding. A line carrying a marker has that
+# class of finding dropped from it; the other class is still reported, so a line
+# carrying an avoided word is not also a free pass for an account ID.
+#
+# The word marker is spelled `aws-term-ok` rather than `aws-word-ok` because the
+# class it covers may grow past single words, and because a word is often a term
+# as well -- for example, `cloud` is an ordinary word and also the term for
+# off-site compute infrastructure. Renaming the marker later would mean editing
+# every line in the repository that carries one, so the broader name is the one
+# to start with.
 MARKER = "aws-id-ok"
 MARKER_WITH_REASON_RE = re.compile(r"aws-id-ok\s*:\s*\S")
+TERM_MARKER = "aws-term-ok"
+TERM_MARKER_WITH_REASON_RE = re.compile(r"aws-term-ok\s*:\s*\S")
 
 # File types where the marker is honored, because a line in them can carry a
 # comment. The check is a substring test on the line rather than a parse of the
@@ -299,13 +484,40 @@ DEFAULT_ALLOWLIST = ".github/aws-identifier-allowlist.json"
 MAX_PRINTED_FINDINGS = 50
 
 REMEDIATION = (
-    "To resolve a finding: redact the value — for an ARN, remove the whole ARN, "
-    "since blanking its account field leaves the rest of it in place — or add "
-    f"the account ID or instance ID to `{DEFAULT_ALLOWLIST}` with a reason "
-    "explaining why it is safe to publish, or put an "
+    "To resolve an identifier finding: redact the value — for an ARN, remove the "
+    "whole ARN, since blanking its account field leaves the rest of it in place, "
+    "and for an access key, rotate it, because publishing it to a branch has "
+    f"already exposed it — or add the value to `{DEFAULT_ALLOWLIST}` with a "
+    "reason explaining why it is safe to publish, or put an "
     f"`{MARKER}: <reason>` comment on the line itself. The allowlist is the "
     "route for JSON files, which have no comment syntax. See the "
     '"Scanning for AWS Identifiers" section of CONTRIBUTING.md.'
+)
+
+CLEAN_MESSAGE = (
+    "No AWS identifiers and no avoided words were added by this pull request."
+)
+
+WORD_REMEDIATION = (
+    "To fix a word finding: use a different word. Write "
+    f"`{WAFR_ABBREVIATION}` if it abbreviates the {WAFR_NAME}, or `incident "
+    "room` if it names one. If the word is part of a resource name or an eval "
+    "scenario name, rename that. If a tool wrote the line, edit it anyway, as "
+    "you would redact an identifier from the same file, or rename the resource "
+    "in the evaluation account and run the evaluation again. Use an "
+    f"`{TERM_MARKER}: <reason>` comment only where the line has to name the "
+    "word itself, as the documentation of this rule does, and say that in the "
+    'reason; the allowlist does not cover words. See the "Scanning for AWS '
+    'Identifiers" section of CONTRIBUTING.md.'
+)
+
+WORD_PATH_REMEDIATION = (
+    "To fix a word in a file path: rename the file or the directory. A comment "
+    "cannot suppress this finding, "
+    "because a path has no line to put one on, and the path is published with "
+    "the repository exactly as it is written. If the directory is an eval "
+    "scenario directory, rename the scenario in `evals.json` and move the "
+    "directory to match."
 )
 
 
@@ -512,16 +724,147 @@ def _strip_diff_prefix(target: str) -> str:
     return target[2:] if target.startswith(("a/", "b/")) else target
 
 
-def load_allowlist(path: Path) -> tuple[set[str], set[str], list[str]]:
-    """Read the allowlist, returning (account IDs, instance IDs, problems).
+def introduced_paths(diff_text: str) -> list[str]:
+    """Paths this diff brings into existence: new files and rename targets.
 
-    The shape is two required objects, each mapping an identifier to the reason
-    it is safe to publish::
+    A path is content the repository publishes, so an avoided word in a
+    directory name is reported like one in a line — and reported against the
+    pull request that *chose* the name, which is why this is narrower than
+    ``changed_paths``. Editing a line inside a file whose name already carries
+    the word adds nothing to the repository's names; that is someone else's
+    backlog, the same principle that limits line reporting to added lines.
+
+    Two shapes count, and both are read from the headers rather than the hunks:
+
+    * A new file, whose ``---`` header is ``/dev/null``.
+    * A rename target, from the ``rename to`` header, since renaming a file into
+      a new name is choosing that name.
+
+    Identifiers are deliberately not looked for here. The headers were already
+    excluded from line reporting so that a twelve-digit run in a path could not
+    be mistaken for an account ID, and nothing about this change makes that
+    judgement better founded.
+    """
+    paths: list[str] = []
+    from_dev_null = False
+    in_hunk = False
+
+    def add(path: str) -> None:
+        if path not in paths:
+            paths.append(path)
+
+    for raw in diff_text.splitlines():
+        if raw.startswith("diff --git "):
+            from_dev_null, in_hunk = False, False
+            continue
+        # Inside a hunk every line is content, and content whose own text starts
+        # with `+++ `, `--- ` or `@@ ` must not be read as a header. Only a `@@`
+        # line that is not prefixed as content starts the next hunk.
+        if in_hunk and raw[:1] in ("+", "-", " ", "\\"):
+            continue
+        if raw.startswith("rename to "):
+            add(raw[len("rename to "):].strip())
+            continue
+        if raw.startswith("--- "):
+            # git writes the old path first, so `/dev/null` here marks the file
+            # the `+++` line names as new.
+            from_dev_null = raw[4:].strip() == "/dev/null"
+            continue
+        if raw.startswith("+++ "):
+            target = raw[4:].strip()
+            if from_dev_null and target != "/dev/null":
+                add(_strip_diff_prefix(target))
+            from_dev_null = False
+            continue
+        if raw.startswith("@@ "):
+            in_hunk = True
+
+    return paths
+
+
+def scan_paths(paths: list[str], excluded: set[str]) -> list[Finding]:
+    """Report every avoided word in the paths a pull request introduces.
+
+    The finding is anchored at line 1 of the file, because an annotation needs a
+    line and the name belongs to the whole file. Its value is the matched word,
+    and its kind says the match was in the path, so neither reads as a claim
+    about what line 1 contains.
+    """
+    findings: list[Finding] = []
+    for path in paths:
+        if path in excluded:
+            continue
+        for pattern, kind in AVOIDED_WORDS:
+            for match in pattern.finditer(path):
+                findings.append(
+                    Finding(path, 1, path_kind(kind), match.group(0))
+                )
+    return findings
+
+
+@dataclass(frozen=True)
+class Allowlist:
+    """The identifiers the allowlist file says are safe to publish.
+
+    One frozen set per kind, each holding ``_normalize``d values, so a lookup is
+    a membership test against the kind that produced the match. Word findings
+    have no entry here on purpose — see the module docstring.
+    """
+
+    accounts: frozenset[str] = frozenset()
+    instances: frozenset[str] = frozenset()
+    access_keys: frozenset[str] = frozenset()
+    unique_ids: frozenset[str] = frozenset()
+    organizations: frozenset[str] = frozenset()
+    # Every entry exactly as the file spells it, which the five sets above no
+    # longer hold: ``_normalize`` lowercases, and three of the five patterns
+    # match uppercase or lowercase only. The self-check writes each entry onto a
+    # line and asserts silence, so it has to use the form that can actually
+    # match — a lowercased copy of an access key ID matches no pattern at all,
+    # and a case asserting silence about it would pass without proving anything.
+    as_written: frozenset[str] = frozenset()
+
+    @property
+    def total(self) -> int:
+        """How many identifiers the allowlist covers, across every kind."""
+        return len(self.as_written)
+
+    def by_kind(self) -> dict[str, frozenset[str]]:
+        """Every set, keyed by the allowlist key it was read from."""
+        return {key: getattr(self, field) for key, (field, _) in ALLOWLIST_KEYS.items()}
+
+
+# Allowlist key -> (Allowlist field, pattern an entry must match whole). The
+# pattern is the same one the reporting pass uses, so an entry that could never
+# match anything the scan reports is rejected as a typo rather than accepted and
+# silently ignored.
+ALLOWLIST_KEYS: dict[str, tuple[str, re.Pattern[str]]] = {
+    "account_ids": ("accounts", ACCOUNT_VALUE_RE),
+    "instance_ids": ("instances", INSTANCE_RE),
+    "access_key_ids": ("access_keys", ACCESS_KEY_RE),
+    "iam_unique_ids": ("unique_ids", IAM_UNIQUE_ID_RE),
+    "organization_ids": ("organizations", ORGANIZATION_ID_RE),
+}
+
+
+def load_allowlist(path: Path) -> tuple[Allowlist, list[str]]:
+    """Read the allowlist, returning (allowlist, problems).
+
+    The shape is one required object per identifier kind, each mapping an
+    identifier to the reason it is safe to publish::
 
         {
-          "account_ids":  {"123456789012": "AWS documentation example"},
-          "instance_ids": {"i-0123456789abcdef0": "AWS documentation example"}
+          "account_ids":     {"123456789012": "AWS documentation example"},
+          "instance_ids":    {"i-0123456789abcdef0": "AWS documentation example"},
+          "access_key_ids":  {"AKIAIOSFODNN7EXAMPLE": "AWS documentation example"},
+          "iam_unique_ids":  {},
+          "organization_ids": {"o-exampleorgid": "redaction placeholder"}
         }
+
+    Every key must be present, an empty object included. A kind whose object is
+    missing is a broken file rather than an empty allowance, because the
+    alternative — treating absence as "allow nothing" — would hide the typo in a
+    key name until someone wondered why their entry never took effect.
 
     The reason is mandatory. An allowlist entry waives a check on published
     content, and the reason is what a reviewer judges the waiver on.
@@ -545,22 +888,21 @@ def load_allowlist(path: Path) -> tuple[set[str], set[str], list[str]]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except OSError as exc:
-        return set(), set(), [f"cannot read allowlist `{path}`: {exc}"]
+        return Allowlist(), [f"cannot read allowlist `{path}`: {exc}"]
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        return set(), set(), [f"`{rel}` is not valid JSON ({exc})"]
+        return Allowlist(), [f"`{rel}` is not valid JSON ({exc})"]
 
     if not isinstance(raw, dict):
-        return (
-            set(),
-            set(),
-            [f"`{rel}` must be a JSON object with `account_ids` and `instance_ids`"],
-        )
+        keys = ", ".join(f"`{key}`" for key in ALLOWLIST_KEYS)
+        return Allowlist(), [f"`{rel}` must be a JSON object with {keys}"]
 
     problems: list[str] = []
-    collected: dict[str, set[str]] = {"account_ids": set(), "instance_ids": set()}
-    patterns = {"account_ids": ACCOUNT_VALUE_RE, "instance_ids": INSTANCE_RE}
+    collected: dict[str, set[str]] = {
+        field: set() for field, _ in ALLOWLIST_KEYS.values()
+    }
+    as_written: set[str] = set()
 
-    for key, pattern in patterns.items():
+    for key, (field, pattern) in ALLOWLIST_KEYS.items():
         if key not in raw:
             problems.append(f"`{rel}` is missing the `{key}` object")
             continue
@@ -583,13 +925,20 @@ def load_allowlist(path: Path) -> tuple[set[str], set[str], list[str]]:
                     "explaining why the value is safe to publish"
                 )
                 continue
-            collected[key].add(_normalize(identifier))
+            collected[field].add(_normalize(identifier))
+            as_written.add(identifier)
 
     if problems:
         # Fail closed: no allowance at all while the file is broken.
-        return set(), set(), problems
+        return Allowlist(), problems
 
-    return collected["account_ids"], collected["instance_ids"], []
+    return (
+        Allowlist(
+            as_written=frozenset(as_written),
+            **{field: frozenset(values) for field, values in collected.items()},
+        ),
+        [],
+    )
 
 
 def _normalize(value: str) -> str:
@@ -822,13 +1171,14 @@ def _excluded_paths(repo_root: Path, allowlist: Path) -> set[str]:
 def scan_added_lines(
     entries: list[tuple[str, int, str]],
     proven_accounts: set[str],
-    allowed_accounts: set[str],
-    allowed_instances: set[str],
+    allowed: Allowlist,
     excluded: set[str],
 ) -> tuple[list[Finding], list[str]]:
-    """Report identifiers on added lines, returning (findings, warnings).
+    """Report identifiers and avoided words on added lines.
 
-    Three things are reported, in this order:
+    Returns (findings, warnings).
+
+    Seven things are reported, in this order:
 
     1. An ARN whose account field holds a twelve-digit value the allowlist does
        not cover, reported as the whole ARN. ``proven_accounts`` is not
@@ -838,14 +1188,18 @@ def scan_added_lines(
        skipped, so one ARN produces one finding rather than two overlapping
        ones. Only that field is skipped: a *different* account ID appearing in
        the ARN's resource name is still reported in its own right.
-    3. An EC2 instance ID, which needs no evidence — its prefix and length are
-       the proof.
+    3. An EC2 instance ID, 4. an access key ID, 5. an IAM unique ID with any
+       session name after it, and 6. an AWS Organizations ID — the four
+       self-evidencing kinds, which need no evidence because their prefix and
+       length are the proof.
+    7. Each word in ``AVOIDED_WORDS``.
 
-    The marker is applied *after* the patterns rather than before. A line that
-    mentions ``aws-id-ok`` but carries no identifier is suppressing nothing, so
-    it neither counts as an opt-out nor earns the missing-reason warning —
-    without which every line of documentation or source that names the marker,
-    this file's own ``MARKER`` constant included, would be warned about.
+    The markers are applied *after* the patterns rather than before, and each
+    one drops only its own class of finding. A line that mentions ``aws-id-ok``
+    but carries no identifier is suppressing nothing, so it neither counts as an
+    opt-out nor earns the missing-reason warning — without which every line of
+    documentation or source that names a marker, this file's own ``MARKER``
+    constant included, would be warned about.
     """
     findings: list[Finding] = []
     warnings: list[str] = []
@@ -855,7 +1209,8 @@ def scan_added_lines(
         if path in excluded:
             continue
 
-        candidates: list[Finding] = []
+        identifiers: list[Finding] = []
+        terms: list[Finding] = []
         # Character ranges of the account fields of the ARNs already reported on
         # this line, so the occurrence search below does not report the same
         # digits a second time.
@@ -865,11 +1220,11 @@ def scan_added_lines(
             account = match.group("account")
             if not ACCOUNT_VALUE_RE.fullmatch(account):
                 continue  # no account field, the literal `aws`, or a template
-            if _normalize(account) in allowed_accounts:
+            if _normalize(account) in allowed.accounts:
                 continue
             arn = match.group(0).rstrip(ARN_TRAILING_PUNCTUATION)
             reported_account_spans.append(match.span("account"))
-            candidates.append(Finding(path, line_number, ARN_KIND, arn))
+            identifiers.append(Finding(path, line_number, ARN_KIND, arn))
 
         if occurrence_re is not None:
             for match in occurrence_re.finditer(text):
@@ -878,31 +1233,58 @@ def scan_added_lines(
                     for start, end in reported_account_spans
                 ):
                     continue
-                candidates.append(
+                identifiers.append(
                     Finding(path, line_number, ACCOUNT_KIND, match.group(0))
                 )
 
-        for match in INSTANCE_RE.finditer(text):
-            if _normalize(match.group(1)) in allowed_instances:
-                continue
-            candidates.append(
-                Finding(path, line_number, INSTANCE_KIND, match.group(0))
-            )
+        # The four self-evidencing kinds, each matched by a pattern whose first
+        # group is the identifier itself — the part compared against the
+        # allowlist — while the whole match, which may carry a redaction suffix
+        # or a session name, is what gets reported.
+        for pattern, kind, allowed_values in (
+            (INSTANCE_RE, INSTANCE_KIND, allowed.instances),
+            (ACCESS_KEY_RE, ACCESS_KEY_KIND, allowed.access_keys),
+            (IAM_UNIQUE_ID_RE, IAM_UNIQUE_ID_KIND, allowed.unique_ids),
+            (ORGANIZATION_ID_RE, ORGANIZATION_ID_KIND, allowed.organizations),
+        ):
+            for match in pattern.finditer(text):
+                if _normalize(match.group(1)) in allowed_values:
+                    continue
+                value = match.group(0).rstrip(ARN_TRAILING_PUNCTUATION)
+                identifiers.append(Finding(path, line_number, kind, value))
 
-        if not candidates:
-            continue
+        for pattern, kind in AVOIDED_WORDS:
+            for match in pattern.finditer(text):
+                terms.append(Finding(path, line_number, kind, match.group(0)))
 
         suffix = Path(path).suffix.lower()
-        if suffix in COMMENT_BEARING_SUFFIXES and MARKER in text:
-            if not MARKER_WITH_REASON_RE.search(text):
-                warnings.append(
-                    f"{path}:{line_number} suppresses the AWS identifier scan with "
-                    f"a bare `{MARKER}` marker; write `{MARKER}: <reason>` so a "
-                    "reviewer can see why the value is safe to publish"
-                )
-            continue
+        comment_bearing = suffix in COMMENT_BEARING_SUFFIXES
 
-        findings += candidates
+        for candidates, marker, reason_re, covers in (
+            (
+                identifiers,
+                MARKER,
+                MARKER_WITH_REASON_RE,
+                "the value is safe to publish",
+            ),
+            (
+                terms,
+                TERM_MARKER,
+                TERM_MARKER_WITH_REASON_RE,
+                "the word has to stand on this line",
+            ),
+        ):
+            if not candidates:
+                continue
+            if comment_bearing and marker in text:
+                if not reason_re.search(text):
+                    warnings.append(
+                        f"{path}:{line_number} suppresses the scan with a bare "
+                        f"`{marker}` marker; write `{marker}: <reason>` so a "
+                        f"reviewer can see why {covers}"
+                    )
+                continue
+            findings += candidates
 
     return findings, warnings
 
@@ -917,15 +1299,51 @@ def _annotate(findings: list[Finding], warnings: list[str]) -> None:
     if not os.environ.get("GITHUB_ACTIONS"):
         return
     for finding in findings[:MAX_PRINTED_FINDINGS]:
-        message = (
-            f"{finding.kind} `{finding.value}` was added on this line. {REMEDIATION}"
-        )
+        message = f"{annotation_subject(finding)} {remediation_for(finding.kind)}"
         print(
             f"::error file={finding.path},line={finding.line},"
-            f"title=AWS identifier::{message.replace(chr(10), ' ')}"
+            f"title={_annotation_title(finding.kind)}::"
+            f"{message.replace(chr(10), ' ')}"
         )
     for warning in warnings:
-        print(f"::warning title=AWS identifier::{warning.replace(chr(10), ' ')}")
+        print(f"::warning title=AWS identifier scan::{warning.replace(chr(10), ' ')}")
+
+
+def annotation_subject(finding: Finding) -> str:
+    """One sentence naming what was found and where, before the remedy.
+
+    A path finding is anchored to line 1 of the file so that it can be
+    annotated at all, so its sentence says the path is at fault rather than
+    letting the author read the annotation as a claim about line 1.
+    """
+    if finding.kind in WORD_PATH_KINDS:
+        return (
+            f"This file's path contains `{finding.value}`, a word this "
+            "repository avoids."
+        )
+    if finding.kind in WORD_KINDS:
+        return (
+            f"This line contains `{finding.value}`, a word this repository "
+            "avoids."
+        )
+    return f"This line adds {finding.kind} `{finding.value}`."
+
+
+def remediation_for(kind: str) -> str:
+    """The remedy text for a finding of ``kind``.
+
+    The classes have nothing in common in how they are fixed — an identifier is
+    redacted or allowlisted, a term on a line is rewritten or marked, a term in
+    a path can only be renamed — so an author reading an annotation gets only
+    the advice that applies to it.
+    """
+    if kind in WORD_PATH_KINDS:
+        return WORD_PATH_REMEDIATION
+    return WORD_REMEDIATION if kind in WORD_KINDS else REMEDIATION
+
+
+def _annotation_title(kind: str) -> str:
+    return "Word to avoid" if kind in WORD_KINDS else "AWS identifier"
 
 
 def _write_summary(
@@ -935,7 +1353,7 @@ def _write_summary(
     if not summary_path:
         return
 
-    lines = ["## AWS identifier scan", ""]
+    lines = ["## AWS identifier and word scan", ""]
 
     if problems:
         lines.append("### Allowlist problems")
@@ -950,9 +1368,7 @@ def _write_summary(
         ]
 
     if not findings:
-        lines.append(
-            "No AWS account IDs or EC2 instance IDs were added by this pull request."
-        )
+        lines.append(CLEAN_MESSAGE)
     else:
         lines.append(f"{len(findings)} finding(s) on lines this pull request adds:")
         lines.append("")
@@ -966,7 +1382,12 @@ def _write_summary(
         remainder = len(findings) - MAX_PRINTED_FINDINGS
         if remainder > 0:
             lines.append(f"| … and {remainder} more | | | |")
-        lines += ["", REMEDIATION]
+        # Only the remedies that apply to what was actually found, in the order
+        # the findings are listed.
+        for remediation in dict.fromkeys(
+            remediation_for(finding.kind) for finding in findings
+        ):
+            lines += ["", remediation]
 
     if warnings:
         lines += ["", "### Warnings", ""]
@@ -980,14 +1401,29 @@ def _write_summary(
 # Self-check cases
 #
 # Every case below uses a documentation placeholder — `123456789012`,
-# `111122223333`, `012345678901`, `i-1234567890abcdef0` — and never an invented
-# real-looking value. This file is scanned by its own check, and a twelve-digit
-# value in an ARN here would be a finding against the pull request that edits the
-# scanner. The reporting cases get around the allowlist by running with an empty
-# allowlist, which is what lets a placeholder stand in for a real account: with
-# nothing allowed, `123456789012` is reported exactly as a real account ID would
-# be. The suppression cases run with the allowlist in use, and assert silence.
+# `111122223333`, `012345678901`, `i-1234567890abcdef0`, `o-exampleorgid` — and
+# never an invented real-looking value. This file is scanned by its own check,
+# and a twelve-digit value in an ARN here would be a finding against the pull
+# request that edits the scanner. The reporting cases get around the allowlist by
+# running with an empty allowlist, which is what lets a placeholder stand in for
+# a real account: with nothing allowed, `123456789012` is reported exactly as a
+# real account ID would be. The suppression cases run with the allowlist in use,
+# and assert silence.
+#
+# Two kinds of value have no published placeholder to borrow, so the constants
+# below build them from pieces at runtime — the convention the repository
+# already uses for secrets in test fixtures — and this file therefore contains
+# no literal copy of a value its own check would report:
+#
+# * An IAM unique ID, which AWS publishes no documentation example of that is
+#   long enough to match.
+# * The avoided word, where any example *is* the thing being avoided. Writing it
+#   in pieces is what keeps the scanner's own fixtures from reporting the
+#   scanner, without resorting to a marker on every case line.
 # ---------------------------------------------------------------------------
+
+EXAMPLE_UNIQUE_ID = "AROA" + "EXAMPLE" * 2 + "ID"
+AVOIDED_WORD = "W" + "AR"
 
 # (label, file path, whole file text, account IDs the evidence pass should prove)
 #
@@ -1265,13 +1701,200 @@ REPORTING_CASES: tuple[tuple[str, str, str, str, list[str]], ...] = (
         "Launched from ami-0abcdef1234567890 in the same subnet.",
         [],
     ),
+    # The three identifier kinds added alongside the skill evaluation tool's
+    # redaction of them. Each is self-evidencing, so the file text is irrelevant
+    # and each case asserts both the reported form and a lookalike that must
+    # stay silent.
+    (
+        "a long-term access key ID needs no evidence",
+        "docs/report.md",
+        "",
+        "The caller used AKIAIOSFODNN7EXAMPLE for the upload.",
+        ["AKIAIOSFODNN7EXAMPLE"],
+    ),
+    (
+        "a temporary access key ID is reported too, with its redaction suffix",
+        "outputs/journal_records.json",
+        "",
+        '{"accessKeyId": "ASIAIOSFODNN7EXAMPLE_2"}',
+        ["ASIAIOSFODNN7EXAMPLE_2"],
+    ),
+    (
+        "a key-shaped token one character short is not an access key ID",
+        "docs/report.md",
+        "",
+        "The prefix AKIAIOSFODNN7EXAMPL is too short to be one.",
+        [],
+    ),
+    (
+        "lowercase letters after the prefix are not an access key ID",
+        "docs/report.md",
+        "",
+        "akiaiosfodnn7example is not a key ID.",
+        [],
+    ),
+    (
+        "an IAM unique ID needs no evidence",
+        "outputs/journal_records.json",
+        "",
+        f'{{"principalId": "{EXAMPLE_UNIQUE_ID}"}}',
+        [EXAMPLE_UNIQUE_ID],
+    ),
+    (
+        "a session name after an IAM unique ID is reported with it",
+        "outputs/journal_records.json",
+        "",
+        f"Assumed as {EXAMPLE_UNIQUE_ID}:alias-Isengard yesterday.",
+        [f"{EXAMPLE_UNIQUE_ID}:alias-Isengard"],
+    ),
+    (
+        "the redaction placeholder is too short to be an IAM unique ID",
+        "outputs/journal_records.json",
+        "",
+        '{"principalId": "AROAEXAMPLE_1"}',
+        [],
+    ),
+    (
+        "a word starting with one of the IAM prefixes is not a unique ID",
+        "docs/report.md",
+        "",
+        "AIDA is also an opera, and ANVAR is a name.",
+        [],
+    ),
+    (
+        "an organization ID needs no evidence",
+        "docs/report.md",
+        "",
+        "The SCP applies to o-exampleorgid.",
+        ["o-exampleorgid"],
+    ),
+    (
+        "an `o-` inside a hyphenated name is not an organization ID",
+        "outputs/journal_records.json",
+        "",
+        '{"findingId": "obs-example-cache-o-maxmemorypolicy-1"}',
+        [],
+    ),
+    # The avoided word, assembled at runtime, so the only literal spelling in
+    # this file is the pattern itself.
+    (
+        "the word is reported whatever its case",
+        "docs/report.md",
+        "",
+        f"Run a {AVOIDED_WORD} first, then a second "
+        f"{AVOIDED_WORD.lower()}.",
+        [AVOIDED_WORD, AVOIDED_WORD.lower()],
+    ),
+    (
+        "the word is reported in a plural too",
+        "docs/report.md",
+        "",
+        f"Two {AVOIDED_WORD}s are scheduled.",
+        [f"{AVOIDED_WORD}s"],
+    ),
+    (
+        "the word inside a hyphenated name is reported",
+        "skills/example/evals/evals.json",
+        "",
+        f'  "eval_id": "rds-{AVOIDED_WORD.lower()}-cost-only",',
+        [AVOIDED_WORD.lower()],
+    ),
+    (
+        "the review's own name and abbreviation are not reported",
+        "skills/example/SKILL.md",
+        "",
+        f"Run a {WAFR_NAME} ({WAFR_ABBREVIATION}) for the workload.",
+        [],
+    ),
+    (
+        "a longer word that merely contains it is not reported",
+        "docs/report.md",
+        "",
+        "Software forwards a warning to the steward afterwards.",
+        [],
+    ),
+    (
+        "an identifier and a term on one line are both reported",
+        "docs/report.md",
+        "",
+        f"Instance i-1234567890abcdef0 failed its {AVOIDED_WORD}.",
+        ["i-1234567890abcdef0", AVOIDED_WORD],
+    ),
+)
+
+# (label, file path, added line, whether each class is reported)
+#
+# The markers are the only route for a word finding on a line and the per-line
+# route for an identifier, and each must drop its own class alone. ``True``
+# means the class is still reported on that line.
+PATH_CASES: tuple[tuple[str, str, list[str]], ...] = (
+    (
+        "an eval scenario directory carrying the abbreviation is reported",
+        f"skills/example/evals/functional/v1/iteration-1/rds-{AVOIDED_WORD}"
+        "-cost-only/with_skill/outputs/journal_records.json",
+        [AVOIDED_WORD],
+    ),
+    (
+        "an underscore is a boundary in a path too",
+        f"mcp/example/{AVOIDED_WORD.lower()}_validator/README.md",
+        [AVOIDED_WORD.lower()],
+    ),
+    (
+        "a path naming the review itself is silent",
+        f"skills/rds-{WAFR_NAME.lower().replace(' ', '-')}/SKILL.md",
+        [],
+    ),
+    (
+        "a word merely containing the abbreviation is silent in a path too",
+        "skills/software-forwarding-steward/SKILL.md",
+        [],
+    ),
+)
+
+# (label, file path, added line, whether each class is reported)
+#
+# Each marker must drop its own class of finding alone.
+# ``True`` means the class is still reported on that line.
+MARKER_CASES: tuple[tuple[str, str, str, bool, bool], ...] = (
+    (
+        "the identifier marker drops the identifier and leaves the term",
+        "docs/report.md",
+        f"i-1234567890abcdef0 failed its {AVOIDED_WORD}. "
+        "<!-- aws-id-ok: documented example -->",
+        False,
+        True,
+    ),
+    (
+        "the word marker drops the word and leaves the identifier",
+        "docs/report.md",
+        f"i-1234567890abcdef0 failed its {AVOIDED_WORD}. "
+        "<!-- aws-term-ok: quoting the customer's own words -->",
+        True,
+        False,
+    ),
+    (
+        "both markers on one line drop both",
+        "docs/report.md",
+        f"i-1234567890abcdef0 failed its {AVOIDED_WORD}. "
+        "<!-- aws-id-ok: documented example, aws-term-ok: quoted -->",
+        False,
+        False,
+    ),
+    (
+        "neither marker is honored in a file type with no comment syntax",
+        "outputs/report.json",
+        f'{{"note": "i-1234567890abcdef0 and a {AVOIDED_WORD}, '
+        'aws-id-ok: no, aws-term-ok: no"}',
+        True,
+        True,
+    ),
 )
 
 
-def self_check(accounts: set[str], instances: set[str]) -> list[str]:
+def self_check(allowed: Allowlist) -> list[str]:
     """Confirm the two passes behave and every allowlist entry is suppressed.
 
-    Three groups of cases, all covering failures that are silent — they stop
+    Four groups of cases, all covering failures that are silent — they stop
     identifiers from being *reported* rather than start reporting things
     falsely, so a passing check is the only symptom and no pull request reveals
     them.
@@ -1285,21 +1908,29 @@ def self_check(accounts: set[str], instances: set[str]) -> list[str]:
     REPORTING_CASES pins the reporting pass end to end with an empty allowlist:
     an ARN reported whole, an IAM policy resource whose region is a wildcard
     reported whole as well, a proved account found bare in prose and with a
-    suffix, an instance ID, and each of the five lookalike classes that used to
-    be reported by the old twelve-digit shape rule and must now stay silent.
-    Each case carries the file text the evidence pass reads and, separately, the
-    added line the reporting pass reads, which is how a case can prove an
-    account in a part of a file the pull request never touched and then see it
-    reported where the pull request names it.
+    suffix, each of the four self-evidencing identifier kinds together with a
+    lookalike of it that must stay silent, the avoided word against the review
+    name that must not be reported, and each of the five lookalike classes that
+    used to be reported by the old twelve-digit shape rule. Each case carries the
+    file text the evidence pass reads and, separately, the added line the
+    reporting pass reads, which is how a case can prove an account in a part of a
+    file the pull request never touched and then see it reported where the pull
+    request names it.
 
-    The third group walks every entry in the allowlist in use. For an account ID
+    MARKER_CASES pins the two per-line opt-outs against each other on a line
+    holding both an identifier and a term: each marker must drop its own class
+    and leave the other reported, and neither is honored in a file type with no
+    comment syntax. It runs with an empty allowlist, so that the identifier on
+    the line is reportable and the marker is the only thing that can silence it.
+
+    The last group walks every entry in the allowlist in use. For an account ID
     it builds a file whose text is an ARN naming that entry, which is what makes
     the entry proved, and then an added line mentioning it bare; nothing may be
     reported, since the allowlist drops the entry from the proven set and
-    suppresses the ARN as well. For an instance ID the ARN is inert — an
-    instance ID in an account field is not twelve digits — and the added line is
-    what matters. Both the bare and the ``_7``-suffixed form are tried, because
-    the suffix is the part of the matching that is easiest to get wrong.
+    suppresses the ARN as well. For the four self-evidencing kinds the ARN is
+    inert — none of them is twelve digits, so it proves nothing — and the added
+    line is what matters. Both the bare and the ``_7``-suffixed form are tried,
+    because the suffix is the part of the matching that is easiest to get wrong.
 
     Run it with ``--self-check``. It reads nothing but the allowlist and runs no
     ``git`` command.
@@ -1320,9 +1951,7 @@ def self_check(accounts: set[str], instances: set[str]) -> list[str]:
         # the evidence pass's input.
         documents = [(path, text or line)]
         proven = accounts_to_flag(documents, set())
-        findings, _ = scan_added_lines(
-            [(path, 1, line)], proven, set(), set(), set()
-        )
+        findings, _ = scan_added_lines([(path, 1, line)], proven, Allowlist(), set())
         reported = sorted(finding.value for finding in findings)
         if reported != sorted(expected_values):
             failures.append(
@@ -1330,17 +1959,33 @@ def self_check(accounts: set[str], instances: set[str]) -> list[str]:
                 f"expected {sorted(expected_values) or 'nothing'}"
             )
 
-    for identifier in sorted(accounts | instances):
+    for label, path, expected_values in PATH_CASES:
+        reported = sorted(finding.value for finding in scan_paths([path], set()))
+        if reported != sorted(expected_values):
+            failures.append(
+                f"path pass, {label}: reported {reported or 'nothing'}, "
+                f"expected {sorted(expected_values) or 'nothing'}"
+            )
+
+    for label, path, line, expect_identifier, expect_term in MARKER_CASES:
+        findings, _ = scan_added_lines([(path, 1, line)], set(), Allowlist(), set())
+        kinds = {finding.kind for finding in findings}
+        reported_term = bool(kinds & WORD_KINDS)
+        reported_identifier = bool(kinds - WORD_KINDS)
+        if (reported_identifier, reported_term) != (expect_identifier, expect_term):
+            failures.append(
+                f"markers, {label}: reported identifier={reported_identifier}, "
+                f"term={reported_term}; expected identifier={expect_identifier}, "
+                f"term={expect_term}"
+            )
+
+    for identifier in sorted(allowed.as_written):
         for value in (identifier, f"{identifier}_7"):
             path = "docs/self-check.md"
             documents = [(path, f"arn:aws:iam::{identifier}:role/Example")]
-            proven = accounts_to_flag(documents, accounts)
+            proven = accounts_to_flag(documents, allowed.accounts)
             findings, _ = scan_added_lines(
-                [(path, 1, f"value {value} on a line")],
-                proven,
-                accounts,
-                instances,
-                set(),
+                [(path, 1, f"value {value} on a line")], proven, allowed, set()
             )
             if findings:
                 failures.append(
@@ -1388,9 +2033,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "Scan nothing; instead run the scanner's own cases over the "
-            "evidence pass, the reporting pass, and every allowlist entry both "
-            "bare and with a `_N` redaction suffix, and exit non-zero if any "
-            "fails."
+            "evidence pass, the reporting pass, the two per-line markers, and "
+            "every allowlist entry both bare and with a `_N` redaction suffix, "
+            "and exit non-zero if any fails."
         ),
     )
     args = parser.parse_args(argv)
@@ -1401,21 +2046,22 @@ def main(argv: list[str] | None = None) -> int:
     if not allowlist.is_absolute():
         allowlist = repo_root / allowlist
 
-    accounts, instances, problems = load_allowlist(allowlist)
+    allowed, problems = load_allowlist(allowlist)
     for problem in problems:
         _error(problem)
 
     if args.self_check:
         if problems:
             return 2
-        failures = self_check(accounts, instances)
+        failures = self_check(allowed)
         for failure in failures:
             _error(failure)
-        total = len(accounts) + len(instances)
         print(
             f"Self-check: {len(EXTRACTION_CASES)} evidence case(s), "
-            f"{len(REPORTING_CASES)} reporting case(s), {total} allowlist "
-            f"entr(ies) bare and `_N`-suffixed, {len(failures)} failure(s)."
+            f"{len(REPORTING_CASES)} reporting case(s), {len(PATH_CASES)} path "
+            f"case(s), {len(MARKER_CASES)} marker case(s), {allowed.total} "
+            f"allowlist entr(ies) bare and `_N`-suffixed, {len(failures)} "
+            "failure(s)."
         )
         return 1 if failures else 0
 
@@ -1427,8 +2073,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     entries = added_lines(diff_text)
-    if not entries:
-        print("This pull request adds no lines; nothing to scan.")
+    if not entries and not introduced_paths(diff_text):
+        # A pull request that only deletes lines, or only renames files to names
+        # that carry nothing, has nothing for either pass to read.
+        print("This pull request adds no lines and no paths; nothing to scan.")
         _write_summary([], [], problems)
         return 2 if problems else 0
 
@@ -1441,15 +2089,17 @@ def main(argv: list[str] | None = None) -> int:
         changed_paths(diff_text),
         entries,
     )
-    proven_accounts = accounts_to_flag(documents, accounts)
+    proven_accounts = accounts_to_flag(documents, allowed.accounts)
 
+    excluded = _excluded_paths(repo_root, allowlist)
     findings, warnings = scan_added_lines(
         entries,
         proven_accounts,
-        accounts,
-        instances,
-        _excluded_paths(repo_root, allowlist),
+        allowed,
+        excluded,
     )
+    introduced = introduced_paths(diff_text)
+    findings += scan_paths(introduced, excluded)
 
     for finding in findings[:MAX_PRINTED_FINDINGS]:
         print(
@@ -1471,7 +2121,8 @@ def main(argv: list[str] | None = None) -> int:
         file=sys.stderr,
     )
     print(
-        f"{len(entries)} added line(s) scanned: {len(findings)} finding(s).",
+        f"{len(entries)} added line(s) and {len(introduced)} new or renamed "
+        f"path(s) scanned: {len(findings)} finding(s).",
         file=sys.stderr,
     )
 
@@ -1483,10 +2134,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     if findings:
-        print(f"\n{REMEDIATION}", file=sys.stderr)
+        for remediation in dict.fromkeys(
+            remediation_for(finding.kind) for finding in findings
+        ):
+            print(f"\n{remediation}", file=sys.stderr)
         return 1
 
-    print("No AWS account IDs or EC2 instance IDs were added by this pull request.")
+    print(CLEAN_MESSAGE)
     return 0
 
 

@@ -368,6 +368,9 @@ Replace, in every file you add or change:
 | An AWS account ID | `123456789012` or `111122223333`, the AWS documentation example accounts |
 | An ARN | the whole ARN, not only its account field. An ARN also carries a region, a service and a resource name, so blanking the account leaves most of it standing. Rewrite it with an example account and a generic resource name: `arn:aws:eks:us-east-1:123456789012:cluster/example-cluster` |
 | An EC2 instance ID | `i-0123456789abcdef0` |
+| An access key ID | `AKIAIOSFODNN7EXAMPLE`, the AWS documentation example. **Rotate the key as well.** A key ID published on a branch, even briefly, is a key ID that has been exposed, and redacting the line afterwards does not undo that |
+| An IAM unique ID (`AROA…`, `AIDA…`, `AGPA…`, `ANPA…`, `ANVA…`, `AIPA…`) | a generic stand-in of the same shape, and remove any session name written after it — in `AROA…:<session>` that name is often an employee alias |
+| An AWS Organizations ID | `o-exampleorgid` |
 | Any other real resource name | something plainly generic. A cluster name, an S3 bucket name, a database identifier, a stack name and a role name each describe your environment to a reader, and none of them is something automation can tell apart from an example |
 
 Where real identifiers tend to arrive:
@@ -379,7 +382,7 @@ Where real identifiers tend to arrive:
 
 ### Why the tooling is not enough
 
-**The skill evaluation tool's redaction pass rewrites the agent's own output, and only that.** It replaces an account ID with `012345678901` and an instance ID with `i-1234567890abcdef0`, adding `_1`, `_2` and so on to tell two different originals apart. Three things it does not reach:
+**The skill evaluation tool's redaction pass rewrites the agent's own output, and only that.** It replaces an account ID with `012345678901`, an instance ID with `i-1234567890abcdef0`, an access key ID with `AKIAIOSFODNN7EXAMPLE`, an IAM unique ID with a short `…EXAMPLE` form, an organization ID with `o-exampleorgid` and an ARN with `[redacted ARN]`, adding `_1`, `_2` and so on to tell two different originals apart. It also rewrites email addresses and internal Amazon hostnames, which the pull request check deliberately leaves alone. Three things it does not reach:
 
 - A file it did not write. Your hand-written `evals.json` prompt is untouched, and so is the run metadata the harness writes at the root of each functional version directory — `_metadata.json`, whose CloudFormation stack ARNs name the account the evaluation ran in. That file is gitignored for this reason, so a fresh run no longer carries it into the repository.
 - An account that is not the one the run operated in. A third-party account appearing inside a returned API payload has been observed passing through unredacted while the operating account in the same sentence was replaced.
@@ -391,7 +394,7 @@ So a green check means nothing was proved, not that nothing is there. Read your 
 
 ## Scanning for AWS Identifiers
 
-A pull request check ([`.github/workflows/scan-aws-identifiers.yml`](.github/workflows/scan-aws-identifiers.yml)) looks for unredacted AWS identifiers in what your pull request adds. An account ID or instance ID committed here names a real resource in a real account, and once it's on `main` it's in the public history for good. It applies to every file in the repository, not just to skills.
+A pull request check ([`.github/workflows/scan-aws-identifiers.yml`](.github/workflows/scan-aws-identifiers.yml)) looks for unredacted AWS identifiers in what your pull request adds — an account ID, an EC2 instance ID, an access key ID, an IAM unique ID or an AWS Organizations ID. Any of them committed here names a real resource in a real account, and once it's on `main` it's in the public history for good. It applies to every file in the repository, not just to skills. The same check also reports one word this repository avoids; see "Words this repository avoids" below.
 
 **Twelve digits on their own are not an account ID.** Measured across the open pull requests in this repository, 54% of the twelve-digit runs on their added lines named no account at all, in four shapes: a `YYYYMMDDHHMM` datestamp used as a resource-name suffix, the fractional digits of a decimal, the integer part of a decimal, and a zero-padded counter. A twelve-digit run inside a longer hexadecimal resource ID, such as an ENI ID, is a fifth. So the check only reports an account ID when something proves it is one, and it works in two passes.
 
@@ -413,7 +416,12 @@ Pass one reads every file your pull request changes, whole, not just the added l
 | --- | --- |
 | An ARN whose account field holds a twelve-digit value that isn't allowlisted | the finding is the **whole ARN**, not the account segment — blanking that one field would leave the region, the service and the resource name in place, and a surviving copy of the account ID elsewhere in the file would be enough to rebuild the ARN, so the remedy is to remove the ARN |
 | Any occurrence of an account ID pass one proved | anywhere on an added line, in any file type, which is what catches the same account written bare in prose |
-| An EC2 instance ID | `i-` followed by either eight hexadecimal characters (the old form) or seventeen (the current one), case-insensitive. An instance ID needs no evidence: its prefix and length are the proof |
+| An EC2 instance ID | `i-` followed by either eight hexadecimal characters (the old form) or seventeen (the current one), case-insensitive |
+| An access key ID | `AKIA` for a long-term key or `ASIA` for a temporary one, plus sixteen uppercase alphanumerics. The secret key that goes with it isn't matched: forty characters of base64 have no shape to recognise, so a pattern for it would flag every hash in the repository |
+| An IAM unique ID | `AROA` (role), `AIDA` (user), `AGPA` (group), `ANPA` / `ANVA` (managed policy, policy version) or `AIPA` (instance profile), plus sixteen or more uppercase alphanumerics. A session name after it, as in `AROA…:<session>`, is part of the finding, because that name is frequently an employee alias |
+| An AWS Organizations ID | `o-` plus ten to thirty-two lowercase alphanumerics. The `o-` has to start a token, so a hyphenated name that merely contains one isn't reported |
+
+Those four need no evidence pass: their prefix and length are the proof. They're the same four the skill evaluation tool redacts from eval artifacts, so a value its redaction misses is still caught on the way in.
 
 **An ARN with no account field isn't reported.** `arn:aws:s3:::my-internal-bucket` and `arn:aws:iam::aws:policy/ReadOnlyAccess` name no account, and there's no reliable way to tell a real bucket from an example one — anybody may own `arn:aws:s3:::my-internal-bucket` or `arn:aws:s3:::example-bucket`, so reporting them would be noise. Redacting a real S3 bucket ARN is yours to do, and catching one is a human reviewer's.
 
@@ -423,7 +431,19 @@ When you write an example ARN in documentation, use `123456789012` or `111122223
 
 **Only the lines your pull request adds are reported on.** Removed lines, context lines, and lines you didn't touch are all ignored. That's deliberate: `main` already carries real identifiers in committed eval results and in example ARNs, so reporting on whole files would fail you for content you never wrote, and the only way to go green would be to clean up someone else's lines. Renames are detected too, so moving a file that already contains identifiers adds no lines and reports nothing.
 
-The redaction placeholders the skill evaluation tool writes — `012345678901` for an account ID and `i-1234567890abcdef0` for an instance ID — are allowlisted already, with or without the `_N` suffix the tool adds to tell two different originals apart.
+The redaction placeholders the skill evaluation tool writes — `012345678901` for an account ID, `i-1234567890abcdef0` for an instance ID, `AKIAIOSFODNN7EXAMPLE` and `ASIAIOSFODNN7EXAMPLE` for an access key ID, and `o-exampleorgid` for an organization ID — are allowlisted already, with or without the `_N` suffix the tool adds to tell two different originals apart. Its placeholder for an IAM unique ID is too short to match the pattern, so it needs no entry.
+
+### Words this repository avoids
+
+One word is reported on an added line and in a file path, in any mix of upper and lower case and with or without a trailing `s`: `war`. <!-- aws-term-ok: the rule has to name the word it reports -->
+
+**The reason is inclusiveness, not terminology.** This repository is public, and the word reads very differently to a contributor or reader living through what it names than it does to whoever typed it. Use another word, which there always is: `WAFR` where it abbreviates the Well-Architected Framework Review — the abbreviation the AWS style guide requires in any case — and `incident room` where it names an incident room.
+
+**Hyphens and underscores are word boundaries, so a name built out of it is reported like a sentence containing it** — an eval scenario directory, an AgentCore runtime name, a bucket name. A longer word that merely contains the letters is not: `software`, `warning` and `forward` are left alone.
+
+**This is also the only rule applied to file paths**, over the paths your pull request introduces: a new file, or the target of a rename. A directory name is published with the repository and read by anyone browsing it, and your pull request is the one that can still rename it cheaply. Only introduced paths, though: if a file already on `main` sits in a directory whose name carries the word, a pull request that edits a line inside that file reports nothing. It didn't choose the name, so the name is backlog for a separate cleanup, exactly like the identifiers already on `main`. A path finding is anchored to line 1 of the file and its kind says it's about the path, so it doesn't read as a claim about what line 1 contains.
+
+One more thing to know: a word split across two lines isn't reported, since the check reads one line at a time.
 
 ### Resolving a finding
 
@@ -440,11 +460,14 @@ Three routes, and the first one is usually right:
      },
      "instance_ids": {
        "i-0123456789abcdef0": "AWS documentation example instance ID"
-     }
+     },
+     "access_key_ids": {},
+     "iam_unique_ids": {},
+     "organization_ids": {}
    }
    ```
 
-   The file fails closed: invalid JSON, a missing key, or a blank reason grants nothing at all and fails the check, rather than silently waiving an entry. This is also the only route for JSON files, which have no comment syntax. An allowlisted account ID is dropped from the proven set, which silences both the bare occurrences of it and any ARN that names it.
+   There's one object per identifier kind and all five must be present, an empty one included: a missing key is a broken file rather than an empty allowance, so a typo in a key name fails the check instead of quietly granting nothing. An entry also has to match the pattern for its kind, which catches an identifier filed under the wrong one. The file fails closed: invalid JSON, a missing key, or a blank reason grants nothing at all and fails the check, rather than silently waiving an entry. This is also the only route for JSON files, which have no comment syntax. An allowlisted account ID is dropped from the proven set, which silences both the bare occurrences of it and any ARN that names it.
 
 3. **Mark the line**, where the value belongs in place and an allowlist entry would be too broad — a value that only makes sense in the one line it's on. Put an `aws-id-ok: <reason>` comment on it:
 
@@ -454,15 +477,25 @@ Three routes, and the first one is usually right:
 
    The marker is honored in `.md`, `.yaml`, `.yml`, `.py`, `.sh`, `.ts`, `.js`, `.html`, `.htm`, and `.xml` files. A bare `aws-id-ok` with no reason still suppresses the line, but the check reports a warning asking for one.
 
+A word finding has only this third route, spelled `aws-term-ok: <reason>` and honored in the same file types:
+
+```markdown
+Reported: `WAR`. <!-- aws-term-ok: this line documents the rule, so it has to name the word -->
+```
+
+The allowlist deliberately doesn't reach the word rule. An identifier can be safe to publish everywhere; the word is avoided everywhere, and the only line that needs the marker is one that has to name the word — the table above, or the scanner's own pattern. **Output a tool wrote is not an exception.** An eval journal is a file in the repository like any other, and you can edit it exactly as you would redact an identifier out of it. The two markers are separate, so a line carrying the word doesn't also become a free pass for an account ID on it.
+
+Two places a marker can't reach, where renaming is the only route. **A path** has no line to carry a comment, so rename the file or directory; an eval scenario directory is named from the scenario in `evals.json`, so rename it there and move the directory to match. **Recorded agent output** is JSON, which has no comment syntax, so a resource name carrying the word has to be rewritten the way an identifier is redacted — or renamed in the evaluation account and the run repeated.
+
 ### Running it locally
 
 ```bash
 python3 .github/scripts/scan_aws_identifiers.py --base-ref origin/main --head-ref HEAD
 ```
 
-Findings are printed as `FOUND <file>:<line> <kind> <value>`, where the kind is `ARN naming an AWS account`, `AWS account ID` or `EC2 instance ID`. In the check's log they also appear as annotations on the pull request diff and as a summary table on the workflow run page. The run also reports how many account IDs pass one proved, which is the quickest way to see why a value was or wasn't picked up.
+Findings are printed as `FOUND <file>:<line> <kind> <value>`, where the kind is `ARN naming an AWS account`, `AWS account ID`, `EC2 instance ID`, `AWS access key ID`, `IAM unique ID`, `AWS Organizations ID` or `word to avoid`. In the check's log they also appear as annotations on the pull request diff and as a summary table on the workflow run page. The run also reports how many account IDs pass one proved, which is the quickest way to see why a value was or wasn't picked up.
 
-`--self-check` runs the scanner's own cases over both passes — ARN parsing, the two journal sources, the occurrence search, and the lookalikes that must stay silent — and confirms every allowlist entry is suppressed in both its bare and `_N`-suffixed forms.
+`--self-check` runs the scanner's own cases over both passes — ARN parsing, the two journal sources, the occurrence search, each self-evidencing identifier beside a lookalike of it, the avoided word beside the review name it abbreviates, the paths a pull request introduces, and the two markers against each other on one line — and confirms every allowlist entry is suppressed in both its bare and `_N`-suffixed forms.
 
 The exit code tells the two failure modes apart: `1` means identifiers were found, `2` means the scan couldn't be trusted — a malformed allowlist, or a diff it couldn't read.
 
