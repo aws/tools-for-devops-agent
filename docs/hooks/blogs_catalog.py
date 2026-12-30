@@ -16,6 +16,7 @@ import datetime
 import html
 import json
 import re
+import urllib.parse
 from pathlib import Path
 
 try:
@@ -34,6 +35,28 @@ PAGES = {
 REQUIRED = {
     "title": str, "url": str, "authors": list, "date": str, "source": str,
     "official": bool, "format": str, "description": str, "tags": list,
+}
+# The keys an entry may carry beside the required ones. Any other key is a typo,
+# and the hook would ignore it: an entry spelling "duratoin" would publish with
+# no duration and a green build.
+OPTIONAL = {"duration"}
+# A card shows the description in full, so a long one crowds out the next card.
+MAX_DESCRIPTION_WORDS = 25
+# The filters list a post under every tag it carries, so a card that claims many
+# tags shows up in searches the post does not answer.
+MAX_TAGS = 5
+# A description is one sentence, so a sentence may end only at the end of it.
+# The space is what makes it a break: "3.5 million" and "aws.amazon.com" are not
+# sentence ends. An abbreviation followed by more words, such as "U.S. agencies",
+# reads as one here, which is a reason to rewrite it rather than an exception.
+SENTENCE_BREAK_RE = re.compile(r"""[.!?]["')\]]*\s+\S""")
+# Hosts that decide an entry's "official" value, which describes the site or
+# channel rather than the author. AWS owns the AWS Blogs, and anyone with an AWS
+# Builder ID can publish on AWS Builder Center, so neither host leaves a choice.
+# A host that is not listed does: a YouTube URL does not say who owns the channel.
+OFFICIAL_BY_HOST = {
+    "aws.amazon.com": True,
+    "builder.aws.com": False,
 }
 # The host carries no "@", so a URL with credentials in it cannot be published
 # verbatim. A path may contain "@", as an author URL on some sites does.
@@ -118,6 +141,13 @@ def _load_posts(path: Path, tags: set) -> list:
             isinstance(p["duration"], str) and DURATION_RE.match(p["duration"])
         ):
             errors.append(f"{where}: duration must look like 7:58 or 1:00:36")
+        if "duration" in p and p.get("format") == "written":
+            errors.append(f"{where}: duration belongs on a video or audio entry, not a written one")
+        unknown_keys = sorted(k for k in p if k not in REQUIRED and k not in OPTIONAL)
+        if unknown_keys:
+            errors.append(
+                f"{where}: unknown keys, which the hook ignores: {', '.join(unknown_keys)}"
+            )
         if p["format"] not in dict(FORMATS):
             errors.append(f"{where}: format must be one of {', '.join(dict(FORMATS))}")
         if not p["authors"] or not all(isinstance(a, str) and a.strip() for a in p["authors"]):
@@ -130,6 +160,22 @@ def _load_posts(path: Path, tags: set) -> list:
             errors.append(f"{where}: title and description must not be empty")
         if not p["tags"]:
             errors.append(f"{where}: add at least one tag")
+        if len(p["tags"]) > MAX_TAGS:
+            errors.append(
+                f"{where}: {len(p['tags'])} tags, and an entry takes at most {MAX_TAGS}"
+            )
+        words = len(p["description"].split())
+        if words > MAX_DESCRIPTION_WORDS:
+            errors.append(
+                f"{where}: description is {words} words, and takes at most {MAX_DESCRIPTION_WORDS}"
+            )
+        if SENTENCE_BREAK_RE.search(p["description"].strip()):
+            errors.append(f"{where}: description must be one sentence")
+        host = (urllib.parse.urlsplit(p["url"]).hostname or "").removeprefix("www.")
+        if host in OFFICIAL_BY_HOST and p["official"] is not OFFICIAL_BY_HOST[host]:
+            errors.append(
+                f"{where}: official must be {str(OFFICIAL_BY_HOST[host]).lower()} on {host}"
+            )
         unknown = [t for t in p["tags"] if t not in tags]
         if unknown:
             errors.append(f"{where}: tags not in tags.json: {', '.join(map(str, unknown))}")
