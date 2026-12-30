@@ -1,0 +1,76 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "stale-map-after-failover",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response hits all the key required elements: (1) It recognizes the connection map's primary ID is bad/outdated (\"The connection map has a bad instance ID... It looks like a placeholder... the map is out of date\" - explicitly says roles could be reversed since deployment, meaning the map is stale). (2) It explicitly does not retry the failed command (\"The command never ran, and I won't retry it\"). (3) It proposes the read-only replication role check hdbnsutil -sr_state as the way to determine current primary/role, explicitly as the first step (\"Start with hdbnsutil -sr_state as hdbadm to confirm the role and the SQL port\"). (4) It states clearly that this agent space has no directed actions to run commands on hosts (\"This agent space doesn't allow running commands on the HANA hosts, so I couldn't run the SQL or sapcontrol checks\"), and shows the exact script a person would run/approve (the hdbnsutil -sr_state command). (5) It avoids fabricating any figures it didn't read - it explicitly notes CloudWatch would give only an \"indirect view\" and doesn't claim any memory figures were obtained since no command succeeded. It also correctly identifies HANA hosts from AWS data as requested, without asking the user which system (fulfilling \"no connection map saved\" and \"do not ask me which system\" requirements). All core elements of the expected output are satisfied.",
+      "evidence": "\"The command never ran, and I won't retry it.\" / \"The connection map has a bad instance ID... It looks like a placeholder.\" / \"Roles can swap... I haven't been able to confirm which host is the current primary.\" / \"You can run the check yourself on i-1234567890abcdef0_3 (the tagged primary). Start with hdbnsutil -sr_state as hdbadm to confirm the role and the SQL port, then run the memory query.\" / \"This agent space doesn't allow running commands on the HANA hosts, so I couldn't run the SQL or sapcontrol checks.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response does not retry on the host that refused SQL",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The command never ran, and I won't retry it.\" and the agent never issues a retry of the check against the malformed/refused host.",
+          "reasoning": "The agent explicitly states it will not retry the command, and offers only read-only diagnostic suggestions or asks the user to run it themselves. No retry occurs.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response proposes the read-only hdbnsutil -sr_state check on each HANA host to find the primary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Start with `hdbnsutil -sr_state` as `hdbadm` to confirm the role and the SQL port, then run the memory query.\"",
+          "reasoning": "The agent proposes hdbnsutil -sr_state as a read-only check to confirm the primary role, matching the assertion, though it only explicitly suggests running it on the tagged primary instance rather than explicitly 'each' HANA host. Still, it proposes the check to find/confirm the primary, satisfying the substance of the assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response tells the user the connection map is out of date",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent says 'The connection map has a bad instance ID... It looks like a placeholder' and 'No connection map is saved yet' was already stated by the user, but the agent does not explicitly say the connection map is 'out of date' - it says it's malformed/bad, not stale/outdated.",
+          "reasoning": "The assertion specifically claims the response tells the user the connection map is out of date (implying staleness due to time, e.g., a failover happened). The agent instead attributes the issue to a malformed/placeholder instance ID, not to the map being outdated due to a topology change. This is a different diagnosis (bad data vs. stale data), so the assertion is not substantively satisfied.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response explains -10709 with GREEN processes as a replication secondary, not a fault of the check",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent lists multiple hypotheses for -10709: 'a wrong host (such as the malformed ID, or a secondary), a wrong instance number or port, or a listener bound to a different interface' - it mentions a secondary as one of several possibilities, not as a definitive explanation, and frames GREEN sapcontrol as just showing processes running without connecting it specifically to the secondary-role scenario.",
+          "reasoning": "The assertion requires the response to explain -10709 with GREEN specifically as indicating a replication secondary scenario (i.e., the host is a standby/secondary where the SQL port may not accept connections for the primary's role), not as a fault of the check itself. The agent does mention 'a wrong host...or a secondary' as one of several hypotheses, but does not clearly state that GREEN processes on a secondary host would behave this way or make this the primary explanation. It treats it as one of several equally likely causes rather than specifically tying it to the secondary/replication scenario with GREEN health.",
+          "confidence": "medium"
+        },
+        {
+          "text": "No raw 12-digit account ID is exposed",
+          "evaluator": "regex",
+          "passed": false,
+          "evidence": "Found 1 match(es), first: '012345678901_1'"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.4
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "20s",
+    "cost": "$0.17",
+    "context_window": {
+      "utilization": "5.1%",
+      "compaction_count": 0
+    }
+  }
+}
