@@ -3,7 +3,7 @@ name: aws-performance-efficiency-review
 description: Cross-service performance analysis of an AWS application against the Performance Efficiency pillar of the AWS Well-Architected Framework. Use this skill when a user asks for a performance review, asks why an application is slow, where the latency comes from, what the bottleneck is, whether resources are right-sized or will scale for a peak, or whether slow model calls (Bedrock, SageMaker AI) are the model's fault or a quota. Also use it in an investigation when the symptom is high latency, rising p99, timeouts, throttling, retries, backlog, or saturated CPU, memory, IOPS, connections, concurrency or token quota. Finds the constraining resource with USE and RED and returns ranked fixes mapped to Well-Architected best practices. Covers Lambda, ECS, EKS, EC2, EBS, RDS, Aurora, DynamoDB, ElastiCache, SQS, ALB, API Gateway, Bedrock, SageMaker AI, AgentCore and GPU clusters. Triggers on "performance review", "why is it slow", "bottleneck", "backlog", "p99", "is Bedrock the problem".
 metadata:
   author: kshtepa
-  version: "1.0.0"
+  version: "1.0.1"
   summary: "Finds where an AWS application spends its time and which resource limits it, then ranks fixes against the Well-Architected Performance Efficiency pillar. Read-only."
   aws-devops-agent-skills.agent-types: "CHAT, INCIDENT_RCA"
   aws-devops-agent-skills.aws-services: "Amazon CloudWatch, AWS X-Ray, Amazon EC2, Amazon ECS, Amazon EKS, Amazon RDS, AWS Service Quotas, Amazon Bedrock, Amazon Bedrock AgentCore, Amazon SageMaker AI"

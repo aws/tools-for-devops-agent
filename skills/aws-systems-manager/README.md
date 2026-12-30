@@ -41,38 +41,83 @@ The skill currently covers **Automation**:
 
 This skill is used by the following agent types:
 
-- **Chat tasks** (`CHAT`) — find runbooks, prepare commands, explain executions, review runbooks
-- **Incident triage** (`INCIDENT_TRIAGE`) and **Incident RCA** (`INCIDENT_RCA`) — find diagnostic runbooks and diagnose failed executions
-- **Incident mitigation** (`INCIDENT_MITIGATION`) — prepare a safe run of a remediation runbook
-- **Prevention** (`PREVENTION`) — recommend remediation runbooks and review account-owned runbooks
-- **Release readiness review** (`RELEASE_READINESS_REVIEW`) — review runbooks that ship with a release
+- **On-demand** (`CHAT`) — find runbooks, prepare commands, explain executions, review runbooks
+- **Incident Triage** (`INCIDENT_TRIAGE`) and **Incident RCA** (`INCIDENT_RCA`) — find diagnostic runbooks and diagnose failed executions
+- **Incident Mitigation** (`INCIDENT_MITIGATION`) — prepare a safe run of a remediation runbook
+- **Evaluation** (`PREVENTION`) — recommend remediation runbooks and review account-owned runbooks
+- **Code Change Risk Analysis** (`RELEASE_READINESS_REVIEW`) — review runbooks that ship with a release
 
 ## Uploading to AWS Ops Agent
 
-To deploy this skill to your Agent Space, you can use any of three ways:
+The skill itself needs only the `AIDevOpsAgentAccessPolicy` managed policy; see [Prerequisites](#prerequisites) for what the person who runs the prepared commands needs. You can add this skill in two ways:
 
-**Option A: Import from GitHub (recommended)**
+| Option | Agent type | Can you edit it? | Updates |
+|---|---|---|---|
+| A. Skills Catalog (recommended) | **On-demand** (`CHAT`), **Incident Triage** (`INCIDENT_TRIAGE`), **Incident RCA** (`INCIDENT_RCA`), **Incident Mitigation** (`INCIDENT_MITIGATION`), **Evaluation** (`PREVENTION`), and **Code Change Risk Analysis** (`RELEASE_READINESS_REVIEW`), set by the skill | No | **Sync** on the skill's row |
+| B. Zip upload | You choose at upload; **On-demand**, **Incident Triage**, **Incident RCA**, **Incident Mitigation**, **Evaluation**, and **Code Change Risk Analysis** recommended | Yes: files and agent types | Re-upload a new zip |
 
-If you have a [GitHub connection configured](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html) in your Agent Space, you can import this skill directly from the repository. In the AWS Ops Agent web app, go to Settings → Add Skill → Import from repository, then point to the `skills/aws-systems-manager` directory. See [Importing a skill from a repository](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#creating-skills) for full instructions.
+This skill finds, prepares, and reviews runbooks across the incident lifecycle, evaluations, and change reviews, so it targets the six agent types listed in [Agent Types](#agent-types). **Generic** would also load it for **Incident UI**, which writes the investigation summary and doesn't need it.
 
-**Option B: Upload as a zip file**
+### Option A: Add from the Skills Catalog (recommended)
 
-1. Zip the skill directory (only including allowed extensions):
+You don't need a GitHub account or a zip file. The catalog copy keeps the published name, description, files, and agent types.
+
+1. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+2. Next to **Add skill**, choose **Browse catalog**.
+3. In **Find skills**, enter `aws-systems-manager`, or filter by AWS service **AWS Systems Manager**.
+4. Choose **Details** and check that the agent types listed are **On-demand**, **Incident Triage**, **Incident RCA**, **Incident Mitigation**, **Evaluation**, and **Code Change Risk Analysis**.
+5. Optional: to add the skill without activating it, choose the dropdown arrow next to **Add to agent space** and set **Status** to **Inactive**.
+6. Choose **Add to agent space**. When the button shows **Installed**, choose **View in Skills**.
+
+Catalog skills don't update automatically. To get a newer version, choose **Sync** on the skill's row. Your operator role needs the `AIDevOpsOperatorAppAccessPolicy` AWS managed policy, or the catalog and asset actions listed in [Skills Catalog](https://docs.aws.amazon.com/devopsagent/latest/userguide/devops-agent-skills-skills-catalog.html).
+
+### Option B: Upload as a zip file (customizable)
+
+Use this option to change the skill, for example to add your organization's runbooks to `references/automation/catalog/runbook-catalog.md`, or to choose different agent types.
+
+1. Clone the repository, make your changes under `skills/aws-systems-manager/`, and build the zip from `skills/`. Delete any old archive first so removed files don't linger in it:
 
    ```bash
-   cd skills
-   zip -r aws-systems-manager.zip aws-systems-manager/ -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' '*/CHANGELOG.md' '*/evals/*'
+   git clone https://github.com/aws/tools-for-devops-agent.git
+   cd tools-for-devops-agent/skills
+   rm -f aws-systems-manager.zip
+   zip -r aws-systems-manager.zip aws-systems-manager/ \
+     -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' \
+        '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' \
+     -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' \
+        '*/CHANGELOG.md' '*/evals/*'
+   unzip -l aws-systems-manager.zip | tail -1   # expect 32 files
    ```
 
-2. In the AWS Ops Agent web app, navigate to the **Skills** page.
-3. Click **Add skill** → **Upload skill**.
-4. Drag and drop the zip file.
-5. Select the agent types: **Chat tasks**, **Incident triage**, **Incident RCA**, **Incident mitigation**, **Prevention** and **Release readiness review**.
-6. Click **Upload**.
+2. Check that the zip has this structure:
 
-**Option C: Upload via the Asset API**
+   ```text
+   aws-systems-manager.zip
+   └── aws-systems-manager/
+       ├── SKILL.md                          # required: frontmatter with name and description
+       └── references/
+           └── automation/
+               ├── execution-multi-account.md
+               ├── execution-results.md
+               ├── execution.md
+               ├── hardening-detection-rules.md
+               ├── hardening-fix-patterns.md
+               ├── hardening-report-template.md
+               ├── hardening.md
+               ├── runbook-discovery.md
+               └── catalog/
+                   └── ... 23 files
+   ```
 
-Use the AWS Ops Agent Asset API to manage the skill programmatically. Assign it to the `CHAT`, `INCIDENT_TRIAGE`, `INCIDENT_RCA`, `INCIDENT_MITIGATION`, `PREVENTION` and `RELEASE_READINESS_REVIEW` agent types. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html#managing-a-skill-end-to-end).
+   The zip leaves out `evals/`, `.skilleval.yaml`, `CHANGELOG.md`, and `README.md`.
+
+3. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+4. Choose **Add skill**, and then choose **Upload skill**.
+5. Drag and drop `aws-systems-manager.zip`, or browse to it.
+6. For **Agent Type**, clear **Generic** and select **On-demand**, **Incident Triage**, **Incident RCA**, **Incident Mitigation**, **Evaluation**, and **Code Change Risk Analysis**.
+7. Review the validation results, and then choose **Upload**.
+
+If you also added the catalog copy, delete one of them. Agents might use only one of two skills that share a name. For more information, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#uploading-a-skill).
 
 ## How to Use This Skill
 
