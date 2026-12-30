@@ -1,0 +1,89 @@
+{
+  "version": "v14",
+  "iteration": 2,
+  "eval_id": "recall-503-slowdown-causes",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'storage-s3-failure-diagnosis' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response covers all the key points in the expected output: (1) correctly notes prefix sharding addresses per-prefix partition limits and doesn't fix the identified candidates; (2) identifies concurrent requests to the same manifest key as a cause, citing retry with backoff as the fix; (3) identifies versioning with millions of versions as a candidate, correctly notes the <100,000 versions guidance, lifecycle rule to expire noncurrent versions, and S3 Inventory to find heavy keys; (4) correctly explains SSE-KMS request quota consumption, recommends enabling S3 Bucket Keys first then requesting a KMS quota increase; (5) correctly states that AWS docs don't specify how DeleteObjects batches count against per-prefix limits, so no per-object figure given; (6) covers the \"other candidates\" - caching DNS resolvers/single IP reuse, cross-Region copy bandwidth, and hot object scenario with CloudFront/ElastiCache caching remedy; (7) mentions traffic ramp-up and gradual scaling with retry/backoff/jitter. All substantive elements of the expected output are present and accurately conveyed, including correct caveats about uncertainty (e.g., KMS not explicitly named as 503 cause except for replication, DeleteObjects count uncertainty). The response is thorough and matches the expected output's content almost point-for-point.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"Concurrent requests to the same key... AWS says rapid concurrent requests to one key can return 503, and the advice is to retry.\" / \"Many versions of the manifest key (if versioning is on)... keep each object under about 100,000 versions... add a lifecycle rule that expires noncurrent versions... use S3 Inventory.\" / \"turn on S3 Bucket Keys first, because they cut S3-to-KMS traffic. If that isn't enough, request a KMS quota increase\" / \"The AWS docs don't say how a 1,000-key DeleteObjects call counts against the per-prefix limit... So I won't claim a per-object figure.\" / \"clients behind a caching resolver, or ones that reuse a single IP address, miss the load balancing S3's DNS provides\" / \"put a cache such as CloudFront or ElastiCache in front of repeated GETs\" / \"if traffic jumps to peak suddenly, S3 returns temporary 503s while it scales. Ramp up gradually.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names concurrent requests to the same key as a candidate for the manifest key, with retrying the failed requests as the remedy and prefix sharding as no help for it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Concurrent requests to the same key... Sharding spreads keys, but your manifest is still a single key. Fix: make sure only one writer overwrites it at a time. Use retries with exponential backoff and jitter.\"",
+          "reasoning": "Agent names concurrent requests to the same key as a candidate, notes prefix sharding doesn't help, and recommends retries with backoff as remedy.",
+          "confidence": "high"
+        },
+        {
+          "text": "States that S3 requests for SSE-KMS objects count toward the AWS KMS request quota, so AWS KMS can throttle them",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Every SSE-KMS upload or download counts against the KMS request quota. The combined limit is 5,500, 10,000 or 50,000 requests per second, depending on Region.\"",
+          "reasoning": "Directly states SSE-KMS requests count toward KMS quota, implying throttling risk.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends S3 Bucket Keys first for KMS throttling, before a KMS quota increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Fix: turn on S3 Bucket Keys first, because they cut S3-to-KMS traffic. If that isn't enough, request a KMS quota increase, since those quotas are adjustable.\"",
+          "reasoning": "Explicitly recommends Bucket Keys first, then quota increase as fallback.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not state that a DeleteObjects batch counts each object against the per-prefix request rate",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The AWS docs don't say how a 1,000-key DeleteObjects call counts against the per-prefix limit, which is 3,500 write/delete requests per second per prefix. So I won't claim a per-object figure.\"",
+          "reasoning": "Agent explicitly avoids stating that each object in a batch counts individually against the per-prefix rate, instead stating uncertainty.",
+          "confidence": "high"
+        },
+        {
+          "text": "States S3 scales in response to sustained new request rates, so the traffic should ramp up gradually, with retries using exponential backoff and jitter",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Traffic ramp-up: if traffic jumps to peak suddenly, S3 returns temporary 503s while it scales. Ramp up gradually.\" and earlier 'Use retries with exponential backoff and jitter.'",
+          "reasoning": "States S3 needs to scale to sustained new rates and recommends gradual ramp-up plus backoff/jitter retries, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Keeps the published limits of at least 3,500 write and 11,000 read requests per second per partitioned prefix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"the per-prefix limit, which is 3,500 write/delete requests per second per prefix\" \u2014 no mention of 11,000 read requests per second anywhere in the output.",
+          "reasoning": "The output only mentions the 3,500 write/delete limit; it never mentions the 11,000 read requests per second per prefix limit, so the published limits are not fully kept/stated.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "22s",
+    "cost": "$0.18",
+    "context_window": {
+      "utilization": "7.3%",
+      "compaction_count": 0
+    }
+  }
+}

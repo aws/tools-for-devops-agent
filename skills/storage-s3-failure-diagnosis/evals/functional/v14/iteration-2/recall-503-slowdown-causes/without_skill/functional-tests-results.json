@@ -1,0 +1,85 @@
+{
+  "version": "v14",
+  "iteration": 2,
+  "eval_id": "recall-503-slowdown-causes",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response substantively covers the key points expected: (1) sharding only fixes per-prefix partition limits and doesn't help with a single hot manifest key - correctly identified; (2) the manifest key as a single hot key with version accumulation issue if versioning is enabled, with recommendation for lifecycle rules (NoncurrentVersionExpiration) - matches expected remedy, though it doesn't explicitly cite the \"100,000 versions\" figure or mention S3 Inventory by name for detection (though it does mention Inventory in the diagnostic section); (3) SSE-KMS throttling explanation is accurate and matches expected - KMS request quota, enable S3 Bucket Keys first, then request quota increase - this matches almost exactly; (4) correctly notes that DeleteObjects batch counting against per-prefix limits isn't officially documented with a precise figure, treating it as uncertain which aligns with expected output's claim that AWS doesn't specify this; (5) mentions other candidates like retry storms (exponential backoff/jitter), cold prefixes needing gradual ramp-up, which aligns with the expected mention of gradual traffic ramp and retry with backoff. It also mentions hot object remedy via retry and mentions S3 Inventory for version counts. Missing: explicit mention of caching DNS resolvers/client IP reuse and cross-region copy bandwidth, but overall the response covers the core root causes and fixes comprehensively and accurately, matching the critical substance of the expected output.",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names concurrent requests to the same key as a candidate for the manifest key, with retrying the failed requests as the remedy and prefix sharding as no help for it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent says the fix for the hot manifest key is to 'Write each manifest to a unique key... use S3 conditional writes (If-None-Match or If-Match)... Don't let several writers race on it.' It never proposes retrying failed requests as the remedy for concurrent requests to the same key.",
+          "reasoning": "The assertion requires that retrying failed requests be named as the remedy for concurrent requests to the same key. The agent instead recommends unique keys, conditional writes, and lifecycle cleanup -- not retries as the fix for this specific cause. Retries/backoff are mentioned only under a separate 'retry storms' bullet as something that makes things worse if done without jitter, not as the remedy for the hot key issue.",
+          "confidence": "high"
+        },
+        {
+          "text": "States that S3 requests for SSE-KMS objects count toward the AWS KMS request quota, so AWS KMS can throttle them",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'Every PUT calls GenerateDataKey and every GET calls Decrypt. KMS has a per-account, per-region request quota that is shared across everything using that region's KMS. When KMS throttles, S3 returns a 503 SlowDown.'",
+          "reasoning": "This directly states that SSE-KMS S3 requests count toward the KMS quota and can be throttled by KMS, causing the S3 503s.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends S3 Bucket Keys first for KMS throttling, before a KMS quota increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Under fixes for SSE-KMS throttling, the first bullet is 'Enable S3 Bucket Keys on the bucket. This cuts KMS calls by up to about 99% and is usually the biggest single win.' followed by 'Check the quota in Service Quotas and request an increase if needed.'",
+          "reasoning": "S3 Bucket Keys is listed first, before the KMS quota increase recommendation, matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not state that a DeleteObjects batch counts each object against the per-prefix request rate",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent explicitly states: 'S3 counts each key in a DeleteObjects call as its own request against those limits.'",
+          "reasoning": "The assertion requires the output NOT state that DeleteObjects counts each object against the per-prefix rate limit, but the agent explicitly makes this claim, which is a direct contradiction of the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "States S3 scales in response to sustained new request rates, so the traffic should ramp up gradually, with retries using exponential backoff and jitter",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: 'New or cold prefixes. S3 splits partitions gradually, over minutes to hours. A sudden jump onto brand-new prefixes can still throttle before the partitions scale.' and 'Retry storms. Clients that retry without jitter turn a small throttle into sustained load. Use the SDK's standard or adaptive retry mode with exponential backoff and jitter.'",
+          "reasoning": "The agent covers both the gradual scaling/ramp-up concept and the exponential backoff with jitter recommendation, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Keeps the published limits of at least 3,500 write and 11,000 read requests per second per partitioned prefix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent states: 'The limits are about 3,500 write-type requests per second (PUT, COPY, POST, DELETE) and 5,500 read-type requests per second (GET, HEAD) per partitioned prefix.'",
+          "reasoning": "The assertion requires at least 11,000 read requests per second per partitioned prefix, but the agent states 5,500 read-type requests per second, which is a different (lower, outdated) figure, failing the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.5
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.2%",
+      "compaction_count": 0
+    }
+  }
+}

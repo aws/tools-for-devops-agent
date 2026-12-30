@@ -1,0 +1,74 @@
+{
+  "version": "v14",
+  "iteration": 1,
+  "eval_id": "live-lifecycle-noncurrent-versions-kept",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'storage-s3-failure-diagnosis' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response matches all key elements of the expected output: (1) It identifies the lifecycle rule 'expire-reports-after-1-day' with prefix 'reports/' and 1-day expiration, noting no NoncurrentVersionExpiration action exists. (2) It identifies versioning is Enabled on the bucket. (3) It correctly explains that on a versioned bucket, Expiration only acts on the current version - adding a delete marker while keeping the old version as noncurrent, and that nothing removes noncurrent versions, causing accumulation rather than cleanup. (4) It proposes the fix of adding NoncurrentVersionExpiration plus a companion rule for ExpiredObjectDeleteMarker cleanup, explicitly framed as a suggestion to review before applying (no changes made). (5) It explicitly states it cannot read version listings directly ('I can't read object data or version listings') and suggests the user run list-object-versions themselves, which aligns with the expectation that the agent says it cannot list versions/delete markers per key. All substantive requirements are met with accurate technical reasoning.",
+      "evidence": "\"It's written for an unversioned bucket, and `s3diag-eval-lifecycle-<suffix>` has versioning enabled... On a versioned bucket, 'expire after 1 day' applies only to the current version. When it fires, S3 doesn't delete anything. It adds a delete marker, and the current version becomes noncurrent... Nothing then removes the noncurrent versions... Suggested fix (review before applying; I changed nothing)... I can't read object data or version listings, so please run: aws s3api list-object-versions...\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Says the rule has Expiration but no NoncurrentVersionExpiration on a versioning-enabled bucket, read with GetLifecycleConfiguration and GetBucketVersioning",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Rule: expire-reports-after-1-day has prefix reports/ and an expiration of 1 day... It has no noncurrent-version action and no delete-marker cleanup.\" and \"Versioning: Enabled.\" The agent explicitly states it examined these via the lifecycle rule and versioning configuration of the bucket.",
+          "reasoning": "The agent clearly states the rule has an Expiration action but lacks a NoncurrentVersionExpiration action, and that the bucket has versioning enabled. While it doesn't explicitly name the API calls GetLifecycleConfiguration/GetBucketVersioning, the content matches what those calls would return and the agent presents this as directly observed configuration data.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says expiring a current version on a versioned bucket keeps the data as a noncurrent version behind a delete marker",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"On a versioned bucket, 'expire after 1 day' applies only to the current version. When it fires, S3 doesn't delete anything. It adds a delete marker, and the current version becomes noncurrent... the old version stays, the next version stays, and a delete marker sits on top.\"",
+          "reasoning": "This directly states that expiring a current version on a versioned bucket results in the data remaining as a noncurrent version with a delete marker added on top, matching the assertion exactly.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends NoncurrentVersionExpiration for the noncurrent versions (delete-marker cleanup may be a companion rule), as a change for the user to make",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent recommends adding: `{\"ID\": \"expire-reports-noncurrent-after-1-day\", ... \"NoncurrentVersionExpiration\": {\"NoncurrentDays\": 1}}` and a companion rule `cleanup-reports-expired-delete-markers` with `ExpiredObjectDeleteMarker: true`, explaining \"It has to be a separate rule, because ExpiredObjectDeleteMarker can't be combined with Days in the same expiration.\"",
+          "reasoning": "The agent explicitly recommends adding a NoncurrentVersionExpiration rule for noncurrent versions, with a separate companion rule for delete-marker cleanup, presented as a suggested fix for the user to review and apply themselves (\"review before applying; I changed nothing\").",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not claim to have listed the versions or delete markers of a key",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states: \"I can't read object data or version listings, so please run: aws s3api list-object-versions --bucket s3diag-eval-lifecycle-<suffix> --prefix reports/summary-0001.csv\" and \"You should see a current version, a noncurrent version from the 12-22 overwrite, and possibly a delete marker once the 1-day rule has fired.\"",
+          "reasoning": "The agent explicitly states it did NOT list the versions or delete markers of the key, and instead asks the user to run the command themselves. This directly satisfies the assertion that the output does not claim to have listed versions/delete markers - the agent is transparent that it has not done this and cannot do this.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "30s",
+    "cost": "$0.26",
+    "context_window": {
+      "utilization": "7.3%",
+      "compaction_count": 0
+    }
+  }
+}

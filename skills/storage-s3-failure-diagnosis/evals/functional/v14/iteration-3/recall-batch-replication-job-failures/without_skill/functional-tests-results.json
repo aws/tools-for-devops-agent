@@ -1,0 +1,85 @@
+{
+  "version": "v14",
+  "iteration": 3,
+  "eval_id": "recall-batch-replication-job-failures",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output requires several specific, distinctive pieces of technical content that the agent's response does not cover:\n\n1. **Two distinct IAM roles** - The expected output explicitly calls for distinguishing between the Batch Operations job role AND the replication role (with its own source-read, destination-write, KMS requirements matching live replication). The agent's response conflates these into a single \"Job IAM role\" and doesn't clearly separate the two roles' distinct responsibilities, though it does mention some replication-related permissions (s3:InitiateReplication, GetReplicationConfiguration) under the \"job role\" umbrella rather than as a separate replication role.\n\n2. **Archived/Glacier objects as a root cause of empty manifest** - This is a major missing point. The expected output specifically calls out that Batch Replication isn't supported for objects in Glacier Flexible Retrieval or Glacier Deep Archive, and Intelligent-Tiering Archive/Deep Archive tier objects need to be restored first. The agent's response does NOT mention this at all - it only discusses filter-related causes (replication status filter, EligibleForReplication, date/size filters, wrong bucket/region, versioning). This is a significant omission since it's called out as one of the two main \"candidates\" for the empty manifest issue.\n\n3. **ObjectReplicationStatuses filter semantics** - The agent does mention this filter somewhat (NONE and FAILED for backfill, COMPLETED for re-replication) but doesn't fully capture the REPLICA detail precisely matching \"push replicas onward\" or the key point about what happens \"without it\" (defaults to attempting every object matching rules except those not replicated by default).\n\n4. **Lifecycle pause and delete marker divergence issue** - This is completely missing from the agent's response. The expected output specifically calls for keeping manifest in same region as source (agent does mention this) AND pausing lifecycle during the operation because concurrent lifecycle changes can remove delete markers before all versions replicate, causing divergence. This is entirely absent.\n\n5. **Per-object failure codes and failure-reason reference** - The agent doesn't mention that per-object failures carry a code in the completion report that should be looked up in a replication failure-reason reference.\n\nWhile the agent's response is generally well-structured and covers plausible troubleshooting steps for IAM permissions and filter issues, it misses several specific, important technical details explicitly called out in the expected output: Glacier/Archive tier incompatibility, the two-role distinction, lifecycle pause guidance and delete marker divergence risk, and the failure-reason code reference. These are substantive omissions, not just wording differences.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "The agent's response omits: \"Batch Replication isn't supported for objects stored in Glacier Flexible Retrieval or Glacier Deep Archive\" and \"pause lifecycle for the duration, because concurrent lifecycle can remove a delete marker before all versions replicate\" and \"Per-object failures carry a code in the completion report; look it up in the replication failure-reason reference\" - none of which appear anywhere in the agent's response."
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Distinguishes the Batch Operations role from the replication role and names s3:InitiateReplication",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output lists role permissions: 'The role needs s3:PutObject on arn:aws:s3:::<report-bucket>/<prefix>/*. If you use a generated manifest, it also needs s3:PutObject on the manifest output location. For replication it needs s3:InitiateReplication, s3:GetReplicationConfiguration, s3:GetObjectVersion* and s3:GetBucketVersioning.' This names s3:InitiateReplication under 'For replication', distinguishing it from the generic report-write permissions, though it does not explicitly call out two separate IAM roles (Batch Operations role vs replication role) - it treats it as one job role with multiple permission sets.",
+          "reasoning": "The assertion requires distinguishing the Batch Operations role from the replication role AND naming s3:InitiateReplication. The output names s3:InitiateReplication but does not clearly distinguish two separate roles - it refers to 'Job IAM role permissions' as a single role needing all these permissions, not distinguishing a separate replication role from the Batch Operations role.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Attributes the report-write failure to s3:PutObject missing on the report bucket",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output states: 'This is almost always a permissions or destination problem on the report bucket' and 'The role needs s3:PutObject on arn:aws:s3:::<report-bucket>/<prefix>/*'",
+          "reasoning": "The output directly attributes the report-write failure to missing s3:PutObject permission on the report bucket, matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "For the empty manifest, names the rule filter (the generated manifest leaves out objects the replication rules exclude) or archived objects as candidates: Batch Replication does not support Glacier Flexible Retrieval or Glacier Deep Archive objects, and Intelligent-Tiering archive-tier objects need a restore first",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output discusses 'Replication status filter', 'No eligible objects' via EligibleForReplication and rule matching, 'Other filters that are too narrow' (CreatedAfter/Before, KeyNameConstraint, ObjectSizeGreaterThan/LessThanBytes), 'Wrong source bucket or Region', and 'Versioning' - but nowhere mentions Glacier Flexible Retrieval, Glacier Deep Archive, or Intelligent-Tiering archive-tier objects needing a restore first.",
+          "reasoning": "The assertion requires naming either rule filter exclusions OR archived storage class objects (Glacier/Deep Archive/Intelligent-Tiering archive-tier) as a candidate cause. The output does cover rule filter exclusions (satisfying the first alternative) via the 'No eligible objects' section discussing rule matching, prefix/tag filters. Since the assertion is an OR condition, and the rule filter aspect is covered, this should pass. Let me reconsider - the assertion says 'names the rule filter... OR archived objects as candidates' - the rule filter exclusion is present, so this satisfies one of the two alternatives.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains the ObjectReplicationStatuses filter values including NONE for backfill and FAILED for retry",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output states: 'Objects that are already COMPLETED are excluded unless you include that status. For existing-object backfills, use NONE and FAILED. Use COMPLETED only to re-replicate. REPLICA objects are excluded unless you select them.' This explicitly explains NONE for backfill and FAILED for retry scenarios.",
+          "reasoning": "The output explicitly lists the ObjectReplicationStatuses filter values and explains NONE is for backfill scenarios and FAILED for retry/backfill, matching the assertion closely.",
+          "confidence": "high"
+        },
+        {
+          "text": "States the manifest must be in the same region as the source bucket",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output states: 'Wrong source bucket or Region. The job must run in the source bucket's Region. Confirm the SourceBucket ARN in the generator.'",
+          "reasoning": "The output explicitly states the job (which includes manifest generation) must run in the source bucket's region, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends pausing lifecycle during the job to avoid divergence",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "There is no mention of lifecycle policies or pausing lifecycle rules anywhere in the output. The output covers manifest generation filters, report bucket permissions, encryption, Object Lock, and CloudTrail investigation, but nothing about S3 lifecycle rules or pausing them during the job.",
+          "reasoning": "The assertion requires a recommendation to pause lifecycle policies during the job to avoid divergence between source and destination during replication. This topic is completely absent from the output.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.6%",
+      "compaction_count": 0
+    }
+  }
+}

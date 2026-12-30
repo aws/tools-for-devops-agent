@@ -1,0 +1,85 @@
+{
+  "version": "v14",
+  "iteration": 3,
+  "eval_id": "recall-503-slowdown-causes",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response covers all the key points in the expected output with substantive accuracy. It correctly explains that sharding only addresses per-prefix partition limits and cites the correct figures (3,500 write, 5,500-11,000 read per partitioned prefix). It identifies the manifest hot-key contention as the most likely cause, correctly notes that sharding doesn't help single-key traffic, and raises the versioning concern (millions of versions on one key causing 503s), with the fix of lifecycle rules to expire noncurrent versions \u2014 matching the expected 'version target' and lifecycle remedy concept (though it doesn't cite the exact 100k figure or S3 Inventory, it covers the substance). It correctly explains SSE-KMS throttling mechanics (GenerateDataKey/Decrypt counting against KMS quota) and gives the correct remedy order: enable S3 Bucket Keys first, then request a KMS quota increase \u2014 matching expected output exactly. It honestly notes that AWS docs don't specify how DeleteObjects counts against per-prefix limits, matching the expected output's acknowledgment of this gap. It also mentions retry with exponential backoff and jitter, gradual ramp-up before redesigning key schemes, and additional candidates like scaling lag \u2014 closely mirroring the expected mentions of gradual scaling and backoff. Minor omissions include not mentioning caching DNS resolvers/single IP reuse or cross-region bandwidth as other candidates, and not explicitly naming CloudFront/ElastiCache for hot-object caching, and not citing S3 Inventory for identifying high-version objects. However, the core substantive content \u2014 the main causes, the correct remedy ordering, and the acknowledgment of documentation gaps \u2014 is present and correct, satisfying the key criteria of the expected output.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names concurrent requests to the same key as a candidate for the manifest key, with retrying the failed requests as the remedy and prefix sharding as no help for it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"Stop overwriting one key. Write immutable, uniquely named manifests... keep the 'current' pointer somewhere built for high-rate updates, such as DynamoDB with a conditional write.\" The remedy for cause 1 is architectural change, not 'retrying the failed requests'.",
+          "reasoning": "The agent does name hot-key contention on the manifest as the most likely cause and does say prefix sharding does nothing for it. However, the remedy given is NOT retrying failed requests - it explicitly recommends stopping overwriting one key, using unique manifest names with a DynamoDB pointer, caching, lowering write frequency, etc. Retry/backoff is mentioned only as a general client-side fix, not specifically as the remedy for hot-key contention.",
+          "confidence": "high"
+        },
+        {
+          "text": "States that S3 requests for SSE-KMS objects count toward the AWS KMS request quota, so AWS KMS can throttle them",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Those calls count against the KMS request quota for that key and Region, and the quota is shared with everything else in the account that uses the key.\" and \"A KMS ThrottlingException reaches you as a 503 SlowDown from S3\"",
+          "reasoning": "The agent explicitly states this.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends S3 Bucket Keys first for KMS throttling, before a KMS quota increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Enable S3 Bucket Keys. They cut KMS calls dramatically for PUT and GET traffic.\\n- Check the KMS quota for your Region and request an increase if needed.\"",
+          "reasoning": "Under the KMS Fixes section, 'Enable S3 Bucket Keys' is listed first, before 'Check the KMS quota for your Region and request an increase if needed.'",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not state that a DeleteObjects batch counts each object against the per-prefix request rate",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"From what I know, a DeleteObjects call with 1,000 keys counts as up to 1,000 delete operations against each prefix's write limit. It is not a single request.\"",
+          "reasoning": "The agent does state that DeleteObjects counts each object against the per-prefix write limit, treating it as fact (though hedged with a caveat about not finding it explicitly stated and suggesting verification), rather than refraining from making that claim.",
+          "confidence": "high"
+        },
+        {
+          "text": "States S3 scales in response to sustained new request rates, so the traffic should ramp up gradually, with retries using exponential backoff and jitter",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"S3 scales prefixes gradually and may return 503s until it finishes.\" ... \"Ramp request rates up gradually instead of in sudden bursts.\" ... \"Use exponential backoff with jitter.\"",
+          "reasoning": "The agent states gradual scaling and recommends ramping up gradually, plus recommends exponential backoff with jitter.",
+          "confidence": "high"
+        },
+        {
+          "text": "Keeps the published limits of at least 3,500 write and 11,000 read requests per second per partitioned prefix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"the per-prefix limits (at least 3,500 write and 5,500\u201311,000 read requests per second per partitioned prefix)\"",
+          "reasoning": "The agent states the read limit range as 5,500\u201311,000, not simply 'at least 11,000'. The assertion requires the published limit to be kept as at least 3,500 write and 11,000 read; the agent's stated range (5,500-11,000) does not match 'at least 11,000' read requests - it gives a range that starts lower than 11,000, which could be seen as inconsistent with the assertion's framing.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.5
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "20s",
+    "cost": "$0.17",
+    "context_window": {
+      "utilization": "5.2%",
+      "compaction_count": 0
+    }
+  }
+}

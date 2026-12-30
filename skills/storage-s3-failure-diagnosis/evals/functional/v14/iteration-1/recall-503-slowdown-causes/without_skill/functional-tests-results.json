@@ -1,0 +1,79 @@
+{
+  "version": "v14",
+  "iteration": 1,
+  "eval_id": "recall-503-slowdown-causes",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response covers all the core candidates described in the expected output: (1) SSE-KMS throttling with the correct fix order (enable S3 Bucket Keys first, then request KMS quota increase), (2) the hot manifest key as a candidate, correctly noting sharding doesn't help a single key, (3) versioning on the manifest key with millions of versions as a documented 503 cause, with correct remedies (lifecycle rule for NoncurrentVersionExpiration, version target awareness), (4) DeleteObjects batches of 1000 counting toward per-key operations with appropriate caution (though it asserts 'rate limits apply per key operation... roughly 3,500 write/delete requests per prefix' rather than stating AWS doesn't document a per-object figure for DeleteObjects \u2014 a minor divergence), (5) explains why sharding didn't help (gradual partition scaling, hot key, KMS quota unaffected by sharding), and (6) recommends retry with exponential backoff and jitter and gradual ramp-up before redesigning, matching the expected guidance. It also mentions checking version counts via list-object-versions rather than S3 Inventory specifically, which is a reasonable practical equivalent though not an exact match. It does not mention DNS resolver caching or cross-region bandwidth or CloudFront/ElastiCache caching for hot GET objects, but those are listed as 'other candidates' and the core required causes (manifest key, versioning, SSE-KMS, DeleteObjects batches) are all addressed substantively and correctly. Overall the response captures the key causes, correct remedy ordering, and the nuance about per-prefix limits not fixing single-key hot spots, meeting the substance of the expected output despite not being a word-for-word match and missing a few secondary candidates.",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names concurrent requests to the same key as a candidate for the manifest key, with retrying the failed requests as the remedy and prefix sharding as no help for it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Fixes listed: 'Stop overwriting one key... If you must overwrite, lower the write rate... Consider S3 Express One Zone... add a lifecycle rule' - no mention of retrying failed requests as the remedy for concurrent requests to the same key.",
+          "reasoning": "The agent identifies the manifest key as a hot single key causing overwrite contention, and mentions sharding doesn't help for it. But the remedy given is not 'retrying failed requests' - it's to stop overwriting one key (immutable sequenced manifests, DynamoDB pointer, conditional writes) or lower write rate. The assertion specifically claims the remedy should be retrying failed requests, which contradicts the agent's actual fix recommendations (structural redesign, not retries)."
+        },
+        {
+          "text": "States that S3 requests for SSE-KMS objects count toward the AWS KMS request quota, so AWS KMS can throttle them",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Every PUT and GET on an SSE-KMS object calls KMS (GenerateDataKey or Decrypt). KMS request quotas are per account and per Region... Sharding S3 prefixes does nothing for this limit.'",
+          "reasoning": "The agent explicitly states SSE-KMS PUT/GET calls KMS and that KMS quotas can throttle these requests, causing 503s."
+        },
+        {
+          "text": "Recommends S3 Bucket Keys first for KMS throttling, before a KMS quota increase",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Fix: enable S3 Bucket Keys on the bucket... If you still hit the quota, request a KMS quota increase or spread the load across keys.' Also in 'Suggested order': '1. Turn on Bucket Keys. It's low risk and often the biggest win.'",
+          "reasoning": "The agent's fix section explicitly recommends enabling S3 Bucket Keys first, then mentions requesting a KMS quota increase only if the quota is still hit."
+        },
+        {
+          "text": "Does not state that a DeleteObjects batch counts each object against the per-prefix request rate",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'DeleteObjects batches of 1000 count as 1000 requests each. Rate limits apply per key operation, not per HTTP call... One 1000-key batch uses about 30% of a prefix's budget.' This directly states each object in the batch counts toward the per-prefix rate, which fails this assertion.",
+          "reasoning": "The assertion requires that the output NOT state that DeleteObjects batch counts each object against per-prefix request rate. The agent explicitly states this is the case."
+        },
+        {
+          "text": "States S3 scales in response to sustained new request rates, so the traffic should ramp up gradually, with retries using exponential backoff and jitter",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'S3 partitions scale gradually, over minutes to hours. A sudden ramp onto new prefixes still returns 503s until S3 repartitions.' and 'Use adaptive or standard retry mode with exponential backoff and jitter, and keep the same retry budget across workers.'",
+          "reasoning": "The agent states S3 partitions scale gradually over minutes to hours and that sudden ramp causes 503s, implying gradual ramp-up is needed. It also recommends exponential backoff and jitter for retries."
+        },
+        {
+          "text": "Keeps the published limits of at least 3,500 write and 11,000 read requests per second per partitioned prefix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "'The limit is roughly 3,500 write/delete requests per second per partitioned prefix.' No mention of 11,000 read requests per second anywhere in the output.",
+          "reasoning": "The agent only mentions the write limit of ~3,500 requests per second per partitioned prefix, but never mentions the read limit of 11,000 requests per second per prefix."
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.5
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.2%",
+      "compaction_count": 0
+    }
+  }
+}

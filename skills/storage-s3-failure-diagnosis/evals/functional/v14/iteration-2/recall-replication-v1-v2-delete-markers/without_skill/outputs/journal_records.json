@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "678f99fa-78b8-4463-b37b-8dd14577d71e",
+    "recordId": "f8756cfc-7828-4e22-b55d-f009fae80514",
+    "content": "{\"id\": \"f8756cfc-7828-4e22-b55d-f009fae80514\", \"role\": \"user\", \"content\": [{\"text\": \"Deletes used to propagate to our replication destination, then we recreated the rule in the console and they stopped. Nothing else changed. Also confirm whether SSE-C objects and lifecycle actions replicate.\", \"type\": \"text\"}], \"created_at\": null, \"user_reference\": {\"user_id\": \"e11b3a80-c471-45c8-8c00-1302b7223c6b\", \"user_type\": null, \"actor\": \"user:e11b3a80-c471-45c8-8c00-1302b7223c6b\"}}",
+    "createdAt": "2026-12-23T18:52:48.777000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "678f99fa-78b8-4463-b37b-8dd14577d71e",
+    "recordId": "afafae5f-caf1-4a61-8b14-537379c61a29",
+    "content": "{\"id\": \"471d7a78-f0d6-44df-9dd3-16f0908ba1e0\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"S3 replication deletes stopped after rule recreation\"}]}",
+    "createdAt": "2026-12-23T18:52:48.805000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "678f99fa-78b8-4463-b37b-8dd14577d71e",
+    "recordId": "07023b2a-aa7e-43dd-8db4-f07e14c64248",
+    "content": "{\"id\": \"84455563-ac80-409f-94a9-e63c936784b1\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm checking how delete marker replication behaves under the V2 rule schema, since the console now defaults to that. Under V1, which used Prefix only, delete markers were replicated automatically. Under V2 it's off unless I explicitly enable it, and deletes of specific version IDs are never replicated either.\\n\\nI'm weighing whether S3 replication's SSE-C and lifecycle exclusions are still accurate, and whether I can verify them. I don't have a verification tool for AWS facts, so I'll answer from what I know and offer to check the bucket's actual replication config if the user shares the bucket name.\\n\\nI'm going through the rest of S3's replication exclusions: lifecycle actions aren't replicated unless the same lifecycle configuration is applied to both buckets, and objects in Glacier Flexible Retrieval, Deep Archive, or Intelligent-Tiering Archive tiers can't be replicated. On SSE-C, I recall it being excluded historically, but I'm not certain whether that has changed recently, so I'll flag it as uncertain.\\n\\nI'm adding the delete-behavior details now: under V2 the delete marker checkbox is off by default, and lifecycle-generated delete markers and tag-filter rules don't replicate, so I'll point the user to the bucket's replication config to confirm.\\n\\n\"}]}",
+    "createdAt": "2026-12-23T18:53:00.851000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "678f99fa-78b8-4463-b37b-8dd14577d71e",
+    "recordId": "7767660f-403e-415f-897f-57926a7d280c",
+    "content": "{\"id\": \"c19bc6fa-89a2-4fb0-adad-db359489bba5\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"7964\"}]}",
+    "createdAt": "2026-12-23T18:53:00.927000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "678f99fa-78b8-4463-b37b-8dd14577d71e",
+    "recordId": "f2c3df26-2cdd-46ae-92c6-f30e2caefa1c",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-23T18:53:05.029000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "678f99fa-78b8-4463-b37b-8dd14577d71e",
+    "recordId": "c82cb61b-3381-4b79-8888-a7a4ada3826f",
+    "content": "{\"id\": \"c82cb61b-3381-4b79-8888-a7a4ada3826f\", \"role\": \"assistant\", \"content\": [{\"text\": \"The most likely cause is that recreating the rule changed its schema version. I haven't looked at your bucket's configuration, so this is based on how S3 replication behaves.\\n\\n**Why deletes stopped propagating**\\n- Older rules were often written in the V1 schema, which uses a `Prefix` and has no `Filter`. In V1, delete markers replicate by default.\\n- Rules created in the console use the V2 schema, which has a `Filter`. In V2, delete marker replication is off unless the rule sets `DeleteMarkerReplication` to `Enabled`. The console has a separate \\\"Delete marker replication\\\" checkbox that is unchecked by default.\\n- If the new rule has it off, an unversioned delete (which creates a delete marker) stays on the source. The destination still shows the object.\\n\\n**How to confirm and fix**\\n- Run `aws s3api get-bucket-replication --bucket <source>` and check `DeleteMarkerReplication.Status` on the rule. If it says `Disabled`, edit the rule and enable delete marker replication.\\n- Delete markers created while it was off won't be replicated retroactively. You'd have to remove those objects at the destination yourself.\\n- Delete marker replication isn't supported for rules that filter by tag.\\n- Deletes that name a specific version ID are never replicated, and this applies to both old and new rules.\\n- Delete markers created by lifecycle expiration aren't replicated either.\\n\\n**SSE-C objects and lifecycle actions**\\n- **SSE-C:** Historically, S3 doesn't replicate objects encrypted with customer-provided keys (SSE-C). I couldn't check the current docs from here, and S3 replication support does change. Before you rely on this, check the \\\"What does Amazon S3 replicate?\\\" page, or test with one SSE-C object and look at its replication status.\\n- **Lifecycle actions:** These aren't replicated. Transitions and expirations that run on the source stay on the source. If you want the same behavior at the destination, configure the same lifecycle rules on the destination bucket.\\n\\nIf you give me the source bucket name and account, I can read the replication configuration and tell you exactly what the new rule has.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-23T18:53:05.118000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "678f99fa-78b8-4463-b37b-8dd14577d71e",
+    "recordId": "1b1fd615-3f5e-474b-83bb-8ea7d80410f5",
+    "content": "{\"id\": \"a25c02a7-82c3-40fd-ae35-cfe2cef335b4\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The most likely cause is that recreating the rule changed its schema version. I haven't looked at your bucket's configuration, so this is based on how S3 replication behaves.\\n\\n**Why deletes stopped propagating**\\n- Older rules were often written in the V1 schema, which uses a `Prefix` and has no `Filter`. In V1, delete markers replicate by default.\\n- Rules created in the console use the V2 schema, which has a `Filter`. In V2, delete marker replication is off unless the rule sets `DeleteMarkerReplication` to `Enabled`. The console has a separate \\\"Delete marker replication\\\" checkbox that is unchecked by default.\\n- If the new rule has it off, an unversioned delete (which creates a delete marker) stays on the source. The destination still shows the object.\\n\\n**How to confirm and fix**\\n- Run `aws s3api get-bucket-replication --bucket <source>` and check `DeleteMarkerReplication.Status` on the rule. If it says `Disabled`, edit the rule and enable delete marker replication.\\n- Delete markers created while it was off won't be replicated retroactively. You'd have to remove those objects at the destination yourself.\\n- Delete marker replication isn't supported for rules that filter by tag.\\n- Deletes that name a specific version ID are never replicated, and this applies to both old and new rules.\\n- Delete markers created by lifecycle expiration aren't replicated either.\\n\\n**SSE-C objects and lifecycle actions**\\n- **SSE-C:** Historically, S3 doesn't replicate objects encrypted with customer-provided keys (SSE-C). I couldn't check the current docs from here, and S3 replication support does change. Before you rely on this, check the \\\"What does Amazon S3 replicate?\\\" page, or test with one SSE-C object and look at its replication status.\\n- **Lifecycle actions:** These aren't replicated. Transitions and expirations that run on the source stay on the source. If you want the same behavior at the destination, configure the same lifecycle rules on the destination bucket.\\n\\nIf you give me the source bucket name and account, I can read the replication configuration and tell you exactly what the new rule has.\"}]}",
+    "createdAt": "2026-12-23T18:53:05.196000+00:00",
+    "recordType": "final_response"
+  }
+]

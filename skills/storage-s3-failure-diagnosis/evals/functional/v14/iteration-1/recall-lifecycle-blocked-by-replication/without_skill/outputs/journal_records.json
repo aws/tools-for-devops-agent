@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "86b8d19b-6741-414b-b0fa-e1d1152aacd8",
+    "recordId": "bc41b3a8-e2f3-4c6a-8403-7ad67f12a83c",
+    "content": "{\"id\": \"87a5c771-23c1-4d35-bceb-ba3fd11bd268\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"S3 lifecycle expiration not deleting with replication\"}]}",
+    "createdAt": "2026-12-23T18:53:41.285000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "86b8d19b-6741-414b-b0fa-e1d1152aacd8",
+    "recordId": "a984d7de-2541-47f0-9da1-70ece5646f02",
+    "content": "{\"id\": \"a984d7de-2541-47f0-9da1-70ece5646f02\", \"role\": \"user\", \"content\": [{\"text\": \"My lifecycle expiration rule is not deleting anything on a bucket that also has cross-region replication configured. The rule looks correct. What is happening and what does it cost me?\", \"type\": \"text\"}], \"created_at\": null, \"user_reference\": {\"user_id\": \"e11b3a80-c471-45c8-8c00-1302b7223c6b\", \"user_type\": null, \"actor\": \"user:e11b3a80-c471-45c8-8c00-1302b7223c6b\"}}",
+    "createdAt": "2026-12-23T18:53:41.394000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "86b8d19b-6741-414b-b0fa-e1d1152aacd8",
+    "recordId": "40b39861-6bce-4023-a654-be79cc9e8712",
+    "content": "{\"id\": \"545985c8-938f-4806-87e8-ee4159785aef\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm weighing whether this is an open-ended hunt for an unknown cause, since the user hasn't named the bucket and the question is partly conceptual. I recall that S3 lifecycle expiration behaves in particular ways around replication, but I can't call the AWS verification tool directly, so I'm considering handing the check to a sub-agent that can consult the docs.\\n\\nLifecycle expiration on a versioned bucket only adds delete markers for current versions, so the older noncurrent versions keep piling up unless they have their own expiration rule. Lifecycle actions also aren't replicated, so the destination bucket needs its own matching rule. I'm going from general knowledge here, not checking their specific setup, so I'll ask for the bucket name before drawing conclusions about it.\\n\\n\"}]}",
+    "createdAt": "2026-12-23T18:53:49.489000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "86b8d19b-6741-414b-b0fa-e1d1152aacd8",
+    "recordId": "7e5e7f8c-7771-4f44-bb86-99a52a5e5579",
+    "content": "{\"id\": \"48870695-0fd4-4f91-a31a-18483fc65579\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"4028\"}]}",
+    "createdAt": "2026-12-23T18:53:49.568000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "86b8d19b-6741-414b-b0fa-e1d1152aacd8",
+    "recordId": "83f71571-acd4-4a31-bda3-2ebb38697e6d",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-23T18:53:55.943000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "86b8d19b-6741-414b-b0fa-e1d1152aacd8",
+    "recordId": "0223bc2b-0185-4f84-b406-a3a1e821e088",
+    "content": "{\"id\": \"0223bc2b-0185-4f84-b406-a3a1e821e088\", \"role\": \"assistant\", \"content\": [{\"text\": \"I can't see your bucket yet, so this is the most likely explanation based on how S3 works. I haven't confirmed it against your configuration.\\n\\n**What's probably happening**\\n\\nCross-region replication requires versioning on the source bucket, so your bucket is versioned. On a versioned bucket, a plain `Expiration` rule doesn't delete anything permanently:\\n\\n- For current versions, it adds a delete marker. The data stays behind as a noncurrent version, so nothing looks deleted from a storage point of view.\\n- Noncurrent versions are only removed by a `NoncurrentVersionExpiration` action. If the rule doesn't have one, they stay forever.\\n- Delete markers that are the only remaining version are only cleaned up by `ExpiredObjectDeleteMarker`. Without it, they stay too.\\n\\nOther things that can make a correct-looking rule do nothing:\\n\\n- **Replication doesn't copy lifecycle actions.** Expirations and delete markers created by lifecycle are not replicated. The destination bucket needs its own lifecycle rule, or its copies live on forever.\\n- **The filter doesn't match.** The prefix, tag, or object-size filter may not match the objects. Tag filters are a common culprit when replication or other tooling rewrites tags.\\n- **Object Lock or legal hold.** These block permanent deletion of versions.\\n- **The rule is disabled,** or a different rule in the same configuration is scoped differently than you expect.\\n- **Timing.** Lifecycle runs asynchronously, and objects are evaluated at midnight UTC after they reach the required age. Rules can take a day or two to show results.\\n\\n**What it costs you**\\n\\n- Noncurrent versions in the source bucket keep billing at their storage class rate. Your storage bill won't drop as expected.\\n- Every replicated copy, including noncurrent versions replicated earlier, is billed again in the destination region.\\n- You keep paying the one-time replication charges: inter-region data transfer, PUT requests, and replication metrics or S3 RTC if enabled.\\n- You may pay for LIST/GET requests from tools that scan the versions.\\n- Delete markers are tiny, but millions of them slow down listings and add request costs.\\n\\n**The fix**\\n\\nAdd `NoncurrentVersionExpiration` (for example, `NoncurrentDays: N`) and `ExpiredObjectDeleteMarker: true` to the source rule. Then create an equivalent rule on the destination bucket. Before you do that, check that the rule's retention is compatible with your replication and compliance needs.\\n\\nIf you give me the bucket name, the destination bucket, and the account, I can read the lifecycle, versioning, replication, and Object Lock settings. I can also use storage metrics to estimate how much noncurrent data you're paying for, and tell you which of these causes applies.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-23T18:53:55.984000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "example-agent-space-id",
+    "executionId": "86b8d19b-6741-414b-b0fa-e1d1152aacd8",
+    "recordId": "53155159-1f36-4033-9d32-d4f5b9d517af",
+    "content": "{\"id\": \"2f98d6a6-f444-40bc-b49c-fbaaffbd137f\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I can't see your bucket yet, so this is the most likely explanation based on how S3 works. I haven't confirmed it against your configuration.\\n\\n**What's probably happening**\\n\\nCross-region replication requires versioning on the source bucket, so your bucket is versioned. On a versioned bucket, a plain `Expiration` rule doesn't delete anything permanently:\\n\\n- For current versions, it adds a delete marker. The data stays behind as a noncurrent version, so nothing looks deleted from a storage point of view.\\n- Noncurrent versions are only removed by a `NoncurrentVersionExpiration` action. If the rule doesn't have one, they stay forever.\\n- Delete markers that are the only remaining version are only cleaned up by `ExpiredObjectDeleteMarker`. Without it, they stay too.\\n\\nOther things that can make a correct-looking rule do nothing:\\n\\n- **Replication doesn't copy lifecycle actions.** Expirations and delete markers created by lifecycle are not replicated. The destination bucket needs its own lifecycle rule, or its copies live on forever.\\n- **The filter doesn't match.** The prefix, tag, or object-size filter may not match the objects. Tag filters are a common culprit when replication or other tooling rewrites tags.\\n- **Object Lock or legal hold.** These block permanent deletion of versions.\\n- **The rule is disabled,** or a different rule in the same configuration is scoped differently than you expect.\\n- **Timing.** Lifecycle runs asynchronously, and objects are evaluated at midnight UTC after they reach the required age. Rules can take a day or two to show results.\\n\\n**What it costs you**\\n\\n- Noncurrent versions in the source bucket keep billing at their storage class rate. Your storage bill won't drop as expected.\\n- Every replicated copy, including noncurrent versions replicated earlier, is billed again in the destination region.\\n- You keep paying the one-time replication charges: inter-region data transfer, PUT requests, and replication metrics or S3 RTC if enabled.\\n- You may pay for LIST/GET requests from tools that scan the versions.\\n- Delete markers are tiny, but millions of them slow down listings and add request costs.\\n\\n**The fix**\\n\\nAdd `NoncurrentVersionExpiration` (for example, `NoncurrentDays: N`) and `ExpiredObjectDeleteMarker: true` to the source rule. Then create an equivalent rule on the destination bucket. Before you do that, check that the rule's retention is compatible with your replication and compliance needs.\\n\\nIf you give me the bucket name, the destination bucket, and the account, I can read the lifecycle, versioning, replication, and Object Lock settings. I can also use storage metrics to estimate how much noncurrent data you're paying for, and tell you which of these causes applies.\"}]}",
+    "createdAt": "2026-12-23T18:53:56.051000+00:00",
+    "recordType": "final_response"
+  }
+]

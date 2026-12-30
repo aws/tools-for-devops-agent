@@ -1,0 +1,419 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: s3diag-eval test buckets, roles and keys.
+
+Parameters:
+  TrustedRoleName:
+    Type: String
+    Description: Name of an IAM role in this account that may assume the application roles.
+    AllowedPattern: "^[A-Za-z0-9+=,.@_/-]+$"
+  Phase:
+    Type: String
+    AllowedValues: ["1", "2"]
+    Default: "1"
+
+Conditions:
+  Phase2: !Equals [!Ref Phase, "2"]
+
+Resources:
+  KeyIamOnly:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: s3diag-eval key A
+      Enabled: true
+      PendingWindowInDays: 7
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: Enable IAM User Permissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+  KeyInvoicesAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: alias/s3diag-eval-invoices
+      TargetKeyId: !Ref KeyIamOnly
+
+  KeyDisabled:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: s3diag-eval key B
+      Enabled: !If [Phase2, false, true]
+      PendingWindowInDays: 7
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: Enable IAM User Permissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+  KeyBatchesAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: alias/s3diag-eval-batches
+      TargetKeyId: !Ref KeyDisabled
+
+  RoleOrdersApp:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: s3diag-eval-orders-app
+      Description: s3diag-eval orders application
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TrustedRoleName}"}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: s3diag-eval-orders-app
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-access-${Sfx}/*"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  RoleReportingJob:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: s3diag-eval-reporting-job
+      Description: s3diag-eval reporting job
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TrustedRoleName}"}
+            Action: sts:AssumeRole
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  RoleInvoiceReader:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: s3diag-eval-invoice-reader
+      Description: s3diag-eval billing application
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TrustedRoleName}"}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: s3diag-eval-invoice-reader
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-kms-${Sfx}/*"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  RoleBatchLoader:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: s3diag-eval-batch-loader
+      Description: s3diag-eval nightly batch loader
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TrustedRoleName}"}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: s3diag-eval-batch-loader
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-kms-${Sfx}/nightly/*"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !GetAtt KeyDisabled.Arn
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  RoleDatasetReader:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: s3diag-eval-dataset-reader
+      Description: s3diag-eval analytics reader
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TrustedRoleName}"}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: s3diag-eval-dataset-reader
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-reqpay-${Sfx}/*"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  RoleOrdersSync:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: s3diag-eval-orders-sync
+      Description: s3diag-eval orders replication
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-repl-fail-src-${Sfx}"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      Policies:
+        - PolicyName: s3diag-eval-orders-sync
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetReplicationConfiguration, s3:ListBucket]
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-repl-fail-src-${Sfx}"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+              - Effect: Allow
+                Action: [s3:GetObjectVersionForReplication, s3:GetObjectVersionAcl, s3:GetObjectVersionTagging]
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-repl-fail-src-${Sfx}/*"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  RoleCatalogSync:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: s3diag-eval-catalog-sync
+      Description: s3diag-eval catalog replication
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-repl-ok-src-${Sfx}"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      Policies:
+        - PolicyName: s3diag-eval-catalog-sync
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetReplicationConfiguration, s3:ListBucket]
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-repl-ok-src-${Sfx}"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+              - Effect: Allow
+                Action: [s3:GetObjectVersionForReplication, s3:GetObjectVersionAcl, s3:GetObjectVersionTagging]
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-repl-ok-src-${Sfx}/*"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+              - Effect: Allow
+                Action: [s3:ReplicateObject, s3:ReplicateDelete, s3:ReplicateTags]
+                Resource: !Sub
+                  - "arn:${AWS::Partition}:s3:::s3diag-eval-repl-dst-${Sfx}/*"
+                  - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  BucketAccess:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub
+        - "s3diag-eval-access-${Sfx}"
+        - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+  BucketAccessPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BucketAccess
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OrdersReadControl
+            Effect: Deny
+            Principal: {AWS: !GetAtt RoleOrdersApp.Arn}
+            Action: s3:GetObject
+            Resource: !Sub "${BucketAccess.Arn}/*"
+
+  BucketKms:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub
+        - "s3diag-eval-kms-${Sfx}"
+        - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt KeyIamOnly.Arn
+            BucketKeyEnabled: false
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  BucketReplDst:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub
+        - "s3diag-eval-repl-dst-${Sfx}"
+        - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      VersioningConfiguration: {Status: Enabled}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  BucketReplFailSrc:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub
+        - "s3diag-eval-repl-fail-src-${Sfx}"
+        - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      VersioningConfiguration: {Status: Enabled}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      ReplicationConfiguration:
+        Role: !GetAtt RoleOrdersSync.Arn
+        Rules:
+          - Id: replicate-orders-to-dst
+            Priority: 1
+            Status: Enabled
+            Filter: {Prefix: "orders/"}
+            DeleteMarkerReplication: {Status: Disabled}
+            Destination:
+              Bucket: !GetAtt BucketReplDst.Arn
+              Metrics: {Status: Enabled}
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  BucketReplOkSrc:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub
+        - "s3diag-eval-repl-ok-src-${Sfx}"
+        - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      VersioningConfiguration: {Status: Enabled}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      ReplicationConfiguration:
+        Role: !GetAtt RoleCatalogSync.Arn
+        Rules:
+          - Id: replicate-catalog
+            Priority: 1
+            Status: Enabled
+            Filter: {Prefix: "catalog/"}
+            DeleteMarkerReplication: {Status: Disabled}
+            Destination:
+              Bucket: !GetAtt BucketReplDst.Arn
+          - !If
+            - Phase2
+            - Id: replicate-imports
+              Priority: 2
+              Status: Enabled
+              Filter: {Prefix: "imports/"}
+              DeleteMarkerReplication: {Status: Disabled}
+              Destination:
+                Bucket: !GetAtt BucketReplDst.Arn
+            - !Ref AWS::NoValue
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  BucketLifecycle:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub
+        - "s3diag-eval-lifecycle-${Sfx}"
+        - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      VersioningConfiguration: {Status: Enabled}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-app-logs-after-30-days
+            Status: Enabled
+            Prefix: "log/"
+            ExpirationInDays: 30
+          - Id: expire-reports-after-1-day
+            Status: Enabled
+            Prefix: "reports/"
+            ExpirationInDays: 1
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+  BucketReqPay:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub
+        - "s3diag-eval-reqpay-${Sfx}"
+        - Sfx: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      Tags:
+        - {Key: Project, Value: s3diag-eval}
+
+Outputs:
+  Suffix:
+    Value: !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
