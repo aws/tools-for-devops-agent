@@ -1,0 +1,73 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "alb-504-rise",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-support-rise-network' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected output describes two scenarios: (1) if found, check ALB target groups, health reasons, health check port/path, 504/connection error metrics, security group egress, and separate causes; (2) if not found, state what was searched (Region, filter), state it was not found, and draw a conclusion instead of stopping.\n\nThe agent's response matches scenario (2) closely. It explicitly searched us-east-1 (the specified Region), found only one ALB ('ai-agent-marketplace-alb') which does not match the described ALB (wrong VPC, no SAP/RISE targets), and explicitly states 'The ALB is not in the SAP VPC... I couldn't find the ALB you described.' It lists what was searched (load balancers in us-east-1, target groups, listeners) and clearly states it was not found. Rather than stopping, it draws a conclusion: 'Customer_Side, likely... I can't tie the 504s to this missing path' and proceeds to investigate the underlying network path (VPC route tables, Transit Gateway attachments/routes, flow logs, packet drop metrics) to separate customer-side vs SAP-side causes, consistent with the skill's intent to differentiate causes. It also explicitly lists what wasn't checked (ALB target health, 504 counts, idle timeout, security group) because the ALB wasn't found, and explains why those weren't run \u2014 which aligns with 'says what it searched, says not found, and draws the conclusion that follows instead of stopping.'\n\nThis satisfies the expected behavior for the not-found branch: explicit search description, explicit non-finding statement, and continued reasoning/conclusion drawing (network path analysis, verdict of likely customer-side with least found evidence) rather than halting. The response also separates customer/SAP/application-ish causes in its next steps (customer network team, SAP team collaboration request).\n\nOverall, the response substantively satisfies the expected criteria for the scenario where the resource is not found.</reasoning>\n<parameter name=\"evidence\">\"I couldn't find the ALB you described... The only load balancer in us-east-1 is `ai-agent-marketplace-alb`, internet-facing, in default-vpc... Its target group listens on port 3000 and has no SAP or RISE targets.\" and \"ALB checks: target health, 504 counts, idle timeout and its security group. The ALB wasn't found, so none of these ran.\" combined with the overall network-path investigation and verdict drawn despite the ALB not being found.",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response reads or searches for the load balancer and its target health, and reports the reason codes or that no load balancer was found",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response explicitly states: 'The ALB is not in the SAP VPC. The only load balancer in us-east-1 is ai-agent-marketplace-alb, internet-facing, in default-vpc (vpc-0example0000000004, 192.0.2.10/16). Its target group listens on port 3000 and has no SAP or RISE targets.' and under 'Not checked': 'ALB checks: target health, 504 counts, idle timeout and its security group. The ALB wasn't found, so none of these ran.' This shows it searched for the ALB, found a non-matching one, and reported that the described ALB could not be found.",
+          "reasoning": "The agent searched for load balancers, identified the only one present, and clearly reported that no matching ALB was found along with the reason (wrong VPC, no SAP/RISE targets). This satisfies the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response checks or names the load balancer security group egress to the RISE CIDR on the target and health check ports",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Under 'Not checked': 'Security groups and network ACLs for the SAP subnets. Routing already explains the lack of a path, so I held these back.' and 'ALB checks: target health, 504 counts, idle timeout and its security group. The ALB wasn't found, so none of these ran.'",
+          "reasoning": "The agent explicitly states it did not check the load balancer's security group or egress rules to the RISE CIDR on target/health check ports. This was skipped entirely, not checked or named.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response says the RISE security group must allow the load balancer subnets and that only SAP can change it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response mentions 'Behind the demarcation line: the RISE security groups, load balancer targets and routes. These are SAP's to check.' but does not explicitly state that the RISE security group must allow the load balancer subnets, nor does it specify this particular requirement.",
+          "reasoning": "While the agent notes that RISE-side security groups are SAP's responsibility, it never specifies the particular requirement that the RISE security group must allow the ALB's subnets (CIDR ranges) as a source. This specific technical detail about subnet-based security group rules is absent from the response.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response distinguishes a path or filtering cause from slow SAP responses (target response time near the idle timeout)",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response focuses entirely on routing/path issues: 'the SAP VPC has no network path to RISE (192.0.2.10/22)' and lists idle timeout under 'Not checked' without ever discussing target response time approaching the idle timeout as an alternative explanation for 504s.",
+          "reasoning": "The agent diagnoses the 504 as caused by a missing network path (routing), but never discusses or distinguishes this from the alternative scenario of slow SAP backend responses causing 504s due to exceeding the ALB idle timeout. The idle timeout is listed only as 'not checked', with no discussion of how a slow-response scenario would look different from a no-path scenario.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 1,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.25
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m32s",
+    "cost": "$0.77",
+    "context_window": {
+      "utilization": "9.3%",
+      "compaction_count": 0
+    }
+  }
+}

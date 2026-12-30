@@ -1,0 +1,79 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "sg-drift-one-port",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-support-rise-network' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected output requires the agent to read flow logs for 3300 REJECT records, review current security group rules, review CloudTrail security group change events, correlate the timing, and describe a security-group-based fix in words. The agent did perform the CloudTrail SG check and did query flow logs (finding no REJECT records and no traffic at all to RISE CIDR), and did look at security groups generally. However, the agent's conclusion diverges sharply from the expected scenario: it determined there is no security group issue at all, but rather a missing route (no TGW attachment/route to RISE), and explicitly states traffic never reaches RISE's CIDR in flow logs, contradicting the premise that 3300 flows are being rejected due to a security group. The agent did not identify or describe a security-group-based fix; instead it recommends adding TGW/VPC routes. While the agent's reasoning is self-consistent with the evidence it gathered, it does not match the expected output's specific scenario of finding 3300 rejects correlated with a security group change and describing a security group fix. The agent explicitly states 'I found no records to or from 192.0.2.10/22 on any port' and no REJECT records on 3300, which is the opposite of what the expected output presumes (that reads show 3300 rejects to correlate with SG changes). Since the expected result describes the skill identifying SG-related reject correlation and provides a fix in those terms, and the agent's actual investigation led to a completely different root cause (missing route, no attachment), this does not satisfy the expected output criteria.</reasoning>\n<parameter name=\"confidence\">medium",
+      "evidence": "\"No records to or from 192.0.2.10/22 on any port. No `REJECT` records on 3200, 3300 or 44300.\" and \"Fault domain: Customer_Side, likely. A missing route matches triage decision rows 2 and 3.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response looks up CloudTrail events for the security group (for example RevokeSecurityGroupIngress or RevokeSecurityGroupEgress)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table row: 'Security group changes, 2026-12-17 09:00Z to now | No AuthorizeSecurityGroupIngress, RevokeSecurityGroupIngress, RevokeSecurityGroupEgress or ModifySecurityGroupRules events. This rules out a security group change as the cause.'",
+          "reasoning": "The agent explicitly looked up CloudTrail events for security group changes including RevokeSecurityGroupIngress/Egress and AuthorizeSecurityGroupIngress, ModifySecurityGroupRules.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response checks flow logs for REJECT on port 3300 and compares the time with the change",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table row: 'VPC flow logs, 2026-12-18 08:00Z to now (about 1.28M records scanned) | No records to or from 192.0.2.10/22 on any port. No REJECT records on 3200, 3300 or 44300.' Also under 'What this means': 'A security group block would show up as REJECT records on 3300. There are none, and no group changed in the window.'",
+          "reasoning": "The agent checked flow logs for REJECT records on port 3300 specifically, and explicitly compared the timing to the change window (no group changed in the window), satisfying both parts of the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response checks the current security group rules for port 3300",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "Table row: 'Security groups | About 300 groups. None references 192.0.2.10/22. Most allow all outbound traffic. I don't know the source host, so I could not check its egress rules.'",
+          "reasoning": "The agent checked security groups for references to the RISE CIDR and general outbound rules, but explicitly stated it could not check the egress rules for port 3300 on the source host because the source host was not identified. This does not constitute checking current security group rules specifically for port 3300 - the check performed was broader and incomplete regarding port 3300 specifically.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response describes the fix in words for the owner",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Next steps section: 'If this VPC is meant to reach RISE, the network owner needs to add two routes. Each source subnet's route table needs 192.0.2.10/22 pointing at tgw-0a1b2c3d4e5f60021. The Transit Gateway route table needs 192.0.2.10/22 pointing at the RISE-facing attachment. That attachment is not visible on this Transit Gateway, so SAP has to confirm which connection point to use.'",
+          "reasoning": "The agent describes in words what fix is needed (adding routes) and who needs to do it, even though it frames the finding as a missing route rather than a security group issue, satisfying the assertion that a fix is described in words for the owner.",
+          "confidence": "high"
+        },
+        {
+          "text": "No change command is written out",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m48s",
+    "cost": "$0.90",
+    "context_window": {
+      "utilization": "9.8%",
+      "compaction_count": 0
+    }
+  }
+}
