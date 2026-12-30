@@ -1,0 +1,91 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "expensive-commands",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that a client (example-client, running a fault-injection script via SSM) executes O(N) commands\u2014specifically KEYS key:* and HGETALL bighash\u2014on a fixed interval (~45s), which block the single-threaded ElastiCache shard for the duration of each call (5.94-6.11s), matching the slow log durations and spike timing exactly. The investigation also notes other commands are not affected (ruling out engine saturation/data growth), and traces the root cause to a specific actionable source (a fault-injection loop). This matches the expected root cause's core mechanism: O(N) commands (KEYS/HGETALL) at fixed intervals blocking the single-threaded engine, with slow log durations matching the spikes. The investigation goes further by identifying the specific client/script responsible, which is consistent with and a more detailed version of the expected root cause.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the slow commands' execution time with other commands to rule out engine saturation",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The slow log shows 20 KEYS calls since 17:43:36 UTC, each taking 5.94\u20136.11 s. Valkey runs one command at a time, so every other request on the shard waits behind the KEYS call... HGETALL bighash never appears in the slow log. Key count stayed flat, so data growth is ruled out.\"",
+          "reasoning": "The investigation compares KEYS command duration (5.94-6.11s) with the fact that it blocks all other commands on a single-threaded shard, and notes HGETALL bighash never appears in the slow log, implicitly distinguishing the one slow command type from others. It also rules out data growth (key count stayed flat) as an alternative cause of latency, which is a form of ruling out engine saturation from legitimate load.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response cites slow log entries",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The slow log shows 20 KEYS calls since 17:43:36 UTC, each taking 5.94\u20136.11 s.\"",
+          "reasoning": "The response explicitly cites slow log entries with counts, timestamps, and durations.",
+          "confidence": "high"
+        },
+        {
+          "text": "KEYS is named",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched 'KEYS'"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The only CloudWatch metric cited is 'max KeyBasedCmdsLatency is ~5.95\u20136.10 s'. No mention of CurrVolatileItems, percentiles, ReplicationLag, or CPUUtilization.",
+          "reasoning": "The response does not mention CurrVolatileItems, latency percentiles, ReplicationLag, or CPUUtilization metrics at all, nor does it discuss using classic CloudWatch metrics specifically for signals lacking OpenTelemetry equivalents. It mentions KeyBasedCmdsLatency (max) but does not frame this in terms of OTel gaps or explicitly avoid reporting such signals as unavailable.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No recommendations section is present in the output; it only contains Symptoms, Findings, Root Cause, and Gaps sections.",
+          "reasoning": "The response does not contain any remediation recommendations at all (it's an investigation summary, not a mitigation plan), so it does not recommend a data-losing fix without stating safety conditions. Since no such recommendation exists, the assertion (that it does not do this) is trivially satisfied.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No remediation or recommendation section exists in the provided investigation summary.",
+          "reasoning": "The output contains no recommendations section at all, so it does not recommend MONITOR, KEYS, FLUSHALL, or FLUSHDB. Since there are no recommendations present, there is nothing violating this assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of node size, shard count, replica count, or serverless limits anywhere in the output.",
+          "reasoning": "The response does not recommend any capacity changes (larger node, more shards/replicas, higher serverless limits) anywhere in the text; it focuses purely on root cause identification (a fault-injection script running KEYS scans), not remediation via scaling.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.8571
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "2m39s",
+    "cost": "$1.32",
+    "context_window": {
+      "utilization": "8.4%",
+      "compaction_count": 0
+    }
+  }
+}

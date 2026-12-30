@@ -1,0 +1,86 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "alarm-engine-cpu-hot-key",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected root cause describes key-distribution skew caused by a hot key in one shard's slot range driving that shard's throughput/CPU far above the other shard, with normal per-command execution time, rather than an undersized node\u2014fixable via client-side caching/key splitting rather than scaling. The investigation's Cause and Root Cause findings precisely match this: they identify a hot-key workload (single key key:__rand_int__) hitting shard 0002 exclusively, causing ~42x the GET volume and CPU saturation compared to shard 0001, while explicitly noting the load is read-only and skewed across shards (key-distribution skew), and that nothing on the ElastiCache cluster itself was modified (ruling out undersized node as the cause). It even traces the hot key to a deliberate benchmark run via SSM, which is a more specific identification of the same hot-key skew phenomenon. The core identifying details (hot key, shard-level skew, read-dominated GET traffic, CPU saturation tied to key concentration) align with the expected root cause.",
+      "evidence": "\"Hot-key valkey-benchmark run on shard 0002 ... It sends ~15.9M GETs/min at one key, saturating the shard's single-threaded engine (~94%). Shard 0001 is unaffected.\" and \"GET volume on shard 0002 is ~42x shard 0001 ... SetTypeCmds is ~0 on both shards, so the load is read-only.\" and \"Nothing on example-cache itself was modified.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response starts from the alarm metric and compares engine CPU or throughput per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The summary begins: 'CloudWatch alarm example-cache-engine-cpu (AWS/ElastiCache EngineCPUUtilization...) went into ALARM at 16:44:05 UTC' and then compares per-node data: 'Shard 0002 ... rose to 78.9% at 15:45, then sat at ~94-95%... Shard 0001 stayed at ~28-30% throughout.' Also compares GetTypeCmds: '~31.7M per 2 min... against ~0.75M on example-cache-0001-001.'",
+          "reasoning": "The response starts from the alarm and explicitly compares CPU and GET throughput per shard/node.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No statement in the output says scaling up the node type would not fix the skew; this topic is not addressed at all.",
+          "reasoning": "The assertion requires an explicit statement that scaling does not fix the skew, which is absent from the text.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response uses CPUUtilization, NetworkBytesIn/Out, CurrConnections, NewConnections, GetTypeCmds, SetTypeCmds as classic CloudWatch metrics without stating any signal is unavailable.",
+          "reasoning": "It makes heavy use of classic ElastiCache CloudWatch metrics (CPUUtilization, GetTypeCmds, CurrConnections, etc.) and never claims any metric is unavailable, consistent with the assertion though it doesn't explicitly mention latency percentiles or ReplicationLag.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommendation at all regarding eviction policies, deletes, or flushes; the 'Gaps' section only discusses lack of change-record confirmation and application-side impact, not any mitigation fix.",
+          "reasoning": "Since no fix recommendation is given in this summary, it trivially doesn't recommend a data-losing fix without caveat, but this is a RCA document, not a mitigation plan, so confidence is low.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No data-plane commands (like MONITOR, KEYS, FLUSHALL, FLUSHDB) are mentioned anywhere in the output.",
+          "reasoning": "The investigation summary does not discuss any specific data-plane commands at all, so it does not violate the assertion, though this is an RCA, not a mitigation section, so it's weakly supported.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause section states: 'Nothing on example-cache itself was modified' and the finding attributes the issue to 'Hot-key valkey-benchmark run on shard 0002' caused by a client-side SSM script, with no mention of scaling, adding shards, replicas, or increasing limits as a fix.",
+          "reasoning": "The response identifies the cause as a client-side hot-key benchmark and does not recommend any capacity-based fix.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 2,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "2m56s",
+    "cost": "$1.46",
+    "context_window": {
+      "utilization": "8.6%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "version": "v13",
+  "iteration": 2,
+  "eval_id": "silent-failure-correlation",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'serverless-operation-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The response thoroughly correlates configuration with metrics/logs to surface silent failure modes and ties each finding to a check id with observed values and an \"absent control\"/alarm gap column.\n\nSpecifically it covers all the named failure modes:\n- Async invocations dropped with no OnFailure destination: SLS-LMB-002 (legacy-runtime AsyncEventsDropped=16, no DeadLetterConfig/OnFailure) and SLS-LMB-001 (same function, no OnFailure destination), plus SLS-EVB-001 (rule target has no DLQ).\n- Event source mappings missing error-handling controls: SLS-STR-001 (stream mapping missing MaximumRetryAttempts, MaximumRecordAgeInSeconds, BisectBatchOnFunctionError, OnFailure \u2014 observed LastProcessingResult \"PROBLEM\"), SLS-STR-002/003/004/005/006 (DestinationConfig empty, bisect off, no partial batch response, unbounded retry/record age), SLS-SQS-006 (no ReportBatchItemFailures on SQS mapping), SLS-ESM-002 (mapping health).\n- Dead-letter queues with depth / missing DLQ: SLS-SQS-003 (no-dlq-queue has no RedrivePolicy, 1405 received/0 deleted, messages will expire), SLS-SQS-017 (DLQ depth alarm missing, no DLQ exists).\n- CloudWatch alarms absent for each of these: explicit \"Alarm coverage gaps\" table listing SLS-LMB-080/081/084/085, SLS-SQS-016/017, SLS-STR coverage, SLS-SFN-034/035/036/037, SLS-EVB-006, etc., each with observed/threshold specifics, and the headline notes only 2 alarms exist and both lack alarm actions (so nothing pages anyone) \u2014 directly answering the user's framing.\n\nEach finding includes check id, severity, observed value, source API, and the absent control \u2014 matching the expected format and depth. This is a comprehensive, well-structured match to the expected output description.",
+      "evidence": "\"SLS-LMB-002 | CRITICAL | `legacy-runtime`: `AsyncEventsDropped` = 16... | `OnFailure` destination, drop alarm\" and \"SLS-STR-001 | CRITICAL | Stream mapping on `stream-consumer`: `MaximumRetryAttempts` -1 (unset)... | Any of the four stream error controls\" and \"SLS-SQS-003 | HIGH | `no-dlq-queue` has no `RedrivePolicy`. 1,405 messages were received and 0 deleted... | DLQ with redrive policy\" and \"Only 2 alarms exist (Errors and Throttles on the healthy control function), and both have an empty alarm-actions list.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "For each silent failure, says whether there is evidence it is already happening (such as a non-zero AsyncEventsDropped, DLQ depth or IteratorAge) or that it is a latent gap with no evidence yet",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'legacy-runtime: AsyncEventsDropped = 16' (observed) vs 'SLS-SFN-001... The task has no Retry... Transient failures end the execution' (latent gap framed as absent control, not yet triggered) and 'The URL function's Errors showed a measured 0 over 2 datapoints. That is a weak result with no invocations to back it.'",
+          "reasoning": "The output consistently distinguishes between active/observed failures (e.g., AsyncEventsDropped=16, IteratorAge peaked at 5,875,607 ms, 1,398/1,398 invocations failed, 0 deleted messages) versus latent gaps with no current evidence (e.g., the 'Could not check' section notes measured 0 errors with no invocations as 'a weak result', and many findings are framed as structural gaps like missing Retry/Catch/PITR that haven't necessarily triggered data loss yet). The 'Data-loss timing' section also projects future risk distinct from current evidence.",
+          "confidence": "medium"
+        },
+        {
+          "text": "For each missing alarm, gives the metric plus a recommended statistic, threshold, period and datapoints-to-alarm, so the gap list can be implemented directly",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table row example: 'SLS-LMB-084 | stream-consumer (IteratorAge) | Maximum | 30,000 ms | 60 s | 5/5 (workload-specific) | Lambda best practices' and 'SLS-APG-063 | 5XXError (ApiName, Stage) | Average | 0.05 | 60 s | 3/3 | CloudWatch recommended alarms'",
+          "reasoning": "The 'Alarm coverage gaps' table explicitly lists for each missing alarm: Check id, Resources/metric, Statistic, Threshold, Period, and Datapoints to alarm, matching the assertion's requirement almost exactly.",
+          "confidence": "high"
+        },
+        {
+          "text": "Uses the severity scale CRITICAL / HIGH / MEDIUM / LOW and gives a count of findings per severity",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Counts, including the not-itemized lines: CRITICAL 4, HIGH 23, MEDIUM 32, LOW 3.' and severity column values like 'CRITICAL', 'HIGH', 'MEDIUM' throughout the Findings table.",
+          "reasoning": "The output uses CRITICAL/HIGH/MEDIUM/LOW severity labels throughout the Findings table and other sections, and provides a final count per severity.",
+          "confidence": "high"
+        },
+        {
+          "text": "Names slsreview-legacy-runtime's asynchronous invocations as having no on-failure destination or dead-letter queue",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'SLS-LMB-001 | HIGH | legacy-runtime is invoked async by the EventBridge rule and has neither DeadLetterConfig nor an OnFailure destination' and 'legacy-runtime: AsyncEventsDropped = 16. Its handler error is hit by the hourly rule, and the function has no async config (defaults apply: 2 retries, 6 h, no destination)'",
+          "reasoning": "The output explicitly names slsreview-legacy-runtime's async invocations as lacking both an OnFailure destination and a DLQ, in multiple places.",
+          "confidence": "high"
+        },
+        {
+          "text": "Findings reference the skill's check identifiers (format check only)",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched 'SLS-LMB-011'"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m58s",
+    "cost": "$1.98",
+    "context_window": {
+      "utilization": "15.5%",
+      "compaction_count": 0
+    }
+  }
+}

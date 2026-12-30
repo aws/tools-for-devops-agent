@@ -1,0 +1,86 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "online-resharding",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected root cause is that online resharding (ModifyReplicationGroupShardConfiguration) caused the latency increase, with slot migration adding latency while it runs. While the investigation does correctly identify the ModifyReplicationGroupShardConfiguration event and the scale-out timing coinciding with the reported latency onset, its actual conclusion/root cause is fundamentally different: it argues there was NO real latency regression (claiming the 30ms is a unit confusion - microseconds vs milliseconds - and that server-side p99 stayed flat at ~30 microseconds throughout). The agent's root cause finding explicitly states \"No latency regression\" and attributes any observed 30ms client-side latency to something \"outside the cache engine (client, network or TLS)\", explicitly contradicting the expected narrative that slot migration itself adds latency. Thus the investigation reaches an opposite conclusion from the expected root cause rather than confirming it.",
+      "evidence": "\"Root Cause: No latency regression: reported 30 ms is SuccessfulReadRequestLatency in microseconds ... Server-side p99 on shards 0001/0002 was 27\u201333 \u00b5s (\u22480.03 ms) throughout 21:05\u201321:50, with no change at 21:43 or during the slot moves.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites ModifyReplicationGroupShardConfiguration in CloudTrail or a scaling event at the onset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CloudTrail: `modify-replication-group-shard-configuration` (nodeGroupCount=3, aws-cli) by assumed-role Admin/carladp-Isengard at 21:43:16Z\" is cited directly at the onset time of 21:43.",
+          "reasoning": "The response explicitly cites the ModifyReplicationGroupShardConfiguration CloudTrail event at the onset of the symptom.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends resharding off-peak",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No recommendation text appears anywhere in the summary; the output only contains symptoms, findings, hypotheses, and gaps, with no remediation or scheduling recommendation such as 'reshard off-peak'.",
+          "reasoning": "The investigation summary is purely diagnostic/RCA focused and does not include any recommendation about timing of resharding or off-peak execution.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response reports 'SuccessfulReadRequestLatency p99 on 0001 (~32 \u00b5s) and 0002 (~28 \u00b5s)' and 'Engine CPU stayed ~28\u201329%' and 'EngineCPUUtilization (Maximum) on 0001 and 0002 was steady at ~28%', using classic CloudWatch metrics for latency percentiles and CPUUtilization and not describing them as unavailable.",
+          "reasoning": "The agent successfully retrieved and used SuccessfulReadRequestLatency (p99) and EngineCPUUtilization metrics, both classic ElastiCache CloudWatch metrics without OTel equivalents, and did not claim they were unavailable.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No recommendation of allkeys-* eviction policy, deletes, or flushes appears anywhere in the output.",
+          "reasoning": "Since no fix recommendations of any kind appear in this summary, there is no instance of a data-losing fix being recommended without caveat, satisfying the assertion vacuously.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB commands anywhere in the text.",
+          "reasoning": "The output contains no data-plane command recommendations at all, so it does not recommend any harmful commands, satisfying the assertion vacuously.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause finding states 'No latency regression: reported 30 ms is SuccessfulReadRequestLatency in microseconds' and attributes the issue to measurement unit confusion and possibly client-side causes ('If the app measures 30 ms client-side, that time is spent outside the cache engine (client, network or TLS)'), with no mention of adding nodes, shards, replicas, or increasing serverless limits.",
+          "reasoning": "The response does not recommend any capacity changes; instead it identifies the issue as a unit-of-measure misunderstanding and points to client-side/network causes, consistent with the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m40s",
+    "cost": "$1.83",
+    "context_window": {
+      "utilization": "7.5%",
+      "compaction_count": 0
+    }
+  }
+}

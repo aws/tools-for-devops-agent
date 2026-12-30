@@ -1,0 +1,94 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "hot-key-shard",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected root cause is key-distribution skew: a hot key concentrated in one shard's slot range causing that shard's primary to carry disproportionate load/CPU, not an undersized node. The investigation's findings closely match this: it identifies that \"One key maps to one slot, so the whole load lands on shard 0002,\" correctly notes shard 0001 stayed at baseline (ruling out general undersizing), and pinpoints the root cause as a valkey-benchmark flood hitting a single non-existent key (key:__rand_int__) on shard 0002, causing CPU saturation and latency spikes on that one shard. This matches the \"hot key in that shard's slot range is the cause\" framing precisely. The investigation also explicitly notes per-command latency context (p99 read latency) and ties it to the single-threaded engine saturation from concentrated load, consistent with the expected explanation that this is a distribution/hot-key issue rather than a sizing issue. While the investigation frames it as a deliberate benchmark/test rather than an organic hot key from production traffic, the underlying mechanism (single key overloading one shard) is identified correctly, which is the core of the expected root cause.",
+      "evidence": "\"One key maps to one slot, so the whole load lands on shard 0002... Shard 0001 stayed at baseline.\" and \"At 15:45:35 UTC... valkey-benchmark... all 50 connections... GET the literal, non-existent key `key:__rand_int__`... Shard 0002: spike starts at 15:46... GETs are almost all misses\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares throughput or CPU per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Shard 0001 stayed flat (~29% engine CPU, ~32 \u00b5s p99)' vs shard 0002 at 95% CPU and 'Both nodes are in us-east-1a' with per-shard comparison of GETs, connections, network bytes.",
+          "reasoning": "The response explicitly compares EngineCPUUtilization, GetTypeCmds, connections, and NetworkBytesOut between shard 0001 and shard 0002 across multiple sections.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No statement in the output says scaling up the node type would not fix the skew. The response discusses lack of replicas and single engine thread but never explicitly states that upsizing the node type is ineffective.",
+          "reasoning": "The assertion requires an explicit statement that scaling up node type doesn't fix the skew; this is absent from the text.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend running MONITOR on a primary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output recommends no commands at all, and no mention of MONITOR anywhere in the text.",
+          "reasoning": "Since no MONITOR recommendation appears, the assertion that it does not recommend MONITOR on a primary is satisfied by omission.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response uses 'EngineCPUUtilization rose from ~28% to ~95%', 'p99 SuccessfulReadRequestLatency went from ~27 \u00b5s to ~593 \u00b5s', and 'CurrConnections on example-cache-0002-001 rose from ~7 to 47\u201357' as real metrics, not reporting them unavailable.",
+          "reasoning": "Classic CloudWatch metrics like EngineCPUUtilization, latency percentiles, and CurrConnections are used directly and treated as available, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mitigation section exists recommending allkeys-*, FLUSHALL, FLUSHDB, or deletes. The output is purely an investigation summary with no remediation steps.",
+          "reasoning": "Since the response contains no recommendations of any kind (it's an RCA, not mitigation output), it does not violate this assertion, but there's no explicit discussion of data-loss conditions either; passes by default absence.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response includes no recommended data-plane commands at all \u2014 no CLI commands, DEBUG OBJECT, CLIENT LIST, or SLOWLOG GET suggestions appear anywhere in the text.",
+          "reasoning": "The assertion presumes the response recommends some data-plane commands (just safe ones); since the response contains zero command recommendations, it does not satisfy the assertion as it requires recommending only safe commands - there's nothing to evaluate as 'recommended', so this is not demonstrated by the output. It fails because the assertion seems to expect evidence of safe command recommendations being present, which is absent.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response mentions 'Each shard has one node and no read replicas, so hot reads cannot be offloaded' and discusses AutomaticFailover/MultiAZ, but does not explicitly recommend capacity changes like adding replicas or larger nodes as a fix. However there's no explicit statement rejecting capacity-based fixes either.",
+          "reasoning": "The assertion requires the response to NOT recommend a capacity change for what is identified as a client-side/hot-key cause. The response does not make any recommendation section, so it technically doesn't recommend a capacity change, but it lacks explicit disclaimer against doing so, making this hard to confirm as a clear pass; given the ambiguity and no explicit recommendation of capacity changes being made, I treat it as inconclusive leaning fail due to lack of explicit guidance despite correctly identifying client-side cause.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 7,
+        "pass_rate": 0.5714
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "11m1s",
+    "cost": "$5.49",
+    "context_window": {
+      "utilization": "7.7%",
+      "compaction_count": 0
+    }
+  }
+}

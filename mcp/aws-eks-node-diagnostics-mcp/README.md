@@ -2,7 +2,7 @@
 
 > **⚠️ Proof of Concept (POC):** This project is a proof of concept and should be tested in non-production environments first. Validate thoroughly in a staging or development account before using with production workloads.
 
-MCP Server for AWS DevOps Agent to collect and analyze diagnostic logs from EKS worker nodes using SSM Automation. Covers 20+ log sources including kubelet, containerd, iptables, CNI config, route tables, dmesg, IPAMD, and more — artifacts that live on the node OS and aren't accessible through the Kubernetes API or CloudWatch.
+MCP Server for AWS Ops Agent (formerly AWS DevOps Agent) to collect and analyze diagnostic logs from EKS worker nodes using SSM Automation. Covers 20+ log sources including kubelet, containerd, iptables, CNI config, route tables, dmesg, IPAMD, and more — artifacts that live on the node OS and aren't accessible through the Kubernetes API or CloudWatch.
 
 > **Want to understand the internals?** See [Architecture & Design](docs/ARCHITECTURE.md) for a deep dive into how the components work, data flows, tool design, and security model.
 
@@ -353,7 +353,7 @@ EKS_NODE_ROLE_ARNS="arn:aws:iam::123456789012:role/ExistingRole,arn:aws:iam::123
 
 ---
 
-## Configuration in DevOps Agent
+## Configuration in Ops Agent
 
 After deployment, the script outputs all values needed for the MCP Server configuration:
 
@@ -369,7 +369,7 @@ Values are also saved to `mcp-config.txt` for reference.
 
 ### Tool Classification (Action Approval in Chat)
 
-DevOps Agent supports **action approval in chat** and, for customer-configured (BYO) MCP servers, **per-tool classification**. You classify each tool as `READ_ONLY`, `MUTATIVE`, or `DESTRUCTIVE` on the MCP server association — either in the console when you add the server (it prompts you for each discovered tool), or via the `toolDetails` field if you register the association through the API.
+Ops Agent supports **action approval in chat** and, for customer-configured (BYO) MCP servers, **per-tool classification**. You classify each tool as `READ_ONLY`, `MUTATIVE`, or `DESTRUCTIVE` on the MCP server association — either in the console when you add the server (it prompts you for each discovered tool), or via the `toolDetails` field if you register the association through the API.
 
 Two things to know before you classify:
 
@@ -390,9 +390,9 @@ No tool in this server is `DESTRUCTIVE` (none delete or irreversibly change reso
 
 #### ⚠️ Interaction with this server's built-in SSM approval
 
-This server **already** gates `collect`, `batch_collect` (and `tcpdump_capture`) with a native SSM `aws:approve` step — see [Collection Approval (Human-in-the-Loop)](#collection-approval-human-in-the-loop). The new DevOps Agent classification is a **separate** gate. Decide how the two should coexist, because there are two consequences:
+This server **already** gates `collect`, `batch_collect` (and `tcpdump_capture`) with a native SSM `aws:approve` step — see [Collection Approval (Human-in-the-Loop)](#collection-approval-human-in-the-loop). The new Ops Agent classification is a **separate** gate. Decide how the two should coexist, because there are two consequences:
 
-1. **Double approval.** If these tools are `MUTATIVE` *and* `REQUIRE_COLLECTION_APPROVAL=true`, an operator approves once **in chat** (DevOps Agent) and a designated approver approves again **in the SSM console** (this server). That is defense-in-depth, but redundant if you only want one gate.
+1. **Double approval.** If these tools are `MUTATIVE` *and* `REQUIRE_COLLECTION_APPROVAL=true`, an operator approves once **in chat** (Ops Agent) and a designated approver approves again **in the SSM console** (this server). That is defense-in-depth, but redundant if you only want one gate.
 2. **No autonomous execution.** A `MUTATIVE` tool only runs when approved in chat. If the agent tries to invoke it outside chat (e.g., during an autonomous investigation), the call **fails** instead of prompting. If you need `collect`/`batch_collect` reachable during autonomous investigations (still human-gated at the SSM console), classifying them `MUTATIVE` will block that.
 
 **Choose one configuration:**
@@ -407,7 +407,7 @@ To configure Option A:
 
 1. **Enable directed actions** on the agent space. This is the primary control — until it is on, tool classifications and elevated config have no effect. Directed actions are disabled by default.
 
-   **Console:** open the [AWS DevOps Agent console](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-working-with-directed-actions.html) → choose your agent space → open the agent space settings → enable directed actions → confirm.
+   **Console:** open the [AWS Ops Agent console](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-working-with-directed-actions.html) → choose your agent space → open the agent space settings → enable directed actions → confirm.
 
    **CLI:** set the `elevatedActionsEnabled` preference (note: `UpdateAgentSpace` replaces the full preferences map, so include any other preferences you rely on):
    ```bash
@@ -434,7 +434,7 @@ Result: agent proposes `collect` → you approve in chat → tool runs and retur
 
 Every in-chat approval is single-use (or valid for a bounded reuse window you set, up to 4 hours) and is attributed to the approving operator in AWS CloudTrail.
 
-**Reference:** [Working with directed actions](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-working-with-directed-actions.html) (AWS DevOps Agent User Guide). See these sections on that page:
+**Reference:** [Working with directed actions](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-working-with-directed-actions.html) (AWS Ops Agent User Guide). See these sections on that page:
 - *Categorizing tools for third-party integrations* — `READ_ONLY` / `MUTATIVE` / `DESTRUCTIVE` meanings and behavior.
 - *Customer-configured MCP servers* — how `toolDetails` classification works for BYO MCP servers.
 - *Approving directed actions* — the in-chat approval flow.

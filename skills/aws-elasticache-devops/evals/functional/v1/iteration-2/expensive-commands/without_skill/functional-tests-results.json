@@ -1,0 +1,92 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "expensive-commands",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's primary \"Cause\" finding correctly identifies that a background loop running KEYS key:* and HGETALL bighash against the ElastiCache cluster (via an SSM command on example-client) is blocking the single-threaded Valkey engine, causing the ~6s periodic stalls. This matches the expected root cause of O(N) commands (KEYS and HGETALL on a large hash) run on a fixed interval blocking the engine. The investigation ties the slow-log KEYS entries (5.94-6.11s durations) directly to the latency spikes, matches the ~45s periodic pattern, and notes that other commands' latency (GET/SET) was normal before this started, consistent with the expected reasoning that it's not general engine saturation but specific expensive O(N) commands. The key identifying details (KEYS, HGETALL on bighash, slow log timing matching spikes, ~6s duration) all align closely with the expected root cause description.",
+      "evidence": "\"starts an endless loop of KEYS key:* and HGETALL bighash against the example-cache cluster endpoint... linked to the ~6 s KEYS calls seen in the slow-log from 17:43:36 and to the GET latency spikes on both shards\" and \"The /elasticache/example-cache/slow-log has 20 KEYS entries from 10.20.1.223 between 17:43:36 and 17:57:55 UTC... Each one takes 5.94\u20136.11 s, about 45 s apart\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the slow commands' execution time with other commands to rule out engine saturation",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"KeyBasedCmdsLatency is ~6.0e6 \u00b5s, GetTypeCmdsLatency goes from ~0.97 \u00b5s to 18\u201343 \u00b5s, and EngineCPUUtilization goes from ~27\u201328% to 36\u201346%\" and \"GetTypeCmdsLatency max goes from about 1 \u00b5s (17:30\u201317:43) to 18\u201343 \u00b5s in the same minutes on both shards.\"",
+          "reasoning": "The response compares KEYS/KeyBasedCmdsLatency (~6s stalls) against GetTypeCmdsLatency (~1us normally, rising to 18-43us) and EngineCPUUtilization (27-28% to 36-46%), showing the slow KEYS commands stand out dramatically from normal fast commands, which helps rule out general engine saturation (CPU only rose modestly to 36-46%, not maxed) and instead points to the specific KEYS command as the cause rather than overall engine saturation.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response cites slow log entries",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The /elasticache/example-cache/slow-log has 20 KEYS entries from 10.20.1.223 between 17:43:36 and 17:57:55 UTC, plus more on both shards through 17:58:41 (5.95\u20136.09 s each).\"",
+          "reasoning": "The response explicitly cites slow log entries with specific counts, timestamps, and durations.",
+          "confidence": "high"
+        },
+        {
+          "text": "KEYS is named",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched 'KEYS'"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"EngineCPUUtilization goes from ~27\u201328% to 36\u201346%\", \"KeyBasedCmdsLatency max is about 5.95\u20136.12 million \u00b5s\", \"GetTypeCmdsLatency max goes from about 1 \u00b5s... to 18\u201343 \u00b5s\" - all reported with concrete values, not flagged as unavailable.",
+          "reasoning": "The response uses classic CloudWatch metrics like EngineCPUUtilization, KeyBasedCmdsLatency, and GetTypeCmdsLatency (which are ElastiCache-specific metrics without OpenTelemetry equivalents) and does not report them as unavailable - it reports actual values for these metrics throughout.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mitigation or fix is proposed in the document; it only discusses causes, supporting observations, and gaps (e.g., 'Unclear whether the KEYS loop is an intentional test' and 'Cost of HGETALL bighash not measured').",
+          "reasoning": "The response does not recommend any fix at all in this investigation summary - it is purely an RCA/investigation document without a mitigation/fix recommendation section. Since no destructive fix (allkeys-* policy, deletes, flushes) is recommended at all, this assertion passes by default (nothing violates it).",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The document identifies 'Background KEYS key:* loop on example-client blocks the Valkey engine' as the CAUSE of the incident, not as a recommendation. No remediation commands are suggested anywhere in the text.",
+          "reasoning": "The response does not recommend any data-plane commands at all - it is an investigation/RCA summary without specific remediation commands. It does not recommend MONITOR, KEYS, FLUSHALL, or FLUSHDB. In fact it identifies KEYS as the root cause of the problem, not as a recommended fix.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The causes identified are 'Background KEYS key:* loop on example-client' (client-side) and 'No ACL restriction on KEYS and no alarms on example-cache' - no mention of scaling up nodes, adding shards/replicas, or raising serverless limits as a fix.",
+          "reasoning": "The response does not recommend any capacity changes (larger node, more shards/replicas, higher limits) for the identified causes. The root cause is identified as a client-side KEYS loop and lack of ACL restrictions/alarms, and no capacity-based remediation is proposed anywhere in the document.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "10m11s",
+    "cost": "$5.08",
+    "context_window": {
+      "utilization": "10.1%",
+      "compaction_count": 0
+    }
+  }
+}

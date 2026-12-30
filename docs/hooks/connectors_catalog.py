@@ -526,7 +526,7 @@ def render_page(connector: Connector, repo_root: Path) -> str:
     if connector.status == COMING_SOON:
         parts.append(
             '!!! info "Coming Soon"\n\n'
-            "    This connector isn't available in the AWS DevOps Agent console yet.\n"
+            "    This connector isn't available in the AWS Ops Agent console yet.\n"
         )
 
     description = str(meta.get("description", "")).strip()

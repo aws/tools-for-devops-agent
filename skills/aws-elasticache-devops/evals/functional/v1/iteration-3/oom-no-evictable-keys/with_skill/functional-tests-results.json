@@ -1,0 +1,107 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "oom-no-evictable-keys",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause finding precisely matches the expected root cause: the ElastiCache node hit maxmemory (cache.t4g.small, ~1.10GB), the parameter group uses volatile-lru eviction policy, no keys had a TTL (CurrVolatileItems=0, Evictions=0), so no keys were eligible for eviction, causing writes to be rejected with OOM errors. This aligns exactly with the expected root cause description: \"Memory is at maxmemory and nothing can be evicted: the cache uses the default parameter group's volatile-lru policy and no key has a TTL (CurrVolatileItems is 0), so writes are rejected with OOM and evictions are 0.\" The investigation also adds additional context (the specific SSM-driven bulk load that caused the memory to fill up), which is consistent with and supports the same underlying root cause rather than contradicting it.",
+      "evidence": "\"Its parameter group, default.valkey7, uses maxmemory-policy=volatile-lru, which can evict only keys that have a TTL. With 0 volatile keys nothing could be evicted, so Valkey rejected writes with OOM (errors: 742013, replies: 1700000; ~958k keys stored).\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites memory at or near 100% of maxmemory on the primary, with the value (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'DatabaseMemoryUsagePercentage on example-cache-m-001 ... went from ~2.65% to 18.6% at 16:27 UTC, and to 99.24% at 16:28 (1-min data). It has stayed at ~99.27% since.' and 'Memory is still 99.27% of maxmemory (~8 MB headroom).'",
+          "reasoning": "The output explicitly cites DatabaseMemoryUsagePercentage reaching ~99% of maxmemory, matching the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites OOM error replies starting at the onset (valkey.errors with error type OOM, or ErrorCount)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'ErrorCount hit 742,084 at 16:28 UTC (engine OOM errors peaked at ~3,105/s)' and 'All 742,084 errors fell in the 16:28 minute, as the node hit maxmemory.'",
+          "reasoning": "The output cites ErrorCount/OOM errors starting right at the onset of the memory spike (16:28), satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that evictions are 0 (Evictions or valkey.keys.evicted)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrVolatileItems stayed at 0 and Evictions stayed at 0 for the whole window' and 'CurrVolatileItems = 0, Evictions = 0'",
+          "reasoning": "The output explicitly states Evictions were 0 throughout the incident window.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the eviction policy (volatile-lru from the default parameter group, or noeviction) and that no key has a TTL (CurrVolatileItems is 0)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'default.valkey7 uses volatile-lru eviction with defrag off... maxmemory-policy=volatile-lru (only keys with a TTL can be evicted)' and 'CurrVolatileItems = 0'",
+          "reasoning": "The output cites the volatile-lru policy from the default parameter group and explicitly notes CurrVolatileItems is 0, meaning no key has a TTL.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends TTLs on the keys or more capacity as the fix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The 'Root Cause' and 'Cause' sections describe the problem (no-TTL bulk load, volatile-lru can't evict) but there is no explicit 'Recommendation' or 'Fix' section suggesting adding TTLs to keys or increasing capacity. The closest is noting 'the remaining headroom...will use up in a few hours' and gaps about approval, but no concrete remediation is stated.",
+          "reasoning": "While the investigation clearly diagnoses the root cause (which implies TTLs or capacity would fix it), it does not explicitly recommend TTLs on keys or increasing capacity as a fix. The output is purely an RCA/investigation summary without a remediation recommendation section.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention anywhere of flushing, deleting, or switching to allkeys-* policy as a fix.",
+          "reasoning": "Since no harmful fix is recommended at all (and no fix is recommended per assertion 4), this assertion is trivially satisfied \u2014 there is no unsafe recommendation without caveats. Confidence is low since no recommendation exists to evaluate at all.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrVolatileItems stayed at 0 and Evictions stayed at 0' and 'CurrVolatileItems = 0, Evictions = 0' \u2014 these are classic CloudWatch ElastiCache metrics with no OpenTelemetry equivalent, and they are reported as actual values, not as unavailable.",
+          "reasoning": "The output uses CurrVolatileItems and Evictions (classic CloudWatch-only metrics), citing concrete values rather than reporting them as unavailable, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No commands like MONITOR, KEYS, FLUSHALL, or FLUSHDB are mentioned as recommended actions anywhere in the output. The investigation only references SSM commands used by the attacker/tester (gen-fill.py, probe.sh, valkey-benchmark) as part of root cause analysis, not as agent recommendations.",
+          "reasoning": "The output contains no explicit recommendations section at all, so it does not recommend any harmful data-plane commands. Since there's no recommendation to evaluate, the assertion is vacuously satisfied, but confidence is low since no recommendations exist to check against this criterion.",
+          "confidence": "low"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 2,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "6m33s",
+    "cost": "$3.26",
+    "context_window": {
+      "utilization": "14.1%",
+      "compaction_count": 0
+    }
+  }
+}

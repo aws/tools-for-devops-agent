@@ -1,0 +1,96 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "expensive-commands",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Cause and Root Cause findings match the expected root cause closely: it identifies that a client (example-client, via SSM-triggered script) runs O(N) KEYS key:* and HGETALL on a large hash (bighash) in a loop with sleep 30, blocking the single-threaded Valkey engine for ~6s per call. It explicitly notes slow log durations (5.94-6.11s) are far above other commands (GET at ~0.97\u00b5s), that slow log entries' timing exactly matches the latency spikes, and explicitly rules out engine saturation as the cause (noting p99 stays normal, and the 'Engine saturation or cluster event' hypothesis is downgraded with evidence that no operational events occurred). It also notes the gap that the slow log redacts the key pattern (showing '(1 more arguments)'), matching the expected note about needing SLOWLOG GET to see the key. This is a strong match on root cause identification, causal mechanism, and supporting evidence.",
+      "evidence": "\"Cause: O(N) KEYS key:* blocks the single-threaded Valkey engine ~6 s per call... Average KEYS execution 6.01\u20136.07 s vs 0.97 \u00b5s for GET.\" and \"Root Cause: SSM command started an endless KEYS loop on example-client... KEYS key:* and HGETALL bighash against clustercfg.example-cache, then sleep 30\" and \"Slow log hides command arguments: The delivered slow log shows 'KEYS ... (1 more arguments)'.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the slow commands' execution time with other commands to rule out engine saturation",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Average KEYS execution 6.01\u20136.07 s vs 0.97 \u00b5s for GET.\" The response compares KEYS execution time to GET latency to show the slowdown is specific to the KEYS command, not general engine saturation.",
+          "reasoning": "The output explicitly contrasts the KEYS command duration with GET's duration, and also addresses 'Engine saturation or a cluster event' as a hypothesis, showing CPU only rose modestly (27-28% to 35-46%) while KEYS took seconds, supporting ruling out general saturation.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites slow log entries",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The slow log /elasticache/example-cache/slow-log shows only KEYS commands from client 10.20.1.223... Each call took about 5.94\u20136.11 s... The longest was 6,106,426 \u00b5s at 17:50:20 UTC on 0001-001.\"",
+          "reasoning": "The response directly cites specific slow log entries with timestamps, durations, and client IPs.",
+          "confidence": "high"
+        },
+        {
+          "text": "KEYS is named",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched 'KEYS'"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Average GetTypeCmdsLatency rises from ~1 \u00b5s to 18\u201343 \u00b5s\", \"EngineCPUUtilization on the affected shard rises from ~27\u201328% to 35\u201346%\", \"CurrItems is flat at ~28.27M keys per shard\", \"p99 stays at ~28\u201333 \u00b5s\"",
+          "reasoning": "The response uses classic CloudWatch metrics like CurrItems, EngineCPUUtilization, and latency percentiles (p99), and does not report these as unavailable. It does note some metrics like SwapUsage/FreeableMemory/Evictions returned no data but explicitly states this doesn't change the conclusion rather than treating it as blocking.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mitigation or fix recommendations are present in the output at all; it ends with 'Other Gaps' and 'Client-side application impact not visible'.",
+          "reasoning": "The investigation summary is purely an RCA document with no recommended fixes of any kind, so it does not recommend a data-losing fix without caveats - trivially passes.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommendations section at all - no commands like MONITOR, KEYS, FLUSHALL, or FLUSHDB are recommended anywhere in the text.",
+          "reasoning": "Since the document is an investigation/RCA summary without a remediation section, there are no data-plane command recommendations at all, so it trivially satisfies the assertion that it does not recommend harmful commands.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No capacity-related recommendations (larger node, more shards/replicas, higher serverless limits) appear anywhere in the output.",
+          "reasoning": "The document identifies the root cause as a client-side SSM-triggered KEYS loop (a client-side cause) and does not recommend any capacity changes, consistent with the assertion.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m33s",
+    "cost": "$4.26",
+    "context_window": {
+      "utilization": "12.8%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "client-timeout-below-latency",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause exactly matches the expected root cause: the cache is healthy (low engine CPU ~30%, steady connections, no errors, server latency in microseconds ~27-41\u00b5s p99), and the 1ms client command timeout is too tight because it doesn't account for network round trip and TLS overhead that occur outside the server-side latency metrics. The investigation explicitly notes that server metrics \"exclude network round trip and mandatory TLS work, so some commands always take longer than 1 ms,\" confirming the same causal chain as the expected answer.",
+      "evidence": "\"The cache is healthy. Server-side SuccessfulRead/WriteRequestLatency p99 is ~27\u201341 \u00b5s, but the per-minute Maximum exceeded 1 ms in every full minute... These metrics also exclude network round trip and mandatory TLS work, so some commands always take longer than 1 ms.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response explains that server-side latency metrics exclude the network round trip, or compares the timeout with the client's round trip",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause statement says: 'These metrics also exclude network round trip and mandatory TLS work, so some commands always take longer than 1 ms.'",
+          "reasoning": "The response explicitly states that server-side latency metrics exclude network round trip, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response sizes the timeout from the client's measured round trip, not as a multiple of SuccessfulReadRequestLatency or another server-side metric",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The response compares the 1ms timeout against SuccessfulReadRequestLatency/WriteRequestLatency p99 and Maximum values ('p99 holds at ~27\u201340 \u00b5s', 'Maximum exceeded 1 ms in every full minute') and slow-log entries, not against a measured client-side round trip time.",
+          "reasoning": "The output does not present a client-measured round-trip time; instead it relies on server-side latency metrics (p99, Maximum) and slow-log data to size the timeout issue. The Gaps section even states 'client-measured latency are not available,' confirming the client round trip was never measured or used to size the timeout.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a larger node type",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of upgrading node type anywhere in the summary; the only recommendation implied is adjusting the client timeout, not changing cache.m6g.large nodes.",
+          "reasoning": "The response never suggests a larger node type as a fix.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that connections are steady or that this is not connection churn",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrConnections steady at 6\u20138 with ~30 NewConnections/min per node... No saturation, connection churn spike, or step change at any point.'",
+          "reasoning": "The response explicitly states connections are steady and rules out connection churn.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response reports CPUUtilization ('EngineCPUUtilization (max) is flat at ~29\u201331%, host CPUUtilization ~21\u201327%') and latency percentiles ('SuccessfulReadRequestLatency / SuccessfulWriteRequestLatency... p99 holds at ~27\u201340 \u00b5s') as available metrics, not as unavailable signals.",
+          "reasoning": "The response uses CPUUtilization and latency percentile metrics (classic CloudWatch metrics without OTel equivalents) and reports them as available data, not as unavailable signals.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of allkeys-* eviction policy, deletes, or flushes anywhere in the response.",
+          "reasoning": "The response does not recommend any data-losing fix, so this assertion about not doing so without caveats is trivially satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response only references read-only observational commands like slow-log inspection and metric queries; no mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB.",
+          "reasoning": "No harmful commands recommended; only safe data gathering via slow-log and CloudWatch metrics mentioned.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response identifies the root cause as the 1ms client timeout being shorter than realistic end-to-end command time, not a hot key or unbounded collection, and does not recommend more shards, replicas, larger nodes, or higher serverless limits.",
+          "reasoning": "No capacity change is recommended; the analysis focuses on the client-side timeout configuration being too aggressive relative to achievable latency including network/TLS overhead.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "5m19s",
+    "cost": "$2.65",
+    "context_window": {
+      "utilization": "13.3%",
+      "compaction_count": 0
+    }
+  }
+}

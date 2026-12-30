@@ -22,7 +22,8 @@ import skill_checks as sc  # noqa: E402
 YAML_CASES_FILE = ROOT / ".github" / "scripts" / "skill-rules" / "yaml-conformance-cases.json"
 
 RULES = sc.Rules(
-    agent_types=frozenset({"GENERIC", "CHAT", "INCIDENT_RCA"}),
+    agent_types=frozenset({"GENERIC", "CHAT", "INCIDENT_RCA", "RELEASE_TESTING"}),
+    deprecated_agent_types=frozenset({"RELEASE_TESTING"}),
     vocabulary={
         "aws-services": frozenset({"Amazon CloudWatch", "Amazon EKS"}),
         "technical-domains": frozenset({"Operations"}),
@@ -457,6 +458,26 @@ class MetadataTests(CheckSkillTestCase):
         fm = frontmatter_with(**{"aws-devops-agent-skills.agent-types": '"GENERIC"'})
         self.assertEqual(self.errors(tree(skill_md(fm))), [])
 
+    def test_a_deprecated_agent_type_cannot_be_the_only_one(self):
+        """Ops Agent refuses to create or update a skill whose only agent type is deprecated."""
+        for value in ('"RELEASE_TESTING"', '"RELEASE_TESTING, RELEASE_TESTING"', '" RELEASE_TESTING "'):
+            with self.subTest(value=value):
+                fm = frontmatter_with(**{"aws-devops-agent-skills.agent-types": value})
+                self.assertOneError(tree(skill_md(fm)), "names only the deprecated agent type RELEASE_TESTING")
+
+    def test_a_deprecated_agent_type_beside_another_warns(self):
+        """Ops Agent accepts the combination, but no longer runs the deprecated agent type."""
+        for value in ('"RELEASE_TESTING, CHAT"', '"CHAT, RELEASE_TESTING"'):
+            with self.subTest(value=value):
+                skill = tree(skill_md(frontmatter_with(**{"aws-devops-agent-skills.agent-types": value})))
+                self.assertEqual(self.errors(skill), [])
+                (warning,) = self.warnings(skill)
+                self.assertIn("names the deprecated agent type RELEASE_TESTING", warning.message)
+
+    def test_an_unknown_agent_type_alone_is_not_reported_as_deprecated(self):
+        fm = frontmatter_with(**{"aws-devops-agent-skills.agent-types": '"PAGER"'})
+        self.assertOneError(tree(skill_md(fm)), 'unknown value "PAGER"')
+
     def test_agent_types_values(self):
         fm = frontmatter_with(**{"aws-devops-agent-skills.agent-types": '"CHAT, PAGER"'})
         self.assertOneError(tree(skill_md(fm)), 'unknown value "PAGER"')
@@ -556,6 +577,29 @@ class LimitsAndTierTests(CheckSkillTestCase):
         for bad in ('"AWS-managed"', '"aws-support"', '"AWS-Support-managed"'):
             with self.subTest(bad=bad):
                 self.assertOneError(tree(skill_md(frontmatter_with(tier=bad))), '"metadata.tier" must be')
+
+    def test_read_skill_tier_returns_the_tier_or_none(self):
+        self.assertEqual(sc.read_skill_tier(skill_md(frontmatter_with(tier='"partner-managed"'))), "partner-managed")
+        self.assertEqual(sc.read_skill_tier(skill_md(frontmatter_with(tier="aws-managed"))), "aws-managed")
+        self.assertIsNone(sc.read_skill_tier(skill_md()))
+        self.assertIsNone(sc.read_skill_tier(skill_md("name: demo-skill\n")))
+
+    def test_read_skill_tier_refuses_what_it_cannot_read(self):
+        unreadable = {
+            "not UTF-8": b"---\nname: \xff\n---\n",
+            "no frontmatter": b"# Demo\n",
+            "no closing line": b"---\nname: demo-skill\n",
+            "empty frontmatter": b"---\n---\n",
+            "not a mapping": skill_md("- demo-skill\n"),
+            "an alias": skill_md(frontmatter_with(tier="*anchor")),
+            "a repeated key": skill_md(frontmatter_with(tier='"aws-managed"') + '  tier: "partner-managed"\n'),
+            "a tier that is not text": skill_md(frontmatter_with(tier="1")),
+            "a tier with no value": skill_md(frontmatter_with(tier="")),
+        }
+        for name, content in unreadable.items():
+            with self.subTest(name):
+                with self.assertRaises(ValueError):
+                    sc.read_skill_tier(content)
 
     def test_spec_text_fields_must_not_be_empty(self):
         for key in ("license", "compatibility", "allowed-tools"):
@@ -1137,6 +1181,9 @@ class LoadRulesTests(unittest.TestCase):
         )
         self.assertIn("evals/", rules.published_excludes)
         self.assertIn("GENERIC", rules.agent_types)
+        self.assertIn("RELEASE_TESTING", rules.deprecated_agent_types)
+        self.assertLessEqual(rules.deprecated_agent_types, rules.agent_types)
+        self.assertNotIn(sc.GENERIC_AGENT_TYPE, rules.deprecated_agent_types)
         self.assertIn("Amazon CloudWatch", rules.vocabulary["aws-services"])
         self.assertEqual(rules.aliases["CloudWatch"], "Amazon CloudWatch")
         for value, target in rules.aliases.items():
@@ -1166,6 +1213,17 @@ class LoadRulesValidationTests(unittest.TestCase):
             sc.load_rules(self.rules_dir(None, vocabulary), "!*.md\n")
         with self.assertRaisesRegex(ValueError, "list of non-empty strings"):
             sc.load_rules(self.rules_dir({"values": "GENERIC"}, None), "!*.md\n")
+
+    def test_deprecated_agent_types_must_be_a_subset_of_the_values(self):
+        agent_types = {"values": ["GENERIC", "CHAT"], "deprecated": ["RELEASE_TESTING"]}
+        with self.assertRaisesRegex(ValueError, "values doesn't list: RELEASE_TESTING"):
+            sc.load_rules(self.rules_dir(agent_types, None), "!*.md\n")
+
+    def test_a_missing_or_malformed_deprecated_list_fails_closed(self):
+        for agent_types in ({"values": ["GENERIC"]}, {"values": ["GENERIC"], "deprecated": "GENERIC"}):
+            with self.subTest(agent_types=agent_types):
+                with self.assertRaises(ValueError):
+                    sc.load_rules(self.rules_dir(agent_types, None), "!*.md\n")
 
     def test_aliases_must_map_strings_to_strings(self):
         vocabulary = {"values": {"aws-services": [], "technical-domains": []}, "aliases": {"a": 1}}

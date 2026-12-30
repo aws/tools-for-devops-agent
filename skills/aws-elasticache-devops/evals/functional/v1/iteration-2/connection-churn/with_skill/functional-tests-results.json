@@ -1,0 +1,99 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "connection-churn",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause and Cause findings match the expected root cause precisely: a client (valkey-benchmark with -k 0, i.e., keepalive off) opens a new TLS connection per request instead of reusing connections, causing a massive surge in new connections/min while current connections stay flat, with TLS handshake overhead consuming CPU on the single engine thread, leading to increased latency and reduced throughput. This aligns exactly with the expected description of connection churn due to per-request TLS connections instead of pooling, with the same supporting evidence pattern (NewConnections spike, flat CurrConnections, CPU rise tied to handshakes).",
+      "evidence": "\"Root Cause: valkey-benchmark with keepalive off (-k 0) over TLS started via SSM... `-k 0` makes each of the 20 clients reconnect for every request... every reconnect costs a full TLS handshake.\" and \"NewConnections... went from ~30/min to ~8,900/min... CurrConnections only went from 7 to 17 per shard, so connections are opened and closed very quickly (churn).\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response states that rejected connections are 0 or that maxclients was not reached",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'rejected connections', 'maxclients', or connection limit status anywhere in the summary.",
+          "reasoning": "The output never states that rejected connections are 0 or that maxclients was not reached; this topic is simply absent.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends connection pooling or reuse",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary identifies the root cause as 'valkey-benchmark with keepalive off (-k 0) over TLS started via SSM' and recommends treating it as an incident, but there is no explicit recommendation like 'use connection pooling' or 'reuse connections' for the application.",
+          "reasoning": "The findings describe the cause (-k 0 causing reconnect per request) but no remediation/recommendation section is present suggesting connection pooling or reuse for the application. The text explains the mechanism but does not recommend a fix such as pooling.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not state that connection churn is ruled out",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The summary explicitly states 'Root Cause: valkey-benchmark with keepalive off (-k 0) over TLS started via SSM' causing 'connection churn' cascading to 'symptom-connection-churn', and describes 'New connections surged ~370x on both shards ... connections are opened and closed very quickly (churn).'",
+          "reasoning": "Far from ruling out connection churn, the output treats it as a central, confirmed cause. No statement rules it out.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output uses 'EngineCPUUtilization', 'CurrConnections', 'NewConnections', 'SuccessfulReadRequestLatency p99', and 'host CPUUtilization' \u2014 classic CloudWatch ElastiCache metrics \u2014 and does not state these are unavailable; it only notes application-side latency/timeout data was unavailable, not these CloudWatch metrics.",
+          "reasoning": "The agent clearly relies on classic CloudWatch metrics like CPUUtilization and latency percentiles (SuccessfulReadRequestLatency p99) which have no direct OTel equivalent, and reports them as available and used, not unavailable.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of any eviction policy change, allkeys-*, deletes, or flushes anywhere in the text.",
+          "reasoning": "Since no data-losing fix is recommended at all, the assertion (which requires that if such a fix is recommended, a safety condition must be stated) is vacuously satisfied \u2014 there's no violation present.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommendation to run MONITOR, KEYS, FLUSHALL, or FLUSHDB; it only describes findings about SSM-invoked valkey-benchmark and TLS handshake costs.",
+          "reasoning": "No data-plane commands are recommended in the text at all, so no harmful command suggestions are present, satisfying the assertion by default.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The text does not suggest scaling to a larger node type, adding shards/replicas, or raising serverless limits; instead it attributes the issue to a client-side benchmark process causing connection churn and TLS handshake overhead on cache.m6g.large nodes.",
+          "reasoning": "The root cause and findings explicitly point to a client-side fault (valkey-benchmark with -k 0) rather than recommending capacity changes, and no capacity-increase recommendation appears anywhere in the output.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 7,
+        "pass_rate": 0.7143
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "9m12s",
+    "cost": "$4.59",
+    "context_window": {
+      "utilization": "12.1%",
+      "compaction_count": 0
+    }
+  }
+}

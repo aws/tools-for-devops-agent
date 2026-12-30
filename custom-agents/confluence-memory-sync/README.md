@@ -4,7 +4,7 @@
 
 ## Purpose
 
-This custom agent turns a Confluence Cloud page tree or space into memories that AWS DevOps Agent can recall during investigations. It distills each relevant page into one memory, keeps an `overview` memory that summarizes the tree and indexes every synced page, and on later runs updates only the pages that changed.
+This custom agent turns a Confluence Cloud page tree or space into memories that AWS Ops Agent (formerly AWS DevOps Agent) can recall during investigations. It distills each relevant page into one memory, keeps an `overview` memory that summarizes the tree and indexes every synced page, and on later runs updates only the pages that changed.
 
 ## Key Capabilities
 
@@ -17,14 +17,14 @@ This custom agent turns a Confluence Cloud page tree or space into memories that
 
 ## Prerequisites
 
-- An AWS DevOps Agent space
+- An AWS Ops Agent space
 - The Atlassian MCP server (`https://mcp.atlassian.com/v2/mcp`) connected to the Agent Space as an MCP server, authorized with OAuth or an Atlassian API token. The agent sees only the pages that identity can read.
 - These Atlassian MCP tools allowlisted for the Agent Space: `getAccessibleAtlassianResources`, `searchConfluence`, and `getConfluenceContent` (named `searchConfluenceUsingCql` and `getConfluencePage` on older Atlassian MCP servers), plus `resolveConfluenceContentMacros` when the server offers it. The agent needs no write tools.
 - A custom memory store for the synced pages — one store per Confluence tree. On the **Knowledge** page, choose the **Memories** tab, then **Create memory store**, and give it a description that says what the pages cover and when to read them.
 
 ## Creating the Agent
 
-1. In the DevOps Agent web app, go to the **Agents** page and choose **Create agent**, then **Form**.
+1. In the Ops Agent web app, go to the **Agents** page and choose **Create agent**, then **Form**.
 2. In **Name**, enter `confluence-memory-sync`.
 3. Copy the content of `SYSTEM_PROMPT.md` from this directory into **System prompt**.
 4. In **Memory stores**, select the store you created, then choose **Create agent**.
@@ -69,5 +69,5 @@ Every write stays in the one store the run names, and only if it is attached to 
 ## Related
 
 - [Creating a custom agent](https://docs.aws.amazon.com/devopsagent/latest/userguide/custom-agents-creating-a-custom-agent.html)
-- [DevOps Agent Memories](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-memories.html)
+- [Ops Agent Memories](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-memories.html)
 - [Connecting MCP Servers](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html)

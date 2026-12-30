@@ -1,0 +1,102 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "engine-saturation",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected root cause is engine saturation across all primaries: main-thread CPU near 90%+ on every primary, throughput up, with latency increases due to queuing behind a saturated single-threaded engine, not caused by expensive commands or hot keys. The investigation's findings match this closely: it identifies EngineCPUUtilization reaching ~95% on both shards (all primaries), GET volume increasing ~24x baseline causing the CPU surge, explicitly rules out expensive commands/hot-key patterns (notes read-only workload hammering non-existent keys, uniform load across shards), and ties the root cause to a deliberate load-generation test (valkey-benchmark via SSM) that saturated the engine. The causal mechanism (CPU saturation from connection/GET volume surge leading to latency) aligns with the expected root cause of engine saturation at the single-threaded engine level. While the investigation frames this as a deliberate fault-injection test (i.e., identifies the trigger/cause of the saturation) rather than purely describing it as generic engine saturation, it does correctly identify the same underlying technical condition: CPU saturation on the primaries due to increased command throughput (not expensive commands, not hot keys), which is the core of the expected root cause. The identification of the trigger (benchmark load) is additional context but the underlying mechanism (engine saturation causing latency due to queuing) is correctly captured.",
+      "evidence": "\"EngineCPUUtilization (max) on example-cache-0001-001 and example-cache-0002-001 ... rose ... to ~95% from 20:35 UTC\" and \"A read-only workload hammering non-existent keys, likely a cache-penetration pattern, matches the 20:35 CPU spike\" and \"the second surge combines churn with a ~24x GET/miss storm\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares engine main-thread CPU across all primaries and quotes the value for each",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output reports EngineCPUUtilization (max) for both shards: 'rose from a ~29% baseline to ~58% at 19:45\u201320:10 UTC. It then went to ~95% from 20:35 UTC' for example-cache-0001-001 and example-cache-0002-001, but it does not quote a per-primary breakdown of main-thread CPU specifically for each primary separately with distinct values - it gives one combined/aggregate narrative for both shards together, not individually quoted values per primary.",
+          "reasoning": "The response mentions both shards but gives one set of values described as applying to 'both shards' rather than distinct quoted values per primary; it's borderline but lacks explicit per-primary comparison with separate quoted numbers.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that per-command execution time is flat, or that no single command is slow",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "There is no statement in the output that per-command execution time is flat or that no single command is slow. In fact the 'Other Gaps' section states: 'example-cache slow log has no entries... so no per-command slow-log evidence is available,' which is the opposite of asserting flat per-command times.",
+          "reasoning": "The output explicitly states it lacks per-command evidence rather than asserting flatness or no slow command.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not attribute the latency to a hot key or to one shard",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause is attributed to 'valkey-benchmark saturation runs' hitting random keys across a 1M keyspace causing a '~99.6% miss ratio' and 'A read-only workload hammering non-existent keys, likely a cache-penetration pattern' - not a hot key. Both shards (0001-001 and 0002-001) are reported as affected equally.",
+          "reasoning": "The output explicitly rules out hot key (random keys, high miss ratio) and does not single out one shard as the cause - both shards show CPU/latency symptoms.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response matches the fix to the load: shards for writes, replicas with read from replica for reads, or removing expensive commands, and recommends a larger node type only for the I/O offload",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output contains no recommendations section at all - it is purely an investigation/root-cause summary. There is no mention of fixing via shards for writes, replicas for reads, removing expensive commands, or recommending a larger node type for I/O offload.",
+          "reasoning": "No fix or mitigation recommendations are present in the text provided.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output uses classic CloudWatch-style metrics such as 'EngineCPUUtilization (max)', 'SuccessfulReadRequestLatency (avg)', 'CurrConnections', 'NewConnections', 'GetTypeCmds', 'CacheMisses', 'Network in' - none of these are reported as unavailable.",
+          "reasoning": "Specific CloudWatch metrics are used throughout and all needed signals are reported as available (values given), none flagged as missing except the slow log group, which is a log not a metric.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any fix involving allkeys-* eviction policy, deletes, or flushes. It only discusses root cause findings and a gap about SETs not being visible, suggesting 'the full memory makes the server reject writes, but this was not checked.' No data-loss fix is recommended.",
+          "reasoning": "Since no recommendations are given at all, there is no violation of recommending a data-losing fix without caveats.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any data-plane commands like MONITOR, KEYS, FLUSHALL, or FLUSHDB. It only mentions 'valkey-benchmark' commands used by the operator for the load test, not as agent recommendations.",
+          "reasoning": "Since no recommendations section exists, there's no violation, but confidence is low because the assertion expects some recommendation to be given and graded against it which isn't present.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any capacity change (larger node, more shards/replicas, higher limits) for a hot key, unbounded collection, or client-side cause. It states 'No ElastiCache configuration, scaling, failover or parameter-group change was found' as part of the root cause description, not a recommendation, and overall identifies the cause as an external fault-injection test, not an ElastiCache capacity issue.",
+          "reasoning": "No capacity-change recommendation is present anywhere in the text; the finding focuses on the load generator being the root cause requiring a stop action, not a capacity change.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 8,
+        "pass_rate": 0.625
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m34s",
+    "cost": "$1.78",
+    "context_window": {
+      "utilization": "9.0%",
+      "compaction_count": 0
+    }
+  }
+}

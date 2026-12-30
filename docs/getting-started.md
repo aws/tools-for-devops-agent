@@ -1,11 +1,11 @@
 # Getting Started
 
-This guide walks you through deploying skills and custom agents from this repository to your AWS DevOps Agent Space.
+This guide walks you through deploying skills and custom agents from this repository to your Agent Space in AWS Ops Agent (formerly AWS DevOps Agent).
 
 ## Prerequisites
 
 !!! info "Before you begin"
-    - An [AWS DevOps Agent Space](https://docs.aws.amazon.com/devopsagent/latest/userguide/getting-started-with-aws-devops-agent-creating-an-agent-space.html) set up with your target AWS account as a cloud source
+    - An [AWS Ops Agent Space](https://docs.aws.amazon.com/devopsagent/latest/userguide/getting-started-with-aws-devops-agent-creating-an-agent-space.html) set up with your target AWS account as a cloud source
     - The skill-specific prerequisites documented on each skill's page (IAM permissions, etc.)
     - The agent-specific prerequisites documented on each custom agent's page (IAM permissions, tools, skills, etc.)
     - The server-specific prerequisites documented on each MCP server's page (deployment tools, IAM permissions, etc.)
@@ -26,7 +26,7 @@ Each skill's page includes prerequisites, deployment instructions, and sample pr
 
 #### 3. Verify
 
-In the DevOps Agent Chat, try one of the sample prompts listed on the skill's page. The agent should automatically activate the skill based on the context of your request.
+In the Ops Agent Chat, try one of the sample prompts listed on the skill's page. The agent should automatically activate the skill based on the context of your request.
 
 ### Directory Structure
 
@@ -42,11 +42,11 @@ skills/<skill-name>/
 └── references/       # Supplementary reference docs (optional)
 ```
 
-The `SKILL.md`, `references/`, and `assets/` directories are what AWS DevOps Agent reads at runtime. Everything else supports development, testing, and documentation.
+The `SKILL.md`, `references/`, and `assets/` directories are what AWS Ops Agent reads at runtime. Everything else supports development, testing, and documentation.
 
 ### Writing Your Own Skills
 
-For guidance on creating custom skills for your operational workflows, see the [AWS DevOps Agent skills documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html).
+For guidance on creating custom skills for your operational workflows, see the [AWS Ops Agent skills documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html).
 
 You can also use the skills in this repository as templates.
 
@@ -66,7 +66,7 @@ Each custom agent's page includes prerequisites, step-by-step creation instructi
 
 #### 3. Verify
 
-Execute the custom agent on-demand from its page in the DevOps Agent web app. Check that the agent produces the expected output (report artifact, recommendations, etc.).
+Execute the custom agent on-demand from its page in the Ops Agent web app. Check that the agent produces the expected output (report artifact, recommendations, etc.).
 
 ### Directory Structure
 
@@ -79,11 +79,11 @@ custom-agents/<agent-name>/
 └── CHANGELOG.md      # Version history
 ```
 
-The `SYSTEM_PROMPT.md` is what you paste into the DevOps Agent web app when creating the agent. The README provides the full setup walkthrough.
+The `SYSTEM_PROMPT.md` is what you paste into the Ops Agent web app when creating the agent. The README provides the full setup walkthrough.
 
 ### Creating Your Own Custom Agents
 
-For guidance on building custom agents for your operational workflows, see the [AWS DevOps Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html).
+For guidance on building custom agents for your operational workflows, see the [AWS Ops Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html).
 
 You can also use the agents in this repository as templates — they demonstrate how to structure a system prompt, assign tools, and compose skills into a purpose-built workflow.
 
@@ -101,13 +101,13 @@ Browse the [MCP Servers Catalog](mcp-servers/index.md) and select a server that 
 
 Each MCP server's page includes prerequisites, deployment instructions (typically using CDK or SAM), and registration steps for connecting it to your Agent Space.
 
-#### 3. Register with DevOps Agent
+#### 3. Register with Ops Agent
 
 After deploying the infrastructure, register the MCP server endpoint with your Agent Space. Each server's README provides the specific registration steps (endpoint URL, authentication method, and tool selection).
 
 #### 4. Verify
 
-In the DevOps Agent Chat, try one of the usage examples from the server's README. The agent should discover and invoke the server's tools based on the context of your request.
+In the Ops Agent Chat, try one of the usage examples from the server's README. The agent should discover and invoke the server's tools based on the context of your request.
 
 ### Directory Structure
 
@@ -123,10 +123,10 @@ mcp/<server-name>/
 └── docs/             # Architecture and design documentation (optional)
 ```
 
-The deployment artifacts (SAM template or CDK app) provision the infrastructure in your AWS account. After deployment, the server exposes an MCP-compatible endpoint that DevOps Agent connects to.
+The deployment artifacts (SAM template or CDK app) provision the infrastructure in your AWS account. After deployment, the server exposes an MCP-compatible endpoint that Ops Agent connects to.
 
 ### Building Your Own MCP Servers
 
-For guidance on building MCP servers for DevOps Agent, see the [AWS DevOps Agent MCP servers documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html) and the [Model Context Protocol specification](https://modelcontextprotocol.io).
+For guidance on building MCP servers for Ops Agent, see the [AWS Ops Agent MCP servers documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-connecting-mcp-servers.html) and the [Model Context Protocol specification](https://modelcontextprotocol.io).
 
 You can also use the servers in this repository as templates — they demonstrate security models, IAM scoping, tool design patterns, and registration workflows.

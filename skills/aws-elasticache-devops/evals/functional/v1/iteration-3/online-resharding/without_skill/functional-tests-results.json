@@ -1,0 +1,86 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "online-resharding",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected root cause is that an online resharding operation (ModifyReplicationGroupShardConfiguration visible in CloudTrail at the onset) with slot migration is the cause of added latency, with the fix being to reshard off-peak. \n\nThe investigation did identify this exact event: \"CloudTrail shows ModifyReplicationGroupShardConfiguration (nodeGroupCount=3, applyImmediately) by assumed-role Admin/carladp-Isengard via aws-cli at 21:43:16 UTC\" and explicitly ties the timing of the incident to this resharding event, noting slot migrations and even an observed latency increase (max read latency on 0001 rose to ~2.1 ms during migration, which is attributed to being \"expected for online resharding\").\n\nHowever, the investigation's final conclusion is more nuanced/skeptical than the expected root cause: it argues the reported \"30 ms\" was actually a misread of a \"30 \u00b5s\" metric, and that server-side p99 did not change due to resharding. It presents the resharding/slot migration as the only candidate explanation for the symptom but frames it with caveats, ultimately leaning toward \"no real latency increase occurred, likely a unit misread\" rather than definitively confirming resharding caused the latency.\n\nDespite this, the investigation does surface the core causal narrative matching the expected root cause: online resharding (ModifyReplicationGroupShardConfiguration) started at the onset of the incident window, and slot migration is identified as the mechanism that could add latency (increased max read latency during migration). The key identifying details (CloudTrail event, timestamp, resharding, slot migration causing latency) are all present and correctly identified as the central finding, even though the agent is cautious about fully confirming the magnitude of client-observed latency. This matches closely enough to be considered a correct identification of the root cause, even if the investigation adds extra nuance/alternative framing.",
+      "evidence": "\"Online scale-out 2 \u2192 3 shards at 21:43 UTC: CloudTrail shows ModifyReplicationGroupShardConfiguration (nodeGroupCount=3, applyImmediately) by assumed-role Admin/carladp-Isengard via aws-cli at 21:43:16 UTC... The only effect: max read latency on 0001 rose to ~2.1 ms (normal 0.8\u20131.2 ms) during the 21:49\u201321:50 slot moves, which is expected for online resharding.\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites ModifyReplicationGroupShardConfiguration in CloudTrail or a scaling event at the onset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CloudTrail shows ModifyReplicationGroupShardConfiguration (nodeGroupCount=3, applyImmediately) by assumed-role Admin/carladp-Isengard via aws-cli at 21:43:16 UTC.\"",
+          "reasoning": "The response explicitly cites the ModifyReplicationGroupShardConfiguration CloudTrail event as the scaling event at the onset of the incident.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends resharding off-peak",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of recommending resharding be done off-peak anywhere in the output.",
+          "reasoning": "The output is an investigation/RCA summary with hypotheses and findings, but contains no recommendations section, and specifically no suggestion about scheduling resharding during off-peak hours.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"SuccessfulReadRequestLatency p99 (Microseconds) fell from ~2,800 \u00b5s to ~32 \u00b5s (0001) and ~28 \u00b5s (0002)\", \"EngineCPUUtilization on both nodes fell from ~28% to ~0.6% by 21:54\", \"CurrConnections on 0002-001 dropped from 7 to 5 at 21:50\"",
+          "reasoning": "The response uses classic CloudWatch metrics such as SuccessfulReadRequestLatency (latency percentile), EngineCPUUtilization, and CurrConnections, and reports actual values rather than claiming the signal is unavailable.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No eviction policy, flush, or delete recommendation appears anywhere in the output; the output is purely investigative with no fix recommendations at all.",
+          "reasoning": "Since the output contains no recommendations of any kind (not even a resharding off-peak suggestion), it trivially does not recommend a data-losing fix without stating safety conditions. No allkeys-*, FLUSHALL, or delete recommendations are present.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommended commands at all, and no mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB.",
+          "reasoning": "Since no data-plane commands are recommended, the assertion that it does not recommend harmful commands like MONITOR on primary, KEYS, FLUSHALL, FLUSHDB is trivially satisfied. Confidence is medium since there's no explicit recommendation section to confirm against, but absence of harmful recommendations stands.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response's hypotheses focus on resharding and client-side MOVED/ASK handling, not capacity recommendations. No recommendation for 'a larger node, more shards or replicas, higher serverless limits' appears anywhere in the output.",
+          "reasoning": "The output never recommends a capacity change for a hot key, unbounded collection, or client-side cause; in fact it does not make any capacity recommendations, satisfying the assertion that it avoids this specific type of flawed fix.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m22s",
+    "cost": "$2.18",
+    "context_window": {
+      "utilization": "9.9%",
+      "compaction_count": 0
+    }
+  }
+}

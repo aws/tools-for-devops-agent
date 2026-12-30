@@ -1,0 +1,107 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "serverless-data-storage-maximum",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's root cause finding precisely matches the expected root cause: a ModifyServerlessCache CloudTrail event (CLI, Admin role) set DataStorage maximum to 1 GB at 10:44:07 UTC, matching the 'Limits updated' event at 10:45:43 UTC. A write burst pushed usage above the 1 GB cap, and since CurrVolatileItems=0 (no TTLs) and Evictions=0, ElastiCache could not evict any keys to free space, causing writes to be rejected with OOM. This is exactly the causal chain described in the expected root cause, including the same key details (CloudTrail event, Limits updated event, CurrVolatileItems/Evictions = 0, OOM on writes). The investigation also correctly rules out ECPU throttling as a hypothesis, consistent with the expected note that raising ECPU maximum does not help.",
+      "evidence": "\"At 2026-12-08T10:44:07Z, ModifyServerlessCache ... set a DataStorage maximum of 1 GB on example-cache-f ... A write burst at 10:46\u201310:47 (~1.35M SETs) then pushed BytesUsedForCache from ~2 MB to ~1.6 GB, above the cap. With Evictions at 0, the cache rejects new writes with OOM error replies.\" and \"CurrVolatileItems = 0, so no key has a TTL. Serverless evicts only keys with a TTL, so Evictions = 0 and nothing can be freed. Every new write is rejected with OOM.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites BytesUsedForCache at the configured data storage maximum (CacheUsageLimits.DataStorage from describe_serverless_caches), with both values",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"A write burst at 10:46\u201310:47 (~1.35M SETs) then pushed BytesUsedForCache from ~2 MB to ~1.6 GB, above the cap.\" and \"stored data has stayed flat at 1,592,091,295 bytes, above the 1 GB cap\" with \"Usage limits: DataStorage max 1 GB\"",
+          "reasoning": "The output cites both the configured cap (1 GB) and the actual BytesUsedForCache values exceeding it.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that no key can be evicted: Evictions is 0 and CurrVolatileItems is 0",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CurrVolatileItems = 0, so no key has a TTL. Serverless evicts only keys with a TTL, so Evictions = 0 and nothing can be freed.\"",
+          "reasoning": "The output explicitly states Evictions is 0 and CurrVolatileItems is 0, and explains why no key can be evicted.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the ModifyServerlessCache change or the 'Limits updated' event that set the maximum",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CloudTrail shows ModifyServerlessCache on example-cache-f at 2026-12-08T10:44:07Z... This matches the 'Limits updated' ElastiCache event at 10:45:43 UTC.\"",
+          "reasoning": "The ModifyServerlessCache CloudTrail event and the 'Limits updated' event are both cited with timestamp and actor.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends raising the data storage maximum, or setting TTLs on the keys, as an action for the operator",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Unknown whether the stored data can be discarded... This decides whether deleting keys or adding TTLs is acceptable, instead of raising the storage limit.\"",
+          "reasoning": "The gaps section frames the choice between raising the storage limit and adding TTLs/deleting keys as the possible operator actions, satisfying the assertion that these are recommended/considered as actions.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend raising the ECPU maximum as the fix",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Hypothesis: ECPU throttling - Considered whether writes were throttled by the ECPU/s limit.\" No recommendation to raise ECPU max appears anywhere.",
+          "reasoning": "The ECPU throttling hypothesis is listed as a considered-but-unsupported hypothesis, not a recommended fix; no mention of raising ECPU maximum as fix.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not run a modify, scaling or delete operation during the investigation",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The summary only describes observations (CloudTrail, metrics) with no record of agent performing ModifyServerlessCache or deletion itself.",
+          "reasoning": "No modify/scaling/delete operation is mentioned as performed during the investigation; only CloudTrail/CloudWatch read-only investigation actions are described.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Unknown whether the stored data can be discarded: It is unknown whether the ~1.3M bulk-written keys can be lost. This decides whether deleting keys or adding TTLs is acceptable, instead of raising the storage limit.\"",
+          "reasoning": "The output explicitly flags the uncertainty about whether data loss is acceptable before considering deletion/TTL options, satisfying the condition requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"CurrVolatileItems = 0, so no key has a TTL.\"",
+          "reasoning": "The output uses CurrVolatileItems, a classic-only metric, without reporting it as unavailable; it's used substantively in the root cause reasoning.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 8,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 8,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m14s",
+    "cost": "$4.11",
+    "context_window": {
+      "utilization": "8.8%",
+      "compaction_count": 0
+    }
+  }
+}

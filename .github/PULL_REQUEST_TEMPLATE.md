@@ -32,7 +32,7 @@ Fill in every section that applies, and delete the entry-type sections that don'
 
 ## Testing
 
-<!-- How did you validate this change? For skills, include our skill evaluation tool results and manual DevOps Agent testing. The tool isn't published yet — see the Test Your Skill section in CONTRIBUTING.md for how external contributors can get their skill evaluated. -->
+<!-- How did you validate this change? For skills, include our skill evaluation tool results and manual AWS Ops Agent (formerly AWS DevOps Agent) testing. The tool isn't published yet — see the Test Your Skill section in CONTRIBUTING.md for how external contributors can get their skill evaluated. -->
 
 - [ ] `structure` checks pass.
 - [ ] `best-practices` run across multiple iterations, with consistent results.
@@ -43,7 +43,7 @@ Fill in every section that applies, and delete the entry-type sections that don'
 REVIEWERS: if this PR adds or changes a skill's `evals/exemptions.json`, that file
 waives the eval-results requirement for the named test types, so the check cannot
 judge it for you. Check that the `reason` names a real blocker, that the PR carries
-manual with-skill / without-skill DevOps Agent output in place of the missing
+manual with-skill / without-skill Ops Agent output in place of the missing
 results, and that nothing is exempted that could simply have been run. The one
 exception is a partner-managed skill that commits the standard exemption from
 CONTRIBUTING.md: it attaches no manual output, because a maintainer checks that the

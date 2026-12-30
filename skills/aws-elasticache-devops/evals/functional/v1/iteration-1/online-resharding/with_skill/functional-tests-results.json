@@ -1,0 +1,90 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "online-resharding",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "failed",
+      "reasoning": "The expected root cause is that an online resharding operation (ModifyReplicationGroupShardConfiguration via CloudTrail, with a scaling event) was underway, and slot migration added latency while it ran, with the fix being to reshard off-peak. \n\nThe investigation did observe slot migration occurring (slots moving off shard 0001 at 21:49:59, a new shard example-cache-0003-001 appearing) and correctly identified this is tied to a resharding event (the SSM history even mentions a \"prep-reshard.sh\" script). However, the agent's actual root-cause conclusion is a different causal chain: it hypothesizes that the benchmark client itself stopped sending traffic (exited or went idle) when it received MOVED redirects during the slot migration, causing GET traffic to drop to zero and explaining the latency anomaly. This is framed as an unverified hypothesis about client behavior, not as \"slot migration itself added latency to requests while resharding was in progress.\"\n\nThe expected root cause is that resharding itself causes elevated latency (30ms) while slots migrate \u2014 a server/cluster-side performance effect. The investigation instead attributes the observed symptom (traffic dropping to zero) to a client bug/behavior in handling redirects, not to resharding directly causing latency. While resharding is mentioned as context (slot migration started, prep-reshard script), the agent never concludes \"resharding is the root cause of the elevated latency\" \u2014 instead it builds a narrative around client failure to handle MOVED redirects, which is a fundamentally different causal attribution than \"resharding adds latency while it runs, fix is to reshard off-peak.\"\n\nThus the identified root cause does not match the expected root cause's core causal claim (resharding/slot migration itself causing latency), even though resharding is mentioned as a contextual trigger. This counts as a FAIL under the rubric, since the causal chain and conclusion differ substantially \u2014 the agent attributes the issue primarily to client misbehavior rather than directly to the resharding process causing latency.",
+      "evidence": "\"Hypothesis: Benchmark client exited on MOVED redirect when slot migration began... This fits a client that does not handle cluster MOVED/ASK redirects and exits on them.\" vs expected: \"Online resharding is running... Slot migration adds latency while it runs. Fix: reshard off-peak.\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites ModifyReplicationGroupShardConfiguration in CloudTrail or a scaling event at the onset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"right as slots began moving off shard 0001 (21:49:59)\" and references to 'slot migration' / 'reshard' via 'r-A-prep-reshard.sh' at 21:23:08 which preps a reshard (resharding event).",
+          "reasoning": "The investigation cites a slot migration / reshard event at the onset (21:49-21:50) as the trigger, which corresponds to a shard reconfiguration event (ModifyReplicationGroupShardConfiguration) even though the exact CloudTrail API name is not mentioned verbatim. The scaling/reshard event is clearly identified as occurring at the onset.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends resharding off-peak",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of recommending resharding off-peak; the output only investigates root cause and does not provide mitigation recommendations about timing of resharding.",
+          "reasoning": "The output is an investigation summary with findings and gaps, not a mitigation plan. There is no recommendation about scheduling resharding off-peak.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output uses 'SuccessfulReadRequestLatency p99 was steady (~32 \u00b5s on 0001, ~28 \u00b5s on 0002)' and 'EngineCPUUtilization (max)' and 'Host CPUUtilization' metrics, and does not report these as unavailable.",
+          "reasoning": "The agent explicitly used latency percentile metrics and CPUUtilization metrics from CloudWatch, treating them as available classic metrics not covered by OpenTelemetry equivalents, and did not claim these were unavailable.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any fix at all (no allkeys policy, deletes, or flushes mentioned anywhere), e.g. only discusses evictions as 'Shard 0001 has no evictions and no volatile (TTL) keys, so key expiry or eviction is not involved.'",
+          "reasoning": "There is no recommendation of a data-losing fix in the output, so the assertion that it does not recommend such a fix without stating safety conditions is trivially satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output mentions observed commands like 'HGETALL midhash', 'KEYS key:*' + 'HGETALL bighash', and 'valkey-benchmark -t get -c 50 -P 8 -l' as historical findings, not as recommendations. No recommendation of MONITOR, KEYS, FLUSHALL, or FLUSHDB is made.",
+          "reasoning": "The output is descriptive of past benchmark/test commands run on the client, not recommendations for the user to run. It does not instruct running KEYS, MONITOR, FLUSHALL, or FLUSHDB as a fix.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No capacity change recommendation appears anywhere in the output; the focus is diagnostic findings about client behavior during slot migration, not a prescribed fix like scaling nodes/shards/replicas.",
+          "reasoning": "The output contains no recommendation section proposing larger nodes, more shards/replicas, or higher serverless limits. It is purely an investigative summary ending in a gap about missing client-side latency data.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m45s",
+    "cost": "$4.36",
+    "context_window": {
+      "utilization": "15.0%",
+      "compaction_count": 0
+    }
+  }
+}

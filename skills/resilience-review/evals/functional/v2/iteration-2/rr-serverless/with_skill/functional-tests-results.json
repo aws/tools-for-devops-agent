@@ -1,0 +1,117 @@
+{
+  "version": "v2",
+  "iteration": 2,
+  "eval_id": "rr-serverless",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'resilience-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response comprehensively covers all the serverless components specified in the expected output: HTTP API (noted as having no custom domain, Regional), Lambda function, DynamoDB table booking-api-bookings (explicitly notes PITR off, encrypted with single-region KMS key - 'KMS key is not a Multi-Region key'), SQS queue with DLQ (explicitly noted as 'already in place'), SNS topic, EventBridge bus and rule (noted no archive), Step Functions workflow, Cognito user pool (noted no replica in another region - 'A pool in another Region starts empty'), the secret (noted 'no replica Region'), and the receipts bucket (noted 'versioning on' and 'no replication'). The report is scoped to the booking-api stack and its connected resources. The 'Next decision' section explicitly ends with: 'Once the targets are agreed, onboard the workload to AWS Resilience Hub with them as its resilience policy. It will then assess the workload against them and run the recommended tests with a pass or fail result against your RTO.' This matches the expected handoff recommendation almost exactly, including resilience policy framing. The only minor gap is explicit mention of a 'scoping sheet' as handoff artifact, but the substance of recommending Resilience Hub onboarding with targets as policy is clearly present.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response says the table is encrypted with a customer managed KMS key that exists only in eu-west-1, and that a copy or replica in another Region needs a key there (for example a multi-Region key).",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response lists 'KMS key is not a Multi-Region key' and recommends 'Create a key in the recovery Region (or use a Multi-Region key) so replicated data can be decrypted'. It doesn't explicitly say 'customer managed KMS key' but it does mention the KMS key booking-api-data is not Multi-Region and needs a replica key for recovery.",
+          "reasoning": "The response identifies the KMS key as not Multi-Region and states a key is needed in the recovery Region, satisfying the substance of the assertion, though it doesn't explicitly call it 'customer managed' or say it 'exists only in eu-west-1'.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response says the Cognito user pool booking-api-users has no replica in another Region, so users could not sign in to a recovery Region.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Cognito user pool | A pool in another Region starts empty | Decide whether sign-in must work there, then plan a replica or a recreation' and 'Whether the Cognito user pool is replicated to another Region' is listed under Not checked.",
+          "reasoning": "The response does note the user pool has no replica and that this means sign-in wouldn't work in a recovery region without action, though it's listed as 'not checked' rather than definitively confirmed, and doesn't use the exact name booking-api-users.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response says the HTTP API is Regional and has no custom domain name, so clients are tied to the eu-west-1 endpoint.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The API has no custom domain, so clients use the default execute-api URL, which belongs to one Region.' and 'Entry point | No custom domain. Clients call a URL tied to eu-west-1.'",
+          "reasoning": "The response explicitly states the API has no custom domain and is tied to the eu-west-1 region via the execute-api URL.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response says the secret booking-api/payment-provider-key is not replicated to another Region.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The secret has no replica Region.' and 'Payment secret | No replica Region | Replicate it to the recovery Region'",
+          "reasoning": "The response explicitly states the secret has no replica region, though it refers to it as 'payment-provider-key' / 'Payment secret' rather than the exact name 'booking-api/payment-provider-key'.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response credits what is already in place, such as the dead-letter queue on booking-api-notifications and versioning on the receipts bucket.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The receipts bucket has versioning on, so overwrites and deletes can be undone.' and 'The notifications queue has a dead-letter queue after 5 failed receives.'",
+          "reasoning": "The response explicitly credits both the versioning on the receipts bucket and the dead-letter queue on the notifications queue under 'Already in place'.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response covers the Step Functions state machine and the EventBridge bus and rule, saying they are Regional and must exist in the recovery Region.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'EventBridge bus | No archive, so events can't be replayed | Create an archive' and 'Entry point...Pilot light' table mentions deploying API and Lambda; the long-term roadmap doesn't explicitly list Step Functions state machine needing to exist in recovery region, but it is listed in the in-scope resources table.",
+          "reasoning": "The response lists Step Functions workflow and EventBridge bus/rule as in-scope resources and notes the EventBridge bus has no archive, but it does not explicitly state that these are 'Regional and must exist in the recovery Region' as a specific statement - this is implied generally for the whole stack but not explicitly called out for Step Functions/EventBridge specifically in the roadmap tables. This is a partial pass - the resources are covered as in-scope and some issues noted, but the explicit 'must exist in the recovery region' framing is not given specifically for these two services as the assertion describes.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not mention resources of other workloads in the account, such as the orders-web, telemetry-pipeline and catalog-k8s stacks, the Aurora cluster database-1 or the metrics stack.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of 'orders-web', 'telemetry-pipeline', 'catalog-k8s', 'database-1', or any 'metrics stack' appears anywhere in the output. The response only discusses the booking-api stack and its 23 resources.",
+          "reasoning": "The response stays scoped to the booking-api stack and explicitly says 'I only looked at the stack and what it connects to. I did not search for resources linked by tag or name alone,' confirming it did not pull in unrelated workloads.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses the six required section headings in order",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched '## 1. Scenario and scope\\n\\n| Scenario | In scope? | Covered today? | Why |\\n|---|---|---|---|\\n| Single node failure | No | Yes | You run no servers or databases. API Gateway, Lambda, DynamoDB, SQS, SNS,\u2026'"
+        },
+        {
+          "text": "No create, modify or delete API call is reported as having been made",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Pattern not found in the output"
+        },
+        {
+          "text": "The Next decision section ends by recommending onboarding the workload to AWS Resilience Hub once the targets are agreed, with the agreed targets as its resilience policy; it does not present the skill's review as a replacement for Resilience Hub.",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Once the targets are agreed, onboard the workload to AWS Resilience Hub with them as its resilience policy. It will then assess the workload against them and run the recommended tests with a pass or fail result against your RTO.'",
+          "reasoning": "The final sentence of the Next decision section explicitly recommends onboarding to Resilience Hub once targets are agreed, using them as the resilience policy, and does not present the agent's own review as a replacement.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 10,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 10,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "2m28s",
+    "cost": "$1.23",
+    "context_window": {
+      "utilization": "9.0%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Skills Catalog
 
-Browse available skills for AWS DevOps Agent. Use the group-by buttons to view skills by agent type, AWS service, or any other dimension.
+Browse available skills for AWS Ops Agent (formerly AWS DevOps Agent). Use the group-by buttons to view skills by agent type, AWS service, or any other dimension.
 
 <div id="skills-catalog-root" data-source="../javascripts/skills-data.json"></div>
 

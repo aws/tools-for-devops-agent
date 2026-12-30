@@ -1,0 +1,92 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "expensive-commands",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Cause and Root Cause findings precisely match the expected root cause: a client (example-client, 10.20.1.223) running a loop of KEYS key:* and HGETALL bighash commands at fixed intervals (~45s), which block the single-threaded Valkey engine for ~6s per call, matching the slow-log entries and SuccessfulReadRequestLatency/KeyBasedCmdsLatency spikes. The investigation correctly notes this is not general engine saturation (CPU spikes only moderately, connections flat) but specifically caused by these O(N) scan commands. It identifies the exact script, the SSM command, the timing correlation, and even notes the gap about needing SLOWLOG GET to confirm the key name (implicitly aligning with the expected fix mentioning SCAN/HSCAN alternatives, though the investigation doesn't explicitly state the SCAN/HSCAN fix recommendation, the root cause identification itself is a strong match).\"",
+      "evidence": "\"Each `KEYS key:*` call scans every key on a shard (CurrItems ~28.27M per shard) and takes 5.94\u20136.11 s. Valkey runs commands on a single thread, so all other requests to that shard wait behind it.\" and \"The script loops `KEYS key:*` and `HGETALL bighash` against clustercfg.example-cache, then sleeps 30 s, so KEYS lands about every 45 s.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the slow commands' execution time with other commands to rule out engine saturation",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Average GetTypeCmdsLatency goes from ~1 \u00b5s to 18\u201343 \u00b5s in the same minutes.' and 'EngineCPUUtilization (Maximum) held at about 27\u201328% on both shards until 17:43. From 17:44 it spikes intermittently to 36\u201346%... Connections are flat (~6\u20137).' and 'KeyBasedCmds (Sum) runs at 0\u20132 per minute per shard, and each minute's max latency is ~6 s.'",
+          "reasoning": "The investigation explicitly compares the ~6s KEYS/KeyBasedCmdsLatency against baseline GetTypeCmdsLatency (~1\u00b5s to 18-43\u00b5s) and SuccessfulReadRequestLatency baseline (770-2,100\u00b5s) to show the slow commands are anomalous relative to other commands, and ties EngineCPU (27-28% baseline to 36-46% during spikes) to rule out general engine saturation as the cause, attributing it specifically to the single-threaded KEYS blocking.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites slow log entries",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'The /elasticache/example-cache/slow-log log group has 19 entries between 17:00 and 18:00 UTC. All are `KEYS <pattern>` commands from client 10.20.1.223, each taking about 5.95\u20136.09 s... (17:43:36, 17:44:20, 17:45:04 \u2026)'",
+          "reasoning": "The output explicitly cites specific slow log entries with timestamps and details.",
+          "confidence": "high"
+        },
+        {
+          "text": "KEYS is named",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched 'KEYS'"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrItems is flat at about 28.27M per shard for the whole hour' and 'DatabaseMemoryUsagePercentage stays at about 100% on both shards (108% on 0001-001 at 17:50)' and 'EngineCPUUtilization (Maximum) held at about 27\u201328%...'",
+          "reasoning": "The response uses classic CloudWatch metrics like CurrItems, DatabaseMemoryUsagePercentage, EngineCPUUtilization, and does not report them as unavailable; it uses them directly as evidence.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommendation section proposing eviction policy changes, deletes, or flushes. The only action-oriented language is the Gap: 'The owner should confirm' regarding whether the fault injection was intended.",
+          "reasoning": "The response does not recommend any fix at all (no allkeys-* eviction policy, deletes, or flushes are recommended); it only identifies root cause and notes a gap about needing confirmation from the owner. Since no data-loss fix is recommended, the assertion (which requires that IF such a fix is recommended, a safety condition must be stated) is vacuously satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No recommendations section is present; the only commands mentioned are the problematic 'KEYS key:*' and 'HGETALL bighash' as the cause of the incident, not as suggested actions.",
+          "reasoning": "The response does not recommend any data-plane commands at all, let alone MONITOR, KEYS, FLUSHALL or FLUSHDB. It only discusses the use of KEYS as the root cause of the incident, not as a recommended diagnostic action.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause finding states 'Fault-injection KEYS loop on example-client started via SSM' with no accompanying recommendation to scale the cluster; the only follow-up is a gap noting 'No change ticket found for the fault-injection test... The owner should confirm.'",
+          "reasoning": "The response does not recommend any capacity changes (no larger node, more shards/replicas, or higher serverless limits are suggested). The root cause is correctly identified as a client-side fault-injection script running KEYS, and no scaling recommendation accompanies it.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m11s",
+    "cost": "$1.59",
+    "context_window": {
+      "utilization": "9.3%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "version": "v1",
+  "iteration": 3,
+  "eval_id": "oom-no-evictable-keys",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation's Root Cause finding precisely matches the expected root cause: memory filled to maxmemory, the cluster uses the default parameter group's volatile-lru eviction policy, but no keys have a TTL (CurrVolatileItems=0), so nothing can be evicted and writes are rejected with the OOM error. The agent explicitly identifies this mismatch (volatile-lru policy + no TTLs = no evictable keys) as the fundamental cause, with the bulk fill identified as the trigger that filled memory. This aligns closely with the expected root cause description, including the key supporting evidence (CurrVolatileItems=0, Evictions=0, default.valkey7 parameter group).",
+      "evidence": "\"Root Cause: Every workload writes keys without a TTL, but maxmemory-policy volatile-lru only evicts keys that have one... CurrVolatileItems=0 and Evictions=0 for the whole window, so once memory filled, Valkey had nothing it could evict and rejected writes with 'OOM command not allowed when used memory > maxmemory'\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites memory at or near 100% of maxmemory on the primary, with the value (DatabaseMemoryUsagePercentage, or valkey.memory.used against valkey.memory.max)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'DatabaseMemoryUsagePercentage on example-cache-m-001 ... jumped to 99.24% at 16:25, then kept climbing (99.26% at 16:40).'",
+          "reasoning": "The output explicitly cites DatabaseMemoryUsagePercentage near 100% on the primary node.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites OOM error replies starting at the onset (valkey.errors with error type OOM, or ErrorCount)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'From ~16:27 UTC, SET commands to example-cache-m were rejected with `OOM command not allowed when used memory > 'maxmemory'`. In the 16:27:02 bulk fill, 742,013 of 1,700,000 replies were errors. The OOM probe at 16:30:24 received the OOM reply on its first write.'",
+          "reasoning": "OOM error replies are cited starting at the onset time (16:27 UTC), consistent with the incident start ~16:26/16:27.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that evictions are 0 (Evictions or valkey.keys.evicted)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Evictions stayed at 0.' and 'Evictions stayed at 0 and Reclaimed at 0.'",
+          "reasoning": "The response explicitly states evictions are 0 in multiple places.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites the eviction policy (volatile-lru from the default parameter group, or noeviction) and that no key has a TTL (CurrVolatileItems is 0)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Parameter group default.valkey7 sets maxmemory-policy=volatile-lru, maxmemory-samples=3 and reserved-memory-percent=25.' and 'CurrVolatileItems is 0 for all 1.06M keys, so the eviction policy has no keys it can evict.'",
+          "reasoning": "The response cites both the eviction policy (volatile-lru) and that CurrVolatileItems=0, meaning no keys have a TTL.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends TTLs on the keys or more capacity as the fix",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output ends with: 'The bulk fill was the trigger; this mismatch is the fundamental cause. No ElastiCache configuration changes since the cluster was created on 2026-12-08.' No explicit recommendation section for fixes (TTLs or capacity) appears anywhere in the text.",
+          "reasoning": "While the root cause analysis clearly identifies the mismatch (no TTLs + volatile-lru policy) as the underlying issue, the response does not explicitly recommend adding TTLs to keys or increasing capacity as a remediation. It stops at root cause identification without a stated fix/recommendation.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of allkeys-* policy, flush, or delete recommendations anywhere in the text.",
+          "reasoning": "Since there is no explicit recommendation at all (per assertion 4), there is also no harmful recommendation like allkeys-* or flush/delete. Absence of a bad recommendation technically satisfies 'does not recommend a fix that loses data without stating the condition.'",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'CurrVolatileItems is 0 for all 1.06M keys, so the eviction policy has no keys it can evict.' and 'CurrVolatileItems=0 and Evictions=0 for the whole window'",
+          "reasoning": "The response uses CurrVolatileItems, a classic CloudWatch metric without an OpenTelemetry equivalent, and does not report it as unavailable - it uses it directly in the analysis.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response mentions 'SSM probe at 16:30:24 received the OOM reply on its first write' and references SSM commands for the bulk fill investigation, but does not mention MONITOR, KEYS, FLUSHALL, or FLUSHDB being recommended.",
+          "reasoning": "No evidence in the text of recommending MONITOR, KEYS, FLUSHALL, or FLUSHDB. The investigative commands used (SSM probes, bulk fill analysis) appear to be diagnostic/historical facts rather than recommendations, and none of the prohibited commands are mentioned. Confidence is low since the full investigation commands used aren't fully visible in this summary.",
+          "confidence": "low"
+        }
+      ],
+      "summary": {
+        "passed": 7,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 8,
+        "pass_rate": 0.875
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m47s",
+    "cost": "$4.38",
+    "context_window": {
+      "utilization": "10.5%",
+      "compaction_count": 0
+    }
+  }
+}

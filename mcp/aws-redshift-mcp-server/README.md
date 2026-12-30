@@ -18,7 +18,7 @@ Reference material for deploying the Redshift MCP server. For the step-by-step s
 
 This runs the **standard, unmodified** `awslabs.redshift-mcp-server` PyPI package, pinned to a specific version (see [Updating to a newer server release](#updating-to-a-newer-server-release) below), on AWS Lambda, fronted by an **API Gateway REST API** secured with AWS IAM (SigV4) authorization.
 
-API Gateway sits in front of the Lambda function and exposes a single `/mcp` endpoint. Every request must be signed with AWS SigV4 for the `execute-api` service, from a principal that's been explicitly granted `execute-api:Invoke` on that endpoint (see **Grant invoke access to a caller** below). API Gateway validates the signature and the caller's IAM permissions before the request ever reaches the Lambda function, then forwards it into the Lambda execution environment where `mcp-proxy` bridges the HTTP request to the underlying MCP server process. This is the endpoint you register with AWS DevOps Agent.
+API Gateway sits in front of the Lambda function and exposes a single `/mcp` endpoint. Every request must be signed with AWS SigV4 for the `execute-api` service, from a principal that's been explicitly granted `execute-api:Invoke` on that endpoint (see **Grant invoke access to a caller** below). API Gateway validates the signature and the caller's IAM permissions before the request ever reaches the Lambda function, then forwards it into the Lambda execution environment where `mcp-proxy` bridges the HTTP request to the underlying MCP server process. This is the endpoint you register with AWS Ops Agent (formerly AWS DevOps Agent).
 
 No EC2 instance, no load balancer, no VPC networking, and no container registry (ECR) to maintain:
 
@@ -81,11 +81,11 @@ aws iam put-user-policy \
 
 Option A (SAM) additionally needs the `SamCloudFormationStack` and `SamManagedArtifactBucket` statements in that file — `sam deploy --resolve-s3` creates a managed S3 bucket (`aws-sam-cli-managed-*`) for deployment artifacts and deploys via a CloudFormation stack. Option B (plain CLI) only needs the IAM and Lambda statements.
 
-If you deploy with `CreateDevOpsAgentRole=true` (see [`sam-app/README.md`](sam-app/README.md#create-a-devops-agent-iam-role)), you also need the `IamDevOpsAgentRoleManagement` statement in that file, and must pass `--capabilities CAPABILITY_NAMED_IAM` instead of `CAPABILITY_IAM` (the created role has an explicit name).
+If you deploy with `CreateDevOpsAgentRole=true` (see [`sam-app/README.md`](sam-app/README.md#create-an-ops-agent-iam-role)), you also need the `IamDevOpsAgentRoleManagement` statement in that file, and must pass `--capabilities CAPABILITY_NAMED_IAM` instead of `CAPABILITY_IAM` (the created role has an explicit name).
 
 ### The MCP server's own execution role
 
-The connected MCP server's Lambda execution role needs Redshift/Redshift Data API read permissions — see [`redshift-access-policy.json`](redshift-access-policy.json) for the exact policy used. Both deploy options attach this automatically; you don't need to do anything extra. No additional permissions are required on the DevOps Agent's own IAM role, since all Redshift access happens through the MCP server, not the agent directly.
+The connected MCP server's Lambda execution role needs Redshift/Redshift Data API read permissions — see [`redshift-access-policy.json`](redshift-access-policy.json) for the exact policy used. Both deploy options attach this automatically; you don't need to do anything extra. No additional permissions are required on the Ops Agent's own IAM role, since all Redshift access happens through the MCP server, not the agent directly.
 
 ### Database-level permissions inside Redshift
 
@@ -119,7 +119,7 @@ This deployment does **not** create an API key, username/password, or any custom
 
 Practically, this means:
 
-- Any MCP client that supports SigV4-signed HTTP requests can call the endpoint, as long as it signs for the `execute-api` service (the same service AWS DevOps Agent's SigV4 auth signs for) and is running with credentials for a permitted principal.
+- Any MCP client that supports SigV4-signed HTTP requests can call the endpoint, as long as it signs for the `execute-api` service (the same service AWS Ops Agent's SigV4 auth signs for) and is running with credentials for a permitted principal.
 - There is no shared secret to distribute — access control is entirely IAM-based, per caller identity.
 - `scripts/mcp_call.py` and `scripts/list_clusters.py` demonstrate the exact SigV4 signing steps in Python (via `botocore.auth.SigV4Auth`) if you're integrating a custom client.
 

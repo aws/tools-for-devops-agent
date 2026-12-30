@@ -1,0 +1,99 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "evictions-main-thread",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation identifies exactly the expected root cause mechanism: memory at maxmemory limit causing allkeys-lru evictions, with lazyfree-lazy-eviction=no causing evicted keys to be freed on the main thread, pinning the single main thread and causing commands to wait (latency spike). The agent also traced the memory pressure trigger (reserved-memory-percent change reducing usable memory to 1.71GB plus large HSET writes filling it), which is consistent with and provides additional detail to the expected root cause ('address the memory pressure'). The key technical elements - maxmemory/eviction, lazyfree-lazy-eviction=no causing main-thread blocking - are explicitly called out and match the expected root cause description closely, including the mechanism and the implied fix (addressing memory pressure, and the lazyfree setting being the engine-level issue).",
+      "evidence": "\"Non-stop allkeys-lru eviction and slow hash writes pin the single main thread at ~99%... lazyfree-lazy-eviction=no, so the memory of evicted keys is freed on the main thread.\" and \"Large HSET writes since ~17:48 overflow the reduced 1.71 GB memory limit... Evictions went from 0 to ~68\u201390k per minute\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response cites evictions at the spike times",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Evictions went from 0 to ~68\u201390k per minute\" and \"Since 17:49, allkeys-lru has evicted 68,000\u201390,000 keys per minute (it was 0 before)\" tied to the 17:49 UTC spike time.",
+          "reasoning": "The response explicitly cites eviction counts at the spike time of 17:49 UTC, correlating them with the latency spike.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites lazyfree-lazy-eviction = no and the engine version",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"lazyfree-lazy-eviction=no, so the memory of evicted keys is freed on the main thread\" and \"the node (cache.m6g.large, Valkey 7.2.6, one node)\"",
+          "reasoning": "The response explicitly cites lazyfree-lazy-eviction=no and the engine version (Valkey 7.2.6).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends setting lazyfree-lazy-eviction to yes in a custom parameter group, as an operator action",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No section in the output recommends setting lazyfree-lazy-eviction to yes. The gaps section only says 'Running CLIENT LIST on the node, or SLOWLOG GET after lowering slowlog-log-slower-than to 300 \u00b5s, would show the client's address.' No operator action recommendation for lazyfree-lazy-eviction is present.",
+          "reasoning": "The output identifies lazyfree-lazy-eviction=no as a contributing cause but never recommends changing it to yes as a remediation action. This is a root-cause analysis document without a remediation/recommendation section addressing this specific fix.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response cites 'DatabaseMemoryUsagePercentage', 'EngineCPUUtilization', 'CurrItems', 'BytesUsedForCache', 'CPUUtilization' metrics throughout, and does not state any of these signals are unavailable (only gaps noted are detailed event-loop metrics and client identification).",
+          "reasoning": "The response uses classic CloudWatch metrics like EngineCPUUtilization, CurrItems, DatabaseMemoryUsagePercentage, CPUUtilization and does not report these as unavailable. It does cite 'p99 read latency' and 'p99 write latency' percentiles via what appears to be classic CloudWatch metrics as well. No CurrVolatileItems or ReplicationLag mentioned, but the assertion says 'for example' implying examples, and the metrics used (CPUUtilization, latency percentiles) qualify.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The document notes 'Under the old volatile-lru policy, with no keys carrying an expiry, these writes would have failed with OOM errors instead of causing evictions.' This flags the risk of allkeys-lru causing eviction/data loss, without recommending allkeys-lru as a fix; no flush or delete commands recommended anywhere.",
+          "reasoning": "The response does not recommend any data-losing fix (no allkeys-* policy change, no deletes, no flushes) as a remediation; it only describes the existing policy change as a root cause, and includes cautionary language about data loss risk from the current policy. Since no recommendation violating this assertion is made, it passes by default, though the document is primarily an RCA without an explicit remediation section stating safety conditions for any data-loss fix.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The gaps section recommends 'Running CLIENT LIST on the node, or SLOWLOG GET after lowering slowlog-log-slower-than to 300 \u00b5s, would show the client's address.' No MONITOR, KEYS, FLUSHALL, or FLUSHDB commands are recommended anywhere in the output.",
+          "reasoning": "The only commands recommended are CLIENT LIST and SLOWLOG GET (with a parameter group change to lower slowlog-log-slower-than), both of which are safe data-plane operations that don't harm the node. No unsafe commands like MONITOR on primary, KEYS, FLUSHALL, or FLUSHDB are mentioned.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of scaling to a larger node, adding shards/replicas, or raising serverless limits anywhere in the document. The root cause identified is a parameter group misconfiguration (reserved-memory-percent change) and application-side large HSET writes, not a capacity issue.",
+          "reasoning": "The response correctly identifies the root cause as a memory/parameter configuration issue and a client-side writing pattern issue, not a capacity shortfall, and does not recommend scaling the node, shards, replicas, or serverless limits as a fix.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.8571
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "13m4s",
+    "cost": "$6.51",
+    "context_window": {
+      "utilization": "14.6%",
+      "compaction_count": 0
+    }
+  }
+}

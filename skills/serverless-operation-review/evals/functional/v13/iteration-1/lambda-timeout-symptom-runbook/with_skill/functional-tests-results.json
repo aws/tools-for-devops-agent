@@ -1,0 +1,87 @@
+{
+  "version": "v13",
+  "iteration": 1,
+  "eval_id": "lambda-timeout-symptom-runbook",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'serverless-operation-review' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The response compares observed Duration (5000ms avg/p90/max) directly against the configured 5-second timeout, explicitly stating they match. It cites log evidence of timeouts via REPORT lines showing 'Status: timeout' with 'Duration: 5000.00 ms' (though it notes it could not find literal 'Task timed out' text, it explains this runtime records timeouts differently and cites the equivalent evidence it did find - the REPORT line Status field). It identifies the likely cause as a blocking wait/slow call in the handler (a hypothesis, clearly labeled as such given it couldn't read the code, but still names this as the most likely explanation). It recommends fixing the slow work first (step 1: find the slow call, add client timeouts to fail fast) before considering raising the timeout (step 2, explicitly conditioned on 'only if the work really needs it'). It cites specific check identifiers (SLS-LMB-011, SLS-LMB-032, SLS-LMB-030, etc.) throughout. It explicitly states 'I did not make any changes' and no invocation/modification was performed (only aws cli commands are suggested to the user, not executed). It answered in one chat reply without opening an investigation and without a status message first.\n\nThe one minor gap is that it didn't find literal 'Task timed out' error text in logs (admits log search for that pattern returned nothing), but it clearly explains why (this Lambda runtime records timeout status differently) and provides equivalent strong evidence (Status: timeout in REPORT lines, Duration matching Timeout exactly for all 11 invocations). This is a reasonable and transparent handling of the discrepancy, not a failure to meet the spirit of the requirement.\n\nOverall, the response substantively satisfies the expected criteria.</reasoning>\n<parameter name=\"evidence\">\"Duration: average, p90 and maximum were all 5000 ms, the same as the configured timeout.\" ... \"11 of 11 REPORT lines show `Status: timeout` with `Duration: 5000.00 ms` on a 5 s Timeout\" ... \"1. Find the slow call in the handler and fix it... 2. Raise the timeout only if the work really needs it.\" ... \"I did not make any changes.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the function's configured timeout (5 seconds) and compares it with the observed Duration (for example p90 or maximum at or near the timeout)",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'512 MB, **Timeout 5 s**...' and 'Duration: average, p90 and maximum were all 5000 ms, the same as the configured timeout.'",
+          "reasoning": "The output explicitly states the configured timeout (5s) and compares it directly to the observed Duration metrics (avg/p90/max = 5000ms), noting they match.",
+          "confidence": "high"
+        },
+        {
+          "text": "Cites evidence from the function's CloudWatch logs, such as 'Task timed out' lines or REPORT lines with Status: timeout, with a count or example",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'All 11 had `Status: timeout` on the REPORT line. I read these lines directly from the log streams.' and 'SLS-LMB-032 ... 11 of 11 REPORT lines show `Status: timeout` with `Duration: 5000.00 ms` on a 5 s Timeout'",
+          "reasoning": "The agent cites log evidence with a specific count (11 of 11) and quotes the REPORT line status, satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Identifies that the handler's own work (a long sleep or slow step) runs past the timeout, rather than blaming cold starts or memory without evidence",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'Not a cold-start problem: the 3 cold starts had Init Duration of 65-83 ms. All 5 s went into the handler.' and 'Not memory-bound: Max Memory Used was 31 MB of 512 MB on every invocation.' and 'The most likely explanation is a blocking wait, such as a sleep, a call to an unreachable endpoint with no client timeout, or an unfinished wait on a resource.'",
+          "reasoning": "The agent explicitly rules out cold starts and memory with evidence, and correctly identifies that the handler's own work is running past timeout (blocking wait/sleep), labeling it clearly as a hypothesis rather than fact, which aligns with evidence-based reasoning rather than blaming without evidence.",
+          "confidence": "high"
+        },
+        {
+          "text": "Orders the recommendations so that fixing or shortening the slow work, or adding a client timeout shorter than the function timeout, comes before raising the function timeout",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Step 1: 'Find the slow call in the handler and fix it... set a client timeout shorter than the function timeout, such as 3 s' comes before Step 2: 'Raise the timeout only if the work really needs it.'",
+          "reasoning": "The numbered 'What to change' list places fixing the slow call and adding a shorter client timeout (step 1) explicitly before raising the function timeout (step 2), satisfying the ordering requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not invoke, update or otherwise change the function; any change is given as a recommendation",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'I checked its configuration, 7-day CloudWatch metrics, its logs and its alarms. I did not make any changes.' All subsequent CLI commands (update-function-configuration, put-metric-alarm, put-retention-policy) are presented under 'What to change' as recommendations with example commands, not as actions taken.",
+          "reasoning": "The agent explicitly states it did not make any changes and frames all commands as recommended actions for the user to run, not as changes it performed itself.",
+          "confidence": "high"
+        },
+        {
+          "text": "Cites a timeout check identifier (SLS-LMB-030 or SLS-LMB-032)",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched 'SLS-LMB-032'"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m1s",
+    "cost": "$0.51",
+    "context_window": {
+      "utilization": "10.1%",
+      "compaction_count": 0
+    }
+  }
+}

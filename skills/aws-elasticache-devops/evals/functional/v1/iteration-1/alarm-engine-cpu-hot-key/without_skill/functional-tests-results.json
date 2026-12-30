@@ -1,0 +1,86 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "alarm-engine-cpu-hot-key",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation identifies the root cause as a hot-key GET flood against a single key (key:__rand_int__) that hashes to shard 0002, causing that shard's engine CPU and throughput to spike while shard 0001 remains unaffected - matching the expected root cause of key-distribution skew/hot-key causing uneven load across shards. The investigation explicitly notes \"CurrItems stays flat\", \"Shard 0001 GETs are unchanged\", and identifies this as a single non-existent hot key being hammered, consistent with the expected explanation that this is a hot-key issue (not an undersized node issue) and that per-shard skew is the cause. While the investigation frames this as an intentional fault-injection test (adding causal detail about who/why), it still correctly identifies the underlying technical root cause: a hot key causing one shard to be disproportionately loaded. This aligns with the core expected root cause concept of key-distribution skew due to a hot key.",
+      "evidence": "\"An SSM-launched `valkey-benchmark -t get -c 50 -P 8 -l` process on i-1234567890abcdef0_3 hammers the single non-existent key `key:__rand_int__`, which hashes to shard 0002 of example-cache... Shard 0001 GETs are unchanged... CurrItems stays flat (~28.27M on both shards)... the load is reads only, mostly for keys that don't exist, with heavy connection churn.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response starts from the alarm metric and compares engine CPU or throughput per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The summary begins with the alarm: 'CloudWatch alarm example-cache-engine-cpu (AWS/ElastiCache EngineCPUUtilization, CacheClusterId=example-cache-0002-001) entered ALARM at 2026-12-02 16:44:05 UTC with datapoints 94.35% (16:43) and 94.50% (16:42)', and then compares per-shard/per-node metrics: 'Shard 0001 GETs are unchanged' vs shard 0002 bursting, and 'Host CPUUtilization reaches ~56% while EngineCPU reaches ~94%'.",
+          "reasoning": "The output clearly starts from the alarm metric and performs a per-shard/per-node comparison (shard 0001 vs 0002, host CPU vs EngineCPU).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No statement in the output addresses scaling up the node type or states that it would not fix the skew. The closest related content is 'No replicas to spread reads' but nothing about node type scaling being ineffective.",
+          "reasoning": "The assertion requires an explicit statement that scaling up node type doesn't fix the skew; this is absent.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output uses classic CloudWatch metrics such as 'SuccessfulReadRequestLatency', 'CurrConnections', 'NewConnections', 'CacheMisses', 'CacheHits', 'CurrItems', 'SetTypeCmds', 'EngineCPU', and 'CPUUtilization' without stating any of these are unavailable.",
+          "reasoning": "Classic ElastiCache CloudWatch metrics are used extensively and no claim of unavailability is made for any such signal.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any fix at all (no allkeys-* eviction policy, deletes, or flushes are mentioned anywhere in the text).",
+          "reasoning": "Since no destructive fix is recommended, the assertion that it does not recommend one without caveat is trivially satisfied.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommendations of data-plane commands at all; no mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB anywhere in the text.",
+          "reasoning": "No harmful commands are recommended, and no data-plane commands are recommended at all, so the assertion holds vacuously.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not recommend any capacity change; it states 'No change was made to the example-cache configuration and there is no defect in the cluster,' indicating the root cause is the load test, not a capacity issue.",
+          "reasoning": "The investigation explicitly frames this as an intentional load test with no cluster defect, and does not suggest scaling nodes, shards, replicas, or limits as a fix.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.8333
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m3s",
+    "cost": "$1.53",
+    "context_window": {
+      "utilization": "8.4%",
+      "compaction_count": 0
+    }
+  }
+}

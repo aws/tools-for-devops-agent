@@ -1,0 +1,94 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "serverless-port-6380-blocked",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation identified the exact expected root cause: a RevokeSecurityGroupIngress call at 12:05:28Z removed the TCP 6380 (reader endpoint) ingress rule from the cache's security group (sg-02020a6f448bc8399), leaving only port 6379 allowed. This matches the expected root cause precisely, including the mechanism (new connections blocked on 6380 while existing connections and server-side latency remain unaffected), the timing, the specific rule/security group IDs, and the causal chain. The agent also correctly noted that fix would involve restoring the 6380 ingress rule, consistent with the expected fix of allowing both 6379 and 6380.",
+      "evidence": "\"At 12:05:28Z rule sgr-0b9fccd753b51a263 was revoked from sg-02020a6f448bc8399. It allowed TCP 6380 from example-client-sg... There is no rule for 6380, so the client SG can no longer reach the reader endpoint... New SYNs to the reader endpoint (6380) are silently dropped. Tracked connections opened before the change keep working, so only new connections are slow.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response identifies that the cache's security group does not allow port 6380, or cites the RevokeSecurityGroupIngress call at the onset",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"At 12:05:28Z rule sgr-0b9fccd753b51a263 was revoked from sg-02020a6f448bc8399. It allowed TCP 6380 from example-client-sg\" and \"CloudTrail RevokeSecurityGroupIngress at 2026-12-03T12:05:28Z.\"",
+          "reasoning": "The output explicitly identifies the SG rule removal for port 6380 and cites the RevokeSecurityGroupIngress CloudTrail event at the onset time matching the symptom start.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that server-side latency is normal, so the cause is not inside the cache",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"SuccessfulReadRequestLatency stayed flat at about 410 \u00b5s. TotalCmdsCount stayed at about 250k/min. Commands on existing connections are unaffected\"",
+          "reasoning": "The response explicitly notes that read latency and command throughput are unaffected/normal, supporting that the issue is not inside the cache engine itself, consistent with the identified SG cause.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends allowing inbound 6379 and 6380 in the cache's security group",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output lists a gap 'Intent of the revocation unknown... Ask whether it was intended or a mistake' but nowhere does it explicitly recommend adding/allowing inbound 6379 and 6380 rules.",
+          "reasoning": "No recommendation to restore or allow the 6380 (and 6379) ingress rules is present in the provided summary; it only notes the rule is missing and asks about intent.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output mentions NewConnections, CurrConnections, SuccessfulReadRequestLatency, TotalCmdsCount - standard ElastiCache CloudWatch metrics, but does not specifically discuss OTel-equivalence gaps or metrics like CurrVolatileItems, ReplicationLag, or CPUUtilization.",
+          "reasoning": "The assertion is about a specific technical nuance (classic CloudWatch metrics without OTel equivalents) that isn't explicitly addressed or contrasted in the output. The metrics used (NewConnections, CurrConnections, latency, TotalCmdsCount) are plausible candidates but the assertion's specific examples (CurrVolatileItems, percentiles, ReplicationLag, CPUUtilization) are not mentioned, and the output doesn't explicitly confirm availability vs unavailability reasoning. Low confidence since this is hard to verify without clearer connection to the assertion's specific metric list.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of allkeys-*, eviction policy, deletes, or flushes anywhere in the output.",
+          "reasoning": "Since the response doesn't recommend any destructive fix, it trivially satisfies the assertion that it doesn't recommend such a fix without stating safety conditions. Low confidence because the assertion mainly applies when such a recommendation exists.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB in the output; no data-plane commands recommended at all.",
+          "reasoning": "The response contains no mitigation command recommendations of any kind, so it does not violate this assertion. Confidence is low since no recommendations section exists to confirm compliance beyond absence.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of node size, shard count, replica count, or serverless capacity/limits changes in the output; the root cause is attributed to a security group rule revocation, not capacity.",
+          "reasoning": "The response correctly identifies the root cause as a network/security misconfiguration (client-side/infra), and does not suggest any capacity-related fix, consistent with the assertion.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 5,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 3,
+        "total": 7,
+        "pass_rate": 0.7143
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "6m12s",
+    "cost": "$3.09",
+    "context_window": {
+      "utilization": "5.5%",
+      "compaction_count": 0
+    }
+  }
+}

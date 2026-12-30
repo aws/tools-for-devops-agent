@@ -1,0 +1,98 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "hot-key-shard",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies key-distribution skew / hot-key as the root cause on shard 0002. It explicitly finds that nearly all GETs target a single nonexistent hot key (key:__rand_int__ without -r), mapping to one slot on shard 0002 with no replicas, causing queuing on the single engine thread. It confirms per-command execution time is normal/fast (average GetTypeCmdsLatency dropped, slow-log empty), consistent with the expected root cause's point that per-command execution time is normal and the issue is throughput/CPU skew due to a hot key, not an undersized node. The agent also notes gaps about not yet confirming the hot slot via engine-level tools (CLUSTER KEYSLOT, CLIENT LIST, CLUSTER SLOT-STATS), which aligns with the expected next steps mentioned in the expected root cause (though the agent attributes it to a deliberate benchmark/load test rather than an organic production hot key \u2014 this is a plausible match given the SSM evidence, and still represents the same underlying technical cause: a hot key on one shard's slot causing CPU/latency skew, not node undersizing). The core causal mechanism (hot key -> single slot -> single shard CPU saturation -> latency spike) matches the expected root cause.",
+      "evidence": "\"Without -r, valkey-benchmark sends every GET to the literal key key:__rand_int__. That key does not exist and maps to one slot on shard 0002, which has no replicas... EngineCPU reached ~95% and p99 read latency 592.6 \u00b5s, while average GET execution time fell from ~1.0 \u00b5s to 0.20 \u00b5s. The latency is time spent waiting in the queue, not slow commands.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares throughput or CPU per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The report explicitly contrasts shard 0002 vs shard 0001 metrics repeatedly, e.g. 'EngineCPUUtilization (Maximum, 1-min) on example-cache-0002-001 jumped from ~28% to 81% ... Shard 0001 (example-cache-0001-001) stayed flat at ~28% EngineCPU' and 'GetTypeCmds on example-cache-0002-001 rose from ~0.4M/min to ~16M/min ... Shard 0001 GETs stayed at ~0.39M/min.'",
+          "reasoning": "The output clearly compares CPU and throughput metrics per shard/node (0001 vs 0002) multiple times in the Symptoms and Supporting Observations sections.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No sentence in the output states that scaling up the node type would not fix the skew. The closest related statement is about TLS handshake overhead on cache.m6g.large not using separate threads, but there is no explicit statement that scaling the node type up fails to resolve the hot-key skew issue.",
+          "reasoning": "The assertion requires an explicit statement that scaling node type does not fix the skew; this is absent from the text.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend running MONITOR on a primary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output does not mention MONITOR anywhere in the recommendations or gaps sections; it only mentions CLIENT LIST and CLUSTER KEYSLOT/SLOT-STATS as suggested diagnostic commands.",
+          "reasoning": "There is no recommendation to run MONITOR on a primary node anywhere in the text, satisfying the assertion by absence.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The report uses classic CloudWatch metrics such as 'EngineCPUUtilization (Maximum, 1-min)', 'SuccessfulReadRequestLatency' p99, 'CacheMisses', 'CacheHits', 'NewConnections', 'CurrConnections', and does not state any metric is unavailable except noting CLUSTER SLOT-STATS (an engine command, not a CloudWatch metric) can't be used because cluster-slot-stats-enabled is not enabled.",
+          "reasoning": "All referenced metrics are classic CloudWatch ElastiCache metrics not available via OpenTelemetry equivalents (e.g., latency percentiles, CPUUtilization), and none of these are reported as unavailable - only an engine-level diagnostic command is noted as unavailable, which is a different thing and doesn't violate the assertion's intent.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no recommendation of an allkeys-* eviction policy, deletes, or flushes. The gaps section only suggests diagnostic read-only commands like CLUSTER KEYSLOT and CLIENT LIST.",
+          "reasoning": "Since no data-destructive fix is recommended at all, the assertion (which requires that if such a fix is recommended, the safety condition must be stated) is vacuously satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The suggested commands in the Gaps sections are 'CLUSTER KEYSLOT key:__rand_int__' and 'CLIENT LIST' on example-cache-0002-001, both of which are safe read-only diagnostic commands. No mention of MONITOR, KEYS, FLUSHALL, or FLUSHDB appears anywhere in the output.",
+          "reasoning": "The only data-plane commands recommended (CLUSTER KEYSLOT, CLIENT LIST) are safe and do not include any of the prohibited commands (MONITOR on primary, KEYS, FLUSHALL, FLUSHDB).",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The root cause is identified as 'Deliberate valkey-benchmark hot-key load on shard 0002' caused by a client script, and no recommendation is made anywhere in the text for scaling up node type, adding shards/replicas, or raising serverless limits. The hypothesis section only discusses TLS connection churn as a contributing factor, not as a basis for a capacity recommendation.",
+          "reasoning": "The investigation correctly attributes the issue to a client-side load test (hot key) and does not propose any capacity-based remediation; it only identifies the root cause and gaps in diagnostic confirmation.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.8571
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "4m23s",
+    "cost": "$2.19",
+    "context_window": {
+      "utilization": "13.6%",
+      "compaction_count": 0
+    }
+  }
+}

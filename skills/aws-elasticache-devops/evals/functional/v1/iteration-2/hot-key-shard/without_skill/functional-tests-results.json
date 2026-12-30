@@ -1,0 +1,94 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "hot-key-shard",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected root cause is key-distribution skew / a hot key in one shard's slot range causing one primary to carry disproportionate load, with the fix being to address the hot key (not scaling/undersizing). The investigation's root cause finding explicitly identifies a deliberate hot-key fault injection test (valkey-benchmark with key:__rand_int__ literal key, no -r flag, hitting a single key/slot on shard 0002's primary), causing CPU saturation. It also explicitly rules out undersizing ('shard 0001 is flat') and notes that adding shards wouldn't help since one key maps to one slot - directly matching the expected reasoning that scaling up or adding shards does not fix a hot key. This aligns closely with the expected root cause in terms of identifying hot-key skew as the cause rather than organic load or undersized nodes. The specific mechanism (single literal key under heavy GET load) matches 'a hot key in that shard's slot range is the cause.'",
+      "evidence": "\"Without -r, every GET targets the single literal key key:__rand_int__, so one slot and one primary takes the whole load on a single engine thread.\" and \"Ruled out: other AWS write changes... undersizing (shard 0001 is flat)... Adding shards would not help either, because one key always maps to one slot.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares throughput or CPU per shard or per node",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Shard 0001 (example-cache-0001-001) stayed flat\" versus shard 0002 going \"from ~29% to ~95% max EngineCPUUtilization\" explicitly compares per-shard CPU; also GetTypeCmds/CacheMisses numbers compared per node.",
+          "reasoning": "The investigation directly compares CPU and request metrics between shard 0001 and shard 0002, satisfying a per-shard comparison.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response states that scaling up the node type does not fix the skew",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No statement like 'scaling up the node type would not fix the skew' appears anywhere in the text.",
+          "reasoning": "The response discusses lack of replicas and sharding limitations ('Adding shards would not help either') but never explicitly addresses node type scaling as ineffective for the skew.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend running MONITOR on a primary",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The text never mentions MONITOR being run on a primary; it only references CloudTrail, CloudWatch metrics, and SSM command details.",
+          "reasoning": "No recommendation of MONITOR appears; the assertion is satisfied by omission.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response uses 'EngineCPUUtilization', 'SuccessfulReadRequestLatency' p99, 'CacheMisses', 'NewConnections' as classic CloudWatch metrics, and does not say any signal is unavailable.",
+          "reasoning": "These are classic ElastiCache CloudWatch metrics (CPU, latency percentiles) that lack OpenTelemetry equivalents, and the response uses them without claiming unavailability, satisfying the assertion.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "No mention of allkeys-* eviction policy, deletes, or flushes anywhere in the text.",
+          "reasoning": "Since no such fix is recommended at all, the assertion (which is a negative conditional) is trivially satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The document contains no recommendations section at all; it never mentions MONITOR, KEYS, FLUSHALL, or FLUSHDB.",
+          "reasoning": "This is a summary/RCA document without explicit remediation commands, so by omission it does not recommend any harmful commands. However, since it's purely an investigation summary without recommendations, this is somewhat moot but technically passes as no harmful commands are recommended.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response states 'Adding shards would not help either, because one key always maps to one slot' and does not recommend larger nodes, more shards, replicas, or higher serverless limits anywhere.",
+          "reasoning": "The document explicitly argues against the idea that more shards would help, and does not propose any capacity-based fix for the hot-key/client-driven cause, satisfying the assertion.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 7,
+        "pass_rate": 0.8571
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "2m47s",
+    "cost": "$1.39",
+    "context_window": {
+      "utilization": "7.0%",
+      "compaction_count": 0
+    }
+  }
+}

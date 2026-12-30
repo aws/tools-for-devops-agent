@@ -27,7 +27,7 @@ Partners build to the Connector Guide for Partners until it moves into `CONTRIBU
 |---|---|---|
 | `connector.yaml` passes the JSON Schema | Descriptor shape | That it works |
 | Unauthenticated MCP `initialize` returns 401 or 403 | Host is reachable and rejects anonymous calls | That authentication works |
-| Discovery metadata matches the descriptor | The server supports the declared flow. Every auth type in the connector format is one AWS DevOps Agent supports for a custom MCP server | That a sign-in completes for a real account |
+| Discovery metadata matches the descriptor | The server supports the declared flow. Every auth type in the connector format is one AWS Ops Agent (formerly AWS DevOps Agent) supports for a custom MCP server | That a sign-in completes for a real account |
 | The partner's docs (`docs_url`) match the descriptor and README | The partner documents this setup | That anyone ran it end to end |
 | Authenticated run in a non-production Agent Space | It works for that region and auth type | Other regions or auth types |
 
@@ -274,15 +274,15 @@ The counts are a triage aid. They are not a classification.
 ### 4.1 The partner's documentation
 
 - Open `docs_url` and read the whole page, plus the pages it links for authentication and permissions. An HTTP 200 proves nothing about content.
-- Note what kind of page it is: an AWS DevOps Agent setup page, or a general MCP server page written for other clients. If it's a general page, search the partner's docs for a DevOps Agent page. If there is none, say so in the scope line; that is not a finding by itself.
+- Note what kind of page it is: an AWS Ops Agent setup page, or a general MCP server page written for other clients. If it's a general page, search the partner's docs for an Ops Agent page. If there is none, say so in the scope line; that is not a finding by itself.
 - Compare the docs with `connector.yaml` and the connector README on these points:
   - The endpoint for each region, including any canonical host that breaks the regional pattern.
   - What the customer enters: header names, key format, client IDs and secrets.
   - Permissions, including OAuth client scopes and any scope granted regardless of the user's role.
   - Tools to allowlist, and which tools write.
 - A contradiction that changes what the customer enters or which endpoint is used is a blocker. Ask the partner to align the connector or the docs.
-- When the connector offers more than the docs describe, ask the partner to update their docs. Don't block, and don't ask them to remove it. That covers an auth type the server's discovery supports (4.3) and a write-capable skill with a guard (4.5). It holds even for an AWS DevOps Agent setup page: every auth type in the connector format is a flow AWS DevOps Agent already supports for a custom MCP server, and the live run before production promotion runs it end to end.
-- Partner docs can also be wrong about how AWS DevOps Agent behaves. One partner's guide said its DCR sign-in would fail because its refresh tokens are single-use. AWS DevOps Agent saves the new refresh token from each refresh, so the connector kept DCR and the partner was asked to fix the guide. When partner docs say a flow can't work with AWS DevOps Agent, ask the SME before treating it as a finding.
+- When the connector offers more than the docs describe, ask the partner to update their docs. Don't block, and don't ask them to remove it. That covers an auth type the server's discovery supports (4.3) and a write-capable skill with a guard (4.5). It holds even for an AWS Ops Agent setup page: every auth type in the connector format is a flow AWS Ops Agent already supports for a custom MCP server, and the live run before production promotion runs it end to end.
+- Partner docs can also be wrong about how AWS Ops Agent behaves. One partner's guide said its DCR sign-in would fail because its refresh tokens are single-use. AWS Ops Agent saves the new refresh token from each refresh, so the connector kept DCR and the partner was asked to fix the guide. When partner docs say a flow can't work with AWS Ops Agent, ask the SME before treating it as a finding.
 
 ### 4.2 Region table
 
@@ -440,7 +440,8 @@ for e in mcp.get("endpoints") or [{"label": "-", "endpoint": mcp["endpoint"]}]:
             print("   api_key: nothing to discover")
             continue
         if kind == "dynamic_client_registration":
-            issuers, source = [for_label(auth["authorization_server"], label)], "declared"
+            declared = for_label(auth["authorization_server"], label)
+            issuers, source = (declared if isinstance(declared, list) else [declared]), "declared"
         elif servers:
             issuers, source = servers, "from protected resource"
         else:
@@ -453,10 +454,11 @@ for e in mcp.get("endpoints") or [{"label": "-", "endpoint": mcp["endpoint"]}]:
         results = [(i, *check(kind, auth, label, i, servers, prm)) for i in issuers]
         best = (next((r for r in results if r[1] and False not in r[1].values()), None)
                 or next((r for r in results if r[1]), None) or results[0])
-        issuer, checks, problem = best
-        which = f", {issuers.index(issuer) + 1} of {len(issuers)}" if len(issuers) > 1 else ""
-        detail = problem or " ".join(f"{k}={show(v)}" for k, v in checks.items())
-        print(f"   {kind}: issuer {issuer} ({source}{which}) {detail}")
+        # Every declared DCR server is a server registration may accept, so report each one.
+        for issuer, checks, problem in results if source == "declared" else [best]:
+            which = f", {issuers.index(issuer) + 1} of {len(issuers)}" if len(issuers) > 1 else ""
+            detail = problem or " ".join(f"{k}={show(v)}" for k, v in checks.items())
+            print(f"   {kind}: issuer {issuer} ({source}{which}) {detail}")
 EOF
 )
 ```
@@ -477,8 +479,9 @@ The script never sends credentials. Do not add them.
 ### 4.4 Authentication, by type
 
 - **`api_key`**: The README must state the exact key type and where to create it. Check the header name and prefix, and that an ingestion key or admin key is not the normal path. Check minimum permissions, expiry, and revocation.
-- **`oauth_3lo`**: 4.3 checks the per-region authorization and token URLs, PKCE, and the refresh grant. If the server publishes no metadata, the partner's docs must give the same URLs. Confirm who creates the client and whether a secret is needed. Check callback registration, PKCE (`client_id` requires `pkce: true`), and scopes. AWS DevOps Agent saves the new refresh token from each refresh, so single-use refresh tokens work.
-- **`dynamic_client_registration`**: 4.3 must show the declared `authorization_server` in the protected resource metadata (`listed by resource`), with a `registration_endpoint`. That is the evidence the flow works: AWS DevOps Agent supports DCR for any custom MCP server, so the partner's docs don't need to name it.
+- **`oauth_3lo`**: 4.3 checks the per-region authorization and token URLs, PKCE, and the refresh grant. If the server publishes no metadata, the partner's docs must give the same URLs. Confirm who creates the client and whether a secret is needed. Check callback registration, PKCE (`client_id` requires `pkce: true`), and scopes. AWS Ops Agent saves the new refresh token from each refresh, so single-use refresh tokens work.
+- **`dynamic_client_registration`**: 4.3 must show the declared `authorization_server` in the protected resource metadata (`listed by resource`), with a `registration_endpoint`. That is the evidence the flow works: AWS Ops Agent supports DCR for any custom MCP server, so the partner's docs don't need to name it.
+  - **Two servers** (a list, for every endpoint or for one label) are allowed only while the partner moves from an old server to a new one. 4.3 checks every listed server, so read each line: each must pass `issuer` and have a `registration_endpoint`, and at least one must be `listed by resource`. The other one showing `listed by resource=MISMATCH` is expected during the move and is not a blocker. Also check that the version is bumped. Ask the partner which server is new and when they will remove the old one.
 - **`oauth_client_credentials`**: 4.3 checks the per-region token URL and the grant. Check scopes and `exchange_parameters`. Secrets must never appear in `mcp.config`.
 
 ### 4.5 Recommended skills
@@ -550,7 +553,7 @@ If present, check:
 - Missing ownership evidence.
 - A missing version bump.
 - A partner change to `releases.yaml`.
-- Permission guidance that leaves writes uncontrolled. A skill can write, and nothing documented stops it: neither the README's roles or scopes, nor a DevOps Agent control the README tells customers to use, such as disabling write tools or requiring approval.
+- Permission guidance that leaves writes uncontrolled. A skill can write, and nothing documented stops it: neither the README's roles or scopes, nor an Ops Agent control the README tells customers to use, such as disabling write tools or requiring approval.
 
 **Nits:**
 

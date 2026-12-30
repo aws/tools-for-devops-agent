@@ -28,16 +28,16 @@ The multi-artifact split is the agent's central design decision. A full review s
 
 ## Prerequisites
 
-- An AWS DevOps Agent space
+- An AWS Ops Agent (formerly AWS DevOps Agent) space
 - IAM permissions for EKS read APIs (`eks:DescribeCluster`, `eks:ListNodegroups`, `eks:DescribeNodegroup`, `eks:ListAddons`, `eks:DescribeAddon`, `eks:ListInsights`, `eks:DescribeInsight`), CloudWatch metrics and Logs Insights reads, EC2 describe APIs, and CloudTrail lookup
-- **EKS access configured in DevOps Agent** so the agent can run read-only `kubectl` against the cluster — see [Important: EKS access setup](#important-eks-access-setup-in-devops-agent) below. Without this the agent cannot discover any Kubernetes object and the review is almost entirely N/A.
+- **EKS access configured in Ops Agent** so the agent can run read-only `kubectl` against the cluster — see [Important: EKS access setup](#important-eks-access-setup-in-ops-agent) below. Without this the agent cannot discover any Kubernetes object and the review is almost entirely N/A.
 - Kubernetes read access for the agent's identity on the target cluster — granted through the EKS access entry below. For the underlying verb and resource list, see the skill's [`references/docs/minimum-rbac.md`](https://github.com/aws/tools-for-devops-agent/blob/main/skills/aws-eks-operations-review/references/docs/minimum-rbac.md)
 - The [aws-eks-operations-review skill](https://github.com/aws/tools-for-devops-agent/tree/main/skills/aws-eks-operations-review) uploaded to your Agent Space. Important note: for the skill to be used by the custom agent, choose "All agents" in the "Agent Type" field when importing the skill, even though the skill's README instructs to choose specific agent types
 - If your cluster's metrics and logs live outside CloudWatch — Grafana, Prometheus, Loki, or another observability platform — see [Optional: third-party MCP tools](#optional-third-party-mcp-tools-environment-dependent). Without that setup the telemetry-dependent rows are marked N/A rather than graded.
 
-### Important: EKS access setup in DevOps Agent
+### Important: EKS access setup in Ops Agent
 
-**This is the single most common reason a run produces an empty-looking review.** `use_kubectl` reaches your cluster through an EKS **access entry** granted to your Agent Space's IAM role. Until that entry exists, every one of the 49 discovery areas returns `n/a` with a permission error, and the review completes honestly but almost entirely unassessed — scorecards full of N/A rows rather than findings. Follow [AWS EKS access setup](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-aws-eks-access-setup.html) in the DevOps Agent user guide, once per cluster you intend to review.
+**This is the single most common reason a run produces an empty-looking review.** `use_kubectl` reaches your cluster through an EKS **access entry** granted to your Agent Space's IAM role. Until that entry exists, every one of the 49 discovery areas returns `n/a` with a permission error, and the review completes honestly but almost entirely unassessed — scorecards full of N/A rows rather than findings. Follow [AWS EKS access setup](https://docs.aws.amazon.com/devopsagent/latest/userguide/configuring-integrations-and-knowledge-aws-eks-access-setup.html) in the Ops Agent user guide, once per cluster you intend to review.
 
 The short version:
 
@@ -62,7 +62,7 @@ If the agent cannot reach the cluster at all, confirm the access entry uses the 
 
 ## Creating the Agent
 
-1. In the DevOps Agent web app, go to the "Agents" page.
+1. In the Ops Agent web app, go to the "Agents" page.
 2. In the "Custom Agents" section, click "Create agent".
 3. In the dialog, click "Form".
 4. Fill out the form:
@@ -82,7 +82,7 @@ Select this in the "Skills" drop-down of the creation form:
 
 ### Tools to add
 
-Tools are assigned through Chat. On the newly created agent's page, click "Edit", then select "Chat". Once DevOps Agent finishes loading the agent's context, paste the request below, then confirm every tool appears under "Tools" on the agent's page afterward.
+Tools are assigned through Chat. On the newly created agent's page, click "Edit", then select "Chat". Once Ops Agent finishes loading the agent's context, paste the request below, then confirm every tool appears under "Tools" on the agent's page afterward.
 
 ```text
 Add the following tools to this custom agent: use_aws, use_kubectl, query_cloudwatch_logs,
@@ -164,9 +164,9 @@ The same pattern applies to any other capability your environment needs — a co
 
 You can execute the custom agent on-demand from the custom agent page, on a schedule, or through chat. Follow the [Executing custom agents guide](https://docs.aws.amazon.com/devopsagent/latest/userguide/custom-agents-executing-custom-agents.html) for more information. You can also run it with a custom prompt — for example, naming a single pillar to review instead of the full nine.
 
-Once finished, the artifacts are persisted on the **Artifacts** page in the DevOps Agent web app. Expect one Summary artifact plus one artifact per graded pillar, each titled `EKS Operations Review — <cluster> — <Summary | Pillar Name>`. Start with the Summary: it carries the executive summary, the prioritized action plan, the Critical/High findings index across every pillar, and the coverage line naming each pillar artifact produced.
+Once finished, the artifacts are persisted on the **Artifacts** page in the Ops Agent web app. Expect one Summary artifact plus one artifact per graded pillar, each titled `EKS Operations Review — <cluster> — <Summary | Pillar Name>`. Start with the Summary: it carries the executive summary, the prioritized action plan, the Critical/High findings index across every pillar, and the coverage line naming each pillar artifact produced.
 
 ## Related
 
 - [aws-eks-operations-review skill](https://github.com/aws/tools-for-devops-agent/tree/main/skills/aws-eks-operations-review) — the authoritative check definitions, thresholds, gates, and report contract this agent executes
-- [AWS DevOps Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html)
+- [AWS Ops Agent custom agents documentation](https://docs.aws.amazon.com/devopsagent/latest/userguide/working-with-devops-agent-custom-agents-index.html)

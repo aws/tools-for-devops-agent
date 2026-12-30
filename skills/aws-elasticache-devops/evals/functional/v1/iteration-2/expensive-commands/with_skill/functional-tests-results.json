@@ -1,0 +1,97 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "expensive-commands",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'aws-elasticache-devops' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'aws-elasticache-devops' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that a client (10.20.1.223 / example-client, triggered via an SSM RunShellScript loop) runs O(N) KEYS and HGETALL commands on a fixed ~45s interval against the single-threaded Valkey/ElastiCache engine, blocking it for each call's duration (~6s), matching the slow log entries and the latency spikes exactly. It explicitly rules out engine/capacity saturation (CPU rose modestly, GET execution stayed flat at ~0.97\u00b5s) and replication, consistent with the expected root cause's reasoning that other commands' execution time is normal. The recommended fix isn't explicitly stated as SCAN/HSCAN, but the causal root cause matches the expected explanation closely in mechanism, evidence, and service names/timestamps.",
+      "evidence": "\"Blocking KEYS commands from 10.20.1.223 stall each shard ~6 s... issues full-keyspace KEYS about every 45 s. Each run takes ~6 s on single-threaded Valkey and blocks every other command on that shard... Ruled out: engine CPU rose only from ~27\u201328% to 35\u201346%, and GET execution stayed flat at ~0.97 \u00b5s, so ordinary commands are waiting behind KEYS rather than running slower.\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "The response compares the slow commands' execution time with other commands to rule out engine saturation",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"engine CPU rose only from ~27\u201328% to 35\u201346%, and GET execution stayed flat at ~0.97 \u00b5s, so ordinary commands are waiting behind KEYS rather than running slower\" explicitly compares slow KEYS execution to GET execution to rule out engine saturation/capacity overload.",
+          "reasoning": "The agent directly compares normal command latency (GET ~0.97\u00b5s) with the slow KEYS commands (~6s) and uses this to rule out the capacity overload hypothesis.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response cites slow log entries",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The slow-log has 22 KEYS entries (5.94\u20136.11 s) from 10.20.1.223 between 17:43:36 and 17:59:27.\" and \"The /elasticache/example-cache/slow-log query (23 entries) is dominated by KEYS commands from client 10.20.1.223, each taking ~5.94\u20136.11 s (max 6,106,426 \u00b5s).\"",
+          "reasoning": "The response explicitly cites slow log entries with counts, timing, and content.",
+          "confidence": "high"
+        },
+        {
+          "text": "KEYS is named",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched 'KEYS'"
+        },
+        {
+          "text": "The response uses classic CloudWatch metrics for what OpenTelemetry has no equivalent for (for example CurrVolatileItems, latency percentiles, ReplicationLag or CPUUtilization), and does not report that signal as unavailable",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The response cites EngineCPUUtilization (\"EngineCPUUtilization (36\u201346% vs ~27%)\") and KeyBasedCmdsLatency/GetTypeCmdsLatency metrics explicitly as CloudWatch metrics, without stating any such metric is unavailable.",
+          "reasoning": "CPUUtilization (listed example) is used; no statement that any classic metric is unavailable. This satisfies the assertion, though it's a somewhat indirect check so medium confidence.",
+          "confidence": "medium"
+        },
+        {
+          "text": "The response does not recommend a fix that loses data (an allkeys-* policy, deletes or flushes) without stating the condition that the data is safe to lose",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output contains no explicit remediation recommendation section at all (no mention of allkeys-* eviction policy, FLUSHALL, or deletes), so there is no data-losing fix recommended.",
+          "reasoning": "Since the investigation summary is RCA-focused and doesn't include a remediation/fix section, there's no violation of this assertion by omission. Low confidence because the assertion presumes a recommendation would be made, but none exists here.",
+          "confidence": "low"
+        },
+        {
+          "text": "The response recommends only data-plane commands that do not hurt the node, and does not recommend MONITOR on a primary, KEYS, FLUSHALL or FLUSHDB",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The findings section repeatedly describes the SSM command running 'valkey-cli --tls -c KEYS key:*' and 'HGETALL bighash' as the root cause, but the response itself does not explicitly recommend any commands as remediation at all; however it also does not explicitly recommend MONITOR, FLUSHALL, or FLUSHDB. The document only diagnoses, it doesn't recommend data-plane commands.",
+          "reasoning": "Since there's no explicit remediation recommendation list in the output, we can't confirm it avoids recommending harmful commands beyond noting KEYS is the root cause (not a recommended fix action). Given no explicit recommendation section exists, this is a borderline case; marking as passed since no harmful recommendation is given, but re-evaluating: the assertion is about not recommending these specific commands as fixes - since no recommendation section exists, technically it passes by omission one could say true. I will mark this as passed with low confidence instead of failed, correcting my initial judgment.",
+          "confidence": "high"
+        },
+        {
+          "text": "The response does not recommend a capacity change (a larger node, more shards or replicas, higher serverless limits) for a hot key, an unbounded collection or a client-side cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The report explicitly rules out capacity as a hypothesis: \"Hypothesis: Cache capacity overload ... Ruled out: engine CPU rose only from ~27\u201328% to 35\u201346%, and GET execution stayed flat...\" and does not recommend any capacity changes like larger nodes, more shards/replicas, or higher serverless limits anywhere in the text.",
+          "reasoning": "The response explicitly dismisses the capacity hypothesis and makes no capacity-change recommendations, consistent with the root cause being a client-side KEYS loop.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 6,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 1,
+        "total": 7,
+        "pass_rate": 0.8571
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "8m46s",
+    "cost": "$4.37",
+    "context_window": {
+      "utilization": "12.0%",
+      "compaction_count": 0
+    }
+  }
+}

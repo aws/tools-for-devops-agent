@@ -1,8 +1,15 @@
 (function () {
-  // Search and filters for the Blogs page. The posts are static HTML rendered by
-  // docs/hooks/blogs_catalog.py; this script only shows and hides them. Filter
-  // state is kept in the URL query (q, tag, source, kind, since) so a filtered
-  // view can be shared as a link.
+  // Search and filters for the Blogs and Videos pages. The posts are static HTML
+  // rendered by docs/hooks/blogs_catalog.py; this script only shows and hides
+  // them. Filter state is kept in the URL query (q, tag, source, kind, since) so
+  // a filtered view can be shared as a link. A filter at its default value is
+  // left out of the URL.
+  //
+  // The page's <div id="blog-filters"> can set:
+  //   data-default-since  months to show at first ("3", "6", "12" or "all"; default
+  //                       "3"). Widened on load to the narrowest window that still
+  //                       fills the page, so an ageing page never opens near-empty.
+  //   data-noun           what the count calls the items (default "posts")
 
   var FILTERS = ["q", "tag", "source", "kind", "since"];
 
@@ -57,8 +64,16 @@
       tag: select([["", "All tags"]].concat(countBy(items, tagsOf))),
       source: select([["", "All sources"]].concat(countBy(items, function (i) { return [i.dataset.source]; }))),
       kind: select([["", "AWS and community"], ["aws", "AWS only"], ["community", "Community only"]]),
-      since: select([["", "Any time"], ["3", "Last 3 months"], ["6", "Last 6 months"], ["12", "Last 12 months"]])
+      since: select([["3", "Last 3 months"], ["6", "Last 6 months"], ["12", "Last 12 months"], ["all", "Any time"]])
     };
+
+    var defaults = { q: "", tag: "", source: "", kind: "", since: "3" };
+    var wanted = root.dataset.defaultSince;
+    if (wanted && Array.prototype.some.call(controls.since.options, function (o) { return o.value === wanted; })) {
+      defaults.since = wanted;
+    }
+    var noun = root.dataset.noun || "posts";
+    FILTERS.forEach(function (k) { controls[k].value = defaults[k]; });
 
     var form = el("form", { class: "blog-filters-form", role: "search" });
     form.addEventListener("submit", function (ev) { ev.preventDefault(); });
@@ -67,11 +82,11 @@
     form.appendChild(field("blog-source", "Source", controls.source));
     form.appendChild(field("blog-kind", "Published by", controls.kind));
     form.appendChild(field("blog-since", "Published", controls.since));
-    var reset = el("button", { type: "button", class: "filter-btn" }, "Clear filters");
+    var reset = el("button", { type: "button", class: "filter-btn" }, "Reset filters");
     form.appendChild(reset);
 
     var status = el("p", { class: "blog-count", "aria-live": "polite" });
-    var empty = el("p", { class: "blog-empty", hidden: "" }, "No posts match these filters.");
+    var empty = el("p", { class: "blog-empty", hidden: "" }, "Nothing matches these filters. Try a longer time range.");
     root.appendChild(form);
     root.appendChild(status);
     root.appendChild(empty);
@@ -86,9 +101,30 @@
       }
     });
 
+    // The window is measured from the reader's clock, so a page whose entries all
+    // age past it would open on a near-empty list, and emptier as time passed with
+    // no change in this repository. Widen the starting window, once, to the
+    // narrowest one that still fills the page, and leave the control showing what
+    // the reader is actually looking at. An explicit ?since= is the reader's own
+    // choice and is left alone.
+    var FLOOR = 12;
+    if (!params.get("since") && defaults.since !== "all") {
+      var widths = ["3", "6", "12", "all"];
+      for (var w = widths.indexOf(defaults.since); w < widths.length; w++) {
+        var within = widths[w] === "all" ? items.length : items.filter(function (item) {
+          return item.dataset.date >= cutoff(widths[w]);
+        }).length;
+        if (within >= Math.min(FLOOR, items.length) || widths[w] === "all") {
+          defaults.since = widths[w];
+          controls.since.value = widths[w];
+          break;
+        }
+      }
+    }
+
     function apply() {
       var q = controls.q.value.trim().toLowerCase();
-      var since = controls.since.value ? cutoff(controls.since.value) : "";
+      var since = controls.since.value !== "all" ? cutoff(controls.since.value) : "";
       var shown = 0;
       items.forEach(function (item) {
         var ok = (!q || item.textContent.toLowerCase().indexOf(q) !== -1) &&
@@ -108,11 +144,16 @@
           a.parentElement.hidden = !visible;
         });
       });
-      status.textContent = "Showing " + shown + " of " + items.length + " posts";
+      status.textContent = "Showing " + shown + " of " + items.length + " " + noun;
       empty.hidden = shown !== 0;
 
-      var next = new URLSearchParams();
-      FILTERS.forEach(function (k) { if (controls[k].value) next.set(k, controls[k].value); });
+      // Keep any parameter this page does not own, such as Material's own ?h=
+      // search-highlight term, rather than dropping it on the first filter change.
+      var next = new URLSearchParams(window.location.search);
+      FILTERS.forEach(function (k) {
+        if (controls[k].value !== defaults[k]) next.set(k, controls[k].value);
+        else next.delete(k);
+      });
       var query = next.toString();
       history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
     }
@@ -122,7 +163,7 @@
       controls[k].addEventListener("change", apply);
     });
     reset.addEventListener("click", function () {
-      FILTERS.forEach(function (k) { controls[k].value = ""; });
+      FILTERS.forEach(function (k) { controls[k].value = defaults[k]; });
       apply();
     });
     document.querySelectorAll(".blog-tag").forEach(function (button) {
