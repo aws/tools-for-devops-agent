@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "b389d2c1-f4ac-4c17-b206-3ed8917b9b52",
+    "executionId": "999f34ba-6c2d-44b0-a503-a9dcfb0d0f07",
+    "recordId": "03b52123-c741-429b-a926-264c752ba37d",
+    "content": "{\"id\": \"be9a7989-1328-43b1-8915-c57f7793f62b\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB ThrottlingException on On-Demand Table\"}]}",
+    "createdAt": "2026-12-22T21:51:47.091000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "b389d2c1-f4ac-4c17-b206-3ed8917b9b52",
+    "executionId": "999f34ba-6c2d-44b0-a503-a9dcfb0d0f07",
+    "recordId": "071c20bf-cf70-414c-afd4-a17bf703da99",
+    "content": "{\"id\": \"071c20bf-cf70-414c-afd4-a17bf703da99\", \"role\": \"user\", \"content\": [{\"text\": \"We get ThrottlingException with the message 'Throughput exceeds the maximum OnDemandThroughput configured on table or index' on an on-demand table. Is this an account quota problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:51:47.099000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "b389d2c1-f4ac-4c17-b206-3ed8917b9b52",
+    "executionId": "999f34ba-6c2d-44b0-a503-a9dcfb0d0f07",
+    "recordId": "c91223f8-09ba-496b-8116-deb658005d86",
+    "content": "{\"id\": \"9a78247f-a52d-4d26-8aff-fddc45f71ff3\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm checking whether I can verify this AWS fact myself or need the subagent, since verify_aws_claim isn't in my direct tools. I do recall DynamoDB's on-demand maximum throughput setting from May 2025, which lets you cap read and write request units per table or index, and I'm connecting that to the \\\"exceeds the maximum OnDemandThroughput\\\" error.\\n\\nI'm weighing whether to answer from what I know or delegate, since I can't call verify_aws_claim directly. The distinction is that on-demand max throughput errors come from a table or index cap the user set, while account quota errors read differently. I'm fairly confident the exception is a ThrottlingException with reasons like TableReadMaxOnDemandThroughputExceeded, so I lean toward answering directly with a caveat and offering to check the table config.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T21:51:53.882000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "b389d2c1-f4ac-4c17-b206-3ed8917b9b52",
+    "executionId": "999f34ba-6c2d-44b0-a503-a9dcfb0d0f07",
+    "recordId": "720e89b4-9eb3-41a2-b385-1171f17cd8c9",
+    "content": "{\"id\": \"621f3ac0-26b8-4a83-b323-e2782e8b12a2\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2588\"}]}",
+    "createdAt": "2026-12-22T21:51:53.927000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "b389d2c1-f4ac-4c17-b206-3ed8917b9b52",
+    "executionId": "999f34ba-6c2d-44b0-a503-a9dcfb0d0f07",
+    "recordId": "b41f5f85-3978-4c6e-88d8-3204259b14c1",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T21:51:57.777000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "b389d2c1-f4ac-4c17-b206-3ed8917b9b52",
+    "executionId": "999f34ba-6c2d-44b0-a503-a9dcfb0d0f07",
+    "recordId": "bd3ba5ba-78d6-41d0-8860-acf6a1359d6c",
+    "content": "{\"id\": \"bd3ba5ba-78d6-41d0-8860-acf6a1359d6c\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, this isn't an account quota problem. That message points to a per-table or per-index cap that someone configured.\\n\\n**What the error means**\\n- DynamoDB on-demand tables and global secondary indexes (GSIs) support an optional maximum read and write throughput setting (`OnDemandThroughput` with `MaxReadRequestUnits` and `MaxWriteRequestUnits`).\\n- This error means traffic went above the cap set on that table or index. It's a deliberate guardrail, often used to limit cost or protect downstream systems.\\n- Account-level limits produce different errors. The per-table and account throughput quotas, for example, give messages like \\\"Throughput exceeds the current throughput limit for your account\\\". The wording here refers specifically to the configured `OnDemandThroughput`.\\n- The throttling reason in the exception should also name the max on-demand throughput limit. It will say whether the table or a specific GSI was throttled, and whether it was reads or writes.\\n\\n**How to confirm and fix it**\\n1. Run `describe-table` and look at `OnDemandThroughput` on the table and on each GSI. A value of `-1` means no cap.\\n2. Compare the cap with your actual peak consumed read and write capacity units. In CloudWatch, check `ConsumedReadCapacityUnits` and `ConsumedWriteCapacityUnits`, and the throttle metrics such as `ReadThrottleEvents` and `WriteThrottleEvents`.\\n3. If the cap is too low, raise it with `update-table` and a new `OnDemandThroughput` value. You can also remove the cap by setting it to `-1`.\\n4. If a GSI is throttling, check its cap separately. GSI throttling can also back-pressure writes to the base table.\\n\\nEven without a cap, a sudden spike to more than double your previous peak, or a hot partition, can cause throttling on an on-demand table. That throttling gives a different message, so it doesn't match what you're seeing.\\n\\nI can check the table's `OnDemandThroughput` settings and its recent throttle and consumed-capacity metrics if you give me the table name and region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:51:57.964000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "b389d2c1-f4ac-4c17-b206-3ed8917b9b52",
+    "executionId": "999f34ba-6c2d-44b0-a503-a9dcfb0d0f07",
+    "recordId": "ba60a47d-e466-4e80-9654-5f3564c03a5d",
+    "content": "{\"id\": \"14dc4f95-4f13-44be-ac1c-67c4c7d41f02\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, this isn't an account quota problem. That message points to a per-table or per-index cap that someone configured.\\n\\n**What the error means**\\n- DynamoDB on-demand tables and global secondary indexes (GSIs) support an optional maximum read and write throughput setting (`OnDemandThroughput` with `MaxReadRequestUnits` and `MaxWriteRequestUnits`).\\n- This error means traffic went above the cap set on that table or index. It's a deliberate guardrail, often used to limit cost or protect downstream systems.\\n- Account-level limits produce different errors. The per-table and account throughput quotas, for example, give messages like \\\"Throughput exceeds the current throughput limit for your account\\\". The wording here refers specifically to the configured `OnDemandThroughput`.\\n- The throttling reason in the exception should also name the max on-demand throughput limit. It will say whether the table or a specific GSI was throttled, and whether it was reads or writes.\\n\\n**How to confirm and fix it**\\n1. Run `describe-table` and look at `OnDemandThroughput` on the table and on each GSI. A value of `-1` means no cap.\\n2. Compare the cap with your actual peak consumed read and write capacity units. In CloudWatch, check `ConsumedReadCapacityUnits` and `ConsumedWriteCapacityUnits`, and the throttle metrics such as `ReadThrottleEvents` and `WriteThrottleEvents`.\\n3. If the cap is too low, raise it with `update-table` and a new `OnDemandThroughput` value. You can also remove the cap by setting it to `-1`.\\n4. If a GSI is throttling, check its cap separately. GSI throttling can also back-pressure writes to the base table.\\n\\nEven without a cap, a sudden spike to more than double your previous peak, or a hot partition, can cause throttling on an on-demand table. That throttling gives a different message, so it doesn't match what you're seeing.\\n\\nI can check the table's `OnDemandThroughput` settings and its recent throttle and consumed-capacity metrics if you give me the table name and region.\"}]}",
+    "createdAt": "2026-12-22T21:51:58.007000+00:00",
+    "recordType": "final_response"
+  }
+]

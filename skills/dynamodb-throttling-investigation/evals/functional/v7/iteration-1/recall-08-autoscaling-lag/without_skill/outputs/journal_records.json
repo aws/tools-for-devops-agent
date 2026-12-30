@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "d07f2a54-a930-4902-a826-7302befe38b0",
+    "executionId": "943d0c0d-33d8-4491-9cbf-796ce9eac55d",
+    "recordId": "eeb381e6-d2f7-4ddd-b838-f40e67c0c472",
+    "content": "{\"id\": \"d6e84ee4-2eea-4c13-ab7b-ea1172711c6c\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB auto scaling delayed throttling during traffic spikes\"}]}",
+    "createdAt": "2026-12-22T21:53:36.482000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "d07f2a54-a930-4902-a826-7302befe38b0",
+    "executionId": "943d0c0d-33d8-4491-9cbf-796ce9eac55d",
+    "recordId": "b0f92620-758e-4392-b2bd-0a64ddb33dec",
+    "content": "{\"id\": \"b0f92620-758e-4392-b2bd-0a64ddb33dec\", \"role\": \"user\", \"content\": [{\"text\": \"Auto scaling is enabled on our provisioned table, yet every traffic spike starts with a few minutes of WriteThrottleEvents. Is auto scaling broken?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:53:36.496000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "d07f2a54-a930-4902-a826-7302befe38b0",
+    "executionId": "943d0c0d-33d8-4491-9cbf-796ce9eac55d",
+    "recordId": "0af4aa6d-eb2a-4a50-a6f4-4135c1bba387",
+    "content": "{\"id\": \"2790ac11-63a5-44b0-b3c7-199bbaaf32aa\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm weighing a conceptual answer about DynamoDB auto scaling and throttling on spikes, since that's the main thrust, with a possible look at their table too. DynamoDB is an AWS service rather than the Ops Agent product, so that distinction matters. Auto scaling isn't broken; it's working as designed, using target tracking driven by CloudWatch alarms that need sustained breaches before reacting.\\n\\nI'm settling on a conceptual answer: auto scaling uses target tracking with CloudWatch alarms that react to consumed capacity over a couple of minutes, and bursts beyond that throttle. I'll lay out the tuning options and offer to check their table's configuration.\\n\\nI'm checking the DynamoDB details that bear on spikes: a burst allowance that holds up to 300 seconds of unused capacity, WriteThrottleEvents (which SDK retries can mask), and the daily limit on scale-in decreases. I also want to note that global secondary indexes need their own auto scaling, since their throttling can back-pressure the base table.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T21:53:45.789000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "d07f2a54-a930-4902-a826-7302befe38b0",
+    "executionId": "943d0c0d-33d8-4491-9cbf-796ce9eac55d",
+    "recordId": "845c2f53-2384-4fbd-9475-2056b91e833b",
+    "content": "{\"id\": \"2fd08555-db5b-4248-bfbd-6b139c162f81\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"5211\"}]}",
+    "createdAt": "2026-12-22T21:53:45.838000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "d07f2a54-a930-4902-a826-7302befe38b0",
+    "executionId": "943d0c0d-33d8-4491-9cbf-796ce9eac55d",
+    "recordId": "65de6672-9360-44e6-8094-596c0e1fb98e",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T21:53:52.374000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "d07f2a54-a930-4902-a826-7302befe38b0",
+    "executionId": "943d0c0d-33d8-4491-9cbf-796ce9eac55d",
+    "recordId": "7acd3429-b7fc-4c0a-88ed-fce9ad0f4797",
+    "content": "{\"id\": \"7acd3429-b7fc-4c0a-88ed-fce9ad0f4797\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, auto scaling isn't broken. A short burst of throttling at the start of a spike is how DynamoDB auto scaling is designed to behave.\\n\\n**Why the throttling happens**\\n- **Auto scaling reacts to the spike.** It uses target tracking driven by CloudWatch alarms on consumed capacity. The scale-out alarm needs several consecutive minutes above your target utilization before it fires. Then Application Auto Scaling has to update the table's provisioned capacity, which also takes time. The first few minutes of a sharp spike therefore run against the old capacity.\\n- **Burst capacity is limited.** DynamoDB keeps up to about 5 minutes of unused capacity to absorb short bursts. If the spike is steep or the table has been running near its provisioned level, that reserve is small or empty.\\n- **Auto scaling suits gradual ramps.** AWS documents it as a fit for steady or slowly changing traffic. Sudden multi-fold jumps are the case it handles worst.\\n\\n**Other causes that look the same**\\n- **Global secondary indexes.** A GSI with its own under-provisioned write capacity throttles writes to the base table. GSIs need their own scaling policies, so check that each one has them.\\n- **Hot partition.** The table can have enough total capacity and still throttle if writes concentrate on a few keys.\\n- **Low maximum capacity.** If the scaling policy's max is too low, or the table is already at it, scaling can't help.\\n- **Low minimum capacity.** A minimum far below peak demand makes every spike start from a long way down.\\n\\n**Options, from least to most change**\\n1. Lower the target utilization, for example from 70% to 40\\u201350%, so there's more headroom when a spike starts.\\n2. Raise the minimum capacity to cover your typical peak baseline.\\n3. Add scheduled scaling if the spikes are predictable, such as batch jobs or daily peaks. Scale up ahead of time.\\n4. Switch to on-demand mode if spikes are large and unpredictable. It absorbs spikes better, though a table can still throttle if traffic more than doubles its previous peak within 30 minutes.\\n5. Make sure clients use retries with exponential backoff and jitter. Throttled writes are then retried rather than dropped.\\n\\nI can check this against your actual table: the scaling policies on the table and its GSIs, min/max and target utilization, and the consumed versus provisioned write capacity around a recent spike. That would show whether this is the normal scaling lag, a GSI or hot-partition problem, or a misconfigured limit. If so, send me the table name and region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:53:52.418000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "d07f2a54-a930-4902-a826-7302befe38b0",
+    "executionId": "943d0c0d-33d8-4491-9cbf-796ce9eac55d",
+    "recordId": "0cffc5b8-7625-49dc-bb2e-597c7066bafa",
+    "content": "{\"id\": \"1b9c9b22-02ed-4c0a-a3bc-7c6aac839644\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, auto scaling isn't broken. A short burst of throttling at the start of a spike is how DynamoDB auto scaling is designed to behave.\\n\\n**Why the throttling happens**\\n- **Auto scaling reacts to the spike.** It uses target tracking driven by CloudWatch alarms on consumed capacity. The scale-out alarm needs several consecutive minutes above your target utilization before it fires. Then Application Auto Scaling has to update the table's provisioned capacity, which also takes time. The first few minutes of a sharp spike therefore run against the old capacity.\\n- **Burst capacity is limited.** DynamoDB keeps up to about 5 minutes of unused capacity to absorb short bursts. If the spike is steep or the table has been running near its provisioned level, that reserve is small or empty.\\n- **Auto scaling suits gradual ramps.** AWS documents it as a fit for steady or slowly changing traffic. Sudden multi-fold jumps are the case it handles worst.\\n\\n**Other causes that look the same**\\n- **Global secondary indexes.** A GSI with its own under-provisioned write capacity throttles writes to the base table. GSIs need their own scaling policies, so check that each one has them.\\n- **Hot partition.** The table can have enough total capacity and still throttle if writes concentrate on a few keys.\\n- **Low maximum capacity.** If the scaling policy's max is too low, or the table is already at it, scaling can't help.\\n- **Low minimum capacity.** A minimum far below peak demand makes every spike start from a long way down.\\n\\n**Options, from least to most change**\\n1. Lower the target utilization, for example from 70% to 40\\u201350%, so there's more headroom when a spike starts.\\n2. Raise the minimum capacity to cover your typical peak baseline.\\n3. Add scheduled scaling if the spikes are predictable, such as batch jobs or daily peaks. Scale up ahead of time.\\n4. Switch to on-demand mode if spikes are large and unpredictable. It absorbs spikes better, though a table can still throttle if traffic more than doubles its previous peak within 30 minutes.\\n5. Make sure clients use retries with exponential backoff and jitter. Throttled writes are then retried rather than dropped.\\n\\nI can check this against your actual table: the scaling policies on the table and its GSIs, min/max and target utilization, and the consumed versus provisioned write capacity around a recent spike. That would show whether this is the normal scaling lag, a GSI or hot-partition problem, or a misconfigured limit. If so, send me the table name and region.\"}]}",
+    "createdAt": "2026-12-22T21:53:52.463000+00:00",
+    "recordType": "final_response"
+  }
+]

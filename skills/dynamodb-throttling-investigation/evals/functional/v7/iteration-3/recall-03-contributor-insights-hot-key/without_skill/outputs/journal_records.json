@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "672d512e-94a5-492b-9376-984f68da6443",
+    "executionId": "ce8a340d-8ea6-47f6-8be3-44cf67154062",
+    "recordId": "fa8f0979-3d3d-446f-b897-ffbb47717a00",
+    "content": "{\"id\": \"fa8f0979-3d3d-446f-b897-ffbb47717a00\", \"role\": \"user\", \"content\": [{\"text\": \"The exception says TableWriteKeyRangeThroughputExceeded. How do I find which key is hot, and what if Contributor Insights is turned off on the table?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:51:34.792000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "672d512e-94a5-492b-9376-984f68da6443",
+    "executionId": "ce8a340d-8ea6-47f6-8be3-44cf67154062",
+    "recordId": "705a8d56-63f6-4e0b-be76-81441c0d2bd8",
+    "content": "{\"id\": \"cb06d636-6b55-49a5-9896-6cc56660d63d\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Finding Hot Keys for DynamoDB Throughput Exceeded\"}]}",
+    "createdAt": "2026-12-22T21:51:34.939000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "672d512e-94a5-492b-9376-984f68da6443",
+    "executionId": "ce8a340d-8ea6-47f6-8be3-44cf67154062",
+    "recordId": "a634e5d9-7a4e-4b2b-bfa5-2911654cda5a",
+    "content": "{\"id\": \"8551ac4b-e7ed-486d-9f52-82f47e7a9ee7\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm looking at a DynamoDB question about the \\\"TableWriteKeyRangeThroughputExceeded\\\" throttling reason, which means write throughput is exceeded for a partition key range on the table. It's a conceptual guidance question, so I'm weighing whether I need to verify anything with verify_aws_claim, since the product knowledge rule covers AWS Ops Agent product questions.\\n\\nI'm going through the DynamoDB throttling details now. The per-partition limits are 1000 WCU/sec and 3000 RCU/sec, so a TableWriteKeyRangeThroughputExceeded reason points to a hot partition rather than a table-wide capacity shortfall. I'm also noting the matching CloudWatch key range throttle metrics and Contributor Insights, which can show the most accessed and most throttled keys, though it only records data going forward.\\n\\nI'm checking the CLI option for turning on Contributor Insights in throttled-keys-only mode, which is the cheaper setting. If I can't turn it on in time, I'm weighing fallbacks like logging the key on ThrottlingException in the application, and looking at key design and write sharding.\\n\\nI'm wrapping up the DynamoDB write-throttling picture: Contributor Insights in throttled-keys-only mode, using Streams consumers as a proxy for write traffic, and checking whether the hot key sits on a GSI. The fixes come down to spreading keys, write sharding, and batching, since the 1000 WCU per-partition limit still applies even with adaptive capacity or on-demand. I'll close by offering to check the table's metrics if the user shares the table name.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T21:51:47.767000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "672d512e-94a5-492b-9376-984f68da6443",
+    "executionId": "ce8a340d-8ea6-47f6-8be3-44cf67154062",
+    "recordId": "95b273cb-3ff5-424d-a4a9-6391cf5eb242",
+    "content": "{\"id\": \"1a33490a-c9c7-48ad-b70a-9c808b5819ee\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"8706\"}]}",
+    "createdAt": "2026-12-22T21:51:47.812000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "672d512e-94a5-492b-9376-984f68da6443",
+    "executionId": "ce8a340d-8ea6-47f6-8be3-44cf67154062",
+    "recordId": "6ee30f79-8f70-4b7f-9777-850d1adc6a66",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T21:51:55.072000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "672d512e-94a5-492b-9376-984f68da6443",
+    "executionId": "ce8a340d-8ea6-47f6-8be3-44cf67154062",
+    "recordId": "8a1658ef-e471-463b-a605-08f9893cb9ed",
+    "content": "{\"id\": \"8a1658ef-e471-463b-a605-08f9893cb9ed\", \"role\": \"assistant\", \"content\": [{\"text\": \"`TableWriteKeyRangeThroughputExceeded` means a single partition (key range) of the table hit its per-partition write limit, which is about 1,000 WCU/s. It isn't a table-level capacity problem, so raising provisioned capacity or switching to on-demand won't fix it. A few partition keys are getting a disproportionate share of writes. If the name were `IndexWriteKeyRangeThroughputExceeded`, the hot key would be on a GSI instead.\\n\\n## Finding the hot key with Contributor Insights\\n\\n1. Confirm the status: `aws dynamodb describe-contributor-insights --table-name <table>`. For a GSI, add `--index-name`.\\n2. In CloudWatch Contributor Insights, open the DynamoDB rules for the table. The \\\"most throttled keys\\\" and \\\"most accessed keys\\\" views show the partition keys, and sort keys if the table has them, that account for the throttling.\\n3. Line the spike up with the `WriteKeyRangeThroughputThrottleEvents` metric for the table, and for the GSI if there is one. That confirms the throttling comes from key ranges and not from table-level limits.\\n\\n## If Contributor Insights is off\\n\\nEnabling it won't show you past throttling. It only collects data from the moment you turn it on, so you'll have to wait for the problem to happen again.\\n\\n- **Enable it now, in the cheaper mode.** Run `aws dynamodb update-contributor-insights --table-name <table> --contributor-insights-action ENABLE --contributor-insights-mode THROTTLED_KEYS`. This tracks only throttled keys, which costs less than tracking all accessed keys. Contributor Insights is billed per event, so you can turn it off again once you've found the key.\\n- **Log the key in your application.** Catch the `ThrottlingException` and log the partition key of the failed write. The exception tells you the reason but not which key. A few minutes of those logs usually shows the pattern.\\n- **Use DynamoDB Streams as a proxy for write volume.** If Streams is on, or you can turn it on, count writes per key from the stream records. The keys with the most writes are the likely hot ones.\\n- **Check the key design for known hot-key patterns:**\\n  - a low-cardinality partition key, such as status, tenant or date\\n  - a timestamp or sequential ID as the partition key\\n  - one \\\"counter\\\" or \\\"latest\\\" item that every request updates\\n  - a bulk load that writes in key order\\n- **Check the data distribution.** A PITR export to S3, queried with Athena, shows how items are spread across partition keys. It shows data skew, not traffic, so treat it as supporting evidence.\\n\\n## Fixes once you have the key\\n\\n- **Shard the key.** Add a suffix, such as `key#0` to `key#N`, to spread writes across partitions. Readers then query all shards and merge the results.\\n- **Cut the writes to that item.** Buffer or aggregate updates, for example with a counter in memory or in a queue, and flush them periodically.\\n- **Spread out bulk loads.** Randomize the write order so they don't hit one key range at a time.\\n- **Retry with exponential backoff and jitter.** This only smooths short bursts and won't fix a key that is persistently over the limit.\\n\\nIf you give me the table name and region, I can check whether Contributor Insights is enabled and look at the throttle metrics around the time of the exceptions.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:51:55.114000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "672d512e-94a5-492b-9376-984f68da6443",
+    "executionId": "ce8a340d-8ea6-47f6-8be3-44cf67154062",
+    "recordId": "5491dbba-a682-4882-8ac4-ea1761208f83",
+    "content": "{\"id\": \"3cabbe48-ba61-4b7e-b5e6-4bcd43cd89f2\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"`TableWriteKeyRangeThroughputExceeded` means a single partition (key range) of the table hit its per-partition write limit, which is about 1,000 WCU/s. It isn't a table-level capacity problem, so raising provisioned capacity or switching to on-demand won't fix it. A few partition keys are getting a disproportionate share of writes. If the name were `IndexWriteKeyRangeThroughputExceeded`, the hot key would be on a GSI instead.\\n\\n## Finding the hot key with Contributor Insights\\n\\n1. Confirm the status: `aws dynamodb describe-contributor-insights --table-name <table>`. For a GSI, add `--index-name`.\\n2. In CloudWatch Contributor Insights, open the DynamoDB rules for the table. The \\\"most throttled keys\\\" and \\\"most accessed keys\\\" views show the partition keys, and sort keys if the table has them, that account for the throttling.\\n3. Line the spike up with the `WriteKeyRangeThroughputThrottleEvents` metric for the table, and for the GSI if there is one. That confirms the throttling comes from key ranges and not from table-level limits.\\n\\n## If Contributor Insights is off\\n\\nEnabling it won't show you past throttling. It only collects data from the moment you turn it on, so you'll have to wait for the problem to happen again.\\n\\n- **Enable it now, in the cheaper mode.** Run `aws dynamodb update-contributor-insights --table-name <table> --contributor-insights-action ENABLE --contributor-insights-mode THROTTLED_KEYS`. This tracks only throttled keys, which costs less than tracking all accessed keys. Contributor Insights is billed per event, so you can turn it off again once you've found the key.\\n- **Log the key in your application.** Catch the `ThrottlingException` and log the partition key of the failed write. The exception tells you the reason but not which key. A few minutes of those logs usually shows the pattern.\\n- **Use DynamoDB Streams as a proxy for write volume.** If Streams is on, or you can turn it on, count writes per key from the stream records. The keys with the most writes are the likely hot ones.\\n- **Check the key design for known hot-key patterns:**\\n  - a low-cardinality partition key, such as status, tenant or date\\n  - a timestamp or sequential ID as the partition key\\n  - one \\\"counter\\\" or \\\"latest\\\" item that every request updates\\n  - a bulk load that writes in key order\\n- **Check the data distribution.** A PITR export to S3, queried with Athena, shows how items are spread across partition keys. It shows data skew, not traffic, so treat it as supporting evidence.\\n\\n## Fixes once you have the key\\n\\n- **Shard the key.** Add a suffix, such as `key#0` to `key#N`, to spread writes across partitions. Readers then query all shards and merge the results.\\n- **Cut the writes to that item.** Buffer or aggregate updates, for example with a counter in memory or in a queue, and flush them periodically.\\n- **Spread out bulk loads.** Randomize the write order so they don't hit one key range at a time.\\n- **Retry with exponential backoff and jitter.** This only smooths short bursts and won't fix a key that is persistently over the limit.\\n\\nIf you give me the table name and region, I can check whether Contributor Insights is enabled and look at the throttle metrics around the time of the exceptions.\"}]}",
+    "createdAt": "2026-12-22T21:51:55.157000+00:00",
+    "recordType": "final_response"
+  }
+]

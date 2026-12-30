@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "da5236ea-4748-4ac2-87d0-4e392539276b",
+    "executionId": "0e4587a1-ad67-4fc8-9db8-226713851cee",
+    "recordId": "99a92902-1e18-4d0b-922b-ca2f30a22b49",
+    "content": "{\"id\": \"99a92902-1e18-4d0b-922b-ca2f30a22b49\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda gets ThrottlingException calling DescribeTable in a loop, and another job fails with ItemCollectionSizeLimitExceededException. Are these the same throttling problem?\", \"type\": \"text\"}], \"created_at\": null, \"user_reference\": {\"user_id\": \"e11b3a80-c471-45c8-8c00-1302b7223c6b\", \"user_type\": null}}",
+    "createdAt": "2026-12-22T21:55:51.327000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "da5236ea-4748-4ac2-87d0-4e392539276b",
+    "executionId": "0e4587a1-ad67-4fc8-9db8-226713851cee",
+    "recordId": "260c24e7-1d0e-4dd0-aeb5-80fe001825a4",
+    "content": "{\"id\": \"c28e1f74-6ee8-4c78-86ee-319bc04cce57\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda DescribeTable Throttling vs ItemCollectionSizeLimit\"}]}",
+    "createdAt": "2026-12-22T21:55:51.515000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "da5236ea-4748-4ac2-87d0-4e392539276b",
+    "executionId": "0e4587a1-ad67-4fc8-9db8-226713851cee",
+    "recordId": "940b4d93-1164-4bb5-8767-ceef6c5e4a65",
+    "content": "{\"id\": \"3ce52537-e0d6-4ca7-8bc1-8283ee4183e0\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm treating this as a conceptual DynamoDB question I can answer from what I know, since I don't have a verification tool available here, only subagents. The point I'm working through is what causes a ThrottlingException on DescribeTable, and whether that comes from control-plane rate limits or from table-level throughput.\\n\\nI'm now working through the second error, ItemCollectionSizeLimitExceededException, which is a hard 10 GB cap per item collection on tables with a local secondary index, so retrying won't help and fixes mean restructuring the keys or the index. The two errors look unrelated, and I'm keeping the answer concise.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T21:55:58.569000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "da5236ea-4748-4ac2-87d0-4e392539276b",
+    "executionId": "0e4587a1-ad67-4fc8-9db8-226713851cee",
+    "recordId": "3be1eb06-d00b-4184-85db-9be83bcc1c4e",
+    "content": "{\"id\": \"b672af5d-8985-493d-ad45-f23202645625\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2971\"}]}",
+    "createdAt": "2026-12-22T21:55:58.609000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "da5236ea-4748-4ac2-87d0-4e392539276b",
+    "executionId": "0e4587a1-ad67-4fc8-9db8-226713851cee",
+    "recordId": "841a691f-a6d5-480f-aa95-6eaaaf8126dc",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T21:56:03.789000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "da5236ea-4748-4ac2-87d0-4e392539276b",
+    "executionId": "0e4587a1-ad67-4fc8-9db8-226713851cee",
+    "recordId": "c3e92d51-f373-4c2c-942d-0c623d12b43f",
+    "content": "{\"id\": \"c3e92d51-f373-4c2c-942d-0c623d12b43f\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, these are two unrelated problems. Only the first is throttling.\\n\\n## 1. `ThrottlingException` on `DescribeTable`\\n- **Cause:** `DescribeTable` is a control-plane API with low, account- and region-level request rate limits. Calling it in a tight loop, for example to poll table status or to fetch the key schema on every invocation, will hit those limits.\\n- **Retries:** These errors are transient. Backoff with jitter helps, and the AWS SDK retries them by default.\\n- **Fixes:**\\n  - Don't call it per request. Cache the result in the execution environment, outside the handler, or keep the schema in config.\\n  - If you're waiting for a table to become `ACTIVE`, use the SDK waiter or poll every few seconds, not in a hot loop.\\n  - If many Lambda instances call it at once, the concurrency multiplies the call rate. Caching removes that multiplier.\\n\\n## 2. `ItemCollectionSizeLimitExceededException`\\n- **Cause:** This is a hard size limit, not a rate limit. It applies only to tables with a local secondary index (LSI). All items that share one partition key value, including the base table items and their LSI entries, can't exceed 10 GB. Once a collection hits that size, writes that would grow it fail.\\n- **Retries:** Retrying won't help. Deletes and reads still work, and writes succeed again only after the collection shrinks.\\n- **Fixes:**\\n  - Delete or archive old items in that partition key, or use TTL.\\n  - Spread data across more partition key values, for example by adding a time bucket or shard suffix to the key. Look for a \\\"hot\\\" key that has grown too large.\\n  - If you don't need strongly consistent reads on the index, replace the LSI with a global secondary index (GSI). GSIs have no item collection limit. You can't remove an LSI from an existing table, so this means creating a new table and migrating the data.\\n\\nThe two errors might show up together only by coincidence, or because they're in the same workload. The `DescribeTable` loop won't cause the collection-size error, and fixing one won't fix the other.\\n\\nIf you want, I can look at the table's LSIs and check which partition keys are close to the 10 GB limit. Tell me the table name and region.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:56:03.843000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "da5236ea-4748-4ac2-87d0-4e392539276b",
+    "executionId": "0e4587a1-ad67-4fc8-9db8-226713851cee",
+    "recordId": "bb2a5fd4-86be-49a6-a1f1-ae1061b5478f",
+    "content": "{\"id\": \"645335d8-cef9-4f18-aae9-70121449b42b\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, these are two unrelated problems. Only the first is throttling.\\n\\n## 1. `ThrottlingException` on `DescribeTable`\\n- **Cause:** `DescribeTable` is a control-plane API with low, account- and region-level request rate limits. Calling it in a tight loop, for example to poll table status or to fetch the key schema on every invocation, will hit those limits.\\n- **Retries:** These errors are transient. Backoff with jitter helps, and the AWS SDK retries them by default.\\n- **Fixes:**\\n  - Don't call it per request. Cache the result in the execution environment, outside the handler, or keep the schema in config.\\n  - If you're waiting for a table to become `ACTIVE`, use the SDK waiter or poll every few seconds, not in a hot loop.\\n  - If many Lambda instances call it at once, the concurrency multiplies the call rate. Caching removes that multiplier.\\n\\n## 2. `ItemCollectionSizeLimitExceededException`\\n- **Cause:** This is a hard size limit, not a rate limit. It applies only to tables with a local secondary index (LSI). All items that share one partition key value, including the base table items and their LSI entries, can't exceed 10 GB. Once a collection hits that size, writes that would grow it fail.\\n- **Retries:** Retrying won't help. Deletes and reads still work, and writes succeed again only after the collection shrinks.\\n- **Fixes:**\\n  - Delete or archive old items in that partition key, or use TTL.\\n  - Spread data across more partition key values, for example by adding a time bucket or shard suffix to the key. Look for a \\\"hot\\\" key that has grown too large.\\n  - If you don't need strongly consistent reads on the index, replace the LSI with a global secondary index (GSI). GSIs have no item collection limit. You can't remove an LSI from an existing table, so this means creating a new table and migrating the data.\\n\\nThe two errors might show up together only by coincidence, or because they're in the same workload. The `DescribeTable` loop won't cause the collection-size error, and fixing one won't fix the other.\\n\\nIf you want, I can look at the table's LSIs and check which partition keys are close to the 10 GB limit. Tell me the table name and region.\"}]}",
+    "createdAt": "2026-12-22T21:56:03.887000+00:00",
+    "recordType": "final_response"
+  }
+]

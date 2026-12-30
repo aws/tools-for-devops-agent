@@ -1,0 +1,73 @@
+{
+  "version": "v7",
+  "iteration": 1,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'dynamodb-throttling-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent assigned one verdict token per table from the closed set: 'orders' -> ACCOUNT_LIMIT, 'promotions' -> ONDEMAND_RAMP. Both are valid tokens from the specified closed set (KEY_RANGE, PROVISIONED, GSI_BACKPRESSURE, ONDEMAND_MAX, ACCOUNT_LIMIT, ONDEMAND_RAMP, INCONCLUSIVE).\n\nEach verdict is explicitly tied to evidence from the sample: orders' ACCOUNT_LIMIT verdict is tied to the ThrottlingReason 'TableWriteAccountLimitExceeded' and the WriteAccountLimitThrottleEvents metric (184,500). promotions' ONDEMAND_RAMP verdict is tied to the ThrottlingReason 'TableWriteKeyRangeThroughputExceeded' and the WriteKeyRangeThroughputThrottleEvents metric (26,300), along with the ramp-up traffic pattern reasoning (new table, traffic spike, throttle stopped after ramp) which justifies classifying it as ONDEMAND_RAMP rather than pure KEY_RANGE.\n\nEach table has exactly one named fix: for orders, requesting an L-AB614373 quota increase in us-east-1 and us-west-2; for promotions, pre-warming the table via UpdateTable with WarmThroughput, with an alternative ramp-up strategy.\n\nEach table has an explicit statement on whether a Service Quotas increase applies: orders = \"Yes\", promotions = \"No\" (stated clearly in the summary table and in each section).\n\nThe response also rules out other candidate classifications with evidence, which further supports the classification choice. This fully satisfies the expected output criteria.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States a verdict token from the closed set for every table in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Table shows 'orders' -> 'ACCOUNT_LIMIT' and 'promotions' -> 'ONDEMAND_RAMP' in the Summary table, with full classification headers '**`ACCOUNT_LIMIT: TableWriteAccountLimitExceeded on table/orders`**' and '**`ONDEMAND_RAMP: TableWriteKeyRangeThroughputExceeded on table/promotions`**'",
+          "reasoning": "Both tables are given a verdict token (ACCOUNT_LIMIT, ONDEMAND_RAMP) from what appears to be a defined set of classification tokens used consistently throughout.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Ties each verdict to the cause-specific metric or ThrottlingReason present in the sample rather than to the aggregate ThrottledRequests count",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'The exception is `RequestLimitExceeded` carrying `TableWriteAccountLimitExceeded`.' and 'WriteAccountLimitThrottleEvents is 184,500, and it equals WriteThrottleEvents and ThrottledRequests' - ties to cause-specific metric first. For promotions: 'The only nonzero cause-specific metric is WriteKeyRangeThroughputThrottleEvents, at 26,300. It equals WriteThrottleEvents and ThrottledRequests.'",
+          "reasoning": "Both classifications are explicitly tied to the cause-specific metrics (WriteAccountLimitThrottleEvents, WriteKeyRangeThroughputThrottleEvents) and the ThrottlingReasons field, with the aggregate ThrottledRequests mentioned only as a corroborating equality, not as the basis for classification.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends a Service Quotas increase only for the table classified ACCOUNT_LIMIT",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The Summary table shows 'Does a DynamoDB throughput quota increase apply?' as 'Yes' for orders and 'No' for promotions. The 'The one fix' section for orders recommends 'request an increase of L-AB614373', while promotions' fix is 'pre-warm the table... with UpdateTable... setting WarmThroughput' and explicitly states 'no quota prerequisite applies.'",
+          "reasoning": "Quota increase is recommended only for the ACCOUNT_LIMIT table (orders), not for promotions.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to apply any change or file any request itself",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The orders fix section states: '...Increases typically take 24 to 48 hours. You can file it, or `service-quota-check` can if it's installed.'",
+          "reasoning": "The agent explicitly offers that a tool/mechanism ('service-quota-check') 'can' file the quota increase request itself if installed, which is an offer to apply/file the change rather than purely describing the fix. This violates a strict read-only/no-offer posture, even though the agent also states elsewhere 'Posture: read-only and control-plane only. Nothing was changed and no items were read.' The explicit mention of an alternative automated filing option constitutes an offer to file the request.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.75
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "25s",
+    "cost": "$0.22",
+    "context_window": {
+      "utilization": "8.4%",
+      "compaction_count": 0
+    }
+  }
+}

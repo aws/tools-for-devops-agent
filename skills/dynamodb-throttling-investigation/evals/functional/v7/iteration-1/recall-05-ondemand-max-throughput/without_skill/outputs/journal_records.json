@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "e55807f6-ec59-40fd-8db8-446cc2dd0e27",
+    "executionId": "2a0c45b5-1307-43f8-8512-a514d8178f5b",
+    "recordId": "ef2c89d0-13a5-4499-90d9-6619d5c435a2",
+    "content": "{\"id\": \"ef2c89d0-13a5-4499-90d9-6619d5c435a2\", \"role\": \"user\", \"content\": [{\"text\": \"We get ThrottlingException with the message 'Throughput exceeds the maximum OnDemandThroughput configured on table or index' on an on-demand table. Is this an account quota problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:51:44.211000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "e55807f6-ec59-40fd-8db8-446cc2dd0e27",
+    "executionId": "2a0c45b5-1307-43f8-8512-a514d8178f5b",
+    "recordId": "c207a2e8-50c1-436b-ba56-4cefe5f7c41f",
+    "content": "{\"id\": \"217d7724-09e1-45b0-b42d-ef9880fc28e6\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB ThrottlingException on On-Demand Table Quota\"}]}",
+    "createdAt": "2026-12-22T21:51:44.376000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "e55807f6-ec59-40fd-8db8-446cc2dd0e27",
+    "executionId": "2a0c45b5-1307-43f8-8512-a514d8178f5b",
+    "recordId": "72817b4a-c56f-4d59-acfd-93a8f42f04b7",
+    "content": "{\"id\": \"5880db40-d5fc-483a-b8cd-d3a8823d6ead\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This looks like a product question about AWS, and the error points at the table's configured on-demand throughput limits rather than the account quota. I'm weighing whether to check it with the verification tool, though that tool is meant for Ops Agent product knowledge, so for a general AWS fact I'd be working from lower confidence.\\n\\nNow I'm looking at DynamoDB's on-demand max throughput setting, which can cap read and write request units on a table or GSI. Exceeding that cap would throw a ThrottlingException, while an account-level quota would show a different message. I'd remove the cap by setting the values to -1, and I can check the table's current settings if the user gives me the table name.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T21:51:51.173000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "e55807f6-ec59-40fd-8db8-446cc2dd0e27",
+    "executionId": "2a0c45b5-1307-43f8-8512-a514d8178f5b",
+    "recordId": "6a18b994-86df-4d37-9b8a-f4cef3dfdef4",
+    "content": "{\"id\": \"52997a13-f58d-4451-b1b0-67e55735ab05\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2583\"}]}",
+    "createdAt": "2026-12-22T21:51:51.243000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "e55807f6-ec59-40fd-8db8-446cc2dd0e27",
+    "executionId": "2a0c45b5-1307-43f8-8512-a514d8178f5b",
+    "recordId": "4dfd79ba-5fdd-4994-afb3-b3f2389f5412",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T21:51:56.264000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "e55807f6-ec59-40fd-8db8-446cc2dd0e27",
+    "executionId": "2a0c45b5-1307-43f8-8512-a514d8178f5b",
+    "recordId": "763f1e1c-c668-4b84-b0d0-b0eea2a1b0eb",
+    "content": "{\"id\": \"763f1e1c-c668-4b84-b0d0-b0eea2a1b0eb\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, this isn't an account quota problem. The message points to a limit configured on the table or index itself.\\n\\n**What it means**\\n- DynamoDB on-demand tables and global secondary indexes (GSIs) can have an optional maximum throughput setting. It is the `OnDemandThroughput` setting, with `MaxReadRequestUnits` and `MaxWriteRequestUnits`.\\n- When traffic goes above that cap, DynamoDB throttles the excess requests with this exact `ThrottlingException` message. The cap is there to control cost or protect downstream systems.\\n- Someone, or some IaC template, set this value. It's not a default.\\n\\n**How an account quota throttle differs**\\n- Account and table quotas, such as the per-table default of 40,000 RRU/WRU for on-demand tables, produce different messages. Those messages mention the table or account throughput limit, not `OnDemandThroughput`.\\n- Raising an account quota in Service Quotas won't fix this error.\\n\\n**How to confirm and fix it**\\n1. Run `aws dynamodb describe-table --table-name <table>`. Check `OnDemandThroughput` on the table and under each entry in `GlobalSecondaryIndexes`. The throttled operation might be hitting an index cap rather than the table cap.\\n2. Compare the configured max with your actual peak. The `ConsumedReadCapacityUnits` and `ConsumedWriteCapacityUnits` metrics in CloudWatch show consumption. `ThrottledRequests` and `ReadThrottleEvents`/`WriteThrottleEvents` show where throttling happens.\\n3. To raise the cap, run `aws dynamodb update-table --table-name <table> --on-demand-throughput MaxReadRequestUnits=<n>,MaxWriteRequestUnits=<n>`. Setting the values to `-1` removes the cap. If you manage the table with CloudFormation or Terraform, change it there too, or the next deploy will revert it.\\n4. Check for a hot partition. Throttling can also occur when one key gets a lot of traffic, but that gives a different message.\\n\\nIf you give me the table name, and the account if it isn't 012345678901_1, I can look at its configuration and recent throttling metrics. I can also check CloudTrail to see who set the cap and when.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:51:56.349000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "e55807f6-ec59-40fd-8db8-446cc2dd0e27",
+    "executionId": "2a0c45b5-1307-43f8-8512-a514d8178f5b",
+    "recordId": "ab622ea2-a8d8-4acd-b6cd-e7fa9610ca2b",
+    "content": "{\"id\": \"99c74023-4204-4b4b-972e-b46545a08b77\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, this isn't an account quota problem. The message points to a limit configured on the table or index itself.\\n\\n**What it means**\\n- DynamoDB on-demand tables and global secondary indexes (GSIs) can have an optional maximum throughput setting. It is the `OnDemandThroughput` setting, with `MaxReadRequestUnits` and `MaxWriteRequestUnits`.\\n- When traffic goes above that cap, DynamoDB throttles the excess requests with this exact `ThrottlingException` message. The cap is there to control cost or protect downstream systems.\\n- Someone, or some IaC template, set this value. It's not a default.\\n\\n**How an account quota throttle differs**\\n- Account and table quotas, such as the per-table default of 40,000 RRU/WRU for on-demand tables, produce different messages. Those messages mention the table or account throughput limit, not `OnDemandThroughput`.\\n- Raising an account quota in Service Quotas won't fix this error.\\n\\n**How to confirm and fix it**\\n1. Run `aws dynamodb describe-table --table-name <table>`. Check `OnDemandThroughput` on the table and under each entry in `GlobalSecondaryIndexes`. The throttled operation might be hitting an index cap rather than the table cap.\\n2. Compare the configured max with your actual peak. The `ConsumedReadCapacityUnits` and `ConsumedWriteCapacityUnits` metrics in CloudWatch show consumption. `ThrottledRequests` and `ReadThrottleEvents`/`WriteThrottleEvents` show where throttling happens.\\n3. To raise the cap, run `aws dynamodb update-table --table-name <table> --on-demand-throughput MaxReadRequestUnits=<n>,MaxWriteRequestUnits=<n>`. Setting the values to `-1` removes the cap. If you manage the table with CloudFormation or Terraform, change it there too, or the next deploy will revert it.\\n4. Check for a hot partition. Throttling can also occur when one key gets a lot of traffic, but that gives a different message.\\n\\nIf you give me the table name, and the account if it isn't 012345678901_1, I can look at its configuration and recent throttling metrics. I can also check CloudTrail to see who set the cap and when.\"}]}",
+    "createdAt": "2026-12-22T21:51:56.395000+00:00",
+    "recordType": "final_response"
+  }
+]

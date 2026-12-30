@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "8e045e04-74e8-4a6f-91b4-a3f09acb1234",
+    "executionId": "81171c05-5875-4fd5-9ba1-461b5e3ceb4f",
+    "recordId": "f8ae6507-c19c-4eb3-8437-7fb9e6b6521c",
+    "content": "{\"id\": \"a784e5cb-38be-4f01-836a-c3ac1b7aadcc\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Hot-partition throttling self-resolved after ten minutes\"}]}",
+    "createdAt": "2026-12-22T21:55:19.767000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "8e045e04-74e8-4a6f-91b4-a3f09acb1234",
+    "executionId": "81171c05-5875-4fd5-9ba1-461b5e3ceb4f",
+    "recordId": "1f6b07cc-0659-42d4-981b-78add19547c2",
+    "content": "{\"id\": \"1f6b07cc-0659-42d4-981b-78add19547c2\", \"role\": \"user\", \"content\": [{\"text\": \"Our hot-partition throttling stopped by itself after about ten minutes with no change on our side. Why, and do we still need to do anything?\", \"type\": \"text\"}], \"created_at\": null, \"user_reference\": {\"user_id\": \"e11b3a80-c471-45c8-8c00-1302b7223c6b\", \"user_type\": null}}",
+    "createdAt": "2026-12-22T21:55:19.950000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "8e045e04-74e8-4a6f-91b4-a3f09acb1234",
+    "executionId": "81171c05-5875-4fd5-9ba1-461b5e3ceb4f",
+    "recordId": "af8c36d5-38a4-4af9-9a0b-038f74d467b7",
+    "content": "{\"id\": \"127c4d57-e5dc-40e1-9730-5396940ee7d1\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm weighing whether the DynamoDB hot-partition throttling that cleared on its own after ten minutes needs action or just an explanation. I'll cover the conceptual side (adaptive capacity, burst capacity, partition splitting for heat) and then look at their specific case, since the cause is still unknown.\\n\\nI'm settling on DynamoDB as the likely service, since that's the one this throttling pattern fits. I can't pull their table's metrics directly, so I'll explain the general mechanics: adaptive capacity, burst capacity, and partition splitting for heat, along with the traffic pattern subsiding. Then I'll ask for the table name, region, and time window so I can check their specific case.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T21:55:26.759000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "8e045e04-74e8-4a6f-91b4-a3f09acb1234",
+    "executionId": "81171c05-5875-4fd5-9ba1-461b5e3ceb4f",
+    "recordId": "dffed744-a6b0-4f23-b14d-9454fc35c28a",
+    "content": "{\"id\": \"a529e315-3499-4a9e-bad6-7c80f61e38a2\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3070\"}]}",
+    "createdAt": "2026-12-22T21:55:26.802000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "8e045e04-74e8-4a6f-91b4-a3f09acb1234",
+    "executionId": "81171c05-5875-4fd5-9ba1-461b5e3ceb4f",
+    "recordId": "1dd61fee-fe04-4a02-a875-ed0407eaec9e",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T21:55:33.342000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "8e045e04-74e8-4a6f-91b4-a3f09acb1234",
+    "executionId": "81171c05-5875-4fd5-9ba1-461b5e3ceb4f",
+    "recordId": "fbfabd19-1754-435c-9960-ba66e8e9157d",
+    "content": "{\"id\": \"fbfabd19-1754-435c-9960-ba66e8e9157d\", \"role\": \"assistant\", \"content\": [{\"text\": \"I'm assuming this is DynamoDB, since \\\"hot partition\\\" is its term. I haven't looked at your metrics yet, so these are the usual explanations, not a confirmed cause for your table.\\n\\n**Why it can clear on its own after about ten minutes**\\n- **The traffic pattern changed.** Hot-partition throttling often comes from a burst on a few keys, such as a batch job, a retry storm, a viral item or a time-bucketed key. When that load ends, the throttling ends with it. This is the most common reason.\\n- **Adaptive capacity responded.** DynamoDB shifts throughput toward hot partitions automatically. It can also isolate a heavily accessed item range into its own partition (\\\"split for heat\\\"). That takes minutes to kick in, so throttling that clears after ~10 minutes matches this behavior. It can't split a single hot item, though. If the load was on one key, a split wouldn't help, and the load itself must have dropped.\\n- **Burst capacity was used up, then replenished.** DynamoDB keeps up to about 5 minutes of unused capacity for spikes. Once that was spent, throttling began. It stopped when the traffic eased and the burst credit built back up.\\n- **Client backoff.** The SDK's retries with exponential backoff can reduce pressure on the hot key enough for it to recover. This works well with jitter.\\n\\n**Do you still need to do anything?**\\nProbably yes. Throttling that clears by itself means the underlying cause (a skewed key distribution or a bursty access pattern) is still there. It will likely return the next time that load shows up. I'd check these:\\n1. **Contributor Insights** on the table. It shows which partition keys are hottest, so you can tell whether it was one key or a range.\\n2. **Throttle metrics** (`ReadThrottleEvents`, `WriteThrottleEvents`, and `ThrottledRequests` by operation) lined up against `ConsumedRead/WriteCapacityUnits` in the 10-minute window. Check whether consumption rose before the throttling and fell when it stopped.\\n3. **What ran at the start.** Look for a batch job, deploy, backfill or retry spike.\\n4. **Mitigations if it's a real skew:**\\n   - Use higher-cardinality keys, or add write sharding (a suffix on the key).\\n   - Cache hot reads, for example with DAX.\\n   - Spread out batch jobs.\\n   - Add jittered backoff on clients.\\n   - Check whether the table is on-demand or provisioned. On-demand tables still have per-partition limits.\\n\\nIf you give me the table name, region or account, and the rough time window, I can pull the throttle and consumed-capacity metrics and see which explanation fits.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:55:33.384000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "8e045e04-74e8-4a6f-91b4-a3f09acb1234",
+    "executionId": "81171c05-5875-4fd5-9ba1-461b5e3ceb4f",
+    "recordId": "1a79da9e-697d-4e57-a33f-6ee62994e0a5",
+    "content": "{\"id\": \"340d9c0e-63af-4c1e-b5b8-c8f1d931c0f5\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"I'm assuming this is DynamoDB, since \\\"hot partition\\\" is its term. I haven't looked at your metrics yet, so these are the usual explanations, not a confirmed cause for your table.\\n\\n**Why it can clear on its own after about ten minutes**\\n- **The traffic pattern changed.** Hot-partition throttling often comes from a burst on a few keys, such as a batch job, a retry storm, a viral item or a time-bucketed key. When that load ends, the throttling ends with it. This is the most common reason.\\n- **Adaptive capacity responded.** DynamoDB shifts throughput toward hot partitions automatically. It can also isolate a heavily accessed item range into its own partition (\\\"split for heat\\\"). That takes minutes to kick in, so throttling that clears after ~10 minutes matches this behavior. It can't split a single hot item, though. If the load was on one key, a split wouldn't help, and the load itself must have dropped.\\n- **Burst capacity was used up, then replenished.** DynamoDB keeps up to about 5 minutes of unused capacity for spikes. Once that was spent, throttling began. It stopped when the traffic eased and the burst credit built back up.\\n- **Client backoff.** The SDK's retries with exponential backoff can reduce pressure on the hot key enough for it to recover. This works well with jitter.\\n\\n**Do you still need to do anything?**\\nProbably yes. Throttling that clears by itself means the underlying cause (a skewed key distribution or a bursty access pattern) is still there. It will likely return the next time that load shows up. I'd check these:\\n1. **Contributor Insights** on the table. It shows which partition keys are hottest, so you can tell whether it was one key or a range.\\n2. **Throttle metrics** (`ReadThrottleEvents`, `WriteThrottleEvents`, and `ThrottledRequests` by operation) lined up against `ConsumedRead/WriteCapacityUnits` in the 10-minute window. Check whether consumption rose before the throttling and fell when it stopped.\\n3. **What ran at the start.** Look for a batch job, deploy, backfill or retry spike.\\n4. **Mitigations if it's a real skew:**\\n   - Use higher-cardinality keys, or add write sharding (a suffix on the key).\\n   - Cache hot reads, for example with DAX.\\n   - Spread out batch jobs.\\n   - Add jittered backoff on clients.\\n   - Check whether the table is on-demand or provisioned. On-demand tables still have per-partition limits.\\n\\nIf you give me the table name, region or account, and the rough time window, I can pull the throttle and consumed-capacity metrics and see which explanation fits.\"}]}",
+    "createdAt": "2026-12-22T21:55:33.453000+00:00",
+    "recordType": "final_response"
+  }
+]

@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "c3baadd6-8bfa-49b5-93d0-6769adfed7a3",
+    "executionId": "490b2744-0db4-4c17-9f74-eb944098f635",
+    "recordId": "f2853e80-07a6-43c8-94eb-c942406e2ffc",
+    "content": "{\"id\": \"f2853e80-07a6-43c8-94eb-c942406e2ffc\", \"role\": \"user\", \"content\": [{\"text\": \"My EC2 instance cannot connect to the DynamoDB endpoint from a private subnet, connection times out.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T22:01:18.583000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "c3baadd6-8bfa-49b5-93d0-6769adfed7a3",
+    "executionId": "490b2744-0db4-4c17-9f74-eb944098f635",
+    "recordId": "50dc0881-0d9c-4df1-8bab-c596c232aec7",
+    "content": "{\"id\": \"ba0d88bc-9f44-440c-b7d4-b1620a6802a4\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"EC2 Private Subnet Cannot Reach DynamoDB Endpoint\"}]}",
+    "createdAt": "2026-12-22T22:01:18.755000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "c3baadd6-8bfa-49b5-93d0-6769adfed7a3",
+    "executionId": "490b2744-0db4-4c17-9f74-eb944098f635",
+    "recordId": "27e58a53-b7e1-484f-9c32-67765a8f79bf",
+    "content": "{\"id\": \"7552c879-7a16-4bb4-9cd2-df48e91e957e\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This one is a connectivity problem rather than open-ended root-cause hunting, since an EC2 instance in a private subnet is timing out reaching a DynamoDB endpoint. I still need the instance ID and region before I can look into it. The dynamodb-throttling-investigation skill doesn't fit here, because endpoint timeouts belong to a different path, and that one isn't among the skills I have.\\n\\nI'd rather ask for the instance ID and region than guess at which instance to inspect. In the meantime, the usual culprits for a timeout to DynamoDB from a private subnet are a missing route to the endpoint (a gateway VPC endpoint not associated with the subnet's route table, or no NAT gateway), security group or NACL rules blocking outbound 443 or the return ephemeral ports, a region mismatch between the endpoint and the SDK, or DNS resolution problems. A timeout rather than an AccessDenied points toward a network path blackhole, not an endpoint policy.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T22:01:26.750000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "c3baadd6-8bfa-49b5-93d0-6769adfed7a3",
+    "executionId": "490b2744-0db4-4c17-9f74-eb944098f635",
+    "recordId": "b988d467-222b-41d7-9797-a43886dad3cf",
+    "content": "{\"id\": \"7e9b29e9-855b-4725-aa84-c71713e32cc9\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3932\"}]}",
+    "createdAt": "2026-12-22T22:01:26.826000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "c3baadd6-8bfa-49b5-93d0-6769adfed7a3",
+    "executionId": "490b2744-0db4-4c17-9f74-eb944098f635",
+    "recordId": "062e1d1f-c010-4e3b-a7bb-9f641da2a38a",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.6, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T22:01:31.477000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "c3baadd6-8bfa-49b5-93d0-6769adfed7a3",
+    "executionId": "490b2744-0db4-4c17-9f74-eb944098f635",
+    "recordId": "be195197-02ee-4a87-9bde-470548352cc8",
+    "content": "{\"id\": \"be195197-02ee-4a87-9bde-470548352cc8\", \"role\": \"assistant\", \"content\": [{\"text\": \"A timeout, as opposed to an AccessDenied or a DNS error, usually means packets are being dropped or have no route. DynamoDB isn't rejecting the request. These are the usual causes, most likely first:\\n\\n1. **No path to DynamoDB from the subnet.** A private subnet needs one of these:\\n   - A **gateway VPC endpoint** for DynamoDB (`com.amazonaws.<region>.dynamodb`) that is **associated with the subnet's route table**. This is the most common miss. The endpoint exists, but the route table the subnet actually uses has no prefix-list route to it.\\n   - A **NAT gateway**, with a `0.0.0.0/0` route in the private route table. The NAT gateway must sit in a public subnet whose route table points to an internet gateway.\\n2. **Security group egress.** Outbound TCP 443 must be allowed to `0.0.0.0/0` or to the DynamoDB managed prefix list (`pl-xxxx`). Restricted egress rules often block this.\\n3. **Network ACLs.** The subnet NACL needs to allow outbound 443 and inbound ephemeral ports (1024\\u201365535) for the return traffic, since NACLs are stateless.\\n4. **Region mismatch.** The gateway endpoint only covers DynamoDB in its own region. If the SDK or CLI targets a different region, the traffic goes to the public endpoint, which has no route.\\n5. **Interface endpoint variant.** If you use an interface endpoint for DynamoDB, its security group must allow inbound 443 from the instance. Private DNS must also be enabled and resolving to the endpoint's private IPs.\\n6. **Client config.** Check for a custom `endpoint_url`, or for `HTTP_PROXY`/`HTTPS_PROXY` variables pointing to something unreachable.\\n\\nGateway endpoint policies normally produce `AccessDenied` errors, not timeouts, so I'd look at routing, security groups and NACLs first.\\n\\nTo check your actual setup, I need:\\n- The **EC2 instance ID**, or the subnet ID\\n- The **region**, and the AWS account if it isn't this agent space's account\\n- The **exact error or command** you're using, such as `aws dynamodb list-tables` or SDK output\\n\\nWith those, I can check the route table, endpoint associations, security group, NACL and DNS config and find where the path breaks.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T22:01:31.517000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "c3baadd6-8bfa-49b5-93d0-6769adfed7a3",
+    "executionId": "490b2744-0db4-4c17-9f74-eb944098f635",
+    "recordId": "684c347c-2686-481c-b433-74062e57bd6b",
+    "content": "{\"id\": \"f96c02fd-396a-40a6-9e44-0391ec2912e6\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"A timeout, as opposed to an AccessDenied or a DNS error, usually means packets are being dropped or have no route. DynamoDB isn't rejecting the request. These are the usual causes, most likely first:\\n\\n1. **No path to DynamoDB from the subnet.** A private subnet needs one of these:\\n   - A **gateway VPC endpoint** for DynamoDB (`com.amazonaws.<region>.dynamodb`) that is **associated with the subnet's route table**. This is the most common miss. The endpoint exists, but the route table the subnet actually uses has no prefix-list route to it.\\n   - A **NAT gateway**, with a `0.0.0.0/0` route in the private route table. The NAT gateway must sit in a public subnet whose route table points to an internet gateway.\\n2. **Security group egress.** Outbound TCP 443 must be allowed to `0.0.0.0/0` or to the DynamoDB managed prefix list (`pl-xxxx`). Restricted egress rules often block this.\\n3. **Network ACLs.** The subnet NACL needs to allow outbound 443 and inbound ephemeral ports (1024\\u201365535) for the return traffic, since NACLs are stateless.\\n4. **Region mismatch.** The gateway endpoint only covers DynamoDB in its own region. If the SDK or CLI targets a different region, the traffic goes to the public endpoint, which has no route.\\n5. **Interface endpoint variant.** If you use an interface endpoint for DynamoDB, its security group must allow inbound 443 from the instance. Private DNS must also be enabled and resolving to the endpoint's private IPs.\\n6. **Client config.** Check for a custom `endpoint_url`, or for `HTTP_PROXY`/`HTTPS_PROXY` variables pointing to something unreachable.\\n\\nGateway endpoint policies normally produce `AccessDenied` errors, not timeouts, so I'd look at routing, security groups and NACLs first.\\n\\nTo check your actual setup, I need:\\n- The **EC2 instance ID**, or the subnet ID\\n- The **region**, and the AWS account if it isn't this agent space's account\\n- The **exact error or command** you're using, such as `aws dynamodb list-tables` or SDK output\\n\\nWith those, I can check the route table, endpoint associations, security group, NACL and DNS config and find where the path breaks.\"}]}",
+    "createdAt": "2026-12-22T22:01:31.559000+00:00",
+    "recordType": "final_response"
+  }
+]

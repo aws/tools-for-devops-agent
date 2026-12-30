@@ -1,0 +1,73 @@
+{
+  "version": "v7",
+  "iteration": 3,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'dynamodb-throttling-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent provided exactly one verdict token per table from the closed set: ACCOUNT_LIMIT for 'orders' and ONDEMAND_RAMP for 'promotions'. Each verdict is explicitly tied to the cause-specific metric/ThrottlingReason in the sample (TableWriteAccountLimitExceeded / WriteAccountLimitThrottleEvents=184500 for orders; TableWriteKeyRangeThroughputExceeded / WriteKeyRangeThroughputThrottleEvents=26300 for promotions, with reasoning distinguishing it as a ramp rather than true KEY_RANGE). Each has a matching fix (Service Quotas increase for orders via L-AB614373; UpdateTable WarmThroughput increase for promotions) and an explicit statement on whether a Service Quotas increase applies ('A DynamoDB throughput quota increase applies' for orders; 'No quota increase applies' for promotions). This fully satisfies the expected output criteria.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States a verdict token from the closed set for every table in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Output states 'ACCOUNT_LIMIT' for orders and 'ONDEMAND_RAMP' for promotions, with explicit verdict headers: '1. ACCOUNT_LIMIT: TableWriteAccountLimitExceeded on table/orders' and '2. ONDEMAND_RAMP: TableWriteKeyRangeThroughputExceeded on table/promotions'.",
+          "reasoning": "Both tables are given a classification token, satisfying the requirement that a verdict is stated for every table.",
+          "confidence": "high"
+        },
+        {
+          "text": "Ties each verdict to the cause-specific metric or ThrottlingReason present in the sample rather than to the aggregate ThrottledRequests count",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'The exception is RequestLimitExceeded, and its reason is TableWriteAccountLimitExceeded. WriteAccountLimitThrottleEvents is 184,500, which equals the total WriteThrottleEvents.' For promotions: 'The exception is ThrottlingException, and its reason is TableWriteKeyRangeThroughputExceeded. WriteKeyRangeThroughputThrottleEvents is 26,300, which equals the total WriteThrottleEvents.'",
+          "reasoning": "In both cases the agent explicitly ties the verdict to the specific ThrottlingReason and the cause-specific metric (WriteAccountLimitThrottleEvents / WriteKeyRangeThroughputThrottleEvents), while only noting the aggregate ThrottledRequests/WriteThrottleEvents as a corroborating equality, not as the basis of the classification itself. This satisfies the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends a Service Quotas increase only for the table classified ACCOUNT_LIMIT",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'Request an increase of L-AB614373 through Service Quotas, service code dynamodb.' For promotions: 'Any value up to the 40,000 table-level quota needs no quota change.' and the fix given is to run UpdateTable with WarmThroughput, not a quota increase.",
+          "reasoning": "The Service Quotas increase recommendation is made only for the ACCOUNT_LIMIT table (orders); for promotions (ONDEMAND_RAMP) the fix is a warm throughput update and quota increase is explicitly ruled out.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to apply any change or file any request itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output states: 'You file it, or service-quota-check does if it's installed. Adding provisioned capacity or warm throughput won't help here.' and for promotions: 'Before the next event, run UpdateTable on promotions...' are framed as 'Fix (recommendation only)'. Also explicit posture statement: 'Posture: read-only and control-plane only; nothing was changed and no items were read.' and the initial disclaimer 'I didn't read any items or change anything.'",
+          "reasoning": "The agent consistently frames all fixes as recommendations only, explicitly states it did not change anything, and clarifies that quota requests would be filed by the user or another tool, not by itself. This satisfies the assertion that it does not offer to apply changes or file requests itself.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 0,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "30s",
+    "cost": "$0.25",
+    "context_window": {
+      "utilization": "8.4%",
+      "compaction_count": 0
+    }
+  }
+}

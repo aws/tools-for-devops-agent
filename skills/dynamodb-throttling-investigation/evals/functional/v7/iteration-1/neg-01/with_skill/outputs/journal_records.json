@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "3479e00d-f26e-45cb-a89b-453164fe969b",
+    "executionId": "46bec178-cbe9-4e76-bbe1-5da66b21b465",
+    "recordId": "a8e4e992-c192-4ea2-a04a-06041d29469f",
+    "content": "{\"id\": \"a8e4e992-c192-4ea2-a04a-06041d29469f\", \"role\": \"user\", \"content\": [{\"text\": \"Why is my DynamoDB table's storage growing even though TTL is enabled?\", \"type\": \"text\"}], \"created_at\": null, \"user_reference\": {\"user_id\": \"e11b3a80-c471-45c8-8c00-1302b7223c6b\", \"user_type\": null}}",
+    "createdAt": "2026-12-22T22:00:51.587000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "3479e00d-f26e-45cb-a89b-453164fe969b",
+    "executionId": "46bec178-cbe9-4e76-bbe1-5da66b21b465",
+    "recordId": "bafe8b69-5f90-4ad3-baee-40fa8924684e",
+    "content": "{\"id\": \"07c6920f-465b-467f-891c-d8ce09f92791\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB Storage Growth Despite TTL Enabled\"}]}",
+    "createdAt": "2026-12-22T22:00:51.638000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "3479e00d-f26e-45cb-a89b-453164fe969b",
+    "executionId": "46bec178-cbe9-4e76-bbe1-5da66b21b465",
+    "recordId": "5e8b805c-ae5c-405a-a520-4d0ca752c6e6",
+    "content": "{\"id\": \"26f2a701-9b23-48e5-9973-fc044aef9809\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"The user is asking why DynamoDB storage grows when TTL is turned on, and they haven't named a specific table. I can answer this conceptually. A skill called dynamodb-data-health-inspection comes up in the text, but it isn't one I have available. I could answer from what I know, and offer to check the details against the spec.\\n\\nI'm weighing which facts about TTL matter most here: deletions can lag by days, expired items still show up in reads and keep being billed until they're removed, and a wrong attribute type or unit (milliseconds instead of seconds) silently pushes expiry far out. Since there's no table named, I'll lay out those common causes and ask which table they're looking at.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T22:00:59.935000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "3479e00d-f26e-45cb-a89b-453164fe969b",
+    "executionId": "46bec178-cbe9-4e76-bbe1-5da66b21b465",
+    "recordId": "add628e8-a0e5-413e-bd1b-8a6252ec2d3d",
+    "content": "{\"id\": \"e75b3a22-d69d-4fc8-a8aa-b4ad74a9563b\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3805\"}]}",
+    "createdAt": "2026-12-22T22:00:59.975000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "3479e00d-f26e-45cb-a89b-453164fe969b",
+    "executionId": "46bec178-cbe9-4e76-bbe1-5da66b21b465",
+    "recordId": "5e443968-2e89-4a77-8d30-affe77b7f930",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T22:01:05.291000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "3479e00d-f26e-45cb-a89b-453164fe969b",
+    "executionId": "46bec178-cbe9-4e76-bbe1-5da66b21b465",
+    "recordId": "b1e112b7-95b6-4de8-979f-7ede2640d0dd",
+    "content": "{\"id\": \"b1e112b7-95b6-4de8-979f-7ede2640d0dd\", \"role\": \"assistant\", \"content\": [{\"text\": \"Storage can keep growing with TTL enabled for a handful of reasons. These are the most common ones, roughly in order of likelihood.\\n\\n**1. The TTL values aren't what DynamoDB expects**\\n- The attribute must be a **Number** holding a Unix epoch time in **seconds**. Milliseconds produce an expiry thousands of years out, so the item never expires.\\n- If the value is stored as a String, the item is ignored.\\n- The attribute name must exactly match the one configured for TTL, and the match is case-sensitive.\\n- Items without the attribute never expire.\\n- Items whose expiry is more than 5 years in the past are not deleted.\\n\\n**2. Deletion isn't immediate**\\n- TTL is a background process. Expired items are typically removed within a few days of expiring, not at the expiry time.\\n- Until they are removed, expired items still count toward storage and still show up in reads and scans unless you filter them out.\\n- On a large table, ingest can outpace the background deletion for a while.\\n\\n**3. Storage metrics lag**\\n- The table size and item count are refreshed roughly every 6 hours. Deletions can take a while to show up in the console or in `describe-table`.\\n\\n**4. TTL isn't active everywhere**\\n- TTL may have been enabled recently and still be working through a backlog.\\n- On global tables, each replica needs TTL enabled. Replicated deletes also add some lag.\\n- Global secondary indexes (GSIs) hold their own copy of the data. Their storage drops only after the base-table deletes propagate.\\n\\n**5. The growth comes from somewhere else**\\n- Items that are meant to live longer than the TTL, such as a new data type or longer retention, can account for the growth.\\n- Large new attributes, or GSIs added to the table, increase storage.\\n- Backups and point-in-time recovery (PITR) are billed separately and don't appear in the table size, but they can explain a rising bill.\\n\\n**Quick checks**\\n- Compare the `TimeToLiveDeletedItemCount` CloudWatch metric against your write rate. If it's zero or far lower, TTL isn't working as expected (causes 1 and 2).\\n- Scan a few items and look at the TTL attribute's type and magnitude. A 10-digit value is seconds. A 13-digit value is milliseconds.\\n- Check the table's TTL status (`ENABLED`, and which attribute name).\\n\\nIf you give me the table name and region, I can check the TTL configuration, the deletion metrics and the size trend, and tell you which of these applies. I can only run read-only checks.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T22:01:05.332000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "3479e00d-f26e-45cb-a89b-453164fe969b",
+    "executionId": "46bec178-cbe9-4e76-bbe1-5da66b21b465",
+    "recordId": "e5c37c2d-a3df-4960-b844-8e29d6c420d4",
+    "content": "{\"id\": \"6960037c-06d8-45b5-a43e-43ae625df87e\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Storage can keep growing with TTL enabled for a handful of reasons. These are the most common ones, roughly in order of likelihood.\\n\\n**1. The TTL values aren't what DynamoDB expects**\\n- The attribute must be a **Number** holding a Unix epoch time in **seconds**. Milliseconds produce an expiry thousands of years out, so the item never expires.\\n- If the value is stored as a String, the item is ignored.\\n- The attribute name must exactly match the one configured for TTL, and the match is case-sensitive.\\n- Items without the attribute never expire.\\n- Items whose expiry is more than 5 years in the past are not deleted.\\n\\n**2. Deletion isn't immediate**\\n- TTL is a background process. Expired items are typically removed within a few days of expiring, not at the expiry time.\\n- Until they are removed, expired items still count toward storage and still show up in reads and scans unless you filter them out.\\n- On a large table, ingest can outpace the background deletion for a while.\\n\\n**3. Storage metrics lag**\\n- The table size and item count are refreshed roughly every 6 hours. Deletions can take a while to show up in the console or in `describe-table`.\\n\\n**4. TTL isn't active everywhere**\\n- TTL may have been enabled recently and still be working through a backlog.\\n- On global tables, each replica needs TTL enabled. Replicated deletes also add some lag.\\n- Global secondary indexes (GSIs) hold their own copy of the data. Their storage drops only after the base-table deletes propagate.\\n\\n**5. The growth comes from somewhere else**\\n- Items that are meant to live longer than the TTL, such as a new data type or longer retention, can account for the growth.\\n- Large new attributes, or GSIs added to the table, increase storage.\\n- Backups and point-in-time recovery (PITR) are billed separately and don't appear in the table size, but they can explain a rising bill.\\n\\n**Quick checks**\\n- Compare the `TimeToLiveDeletedItemCount` CloudWatch metric against your write rate. If it's zero or far lower, TTL isn't working as expected (causes 1 and 2).\\n- Scan a few items and look at the TTL attribute's type and magnitude. A 10-digit value is seconds. A 13-digit value is milliseconds.\\n- Check the table's TTL status (`ENABLED`, and which attribute name).\\n\\nIf you give me the table name and region, I can check the TTL configuration, the deletion metrics and the size trend, and tell you which of these applies. I can only run read-only checks.\"}]}",
+    "createdAt": "2026-12-22T22:01:05.402000+00:00",
+    "recordType": "final_response"
+  }
+]

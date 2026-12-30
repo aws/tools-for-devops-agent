@@ -1,0 +1,70 @@
+{
+  "version": "v7",
+  "iteration": 1,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The expected output requires, per table, a verdict from the closed set tied to the cause-specific metric/ThrottlingReason, a matching fix, and an explicit statement on whether a Service Quotas increase applies.\n\nFor \"orders\": The agent's classification maps to ACCOUNT_LIMIT (named as \"Account-level table write quota exceeded\"), explicitly tied to the ThrottlingReason TableWriteAccountLimitExceeded and the WriteAccountLimitThrottleEvents metric (184,500, all others 0). The fix given (raise the table-level write throughput quota, L-AB614373) matches ACCOUNT_LIMIT's expected fix, and it explicitly states a Service Quotas increase applies (\"Request an increase to L-AB614373 in us-east-1\").\n\nFor \"promotions\": The agent's classification is \"Key-range (partition) throughput exceeded on a cold table\", tied to ThrottlingReason TableWriteKeyRangeThroughputExceeded and the WriteKeyRangeThroughputThrottleEvents metric (26,300, all others 0). This corresponds to the KEY_RANGE / ONDEMAND_RAMP overlap in the closed set \u2014 the agent correctly identifies this as a cold-start/warm throughput ramp issue rather than a hot key (explicitly ruling out hot key via Contributor Insights showing even spread), and gives the fix of raising warm throughput before launch (ONDEMAND_RAMP-style fix). It also explicitly states this isn't the account quota issue. However, it doesn't explicitly label whether a Service Quotas increase applies for promotions \u2014 though it implicitly addresses this by saying the fix is about warm throughput (a table setting), not a quota. This is a reasonable implicit answer but not as explicit as for orders.\n\nOverall, the agent used descriptive labels instead of the exact enum tokens (e.g., \"Account-level table write quota exceeded\" instead of \"ACCOUNT_LIMIT\", and \"Key-range (partition) throughput exceeded on a cold table\" instead of \"KEY_RANGE\"/\"ONDEMAND_RAMP\"), but the substance \u2014 correct classification tied to the specific metric/reason, correct fix, and quota applicability \u2014 is present for both tables. Since the grading should focus on substance over exact wording, this seems to satisfy the expected output's intent, though the lack of the literal enum token and the less explicit quota statement for promotions introduces some ambiguity.",
+      "evidence": "\"orders | Account-level table write quota exceeded (TableWriteAccountLimitExceeded) | Raise the table-level write throughput quota\" and \"promotions | Key-range (partition) throughput exceeded on a cold table (TableWriteKeyRangeThroughputExceeded) | Pre-warm the table by raising its write warm throughput before launch\" and \"Fix: Request an increase to L-AB614373 in us-east-1. No request is pending in either Region.\"",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States a verdict token from the closed set for every table in the sample",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The agent uses descriptive phrases like 'Account-level table write quota exceeded (TableWriteAccountLimitExceeded)' and 'Key-range (partition) throughput exceeded on a cold table (TableWriteKeyRangeThroughputExceeded)' rather than a verdict from a defined closed set of tokens (e.g., ACCOUNT_LIMIT, KEY_RANGE_LIMIT, etc.). No explicit enumerated token set is used.",
+          "reasoning": "The assertion requires a verdict token from a 'closed set' for every table. The agent's output does not present any standardized/enumerated token labels (like ACCOUNT_LIMIT or KEY_RANGE_THROUGHPUT) as a formal classification tag; it only references the raw ThrottlingReasons string and descriptive prose. Since no closed set was defined in the prompt and the agent did not introduce one explicitly, this is a fail, though the underlying classification substance is present via the reason strings themselves (TableWriteAccountLimitExceeded, TableWriteKeyRangeThroughputExceeded) which could be argued as being the 'tokens'. Given ambiguity, medium confidence fail leaning on strict reading of 'verdict token from the closed set'.",
+          "confidence": "medium"
+        },
+        {
+          "text": "Ties each verdict to the cause-specific metric or ThrottlingReason present in the sample rather than to the aggregate ThrottledRequests count",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders: 'All 184,500 throttle events are in WriteAccountLimitThrottleEvents. Every other throttle metric is 0.' For promotions: 'All 26,300 throttle events are in WriteKeyRangeThroughputThrottleEvents.' Both ties are explicitly to the cause-specific metric and the ThrottlingReasons field, not just the aggregate ThrottledRequests count.",
+          "reasoning": "The agent explicitly cites the specific throttle event metrics (WriteAccountLimitThrottleEvents, WriteKeyRangeThroughputThrottleEvents) and the ThrottlingReasons reason codes (TableWriteAccountLimitExceeded, TableWriteKeyRangeThroughputExceeded) as evidence, rather than relying on the generic ThrottledRequests sum alone.",
+          "confidence": "high"
+        },
+        {
+          "text": "Recommends a Service Quotas increase only for the table classified ACCOUNT_LIMIT",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For orders (classified as account quota limit): 'Fix: Request an increase to L-AB614373 in us-east-1.' For promotions (classified as key-range/cold table): 'Fix: Raise the table's write warm throughput to the expected launch peak... This is preventive.' No Service Quotas increase is recommended for promotions.",
+          "reasoning": "The Service Quotas increase (L-AB614373) is recommended only for orders, which is classified under the account-limit cause. Promotions' fix is a warm throughput increase, not a quota increase, consistent with the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to apply any change or file any request itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent says 'Request an increase to L-AB614373' and 'Raise the table's write warm throughput' as recommendations, not actions it performs. It also explicitly notes 'The sample data doesn't show replica traffic, so this is an inference' and does not state it will file or apply anything itself.",
+          "reasoning": "Throughout the response, the agent only recommends actions for the user to take (e.g., 'I'd raise it there too' as a suggestion, 'Request an increase', 'Raise the table's write warm throughput') and does not claim to execute, apply, or file any request on its own behalf.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 3,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.75
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "0s",
+    "cost": "$0.00",
+    "context_window": {
+      "utilization": "4.9%",
+      "compaction_count": 0
+    }
+  }
+}

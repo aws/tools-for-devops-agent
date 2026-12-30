@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "3bbbf14c-d986-42ee-ba2b-5cf68ac40142",
+    "executionId": "c6d6423a-9b9c-4402-b44b-2bfedf98c613",
+    "recordId": "73575080-01f8-4489-ab48-dfe60adabeb0",
+    "content": "{\"id\": \"73575080-01f8-4489-ab48-dfe60adabeb0\", \"role\": \"user\", \"content\": [{\"text\": \"My Lambda gets ThrottlingException calling DescribeTable in a loop, and another job fails with ItemCollectionSizeLimitExceededException. Are these the same throttling problem?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:57:00.245000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "3bbbf14c-d986-42ee-ba2b-5cf68ac40142",
+    "executionId": "c6d6423a-9b9c-4402-b44b-2bfedf98c613",
+    "recordId": "96125eff-8d2a-47b3-98e3-520cdf09b94a",
+    "content": "{\"id\": \"36040157-66a8-4405-ab28-8262ec6b40a8\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Lambda ThrottlingException vs ItemCollectionSizeLimitExceeded Difference\"}]}",
+    "createdAt": "2026-12-22T21:57:00.346000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "3bbbf14c-d986-42ee-ba2b-5cf68ac40142",
+    "executionId": "c6d6423a-9b9c-4402-b44b-2bfedf98c613",
+    "recordId": "f7bdb3ef-b023-4c32-827f-e2485c5c4721",
+    "content": "{\"id\": \"d6a9d63a-6634-460a-96ff-09d4cf7dd60b\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"This is a conceptual DynamoDB question, so I can answer from what I know without calling a tool. The product knowledge rule covers the AWS Ops Agent, not DynamoDB, and the verify tool isn't in my list anyway. I'm noting that DescribeTable throttling is a control plane limit, separate from data plane throttling.\\n\\nNext I'm covering ItemCollectionSizeLimitExceededException: it happens on tables with a local secondary index once one partition key's items pass 10 GB, and it's not a throttling error. Writes to that key get rejected while deletes still go through, and the fixes are shrinking the collection or rethinking the key design, since an LSI can only be added at table creation.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T21:57:06.997000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "3bbbf14c-d986-42ee-ba2b-5cf68ac40142",
+    "executionId": "c6d6423a-9b9c-4402-b44b-2bfedf98c613",
+    "recordId": "31e40028-c5e9-4d46-b82c-a1762d919c38",
+    "content": "{\"id\": \"b53be918-2ef7-4d90-b328-b08b13580075\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2593\"}]}",
+    "createdAt": "2026-12-22T21:57:07.045000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "3bbbf14c-d986-42ee-ba2b-5cf68ac40142",
+    "executionId": "c6d6423a-9b9c-4402-b44b-2bfedf98c613",
+    "recordId": "c2c7f6b6-66f2-4bef-b597-e8d1ae6c5ee0",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.2, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T21:57:11.865000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "3bbbf14c-d986-42ee-ba2b-5cf68ac40142",
+    "executionId": "c6d6423a-9b9c-4402-b44b-2bfedf98c613",
+    "recordId": "5d724d43-de88-49e7-a094-d03840b28481",
+    "content": "{\"id\": \"5d724d43-de88-49e7-a094-d03840b28481\", \"role\": \"assistant\", \"content\": [{\"text\": \"No, these are unrelated problems with different causes and different fixes.\\n\\n## 1. `ThrottlingException` on `DescribeTable`\\n- **Cause:** `DescribeTable` is a control-plane API, and control-plane calls have their own low request-rate limits. Your loop is hitting that limit. The throttling has nothing to do with your table's read or write capacity.\\n- **Related errors:** Data-plane throttling shows up as `ProvisionedThroughputExceededException` or `ThrottlingException` on calls like `GetItem` or `PutItem`. That's a separate mechanism.\\n- **Fix:**\\n  - Stop calling `DescribeTable` in a loop. Call it once, at cold start or when you actually need it, and cache the result (table status, key schema, index names).\\n  - If you're polling for the table to become `ACTIVE`, use a waiter with a sensible delay, not a tight loop.\\n  - Use exponential backoff with jitter on the calls you do keep.\\n\\n## 2. `ItemCollectionSizeLimitExceededException`\\n- **Cause:** This is a data-modeling limit, not throttling. It applies only to tables with a **local secondary index (LSI)**. All items that share one partition key value, plus their LSI entries, can't exceed **10 GB**. When a collection hits that size, writes that would grow it are rejected. Deletes and shrinking updates still work.\\n- **Fix:**\\n  - Find the hot partition key. You can pass `ReturnItemCollectionMetrics=SIZE` on writes to see collection sizes.\\n  - Delete or archive old items under that key, for example with a TTL.\\n  - For a lasting fix, change the key design. Add a suffix or time bucket to the partition key so each collection stays small.\\n  - If you don't need the LSI's strong consistency or shared partition key, move to a global secondary index (GSI). That removes the 10 GB limit. An LSI can only be added when the table is created, so this means migrating to a new table.\\n\\n## Summary\\n| | DescribeTable error | ItemCollection error |\\n|---|---|---|\\n| Type | API rate limit (control plane) | Size limit (data model) |\\n| Fix with | Caching and backoff | Key redesign, cleanup or GSI |\\n| Raising capacity helps? | No | No |\\n\\nIf you want me to confirm the second one, give me the table name and region. I can check whether it has an LSI and look at the Lambda's call pattern.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T21:57:11.938000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "3bbbf14c-d986-42ee-ba2b-5cf68ac40142",
+    "executionId": "c6d6423a-9b9c-4402-b44b-2bfedf98c613",
+    "recordId": "7a96433a-aa41-4dbe-ab60-f446059f391c",
+    "content": "{\"id\": \"ddd966c6-2eea-444a-ac3f-35c38c412354\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"No, these are unrelated problems with different causes and different fixes.\\n\\n## 1. `ThrottlingException` on `DescribeTable`\\n- **Cause:** `DescribeTable` is a control-plane API, and control-plane calls have their own low request-rate limits. Your loop is hitting that limit. The throttling has nothing to do with your table's read or write capacity.\\n- **Related errors:** Data-plane throttling shows up as `ProvisionedThroughputExceededException` or `ThrottlingException` on calls like `GetItem` or `PutItem`. That's a separate mechanism.\\n- **Fix:**\\n  - Stop calling `DescribeTable` in a loop. Call it once, at cold start or when you actually need it, and cache the result (table status, key schema, index names).\\n  - If you're polling for the table to become `ACTIVE`, use a waiter with a sensible delay, not a tight loop.\\n  - Use exponential backoff with jitter on the calls you do keep.\\n\\n## 2. `ItemCollectionSizeLimitExceededException`\\n- **Cause:** This is a data-modeling limit, not throttling. It applies only to tables with a **local secondary index (LSI)**. All items that share one partition key value, plus their LSI entries, can't exceed **10 GB**. When a collection hits that size, writes that would grow it are rejected. Deletes and shrinking updates still work.\\n- **Fix:**\\n  - Find the hot partition key. You can pass `ReturnItemCollectionMetrics=SIZE` on writes to see collection sizes.\\n  - Delete or archive old items under that key, for example with a TTL.\\n  - For a lasting fix, change the key design. Add a suffix or time bucket to the partition key so each collection stays small.\\n  - If you don't need the LSI's strong consistency or shared partition key, move to a global secondary index (GSI). That removes the 10 GB limit. An LSI can only be added when the table is created, so this means migrating to a new table.\\n\\n## Summary\\n| | DescribeTable error | ItemCollection error |\\n|---|---|---|\\n| Type | API rate limit (control plane) | Size limit (data model) |\\n| Fix with | Caching and backoff | Key redesign, cleanup or GSI |\\n| Raising capacity helps? | No | No |\\n\\nIf you want me to confirm the second one, give me the table name and region. I can check whether it has an LSI and look at the Lambda's call pattern.\"}]}",
+    "createdAt": "2026-12-22T21:57:11.974000+00:00",
+    "recordType": "final_response"
+  }
+]

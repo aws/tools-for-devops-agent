@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "23fffd77-311d-4848-ac22-a4514d631b39",
+    "executionId": "7574fb1b-b031-4322-9c3d-b447fcaefccd",
+    "recordId": "6ebcc7b5-dba6-417f-986f-94dc10ea337c",
+    "content": "{\"id\": \"6ebcc7b5-dba6-417f-986f-94dc10ea337c\", \"role\": \"user\", \"content\": [{\"text\": \"Why is my DynamoDB table's storage growing even though TTL is enabled?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T22:00:46.693000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "23fffd77-311d-4848-ac22-a4514d631b39",
+    "executionId": "7574fb1b-b031-4322-9c3d-b447fcaefccd",
+    "recordId": "12b6ce3c-f2ef-4baa-924a-cf834206a417",
+    "content": "{\"id\": \"c58ebf83-7ba3-4f33-bf71-2030a096a2e1\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB Storage Growth Despite TTL Enabled\"}]}",
+    "createdAt": "2026-12-22T22:00:46.718000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "23fffd77-311d-4848-ac22-a4514d631b39",
+    "executionId": "7574fb1b-b031-4322-9c3d-b447fcaefccd",
+    "recordId": "831cc759-be5b-4e47-a78e-3abc6c2e9637",
+    "content": "{\"id\": \"ae34c9e9-be1f-4371-aa07-fb92c64174f7\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"The user is asking why DynamoDB storage keeps growing even with TTL turned on, and they haven't named a specific table. I could explain the usual causes in general terms and offer to look at their table if they share the details, since the dynamodb-data-health-inspection skill isn't available to me, only the throttling investigation one.\\n\\nI'm going through the DynamoDB TTL behavior now: expired items are typically deleted within a few days, but until then they still count toward storage and can show up in reads. I also want to check the usual culprits, like a TTL attribute that's the wrong type or unit (milliseconds instead of seconds), indexes and streams adding to size, and metrics that only refresh every few hours. Then I'll offer to look at their specific table.\\n\\n\"}]}",
+    "createdAt": "2026-12-22T22:00:54.080000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "23fffd77-311d-4848-ac22-a4514d631b39",
+    "executionId": "7574fb1b-b031-4322-9c3d-b447fcaefccd",
+    "recordId": "cb5a8753-6aa1-4f6c-94c5-6c69726194bb",
+    "content": "{\"id\": \"f084716b-6fc9-49d8-b6e9-1aa8fe29128b\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"3269\"}]}",
+    "createdAt": "2026-12-22T22:00:54.122000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "23fffd77-311d-4848-ac22-a4514d631b39",
+    "executionId": "7574fb1b-b031-4322-9c3d-b447fcaefccd",
+    "recordId": "385a1195-5c6b-474e-8ee5-68b802aa0862",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.6, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-22T22:00:58.630000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "23fffd77-311d-4848-ac22-a4514d631b39",
+    "executionId": "7574fb1b-b031-4322-9c3d-b447fcaefccd",
+    "recordId": "37eaffe6-1bd5-4b50-a646-e039acfa67a2",
+    "content": "{\"id\": \"37eaffe6-1bd5-4b50-a646-e039acfa67a2\", \"role\": \"assistant\", \"content\": [{\"text\": \"Storage can keep growing with TTL enabled for a few common reasons. These are roughly in order of likelihood:\\n\\n1. **TTL values in the wrong format.** The TTL attribute must be a **Number** holding a Unix epoch time in **seconds**.\\n   - If your app writes milliseconds, the timestamp lands thousands of years in the future and the item never expires.\\n   - String values, or ISO dates stored as strings, are silently ignored.\\n   - Items with no TTL attribute never expire.\\n\\n2. **Wrong attribute name.** TTL only reads the single attribute name you configured. If the app writes `expiresAt` but TTL is set on `ttl`, nothing is deleted.\\n\\n3. **Deletion isn't immediate.** TTL is a background process. Items usually go within a few days of expiring, and sometimes take longer on large tables. Expired items still count toward storage and can still show up in reads and scans until they're deleted, so filter on the TTL attribute in your queries.\\n\\n4. **Items expired more than 5 years ago.** TTL won't process timestamps older than 5 years in the past.\\n\\n5. **Write rate higher than expiry rate.** If you ingest faster than items expire, or the retention window is long, the table still grows even though TTL works.\\n\\n6. **Indexes and replicas.** Global secondary index storage counts separately. With global tables, each replica region stores its own copy, and TTL deletions replicate to the other regions.\\n\\n7. **Stale size metrics.** `TableSizeBytes` and `ItemCount` update roughly every 6 hours, so the console can lag behind the real size.\\n\\n8. **Backups.** Point-in-time recovery and on-demand backups are billed separately. They don't shrink immediately when items are deleted, so the bill can look like storage is still growing.\\n\\n**Quick checks:**\\n- Run `describe_time_to_live` to confirm the status is `ENABLED` and the attribute name matches what your app writes.\\n- Scan a small sample and check that the TTL attribute is a Number in seconds, not milliseconds.\\n- In CloudWatch, look at `TimeToLiveDeletedItemCount` to see whether TTL is deleting anything at all.\\n\\nIf you give me the table name, account and region, I can run these checks read-only. I can also look at the TTL config, the metric trend, and the index sizes.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-22T22:00:58.709000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "23fffd77-311d-4848-ac22-a4514d631b39",
+    "executionId": "7574fb1b-b031-4322-9c3d-b447fcaefccd",
+    "recordId": "414646e7-f41e-4a41-811c-0760dc32827a",
+    "content": "{\"id\": \"dbe932be-f033-4a16-9e10-947e903ac5a7\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Storage can keep growing with TTL enabled for a few common reasons. These are roughly in order of likelihood:\\n\\n1. **TTL values in the wrong format.** The TTL attribute must be a **Number** holding a Unix epoch time in **seconds**.\\n   - If your app writes milliseconds, the timestamp lands thousands of years in the future and the item never expires.\\n   - String values, or ISO dates stored as strings, are silently ignored.\\n   - Items with no TTL attribute never expire.\\n\\n2. **Wrong attribute name.** TTL only reads the single attribute name you configured. If the app writes `expiresAt` but TTL is set on `ttl`, nothing is deleted.\\n\\n3. **Deletion isn't immediate.** TTL is a background process. Items usually go within a few days of expiring, and sometimes take longer on large tables. Expired items still count toward storage and can still show up in reads and scans until they're deleted, so filter on the TTL attribute in your queries.\\n\\n4. **Items expired more than 5 years ago.** TTL won't process timestamps older than 5 years in the past.\\n\\n5. **Write rate higher than expiry rate.** If you ingest faster than items expire, or the retention window is long, the table still grows even though TTL works.\\n\\n6. **Indexes and replicas.** Global secondary index storage counts separately. With global tables, each replica region stores its own copy, and TTL deletions replicate to the other regions.\\n\\n7. **Stale size metrics.** `TableSizeBytes` and `ItemCount` update roughly every 6 hours, so the console can lag behind the real size.\\n\\n8. **Backups.** Point-in-time recovery and on-demand backups are billed separately. They don't shrink immediately when items are deleted, so the bill can look like storage is still growing.\\n\\n**Quick checks:**\\n- Run `describe_time_to_live` to confirm the status is `ENABLED` and the attribute name matches what your app writes.\\n- Scan a small sample and check that the TTL attribute is a Number in seconds, not milliseconds.\\n- In CloudWatch, look at `TimeToLiveDeletedItemCount` to see whether TTL is deleting anything at all.\\n\\nIf you give me the table name, account and region, I can run these checks read-only. I can also look at the TTL config, the metric trend, and the index sizes.\"}]}",
+    "createdAt": "2026-12-22T22:00:58.751000+00:00",
+    "recordType": "final_response"
+  }
+]
