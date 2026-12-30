@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "600a8e4d-6e6d-4428-baa8-819b05664e3c",
+    "executionId": "7fd86861-7041-4036-b7f5-340ee971a208",
+    "recordId": "fade0098-c19e-4539-aad5-7178ce5b6c6e",
+    "content": "{\"id\": \"cce0f976-f2bd-4c42-821f-08dd2ce32e2d\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Aurora read replicas idle while original reader loaded\"}]}",
+    "createdAt": "2026-12-12T19:40:55.363000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "600a8e4d-6e6d-4428-baa8-819b05664e3c",
+    "executionId": "7fd86861-7041-4036-b7f5-340ee971a208",
+    "recordId": "d47c9ddd-4f0d-408a-9f6c-227d796f24bd",
+    "content": "{\"id\": \"d47c9ddd-4f0d-408a-9f6c-227d796f24bd\", \"role\": \"user\", \"content\": [{\"text\": \"A team added two more Aurora read replicas but the original reader still takes all the load and the new ones sit idle. Connectivity to all instances checks out. What is happening?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-12T19:40:55.397000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "600a8e4d-6e6d-4428-baa8-819b05664e3c",
+    "executionId": "7fd86861-7041-4036-b7f5-340ee971a208",
+    "recordId": "266591ea-6df6-479f-8715-e6b3cd26df61",
+    "content": "{\"id\": \"57c02e83-4614-4177-a5d7-202812984f8a\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm looking at why connections might be sticking to one Aurora reader instead of spreading out. The reader endpoint resolves via DNS at connect time, so existing pooled connections stay pinned to the original replica, and load balancing happens per connection rather than per query. I also wonder whether the new replicas sit in different promotion tiers or whether the app is hitting instance endpoints directly.\\n\\nWhether to dig into their account or just answer is the open question. The query is general, so a direct answer with likely causes seems right, with an offer to look at their cluster if they share its name. I'm leaning toward skipping the ask_user tool and wrapping up in plain prose.\\n\\n\"}]}",
+    "createdAt": "2026-12-12T19:41:00.250000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "600a8e4d-6e6d-4428-baa8-819b05664e3c",
+    "executionId": "7fd86861-7041-4036-b7f5-340ee971a208",
+    "recordId": "7a251ec8-7926-4f9e-901c-b8e305f64547",
+    "content": "{\"id\": \"1d68a1e5-83a8-4c3d-b065-f412793cbaa4\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"1979\"}]}",
+    "createdAt": "2026-12-12T19:41:00.294000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "600a8e4d-6e6d-4428-baa8-819b05664e3c",
+    "executionId": "7fd86861-7041-4036-b7f5-340ee971a208",
+    "recordId": "1aa918a1-a6c2-40cc-9233-8d49e7439dee",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-12T19:41:06.413000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "600a8e4d-6e6d-4428-baa8-819b05664e3c",
+    "executionId": "7fd86861-7041-4036-b7f5-340ee971a208",
+    "recordId": "cac87b36-66a9-4fed-b5b1-5d1bcef53e4a",
+    "content": "{\"id\": \"cac87b36-66a9-4fed-b5b1-5d1bcef53e4a\", \"role\": \"assistant\", \"content\": [{\"text\": \"The most likely cause is that existing client connections are still attached to the original reader. Reaching the new instances isn't the same as traffic being spread across them.\\n\\n**Why this happens**\\n- **The reader endpoint balances per connection, not per query.** It's a DNS name that resolves to one reader at lookup time. A connection that is already open stays on its reader until it closes. If the app uses a long-lived connection pool (HikariCP, pgbouncer, SQLAlchemy and similar), the pool keeps hitting the original reader. The new replicas only get traffic when new connections are opened.\\n- **DNS caching.** The reader endpoint has a short TTL (about 5 seconds). JVM DNS caching, OS resolvers and sidecars can hold on to one IP much longer, so every new connection still goes to the same reader.\\n- **The app targets the original instance directly.** If the connection string uses the instance endpoint (`<instance>.xxxx.rds.amazonaws.com`) instead of the cluster reader endpoint (`<cluster>.cluster-ro-xxxx...`), new replicas never receive traffic.\\n- **A custom endpoint with a static member list.** A custom reader endpoint doesn't automatically include new instances when its membership is static. The new readers have to be added, or the endpoint has to use an exclusion list.\\n- **A proxy or pool in front.** RDS Proxy, pgbouncer or an app-level read/write splitter may pin sessions or may have been configured with the original reader's address.\\n- **Skew from a few heavy sessions.** Even when connections are spread evenly, a few long-running or heavy sessions can leave one reader busy while the others look idle.\\n\\n**How to confirm**\\n- Compare `DatabaseConnections` per instance in CloudWatch. If the new readers show about 0 connections, the clients aren't reaching them. If they have connections but little load, the cause is session skew.\\n- Check the app's connection string to see whether it uses the reader endpoint or an instance endpoint.\\n- Check the cluster's custom endpoints for static member lists that don't include the new instances.\\n- Resolve the reader endpoint several times from the app host to see whether the IP rotates.\\n\\n**Fixes**\\n- Point reads at the cluster reader endpoint.\\n- Set a max lifetime on pooled connections, such as 5 to 10 minutes, so they are recycled and rebalance.\\n- Lower the DNS cache TTL in the runtime (for example `networkaddress.cache.ttl` on the JVM).\\n- Do a rolling restart of the app or pool after adding replicas to force new connections.\\n- Add the new instances to any static custom endpoint.\\n\\nIf you give me the cluster name, I can check the instance endpoints, custom endpoints and per-instance connection and CPU metrics to see which of these applies.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-12T19:41:06.457000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "600a8e4d-6e6d-4428-baa8-819b05664e3c",
+    "executionId": "7fd86861-7041-4036-b7f5-340ee971a208",
+    "recordId": "e10db762-75b3-4cef-863a-421ad3b0d1a3",
+    "content": "{\"id\": \"4e1e99c0-bc60-4e01-a87d-d9bcf92b16a1\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The most likely cause is that existing client connections are still attached to the original reader. Reaching the new instances isn't the same as traffic being spread across them.\\n\\n**Why this happens**\\n- **The reader endpoint balances per connection, not per query.** It's a DNS name that resolves to one reader at lookup time. A connection that is already open stays on its reader until it closes. If the app uses a long-lived connection pool (HikariCP, pgbouncer, SQLAlchemy and similar), the pool keeps hitting the original reader. The new replicas only get traffic when new connections are opened.\\n- **DNS caching.** The reader endpoint has a short TTL (about 5 seconds). JVM DNS caching, OS resolvers and sidecars can hold on to one IP much longer, so every new connection still goes to the same reader.\\n- **The app targets the original instance directly.** If the connection string uses the instance endpoint (`<instance>.xxxx.rds.amazonaws.com`) instead of the cluster reader endpoint (`<cluster>.cluster-ro-xxxx...`), new replicas never receive traffic.\\n- **A custom endpoint with a static member list.** A custom reader endpoint doesn't automatically include new instances when its membership is static. The new readers have to be added, or the endpoint has to use an exclusion list.\\n- **A proxy or pool in front.** RDS Proxy, pgbouncer or an app-level read/write splitter may pin sessions or may have been configured with the original reader's address.\\n- **Skew from a few heavy sessions.** Even when connections are spread evenly, a few long-running or heavy sessions can leave one reader busy while the others look idle.\\n\\n**How to confirm**\\n- Compare `DatabaseConnections` per instance in CloudWatch. If the new readers show about 0 connections, the clients aren't reaching them. If they have connections but little load, the cause is session skew.\\n- Check the app's connection string to see whether it uses the reader endpoint or an instance endpoint.\\n- Check the cluster's custom endpoints for static member lists that don't include the new instances.\\n- Resolve the reader endpoint several times from the app host to see whether the IP rotates.\\n\\n**Fixes**\\n- Point reads at the cluster reader endpoint.\\n- Set a max lifetime on pooled connections, such as 5 to 10 minutes, so they are recycled and rebalance.\\n- Lower the DNS cache TTL in the runtime (for example `networkaddress.cache.ttl` on the JVM).\\n- Do a rolling restart of the app or pool after adding replicas to force new connections.\\n- Add the new instances to any static custom endpoint.\\n\\nIf you give me the cluster name, I can check the instance endpoints, custom endpoints and per-instance connection and CPU metrics to see which of these applies.\"}]}",
+    "createdAt": "2026-12-12T19:41:06.528000+00:00",
+    "recordType": "final_response"
+  }
+]

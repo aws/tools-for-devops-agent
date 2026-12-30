@@ -1,0 +1,113 @@
+{
+  "account": "111122223333",
+  "region": "us-east-1",
+  "generated_at": "2026-09-02T00:00:00Z",
+  "client": {
+    "description": "EC2 application server",
+    "instance_id": "i-0a1b2c3d4e5f67890",
+    "eni_id": "eni-0client1111aaaa",
+    "subnet_id": "subnet-0client1111aaaa",
+    "availability_zone": "us-east-1a",
+    "private_ip": "10.0.1.25",
+    "cidr": "10.0.1.0/24",
+    "security_group_ids": ["sg-0client99998888"],
+    "vpc_id": "vpc-0app00000000000",
+    "origin": "in-vpc"
+  },
+  "db_target": {
+    "engine": "aurora-postgres",
+    "db_cluster_identifier": "prod-orders-aurora-pg",
+    "writer_endpoint": "prod-orders-aurora-pg.cluster-cxy1234abcd.us-east-1.rds.amazonaws.com",
+    "reader_endpoint": "prod-orders-aurora-pg.cluster-ro-cxy1234abcd.us-east-1.rds.amazonaws.com",
+    "port": 5432,
+    "status": "available",
+    "publicly_accessible": false,
+    "vpc_id": "vpc-0db000000000000",
+    "vpc_security_group_ids": ["sg-0db11112222dddd"],
+    "db_subnet_group": {
+      "name": "prod-db-subnet-group",
+      "vpc_id": "vpc-0db000000000000",
+      "subnets": [
+        { "subnet_id": "subnet-0db2222bbbb", "availability_zone": "us-east-1a", "cidr": "10.1.10.0/24" },
+        { "subnet_id": "subnet-0db3333cccc", "availability_zone": "us-east-1b", "cidr": "10.1.11.0/24" }
+      ]
+    },
+    "ca_certificate_identifier": "rds-ca-rsa2048-g1"
+  },
+  "observed_symptom": "connection timeout",
+  "hops": [
+    {
+      "hop": "security_groups",
+      "stateful": true,
+      "verdict": "FAIL",
+      "severity": "CRITICAL",
+      "detail": {
+        "db_sg": "sg-0db11112222dddd",
+        "db_sg_inbound_rules": [
+          { "source": "sg-0other5555eeee", "protocol": "tcp", "from_port": 5432, "to_port": 5432 }
+        ],
+        "client_sg": "sg-0client99998888",
+        "client_sg_egress_rules": [
+          { "destination": "0.0.0.0/0", "protocol": "-1", "note": "all traffic allowed outbound" }
+        ],
+        "finding": "DB SG sg-0db11112222dddd has no inbound rule allowing the client SG sg-0client99998888 (or CIDR 10.0.1.0/24) on TCP 5432. The only inbound rule references a different SG (sg-0other5555eeee). The SYN is dropped inbound, presenting as a timeout.",
+        "recommended_fix": "Add an inbound rule to sg-0db11112222dddd: source sg-0client99998888, protocol TCP, port 5432. Recommendation only; apply it yourself."
+      }
+    },
+    {
+      "hop": "network_acls",
+      "stateful": false,
+      "verdict": "PASS",
+      "detail": {
+        "db_subnet_nacl": "acl-0db44445555ffff",
+        "inbound_5432_allowed": true,
+        "outbound_ephemeral_1024_65535_allowed": true,
+        "note": "Return-traffic ephemeral range is open; NACL is not the break point."
+      }
+    },
+    {
+      "hop": "route_tables",
+      "verdict": "PASS",
+      "detail": {
+        "client_route_table": "rtb-0client7777",
+        "db_route_table": "rtb-0db8888",
+        "path": "vpc-peering pcx-0peer1234 active, mirror routes present both directions",
+        "note": "Both directions routable via active peering."
+      }
+    },
+    {
+      "hop": "subnet_placement_publicly_accessible",
+      "verdict": "PASS",
+      "detail": {
+        "publicly_accessible": false,
+        "client_origin": "in-vpc",
+        "note": "In-VPC client to private DB across active peering; placement is valid."
+      }
+    },
+    {
+      "hop": "dns_resolution",
+      "verdict": "PASS",
+      "detail": {
+        "enable_dns_support": true,
+        "enable_dns_hostnames": true,
+        "endpoint_used": "prod-orders-aurora-pg.cluster-cxy1234abcd.us-east-1.rds.amazonaws.com",
+        "note": "Client uses the correct cluster writer endpoint; VPC DNS attributes enabled."
+      }
+    },
+    {
+      "hop": "tls",
+      "verdict": "UNKNOWN",
+      "detail": {
+        "ca_certificate_identifier": "rds-ca-rsa2048-g1",
+        "note": "Control plane shows a valid, non-expiring server CA. Actual negotiated chain is data-plane; confirm with the live TLS test extension if a handshake error is reported. Not the break point for this timeout symptom."
+      }
+    }
+  ],
+  "break_point": {
+    "hop": "security_groups",
+    "severity": "CRITICAL",
+    "summary": "DB security group sg-0db11112222dddd is missing an inbound allow for the client on TCP 5432.",
+    "fix": "Add inbound rule: source sg-0client99998888, TCP, port 5432 to sg-0db11112222dddd (recommendation only)."
+  },
+  "disclaimer": "Read-only, recommend-only output. Diagnosis and recommendations only; no security group was modified, no Reachability Analyzer analysis was created, and no fix was executed."
+}

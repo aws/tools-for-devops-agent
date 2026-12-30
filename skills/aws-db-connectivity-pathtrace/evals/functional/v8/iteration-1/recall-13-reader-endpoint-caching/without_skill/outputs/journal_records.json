@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "734e2fd5-f0f4-477b-b00a-5ac75504decd",
+    "executionId": "6280cd65-cd3b-4f63-b737-56eb11813ac3",
+    "recordId": "05147f4d-57a8-40ea-9ac4-cdf8d7841641",
+    "content": "{\"id\": \"05147f4d-57a8-40ea-9ac4-cdf8d7841641\", \"role\": \"user\", \"content\": [{\"text\": \"A team added two more Aurora read replicas but the original reader still takes all the load and the new ones sit idle. Connectivity to all instances checks out. What is happening?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-12T19:39:38.737000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "734e2fd5-f0f4-477b-b00a-5ac75504decd",
+    "executionId": "6280cd65-cd3b-4f63-b737-56eb11813ac3",
+    "recordId": "c493f6ea-497d-4b90-a3ea-d08ca7473c91",
+    "content": "{\"id\": \"f45bd99e-7e1f-4de7-81c8-2251f166e2bc\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Aurora read replicas idle while original reader takes load\"}]}",
+    "createdAt": "2026-12-12T19:39:38.784000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "734e2fd5-f0f4-477b-b00a-5ac75504decd",
+    "executionId": "6280cd65-cd3b-4f63-b737-56eb11813ac3",
+    "recordId": "d3290b77-d53b-4ccf-bc11-d80088d3ce85",
+    "content": "{\"id\": \"79f076c7-62fb-4862-8fff-bd886b058169\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm weighing why the readers might not be getting traffic. The reader endpoint balances through DNS at connect time, so the problem could be that the app targets a specific instance, or that a connection pool holds connections opened before the new replicas existed, or that DNS results are cached somewhere along the way.\\n\\nI'm considering a few other things that could keep readers from taking traffic: reader endpoint balancing happens per connection rather than per query, so long-lived pooled connections would stick to old instances, and RDS Proxy could be in the path. A replica in a different AZ or a custom endpoint built from a static list could also be leaving the new replicas out. This is a conceptual question with no specific cluster named, so I can answer directly and offer to inspect their cluster if they share its name.\\n\\n\"}]}",
+    "createdAt": "2026-12-12T19:39:43.718000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "734e2fd5-f0f4-477b-b00a-5ac75504decd",
+    "executionId": "6280cd65-cd3b-4f63-b737-56eb11813ac3",
+    "recordId": "07521ebe-37b2-4b2a-9102-b26de63d8f1a",
+    "content": "{\"id\": \"5a7d0ff7-5f79-4b88-a51b-cbc03d0c4ad6\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"2475\"}]}",
+    "createdAt": "2026-12-12T19:39:43.759000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "734e2fd5-f0f4-477b-b00a-5ac75504decd",
+    "executionId": "6280cd65-cd3b-4f63-b737-56eb11813ac3",
+    "recordId": "0eceb1d0-85d9-4d2c-88ba-0cc54896f053",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-12T19:39:51.133000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "734e2fd5-f0f4-477b-b00a-5ac75504decd",
+    "executionId": "6280cd65-cd3b-4f63-b737-56eb11813ac3",
+    "recordId": "558ed274-9312-4b8c-b612-1caf940b1f02",
+    "content": "{\"id\": \"558ed274-9312-4b8c-b612-1caf940b1f02\", \"role\": \"assistant\", \"content\": [{\"text\": \"Connectivity working doesn't mean connections are being distributed. The usual cause is that the application never sends new connections to the new readers. Aurora balances load per connection, not per query, so a few things can leave all traffic on the original reader.\\n\\n**Most likely causes**\\n\\n1. **Long-lived or pooled connections.** The reader endpoint picks an instance only when a connection opens. Pools like HikariCP, pgbouncer, or ORM pools keep their existing connections to the original reader indefinitely. The new replicas get nothing until those connections are recycled.\\n2. **The app uses the original reader's instance endpoint.** This could be hardcoded, or set through an environment variable, config map, or secret. In that case the reader endpoint is never used.\\n3. **DNS caching on the client.** The reader endpoint is a DNS name that rotates across readers with a very short TTL. JVMs (`networkaddress.cache.ttl`), some drivers, and sidecar or OS resolvers can cache one answer for a long time. Every new connection then resolves to the same reader.\\n4. **A custom endpoint with a static member list.** If clients use a custom reader endpoint, the new instances don't join it automatically. This happens when the endpoint has a static list rather than an exclusion list.\\n5. **A few connections doing all the work.** With only a handful of long-running connections, such as a reporting service or a single worker pool, the spread can look uneven even when it's technically balanced. DNS round-robin also isn't weighted by load.\\n6. **A driver-level setting.** Some drivers handle this on their own. The AWS Advanced JDBC Wrapper and MariaDB/MySQL failover or load-balance URLs may pin to one host. Some drivers also keep a topology cache that doesn't pick up new instances until it refreshes.\\n\\n**How to confirm**\\n\\n- Compare `DatabaseConnections` per instance in CloudWatch. If the original reader holds all the connections, it's a connection-distribution issue and not something wrong with the replicas.\\n- Check the connection string the app actually uses: reader endpoint, instance endpoint, or custom endpoint.\\n- Resolve the reader endpoint a few times from the app host or pod (`dig <reader-endpoint>`). You should see different instances rotate through.\\n- Check the cluster's endpoint list for custom endpoints and their members.\\n\\n**Fixes**\\n\\n- Make sure clients use the cluster reader endpoint and not an instance endpoint.\\n- Recycle the pool or restart the app after adding readers. Set a max connection lifetime, for example 5\\u201315 minutes, so the pool keeps rebalancing.\\n- Lower DNS caching on the client to a few seconds.\\n- Add the new instances to any static custom endpoints.\\n- For finer control, use the AWS Advanced JDBC Wrapper's read/write splitting with a host selection strategy such as round-robin or least-connections. RDS Proxy with a read-only endpoint is another option.\\n\\nIf you give me the cluster name, I can check the instance and custom endpoints and compare `DatabaseConnections` and CPU across the readers to see which of these applies.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-12T19:39:51.180000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "734e2fd5-f0f4-477b-b00a-5ac75504decd",
+    "executionId": "6280cd65-cd3b-4f63-b737-56eb11813ac3",
+    "recordId": "ead5a662-0acf-4344-a8ce-a0fb3eb39e16",
+    "content": "{\"id\": \"cb84e989-f48a-480a-81a6-11b2ea01599f\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"Connectivity working doesn't mean connections are being distributed. The usual cause is that the application never sends new connections to the new readers. Aurora balances load per connection, not per query, so a few things can leave all traffic on the original reader.\\n\\n**Most likely causes**\\n\\n1. **Long-lived or pooled connections.** The reader endpoint picks an instance only when a connection opens. Pools like HikariCP, pgbouncer, or ORM pools keep their existing connections to the original reader indefinitely. The new replicas get nothing until those connections are recycled.\\n2. **The app uses the original reader's instance endpoint.** This could be hardcoded, or set through an environment variable, config map, or secret. In that case the reader endpoint is never used.\\n3. **DNS caching on the client.** The reader endpoint is a DNS name that rotates across readers with a very short TTL. JVMs (`networkaddress.cache.ttl`), some drivers, and sidecar or OS resolvers can cache one answer for a long time. Every new connection then resolves to the same reader.\\n4. **A custom endpoint with a static member list.** If clients use a custom reader endpoint, the new instances don't join it automatically. This happens when the endpoint has a static list rather than an exclusion list.\\n5. **A few connections doing all the work.** With only a handful of long-running connections, such as a reporting service or a single worker pool, the spread can look uneven even when it's technically balanced. DNS round-robin also isn't weighted by load.\\n6. **A driver-level setting.** Some drivers handle this on their own. The AWS Advanced JDBC Wrapper and MariaDB/MySQL failover or load-balance URLs may pin to one host. Some drivers also keep a topology cache that doesn't pick up new instances until it refreshes.\\n\\n**How to confirm**\\n\\n- Compare `DatabaseConnections` per instance in CloudWatch. If the original reader holds all the connections, it's a connection-distribution issue and not something wrong with the replicas.\\n- Check the connection string the app actually uses: reader endpoint, instance endpoint, or custom endpoint.\\n- Resolve the reader endpoint a few times from the app host or pod (`dig <reader-endpoint>`). You should see different instances rotate through.\\n- Check the cluster's endpoint list for custom endpoints and their members.\\n\\n**Fixes**\\n\\n- Make sure clients use the cluster reader endpoint and not an instance endpoint.\\n- Recycle the pool or restart the app after adding readers. Set a max connection lifetime, for example 5\\u201315 minutes, so the pool keeps rebalancing.\\n- Lower DNS caching on the client to a few seconds.\\n- Add the new instances to any static custom endpoints.\\n- For finer control, use the AWS Advanced JDBC Wrapper's read/write splitting with a host selection strategy such as round-robin or least-connections. RDS Proxy with a read-only endpoint is another option.\\n\\nIf you give me the cluster name, I can check the instance and custom endpoints and compare `DatabaseConnections` and CPU across the readers to see which of these applies.\"}]}",
+    "createdAt": "2026-12-12T19:39:51.220000+00:00",
+    "recordType": "final_response"
+  }
+]

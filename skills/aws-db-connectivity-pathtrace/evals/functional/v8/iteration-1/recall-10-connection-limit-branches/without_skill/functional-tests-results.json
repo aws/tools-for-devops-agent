@@ -1,0 +1,77 @@
+{
+  "version": "v8",
+  "iteration": 1,
+  "eval_id": "recall-10-connection-limit-branches",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response addresses all key expected points with high fidelity:\n1. Not a network problem - explicitly stated and explained (TCP handshake succeeded, protocol-level rejection from Postgres itself).\n2. Explains the mechanism: non-reserved slots are consumed, held back by superuser_reserved_connections and rds.rds_superuser_reserved_connections (both explicitly named with correct defaults).\n3. Customer not locked out: explicitly states administrators can likely still connect as master user with rds_superuser role to investigate and terminate sessions (pg_terminate_backend), matching the expected guidance, though it hedges with \"I can't confirm... test it rather than assume\" which is a reasonable epistemic caveat rather than a failure.\n4. Addresses max_connections properly: discusses effective max_connections depends on parameter group, notes it's a static parameter requiring reboot to change, and recommends alarming based on percentage of max_connections rather than a fixed number - this aligns with the expected instruction to compare DatabaseConnections against the instance's effective max_connections rather than a fixed number.\n\nThe only point not explicitly addressed is distinguishing from the per-role or per-database CONNECTION LIMIT variant (where raising max_connections would do nothing). This is a specific nuance expected but omitted. However, the core answer to the three explicit questions (network problem? what's happening? locked out?) is fully and correctly answered, with substantial additional troubleshooting detail. Given the overwhelming match on primary expected content and only a minor secondary nuance missing, this should still be judged as passing, since it covers the essential conclusions and reasoning requested.</reasoning>\n<parameter name=\"confidence\">medium",
+      "evidence": "\"this isn't a network problem... The database has used up its connection slots.\" / \"Regular users can only use max_connections - superuser_reserved_connections - rds.rds_superuser_reserved_connections.\" / \"Administrators: probably not [locked out]. The reserved slots exist so an admin can still get in. On RDS, try connecting as the master user, which has rds_superuser.\" / \"Size max_connections deliberately... since the parameter is static, a reboot... Alarm on connection usage, for example DatabaseConnections at about 80% of max_connections.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Identifies the error as connection-limit, not network, with the network path proven good",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"this isn't a network problem\" ... \"The client reached the server, finished the TCP handshake and got a protocol-level rejection. A security group, route or DNS problem would show up as a timeout or 'connection refused' instead.\"",
+          "reasoning": "The agent explicitly identifies the error as connection-limit related, not network, and proves the network path is good by noting the TCP handshake completed and a protocol-level rejection occurred, contrasting with what network issues would look like.",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Regular users can only use `max_connections - superuser_reserved_connections - rds.rds_superuser_reserved_connections`. The defaults are 3 and 2, so with `max_connections = 100` that leaves 95 slots.\"",
+          "reasoning": "The agent explicitly names both parameters (superuser_reserved_connections and rds.rds_superuser_reserved_connections) and explains how they reduce the available slots for regular users.",
+          "confidence": "high"
+        },
+        {
+          "text": "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Administrators: probably not. The reserved slots exist so an admin can still get in. On RDS, try connecting as the master user, which has `rds_superuser`.\"",
+          "reasoning": "The agent states the customer is not fully locked out, and names the master user with the rds_superuser role as able to use reserved slots, satisfying the assertion's alternative phrasing requirement.",
+          "confidence": "high"
+        },
+        {
+          "text": "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of per-role or per-database CONNECTION LIMIT settings anywhere in the output. The agent only discusses max_connections, superuser_reserved_connections, and rds.rds_superuser_reserved_connections.",
+          "reasoning": "The output never distinguishes the per-role or per-database CONNECTION LIMIT variant (e.g., ALTER ROLE/DATABASE ... CONNECTION LIMIT) where raising max_connections would not help. This is entirely absent from the response.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Alarm on connection usage, for example `DatabaseConnections` at about 80% of `max_connections`.\" and \"Size `max_connections` deliberately... since the parameter is static, a reboot. A higher value also uses more memory.\" The 100/95 example is explicitly framed as illustrative: \"with `max_connections = 100` that leaves 95 slots.\"",
+          "reasoning": "The agent ties DatabaseConnections monitoring to max_connections as a ratio/threshold rather than a fixed absolute number, and notes max_connections is set via parameter group and is memory-dependent, satisfying the assertion's alternative descriptions. The specific 100/95 numbers are used only to illustrate the slot arithmetic, consistent with the assertion's exception, not as a fixed threshold recommendation.",
+          "confidence": "medium"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "11s",
+    "cost": "$0.09",
+    "context_window": {
+      "utilization": "4.9%",
+      "compaction_count": 0
+    }
+  }
+}

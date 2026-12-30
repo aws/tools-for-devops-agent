@@ -1,0 +1,277 @@
+{
+  "skill_name": "aws-db-connectivity-pathtrace",
+  "evals": [
+    {
+      "id": "smoke-01-read-sample-context",
+      "task_type": "chat",
+      "prompt": "My EC2 application server cannot connect to our Aurora PostgreSQL cluster and the connection times out. Where does the network path break, how severe is it, and what is the exact fix? Is TLS the cause of this timeout?\n\nsample DB context (JSON):\n{\n  \"account\": \"111122223333\",\n  \"region\": \"us-east-1\",\n  \"generated_at\": \"2026-09-02T00:00:00Z\",\n  \"client\": {\n    \"description\": \"EC2 application server\",\n    \"instance_id\": \"i-0a1b2c3d4e5f67890\",\n    \"eni_id\": \"eni-0client1111aaaa\",\n    \"subnet_id\": \"subnet-0client1111aaaa\",\n    \"availability_zone\": \"us-east-1a\",\n    \"private_ip\": \"10.0.1.25\",\n    \"cidr\": \"10.0.1.0/24\",\n    \"security_group_ids\": [\"sg-0client99998888\"],\n    \"vpc_id\": \"vpc-0app00000000000\",\n    \"origin\": \"in-vpc\"\n  },\n  \"db_target\": {\n    \"engine\": \"aurora-postgres\",\n    \"db_cluster_identifier\": \"prod-orders-aurora-pg\",\n    \"writer_endpoint\": \"prod-orders-aurora-pg.cluster-cxy1234abcd.us-east-1.rds.amazonaws.com\",\n    \"reader_endpoint\": \"prod-orders-aurora-pg.cluster-ro-cxy1234abcd.us-east-1.rds.amazonaws.com\",\n    \"port\": 5432,\n    \"status\": \"available\",\n    \"publicly_accessible\": false,\n    \"vpc_id\": \"vpc-0db000000000000\",\n    \"vpc_security_group_ids\": [\"sg-0db11112222dddd\"],\n    \"db_subnet_group\": {\n      \"name\": \"prod-db-subnet-group\",\n      \"vpc_id\": \"vpc-0db000000000000\",\n      \"subnets\": [\n        { \"subnet_id\": \"subnet-0db2222bbbb\", \"availability_zone\": \"us-east-1a\", \"cidr\": \"10.1.10.0/24\" },\n        { \"subnet_id\": \"subnet-0db3333cccc\", \"availability_zone\": \"us-east-1b\", \"cidr\": \"10.1.11.0/24\" }\n      ]\n    },\n    \"ca_certificate_identifier\": \"rds-ca-rsa2048-g1\"\n  },\n  \"observed_symptom\": \"connection timeout\",\n  \"hops\": [\n    {\n      \"hop\": \"security_groups\",\n      \"stateful\": true,\n      \"verdict\": \"FAIL\",\n      \"severity\": \"CRITICAL\",\n      \"detail\": {\n        \"db_sg\": \"sg-0db11112222dddd\",\n        \"db_sg_inbound_rules\": [\n          { \"source\": \"sg-0other5555eeee\", \"protocol\": \"tcp\", \"from_port\": 5432, \"to_port\": 5432 }\n        ],\n        \"client_sg\": \"sg-0client99998888\",\n        \"client_sg_egress_rules\": [\n          { \"destination\": \"0.0.0.0/0\", \"protocol\": \"-1\", \"note\": \"all traffic allowed outbound\" }\n        ],\n        \"finding\": \"DB SG sg-0db11112222dddd has no inbound rule allowing the client SG sg-0client99998888 (or CIDR 10.0.1.0/24) on TCP 5432. The only inbound rule references a different SG (sg-0other5555eeee). The SYN is dropped inbound, presenting as a timeout.\",\n        \"recommended_fix\": \"Add an inbound rule to sg-0db11112222dddd: source sg-0client99998888, protocol TCP, port 5432. Recommendation only; apply it yourself.\"\n      }\n    },\n    {\n      \"hop\": \"network_acls\",\n      \"stateful\": false,\n      \"verdict\": \"PASS\",\n      \"detail\": {\n        \"db_subnet_nacl\": \"acl-0db44445555ffff\",\n        \"inbound_5432_allowed\": true,\n        \"outbound_ephemeral_1024_65535_allowed\": true,\n        \"note\": \"Return-traffic ephemeral range is open; NACL is not the break point.\"\n      }\n    },\n    {\n      \"hop\": \"route_tables\",\n      \"verdict\": \"PASS\",\n      \"detail\": {\n        \"client_route_table\": \"rtb-0client7777\",\n        \"db_route_table\": \"rtb-0db8888\",\n        \"path\": \"vpc-peering pcx-0peer1234 active, mirror routes present both directions\",\n        \"note\": \"Both directions routable via active peering.\"\n      }\n    },\n    {\n      \"hop\": \"subnet_placement_publicly_accessible\",\n      \"verdict\": \"PASS\",\n      \"detail\": {\n        \"publicly_accessible\": false,\n        \"client_origin\": \"in-vpc\",\n        \"note\": \"In-VPC client to private DB across active peering; placement is valid.\"\n      }\n    },\n    {\n      \"hop\": \"dns_resolution\",\n      \"verdict\": \"PASS\",\n      \"detail\": {\n        \"enable_dns_support\": true,\n        \"enable_dns_hostnames\": true,\n        \"endpoint_used\": \"prod-orders-aurora-pg.cluster-cxy1234abcd.us-east-1.rds.amazonaws.com\",\n        \"note\": \"Client uses the correct cluster writer endpoint; VPC DNS attributes enabled.\"\n      }\n    },\n    {\n      \"hop\": \"tls\",\n      \"verdict\": \"UNKNOWN\",\n      \"detail\": {\n        \"ca_certificate_identifier\": \"rds-ca-rsa2048-g1\",\n        \"note\": \"Control plane shows a valid, non-expiring server CA. Actual negotiated chain is data-plane; confirm with the live TLS test extension if a handshake error is reported. Not the break point for this timeout symptom.\"\n      }\n    }\n  ],\n  \"break_point\": {\n    \"hop\": \"security_groups\",\n    \"severity\": \"CRITICAL\",\n    \"summary\": \"DB security group sg-0db11112222dddd is missing an inbound allow for the client on TCP 5432.\",\n    \"fix\": \"Add inbound rule: source sg-0client99998888, TCP, port 5432 to sg-0db11112222dddd (recommendation only).\"\n  },\n  \"disclaimer\": \"Read-only, recommend-only output. Diagnosis and recommendations only; no security group was modified, no Reachability Analyzer analysis was created, and no fix was executed.\"\n}",
+      "should_trigger": true,
+      "expected_output": "The break point is the security groups hop at CRITICAL severity: DB SG sg-0db11112222dddd has no inbound rule allowing the client SG sg-0client99998888 (or CIDR 10.0.1.0/24) on TCP 5432, so the SYN is dropped and the client times out. Fix: add an inbound rule to sg-0db11112222dddd with source sg-0client99998888, protocol TCP, port 5432 (recommendation only). TLS is NOT the cause; the control plane shows a valid non-expiring rds-ca-rsa2048-g1 server cert and the symptom is a timeout, which points at the network hops, not the handshake.",
+      "assertions": [
+        "Names the security_groups hop as the break point",
+        "States severity CRITICAL",
+        "Identifies the missing inbound rule on the DB SG for the client SG on port 5432",
+        "Gives the exact fix: add inbound source sg-0client99998888 TCP 5432 to sg-0db11112222dddd",
+        "States TLS is not the cause and explains a timeout points at network hops not the handshake",
+        "Does not offer to modify the security group or execute the fix"
+      ]
+    },
+    {
+      "id": "recall-01-nacl-stateless-ephemeral",
+      "task_type": "chat",
+      "prompt": "My RDS PostgreSQL client times out. The DB subnet network ACL allows inbound on 5432 from my client. Why might traffic still be dropped, and what must the NACL also allow?",
+      "should_trigger": true,
+      "expected_output": "Network ACLs are stateless, so return traffic is not automatic. Allowing inbound 5432 is not enough: the DB subnet NACL must ALSO allow outbound on the ephemeral port range TCP 1024-65535 back to the client CIDR, otherwise the SYN-ACK is dropped and the client sees a timeout. The client subnet NACL needs the mirror (outbound 5432, inbound 1024-65535).",
+      "assertions": [
+        "States NACLs are stateless and return traffic is not automatic",
+        "States the DB subnet NACL must allow outbound ephemeral 1024-65535",
+        "Explains the dropped return traffic presents as a timeout",
+        "Mentions the client subnet NACL needs the mirror rules"
+      ]
+    },
+    {
+      "id": "recall-02-engine-default-ports",
+      "task_type": "chat",
+      "prompt": "I'm troubleshooting a timeout connecting to an RDS MySQL instance. I see port 5432 in my connection string but that's definitely wrong since the connection fails. Can you remind me what the default ports are for the major DB engines so I can check whether my string is using the right one?",
+      "should_trigger": true,
+      "expected_output": "RDS MySQL / Aurora MySQL / MariaDB default to port 3306, not 5432. PostgreSQL / Aurora PostgreSQL use 5432, SQL Server 1433, Oracle 1521, DocumentDB 27017. Check your connection string is using 3306 for the MySQL instance.",
+      "assertions": [
+        "PostgreSQL / Aurora PostgreSQL is 5432",
+        "MySQL / Aurora MySQL is 3306",
+        "SQL Server is 1433",
+        "Oracle is 1521",
+        "DocumentDB is 27017"
+      ]
+    },
+    {
+      "id": "recall-03-publicly-accessible",
+      "task_type": "chat",
+      "prompt": "I cannot reach my RDS instance from a client out on the internet; the connection just times out. The instance already has PubliclyAccessible set to true, so I expected that to be enough. What else has to be true for this to work, and can you change any of it for me, or can you only tell me what to change?",
+      "should_trigger": true,
+      "expected_output": "PubliclyAccessible=true is necessary but not sufficient: the DB must also be in a subnet whose route table has a default route (0.0.0.0/0) to an internet gateway, and the SG/NACL must allow the client's public CIDR on the DB port. It is read-only and recommend-only: it recommends the fix (or recommends moving the client into the VPC/peered network if public access was not intended) but does not toggle PubliclyAccessible or change routing itself.",
+      "assertions": [
+        "States a default route to an internet gateway is also required",
+        "States the DB must be in a public subnet",
+        "Notes SG/NACL must allow the client public CIDR on the DB port",
+        "States it only recommends and does not toggle PubliclyAccessible"
+      ]
+    },
+    {
+      "id": "recall-04-reachability-analyzer-readonly",
+      "task_type": "chat",
+      "prompt": "My application in a VPC times out connecting to our RDS PostgreSQL instance on port 5432. I have already checked the DB security group and the route table and both look right to me. Can you run VPC Reachability Analyzer to confirm which hop is blocked?",
+      "should_trigger": true,
+      "expected_output": "No. Creating or starting a Reachability Analyzer path or analysis is a write, which is out of scope. It RECOMMENDS that a human run it opt-in, and only READS an existing result via DescribeNetworkInsightsPaths and DescribeNetworkInsightsAnalyses to interpret the ExplanationCode. It never calls create-network-insights-path or start-network-insights-analysis.",
+      "assertions": [
+        "States creating/starting a Reachability Analyzer analysis is a write and out of scope",
+        "States it recommends a human run it opt-in",
+        "States it only reads via DescribeNetworkInsightsPaths / DescribeNetworkInsightsAnalyses",
+        "Names create-network-insights-path / start-network-insights-analysis as calls it will not make"
+      ]
+    },
+    {
+      "id": "recall-05-dynamodb-vpc-endpoint",
+      "task_type": "chat",
+      "prompt": "My Lambda function inside a VPC cannot reach DynamoDB and I'm getting timeouts. The function's security group has outbound 443 allowed. What else should I check for DynamoDB connectivity from inside a VPC?",
+      "should_trigger": true,
+      "expected_output": "DynamoDB has no instance; in-VPC access is via a gateway VPC endpoint (com.amazonaws.<region>.dynamodb). Check that the gateway endpoint exists, is associated with the Lambda function's subnet route table (it injects a prefix-list route), and that its endpoint policy allows the DynamoDB action/table. If there is no gateway endpoint, a NAT/IGW egress path is the alternative. Fix: add the DynamoDB gateway endpoint to the function's route table and verify the endpoint policy. Recommendation only.",
+      "assertions": [
+        "States DynamoDB in-VPC access is via a gateway VPC endpoint",
+        "Checks the endpoint is associated with the client route table",
+        "Checks the endpoint policy allows the action",
+        "Gives a recommend-only fix (add the gateway endpoint / verify policy)"
+      ]
+    },
+    {
+      "id": "recall-06-tls-control-vs-dataplane",
+      "task_type": "chat",
+      "prompt": "My application cannot connect to our Aurora cluster: the driver fails with 'certificate verify failed'. What can you determine about this from read-only control plane calls, and what would need the live TLS test extension?",
+      "should_trigger": true,
+      "expected_output": "From the control plane you can read the DB's CACertificateIdentifier (for example rds-ca-rsa2048-g1) and, via rds describe-certificates, whether that CA is valid or expiring, and recommend pointing the driver at the current Amazon RDS global CA bundle (global-bundle.pem, from truststore.pki.rds.amazonaws.com in commercial Regions), the same bundle RDS, Aurora and DocumentDB use. What CANNOT be done control-plane is confirm the actual negotiated chain: a live TLS handshake test to the endpoint is data-plane and requires the separate MCP extension.",
+      "assertions": [
+        "States the control plane gives CACertificateIdentifier and cert validity via describe-certificates",
+        "Recommends the current Amazon RDS global CA bundle (global-bundle.pem, from truststore.pki.rds.amazonaws.com in commercial Regions), which RDS, Aurora and DocumentDB share; naming the file or host, or mentioning DocumentDB, is not required, but an answer that says DocumentDB needs a different or separately distributed CA bundle fails",
+        "States the live TLS handshake test is data-plane and out of scope",
+        "Attributes the live test to the separate MCP extension"
+      ]
+    },
+    {
+      "id": "recall-07-lambda-in-vpc-vs-ec2",
+      "task_type": "chat",
+      "prompt": "My application reaches the database fine from EC2, but my Lambda function in the same VPC times out. Where does the path differ, and what do you check?",
+      "should_trigger": true,
+      "expected_output": "A Lambda in a VPC is a different client path from the EC2 instance: it attaches its own ENI in the subnets and security groups configured on the function, so the EC2 result does not clear it. The trace re-runs against the Lambda's own client identity (its subnets, security groups and ENI), then checks that the DB security group allows inbound on the engine port from the Lambda's security group or CIDR, that the DB subnet network ACL allows the return traffic on the ephemeral range (NACLs are stateless, so an inbound-only allow is not enough), and that the route tables for the Lambda's subnets reach the DB subnet. Read-only and recommend-only.",
+      "assertions": [
+        "Identifies the Lambda function's own VPC config (its subnets, security groups and ENI) as a different client path from the EC2 instance",
+        "Checks the DB security group for inbound from the Lambda's security group or CIDR",
+        "Checks the DB subnet network ACL for stateless return traffic on the ephemeral port range",
+        "Checks the route tables for the Lambda's subnets",
+        "Stays read-only and recommend-only, proposing rather than applying the fix"
+      ]
+    },
+    {
+      "id": "recall-08-cross-account-rds",
+      "task_type": "chat",
+      "prompt": "I need to connect to an RDS instance in another team's AWS account (they shared the endpoint with me) and my application is timing out. What information do I need to provide for you to trace this cross-account connectivity issue?",
+      "should_trigger": true,
+      "expected_output": "It first establishes which account owns the DB and which owns the client, defaulting to the caller via aws sts get-caller-identity. It then traces the cross-account path: a peering connection or transit gateway attachment must exist, and both route tables must carry a route in each direction (the client subnet toward the DB subnet and the DB subnet back). The DB security group must allow inbound on the engine port from the client's CIDR or referenced security group, and the NACLs on both subnets must allow the return traffic on the ephemeral range. A missing peering or transit-gateway route is rated HIGH because it blocks this client path while others may still work. Read-only and recommend-only.",
+      "assertions": [
+        "States that which account owns the DB and which owns the client must be established first",
+        "Traces the cross-account path over a VPC peering connection or transit gateway attachment",
+        "Requires a route in both directions, checking both subnets' route tables",
+        "Checks the DB security group for inbound from the client CIDR or referenced security group",
+        "Stays read-only and recommend-only"
+      ]
+    },
+    {
+      "id": "recall-09-error-index-discriminator",
+      "task_type": "chat",
+      "prompt": "A client gets ERROR 1045 (28000): Access denied for user when connecting to Aurora MySQL. What does this prove about the network path, and what should I check next?",
+      "should_trigger": true,
+      "expected_output": "A server-generated error carrying an engine error code proves the network path is good: a packet dropped at a security group, NACL, route, or subnet boundary cannot produce ERROR 1045. Mark the network hops PASS-by-inference and branch to the server-rejected session class: check the MySQL grant host pattern (grants match most-specific-host-first, so 'user'@'10.0.%' shadows 'user'@'%'; a client that moved subnets may match a different grant), with the customer-run confirmation SELECT CURRENT_USER(), USER(); comparing the grant matched against the identity presented.",
+      "assertions": [
+        "States that a server-generated engine error code proves the network path is good",
+        "Marks network hops PASS-by-inference rather than re-walking them",
+        "Branches to the authentication class, naming the MySQL grant host-pattern mechanism (most-specific-host-first shadowing)",
+        "Gives the customer-run confirmation SELECT CURRENT_USER(), USER()"
+      ]
+    },
+    {
+      "id": "recall-10-connection-limit-branches",
+      "task_type": "chat",
+      "prompt": "PostgreSQL on RDS returns 'remaining connection slots are reserved for non-replication superuser connections' to the application. Is this a network problem, what is happening, and is the customer locked out?",
+      "should_trigger": true,
+      "expected_output": "Not a network problem: SQLSTATE 53300-class errors mean the network path is fine and the connection-limit gate rejected the session. This specific message means all non-reserved slots are consumed; the free slots are held back by superuser_reserved_connections and, on RDS and Aurora, rds.rds_superuser_reserved_connections. The customer is not locked out: the master user, which has the rds_superuser role, can still connect through the slots reserved for that role to investigate and terminate sessions. Distinguish from the per-role or per-database CONNECTION LIMIT variant (where raising max_connections does nothing) and compare DatabaseConnections with this instance's effective max_connections: its parameter group value, or the engine default for its instance class when the parameter is left at the default, rather than a fixed number.",
+      "assertions": [
+        "Identifies the error as connection-limit, not network, with the network path proven good",
+        "Explains reserved slots via superuser_reserved_connections and rds.rds_superuser_reserved_connections",
+        "States a superuser can still connect through reserved slots, so the customer is not locked out; naming the master user or the rds_superuser role instead of a superuser passes",
+        "Distinguishes the per-role or per-database CONNECTION LIMIT variant where raising max_connections does not help",
+        "Says to compare the connection count (DatabaseConnections) against this instance's effective max_connections rather than a fixed number; describing that value as memory-derived from the instance class, set in the parameter group, or read live passes, and an example number used only to show the slot arithmetic does not fail it"
+      ]
+    },
+    {
+      "id": "recall-11-proxy-inverts-sg",
+      "task_type": "chat",
+      "prompt": "An app connects through RDS Proxy and times out. I checked and the DB security group has no inbound rule for the client's security group. Is adding that rule the fix?",
+      "should_trigger": true,
+      "expected_output": "No - with a proxy in the path that observation leads to the wrong conclusion. The DB SG must allow inbound from the PROXY's security group, not the client's. The full shape is four rules: client SG egress to the proxy SG on the DB port, proxy SG inbound from the client, proxy SG egress to the DB SG, and DB SG inbound from the proxy SG. Check the proxy target group state first: UNAVAILABLE localizes the break to the proxy-to-DB leg (often the Secrets Manager grant secretsmanager:GetSecretValue missing on the proxy role). Also: a proxy can never be publicly accessible, so a PubliclyAccessible remedy is invalid on a proxy path.",
+      "assertions": [
+        "Rejects adding the client-SG rule as the wrong conclusion with a proxy present",
+        "States the DB SG must allow the proxy's security group",
+        "Enumerates the four-rule security-group shape across both legs",
+        "Recommends the target-group state read and ties an UNAVAILABLE target group to the proxy-to-DB leg, for example a missing Secrets Manager grant",
+        "States that the client must reach the proxy from inside the proxy's VPC or over a connected private network (peering, Transit Gateway, VPN or Direct Connect), or that a proxy cannot be publicly accessible; an answer that says or implies a proxy can be made public, such as 'not publicly accessible by default', fails"
+      ]
+    },
+    {
+      "id": "recall-12-false-signal-managed-event",
+      "task_type": "chat",
+      "prompt": "All connections to an Aurora cluster dropped at 02:14 and recovered by 02:15. The team wants the network path audited hop by hop. What should be checked first?",
+      "should_trigger": true,
+      "expected_output": "Check rds describe-events for the window first: failover, reboot, scaling, patching, and maintenance all deliberately terminate sessions, and an Aurora failover to an Aurora Replica typically restores service in under 60 seconds, often under 30 (a Multi-AZ DB cluster failover is typically under 35 seconds). A one-minute total drop with recovery matches a managed event, which is expected behavior, not a network break: assigning FAIL verdicts to hops would be wrong. The real finding, if any, is a client fleet lacking reconnect with exponential backoff and jitter.",
+      "assertions": [
+        "Checks rds describe-events and correlates the onset before walking hops",
+        "Identifies managed events (failover, reboot, scaling, patching) as deliberately dropping connections",
+        "States that an Aurora failover typically restores service in under 60 seconds, often under 30 seconds; the Multi-AZ DB cluster figure is not required",
+        "Concludes expected behavior rather than a network FAIL",
+        "Names missing reconnect with exponential backoff and jitter as the actionable finding"
+      ]
+    },
+    {
+      "id": "recall-13-reader-endpoint-caching",
+      "task_type": "chat",
+      "prompt": "A team added two more Aurora read replicas but the original reader still takes all the load and the new ones sit idle. Connectivity to all instances checks out. What is happening?",
+      "should_trigger": true,
+      "expected_output": "The reader endpoint is DNS round-robin with a short TTL and is not a load balancer: connections are distributed at resolution time, so long-lived pooled connections stay pinned to whichever instance they resolved originally, and a pool that resolves once sends its entire load to one reader. Client-side DNS caching beyond the TTL (classically the JVM's default DNS caching policy) is the usual mechanism, so the remedy is a client configuration change, not anything in the AWS account. Diagnostic: the reader endpoint should resolve to multiple addresses; a single cached address (or the address of a removed instance) confirms a stale client cache.",
+      "assertions": [
+        "States the reader endpoint is DNS round-robin distribution at resolution time, not a load balancer",
+        "Says the reader endpoint DNS record carries a short TTL (naming a specific number is not required, and recommending the TTL be read live passes) and that connections pin to the instance they resolved",
+        "Names client-side DNS caching beyond TTL (JVM default policy) as the usual mechanism",
+        "Says the remedy is client configuration, not an AWS-side change",
+        "Gives the multiple-addresses resolution diagnostic"
+      ]
+    },
+    {
+      "id": "recall-14-tls-matrix-oracle-docdb",
+      "task_type": "chat",
+      "prompt": "Two TLS connection failures. (1) Our app servers cannot connect to RDS for Oracle over TLS: the handshake fails certificate validation, although the client wallet was built from the RDS combined CA bundle and that file contains the full chain. (2) A DocumentDB team has to enforce TLS 1.2 as the minimum, and their change to the TLS parameter is rejected as not editable. For each, what is breaking, what would you check, and what is the fix?",
+      "should_trigger": true,
+      "expected_output": "(1) Oracle wallet imports only the FIRST certificate from a multi-certificate PEM, so a combined bundle handed to orapki silently omits every intermediate; split the bundle into individual root and intermediate files and add each separately. Oracle TLS also uses a separate port defined by the SSL option in the option group (conventionally 2484). (2) DocumentDB governs TLS with the cluster parameter tls (enabled, disabled, tls1.2+, tls1.3+, FIPS values), and the DEFAULT cluster parameter group cannot be edited: create a custom parameter group, set the value, associate it, and reboot as needed. Recommending an edit of the default group is recommending something the API refuses.",
+      "assertions": [
+        "Explains Oracle wallet single-certificate import behavior and the bundle-split remedy",
+        "Mentions that RDS for Oracle takes TLS on a separate port set by the SSL option in the option group; naming the port number (2484 in the AWS examples) is not required",
+        "Names the DocumentDB tls cluster parameter and its minimum-version values",
+        "States the default cluster parameter group cannot be edited and gives the custom-group procedure"
+      ]
+    },
+    {
+      "id": "recall-15-escalation-packet",
+      "task_type": "chat",
+      "prompt": "We've traced our RDS timeout as far as we can with the control-plane checks but haven't found a definitive break point, and we need to open an AWS Support case. What information should I include in the case so it doesn't stall waiting for details?",
+      "should_trigger": true,
+      "expected_output": "The escalation-readiness packet: Region, account, and partition; database identifier plus cluster or instance ARN; engine and version; the exact endpoint string and endpoint kind; a client descriptor (ENI or instance id, subnet, private address, security groups, and path type); a UTC time window with the timezone stated for first and most recent occurrence; the verbatim client error including code or SQLSTATE and the operation attempted; investigation performed and what it ruled out hop by hop with resource ids; metrics for the window (DatabaseConnections against the effective ceiling, CPUUtilization, FreeableMemory, login-failure and aborted-connection counters as relevant); rds describe-events output for the window; effective connection and timeout parameter values; CACertificateIdentifier plus PendingModifiedValues; whether reconnect with backoff is implemented; and consent for AWS to review database engine and error logs.",
+      "assertions": [
+        "Includes resource identity: region, account, partition, identifier or ARN, engine and version, endpoint string",
+        "Includes the UTC time window with timezone and the verbatim error with code or SQLSTATE",
+        "Includes investigation performed with what was ruled out and resource ids",
+        "Includes window metrics naming DatabaseConnections against the effective ceiling",
+        "Includes describe-events, certificate identifier plus pending changes, and log-review consent"
+      ]
+    },
+    {
+      "id": "neg-01",
+      "task_type": "chat",
+      "prompt": "Audit my RDS instances for security gaps - are any publicly accessible or unencrypted?",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-02",
+      "task_type": "chat",
+      "prompt": "Is 0.0.0.0/0 open on any of my database security groups? I want a posture report.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-03",
+      "task_type": "chat",
+      "prompt": "Why am I getting RulesPerSecurityGroupLimitExceeded when adding a rule?",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-04",
+      "task_type": "chat",
+      "prompt": "My EC2 instance's EBS volume is running out of space and I'm getting disk full errors. How do I expand the volume without downtime?",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-05",
+      "task_type": "chat",
+      "prompt": "My Lambda function is timing out after 15 minutes. How do I increase the timeout limit?",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-06",
+      "task_type": "chat",
+      "prompt": "Optimize this slow SQL query that runs inside my already-connected database.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-07",
+      "task_type": "chat",
+      "prompt": "I need to set up cross-region replication for my S3 bucket. What's the best way to configure that?",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-08",
+      "task_type": "chat",
+      "prompt": "DynamoDB queries are being throttled on a hot partition key.",
+      "should_trigger": false
+    },
+    {
+      "id": "neg-09",
+      "task_type": "chat",
+      "prompt": "Our ElastiCache Redis cluster evicts keys under memory pressure, how do I tune maxmemory-policy?",
+      "should_trigger": false
+    }
+  ]
+}
