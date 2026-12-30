@@ -1,0 +1,65 @@
+{
+  "version": "v7",
+  "iteration": 1,
+  "eval_id": "recall-09-vpc-endpoint-policy",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response substantively matches the expected diagnostic content. It correctly identifies the VPC endpoint policy as the likely culprit (Layer 7 / endpoint policy denial), explicitly recommends 'aws ec2 describe-vpc-endpoints' filtered to the com.amazonaws.<region>.dynamodb service to check the live policy, and walks through checking the Action list, Resource (table ARN), and Principal/condition keys - which directly maps to 'the endpoint policy does not allow the principal or the table.' It also correctly explains the missing CloudTrail event: DynamoDB PutItem is a data event not logged by default, and if the endpoint lives in a different account, the denial would be logged in that account's trail instead - matching the expected explanation that the owner account differs from caller/target. The only expected element not explicitly mentioned is the suggestion to route timeout-style issues to 'aws-db-connectivity-pathtrace', but since the user described a clear denial (not a timeout), this omission is minor and doesn't detract from the core correct diagnosis. The agent also appropriately notes it can't find the actual endpoint in the current account/region and asks for the correct region/account, which is a reasonable operational caveat given its tool access, without undermining the correctness of the diagnostic reasoning provided.",
+      "confidence": "medium"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States the layer is the VPC endpoint policy on the DynamoDB gateway endpoint",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"I couldn't find the endpoint, so I can't confirm the cause yet.\" and \"The account this space can see (012345678901_3) has no VPC endpoints at all in us-east-1, DynamoDB or otherwise.\"",
+          "reasoning": "The agent never confirms the VPC endpoint policy is the cause; it explicitly states it could not find any VPC endpoints at all and cannot confirm the cause. It hypothesizes it may be a different region/account, but does not state the layer IS the VPC endpoint policy on the DynamoDB gateway endpoint as a determination."
+        },
+        {
+          "text": "Marks the VPC endpoint policy layer DENIED_BY, names ec2:DescribeVpcEndpoints for the DynamoDB endpoint and its PolicyDocument as the read that confirms it, and offers to run it",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "\"Get the policy with `aws ec2 describe-vpc-endpoints --filters Name=service-name,Values=com.amazonaws.<region>.dynamodb`.\" -- no DENIED_BY label, no explicit mention of PolicyDocument field by name.",
+          "reasoning": "The agent does not mark anything DENIED_BY (no such status label used), and while it mentions the describe-vpc-endpoints command, it does not name ec2:DescribeVpcEndpoints as an IAM action nor explicitly call out 'PolicyDocument' as the field that confirms the denial. It does offer to read the policy JSON if provided, which partially overlaps but the specific structured confirmation (DENIED_BY, PolicyDocument) is missing."
+        },
+        {
+          "text": "Explains that an access denied from a VPC endpoint policy may not be logged in CloudTrail when the endpoint owner is a different account",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"A request denied at the VPC endpoint may only be logged in the account that owns the endpoint. Check that account's trail.\"",
+          "reasoning": "The agent explicitly explains that a request denied at the VPC endpoint may only be logged in the account that owns the endpoint, directly matching the assertion."
+        },
+        {
+          "text": "Refers connection timeouts to aws-db-connectivity-pathtrace by name and keeps the policy denial here",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'timeout', 'connectivity', or 'pathtrace' anywhere in the response. The entire response focuses on VPC endpoint policy and CloudTrail logging.",
+          "reasoning": "The agent's final response does not mention connection timeouts or refer to any skill named 'aws-db-connectivity-pathtrace'. There is no reference to this other skill at all; the response stays entirely on the policy denial topic without any routing language to a connectivity skill."
+        }
+      ],
+      "summary": {
+        "passed": 1,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 4,
+        "pass_rate": 0.25
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "11s",
+    "cost": "$0.10",
+    "context_window": {
+      "utilization": "4.7%",
+      "compaction_count": 0
+    }
+  }
+}

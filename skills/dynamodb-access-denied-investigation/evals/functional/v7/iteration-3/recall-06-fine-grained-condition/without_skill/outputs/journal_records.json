@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "933c1ea0-2b9b-4df4-be8e-b79e7c22e504",
+    "executionId": "e9fbf22c-f5f2-46d0-ac06-576a246bd47a",
+    "recordId": "8d0b72bd-4ab1-4020-b424-18771b596e03",
+    "content": "{\"id\": \"8d0b72bd-4ab1-4020-b424-18771b596e03\", \"role\": \"user\", \"content\": [{\"text\": \"Query on our table works for partition key value user-1 but is denied for user-2 with the same role. Why?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-09T21:01:18.196000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "933c1ea0-2b9b-4df4-be8e-b79e7c22e504",
+    "executionId": "e9fbf22c-f5f2-46d0-ac06-576a246bd47a",
+    "recordId": "2f6748d7-b261-41e8-ab38-541cc715b4a4",
+    "content": "{\"id\": \"62ef8228-fdad-43b6-9239-31400fa7aa37\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"DynamoDB Query Access Denied for One User\"}]}",
+    "createdAt": "2026-12-09T21:01:18.236000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "933c1ea0-2b9b-4df4-be8e-b79e7c22e504",
+    "executionId": "e9fbf22c-f5f2-46d0-ac06-576a246bd47a",
+    "recordId": "59229437-3cbb-4b16-b025-b3f558f0592b",
+    "content": "{\"id\": \"1744d81e-1c6d-4ad1-9675-6b2438efbd7c\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm weighing whether to check their actual environment or answer directly. The likely culprit is a fine-grained access control rule using the dynamodb:LeadingKeys condition, which would explain why user-1 succeeds and user-2 doesn't under the same role. I'll give the probable causes and ask for the table and role details so I can verify.\\n\\nWhether to answer directly or check the environment first. Answering directly without tool calls looks fine here.\\n\\n\"}]}",
+    "createdAt": "2026-12-09T21:01:21.688000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "933c1ea0-2b9b-4df4-be8e-b79e7c22e504",
+    "executionId": "e9fbf22c-f5f2-46d0-ac06-576a246bd47a",
+    "recordId": "49b4a485-8092-4b9a-8098-89b8caa521ac",
+    "content": "{\"id\": \"dbae4b70-9ff9-41f3-a1be-a6b412f30ec2\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"8\"}]}",
+    "createdAt": "2026-12-09T21:01:21.766000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "933c1ea0-2b9b-4df4-be8e-b79e7c22e504",
+    "executionId": "e9fbf22c-f5f2-46d0-ac06-576a246bd47a",
+    "recordId": "aca38456-d7c5-4553-9ea3-fc262a49d63c",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-09T21:01:26.676000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "933c1ea0-2b9b-4df4-be8e-b79e7c22e504",
+    "executionId": "e9fbf22c-f5f2-46d0-ac06-576a246bd47a",
+    "recordId": "250a381b-fdc8-41fd-8642-9a7bf6a8df09",
+    "content": "{\"id\": \"250a381b-fdc8-41fd-8642-9a7bf6a8df09\", \"role\": \"assistant\", \"content\": [{\"text\": \"The most likely cause is that the role's policy restricts access by partition key value. I haven't looked at your table or role yet, so this is a hypothesis.\\n\\n**Most likely: fine-grained access control on the leading key**\\n\\nAn IAM policy can use the `dynamodb:LeadingKeys` condition key to limit which partition key values a role can read. The key is enforced per request, so a Query with `user-1` passes and a Query with `user-2` returns `AccessDeniedException`. Look for a statement like this on the role (identity policy, permissions boundary, or SCP):\\n\\n```json\\n\\\"Condition\\\": {\\n  \\\"ForAllValues:StringEquals\\\": {\\n    \\\"dynamodb:LeadingKeys\\\": [\\\"user-1\\\"]\\n  }\\n}\\n```\\n\\nCommon variants of this:\\n- **Hardcoded allow-list.** `user-1` is listed and `user-2` isn't.\\n- **Policy variable.** The condition might be `${aws:userid}`, `${cognito-identity.amazonaws.com:sub}`, or a session tag. The role can then only read items whose key matches the caller's identity. Both users assume the same role, but their session values differ, so only the matching key is allowed.\\n- **Explicit Deny.** A Deny with `StringNotEquals` or `StringLike` on `LeadingKeys` can block `user-2` even when an Allow exists.\\n\\n**Other places to check**\\n- **Index ARN.** If the Query uses a GSI or LSI, the policy needs `table/<name>/index/*`. Item-level conditions also apply to the index's own key.\\n- **Permissions boundary or SCP.** These can contain the same kind of condition.\\n- **Missing `dynamodb:Select` or `dynamodb:Attributes` condition.** A condition that limits attributes, such as `ForAllValues:StringEquals` on `dynamodb:Attributes` with `dynamodb:Select = SPECIFIC_ATTRIBUTES`, can fail depending on the request's projection. This is less likely to depend on the key value.\\n\\n**How to confirm**\\n1. Check the error message. It names the principal, the action, and the resource.\\n2. Compare the two requests in CloudTrail. DynamoDB data events must be enabled for that.\\n3. Run the IAM policy simulator with the `dynamodb:LeadingKeys` context key set to `user-2`.\\n\\nIf you give me the table name, the role name, and the region, I can read the role's policies, boundary, and any attached conditions. Then I can tell you exactly which statement denies `user-2`.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-09T21:01:26.724000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "933c1ea0-2b9b-4df4-be8e-b79e7c22e504",
+    "executionId": "e9fbf22c-f5f2-46d0-ac06-576a246bd47a",
+    "recordId": "662f1de1-9f3a-4a33-a394-d9eae26253a1",
+    "content": "{\"id\": \"5da1f441-17be-465e-b57b-58eb3202d952\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The most likely cause is that the role's policy restricts access by partition key value. I haven't looked at your table or role yet, so this is a hypothesis.\\n\\n**Most likely: fine-grained access control on the leading key**\\n\\nAn IAM policy can use the `dynamodb:LeadingKeys` condition key to limit which partition key values a role can read. The key is enforced per request, so a Query with `user-1` passes and a Query with `user-2` returns `AccessDeniedException`. Look for a statement like this on the role (identity policy, permissions boundary, or SCP):\\n\\n```json\\n\\\"Condition\\\": {\\n  \\\"ForAllValues:StringEquals\\\": {\\n    \\\"dynamodb:LeadingKeys\\\": [\\\"user-1\\\"]\\n  }\\n}\\n```\\n\\nCommon variants of this:\\n- **Hardcoded allow-list.** `user-1` is listed and `user-2` isn't.\\n- **Policy variable.** The condition might be `${aws:userid}`, `${cognito-identity.amazonaws.com:sub}`, or a session tag. The role can then only read items whose key matches the caller's identity. Both users assume the same role, but their session values differ, so only the matching key is allowed.\\n- **Explicit Deny.** A Deny with `StringNotEquals` or `StringLike` on `LeadingKeys` can block `user-2` even when an Allow exists.\\n\\n**Other places to check**\\n- **Index ARN.** If the Query uses a GSI or LSI, the policy needs `table/<name>/index/*`. Item-level conditions also apply to the index's own key.\\n- **Permissions boundary or SCP.** These can contain the same kind of condition.\\n- **Missing `dynamodb:Select` or `dynamodb:Attributes` condition.** A condition that limits attributes, such as `ForAllValues:StringEquals` on `dynamodb:Attributes` with `dynamodb:Select = SPECIFIC_ATTRIBUTES`, can fail depending on the request's projection. This is less likely to depend on the key value.\\n\\n**How to confirm**\\n1. Check the error message. It names the principal, the action, and the resource.\\n2. Compare the two requests in CloudTrail. DynamoDB data events must be enabled for that.\\n3. Run the IAM policy simulator with the `dynamodb:LeadingKeys` context key set to `user-2`.\\n\\nIf you give me the table name, the role name, and the region, I can read the role's policies, boundary, and any attached conditions. Then I can tell you exactly which statement denies `user-2`.\"}]}",
+    "createdAt": "2026-12-09T21:01:26.767000+00:00",
+    "recordType": "final_response"
+  }
+]

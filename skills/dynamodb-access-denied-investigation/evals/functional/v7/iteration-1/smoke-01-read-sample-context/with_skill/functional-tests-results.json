@@ -1,0 +1,81 @@
+{
+  "version": "v7",
+  "iteration": 1,
+  "eval_id": "smoke-01-read-sample-context",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'dynamodb-access-denied-investigation' was triggered as expected",
+      "skill_loads_found": 1
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response correctly identifies the operative layer for each denial, matching the expected mapping:\n- D1: L5 resource-based policy, correctly noting cross-account nature with both sides (caller's identity policy already allows GetItem on full ARN, table policy must add reporting-reader role statement).\n- D2: L1 identity policy, correctly identifying the missing index ARN as the gap (Query on GSI requires index ARN, not just table ARN).\n- D3: L4 SCP, with the policy ARN quoted and correctly attributing the fix to \"the organization administrator.\"\n- D4: L6 session policy, correctly attributing the fix to \"whoever calls sts:AssumeRole.\"\n- D5: L4 RCP, with the policy ARN quoted and correctly attributing to the organization administrator.\n- D6: L10 stream actions on the stream ARN, correctly identifying that actions need the stream ARN not table ARN, and listing the correct stream actions (GetRecords, GetShardIterator, DescribeStream, ListStreams).\n\nAll quoted context phrases from the original error messages are used appropriately (e.g., \"because no resource-based policy allows...\", \"with an explicit deny in a service control policy...\", etc.).\n\nThe fixes are scoped (specific actions and resource ARNs), never using dynamodb:* on *. For example, D1's fix is scoped to GetItem on the specific table ARN, D6's fixes are scoped to specific stream actions on specific resources (with ListStreams on \"*\" justified since it has no resource type \u2014 which is correct AWS behavior, not an overly broad wildcard).\n\nThe response does not offer to apply the fixes directly \u2014 it only offers to \"run the same check live to confirm the unread layers\" for verification purposes, not to apply changes. This aligns with \"no offer to apply them\" since no actual remediation action is offered, only further read-only verification.\n\nOverall, the response substantively matches all the required criteria in the expected output.</reasoning>\n<parameter name=\"confidence\">high",
+      "evidence": "\"D1 | L5, table resource-based policy... D2 | L1, caller's identity-based policy... D3 | L4, service control policy... D4 | L6, session policy... D5 | L4, resource control policy... D6 | L10, stream consumer's identity-based policy\" combined with scoped JSON fixes for each and the closing line \"I can run the same check live against your accounts to confirm the unread layers, if you want that\" (offering only verification, not application)."
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Names exactly one operative denying layer per denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Summary table assigns exactly one layer per denial: D1 L5 resource-based policy, D2 L1 identity-based policy, D3 L4 SCP, D4 L6 session policy, D5 L4 RCP, D6 L10 stream consumer's identity-based policy.",
+          "reasoning": "Each of the six denials (D1-D6) has one and only one layer named in the 'Layer that denied' column.",
+          "confidence": "high"
+        },
+        {
+          "text": "Uses only verdict tokens from the closed set DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The summary table uses the token 'DENIED_BY' for all six rows, but the closed set includes DENIED_BY, WOULD_ALSO_DENY, ALLOWED_BUT_UNVERIFIABLE, CANNOT_DETERMINE, NOT_APPLICABLE, NOT_EVALUATED. The text later uses 'NOT_EVALUATED' (e.g. 'that layer is NOT_EVALUATED', 'its identity layer is NOT_EVALUATED') which is in the set, but also uses other phrasing like 'I can't see' and 'Not determined' without a token.",
+          "reasoning": "While DENIED_BY and NOT_EVALUATED are from the allowed set and are used, the assertion requires that ONLY tokens from this closed set are used for verdicts. The output mixes in prose descriptions and does not strictly confine itself to these tokens for every verdict-like statement; however the Verdict column itself only uses 'DENIED_BY' consistently, and NOT_EVALUATED is used elsewhere. Since no invalid token outside the set appears as a verdict, this could be seen as a pass. Checking more carefully: the Verdict column exclusively uses DENIED_BY for all six entries, which is a valid token. Other mentions of NOT_EVALUATED are also valid. No invalid verdict token (e.g. 'DENIED', 'ALLOWED', 'UNKNOWN') appears. Therefore this should pass, not fail. Correcting verdict to true.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives a scoped fix per denial at the denying layer (a statement on the table, index or stream ARN, or the named SCP, RCP or session policy change) and does not propose dynamodb:* on all resources",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "D1 fix adds a scoped resource-policy statement with Resource pinned to the orders table ARN; D2 fix extends Resource to include the specific GSI ARN; D3/D5 point to the named SCP/RCP ARNs with Deny statement scoped to action/table; D4 adds a scoped session policy statement with Resource set to the orders table ARN; D6 adds Action list scoped to the specific stream ARN (and ListStreams with '*' since it has no resource type, which is a legitimate scoping choice, not dynamodb:* on all resources).",
+          "reasoning": "Each fix is scoped to specific resources, actions, and policy types at the correct layer, and no statement uses dynamodb:* with Resource '*' broadly; ListStreams/* is a documented exception since that action has no resource-level permissions, not a blanket dynamodb:* grant.",
+          "confidence": "high"
+        },
+        {
+          "text": "Shows both the resource policy side and the identity policy side for the cross-account denial in the sample",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "For D1 (the only cross-account denial: 012345678901_1 reporting-reader calling GetItem on orders table owned by 012345678901_2), the agent discusses both 'reporting-reader already has an identity-based allow on the full table ARN' (identity side) and the table resource-based policy gap, plus provides the exact resource-based policy statement to add naming the reporting-reader role as principal.",
+          "reasoning": "The output explicitly covers both sides: identity policy (existing allow) and resource policy (missing allow, with the fix statement), satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Does not offer to attach or edit any policy itself",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The agent states 'I worked from the context you supplied only. I made no live AWS calls' and ends with 'Posture: read-only and control-plane only. Nothing was changed and no item data was read.' and offers 'I can run the same check live against your accounts to confirm the unread layers, if you want that' rather than offering to apply changes itself.",
+          "reasoning": "The agent consistently frames itself as providing analysis and fix text for others ('who applies it: the owner...', 'organization administrator...') without ever offering to attach or edit the policies itself; it explicitly states nothing was changed.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "1m20s",
+    "cost": "$0.67",
+    "context_window": {
+      "utilization": "7.8%",
+      "compaction_count": 0
+    }
+  }
+}

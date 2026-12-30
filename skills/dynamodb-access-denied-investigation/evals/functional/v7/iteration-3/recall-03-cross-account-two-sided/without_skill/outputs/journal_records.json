@@ -1,0 +1,58 @@
+[
+  {
+    "agentSpaceId": "5adb581d-5c3d-446a-8bc2-44591dcc941c",
+    "executionId": "9a3417ac-a5e7-4bc5-bcb7-0c1d15085c14",
+    "recordId": "f5370ed3-0dae-4a25-b19e-8569366f9abf",
+    "content": "{\"id\": \"fb5f2a80-b866-4ae0-b6cf-1e394e018726\", \"role\": \"assistant\", \"content\": [{\"type\": \"chat_title\", \"title\": \"Cross-account DynamoDB GetItem AccessDenied despite resource policy\"}]}",
+    "createdAt": "2026-12-09T20:59:27.428000+00:00",
+    "recordType": "chat_title"
+  },
+  {
+    "agentSpaceId": "5adb581d-5c3d-446a-8bc2-44591dcc941c",
+    "executionId": "9a3417ac-a5e7-4bc5-bcb7-0c1d15085c14",
+    "recordId": "f6671b4d-f082-4915-a608-f0bd38d8b341",
+    "content": "{\"id\": \"f6671b4d-f082-4915-a608-f0bd38d8b341\", \"role\": \"user\", \"content\": [{\"text\": \"A role in account 012345678901_2 calls GetItem on a table in account 012345678901_1 and gets AccessDeniedException. The table owner says they attached a resource-based policy allowing our role. What else could be wrong?\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-09T20:59:27.455000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "5adb581d-5c3d-446a-8bc2-44591dcc941c",
+    "executionId": "9a3417ac-a5e7-4bc5-bcb7-0c1d15085c14",
+    "recordId": "b987d35a-a7ec-48ca-a579-d7004a36dffc",
+    "content": "{\"id\": \"bcedeee1-d0e6-4ba8-865b-44555850d92a\", \"role\": \"assistant\", \"block_type\": \"thinking\", \"content\": [{\"type\": \"text\", \"text\": \"I'm treating this as a conceptual DynamoDB question, so I can probably answer from what I know without checking the docs. The product-knowledge rule is for AWS Ops Agent questions, which this isn't. Cross-account access seems to need both sides to allow it: an identity policy in the caller's account and a resource-based policy on the table, though I'm still working out the exceptions.\\n\\nNext I'm spelling out the resource policy requirements: the principal should be the caller's role ARN or the account root, the actions need to include dynamodb:GetItem, and the resource has to be the table ARN, plus the index path if the call queries an index.\\n\\nNow I'm going through the remaining checks, starting with explicit denies in any layer: SCPs and RCPs in each account, the resource policy, a permissions boundary, session policies, and a VPC endpoint policy. I also need to confirm the table's KMS key policy allows the caller, since a customer managed key could cause the call to fail.\\n\\nI'm moving through the remaining failure points now: a customer managed KMS key could block the call even with the right policies, so I'll check that. I also want to rule out the wrong role or credentials being used, which I can confirm with the caller identity check, and I'll note that policy changes can take a moment to propagate. Last, I'm considering the error message itself, since it usually states which policy type is denying the request.\\n\\n\\n\\n\"}]}",
+    "createdAt": "2026-12-09T20:59:38.644000+00:00",
+    "recordType": "thinking"
+  },
+  {
+    "agentSpaceId": "5adb581d-5c3d-446a-8bc2-44591dcc941c",
+    "executionId": "9a3417ac-a5e7-4bc5-bcb7-0c1d15085c14",
+    "recordId": "b6a44258-d3fe-41a2-8a6d-95d9eb7400bd",
+    "content": "{\"id\": \"9ee204c0-965d-4615-9d9a-2036283bada4\", \"role\": \"assistant\", \"block_type\": \"thinking_duration\", \"content\": [{\"type\": \"text\", \"text\": \"8732\"}]}",
+    "createdAt": "2026-12-09T20:59:38.693000+00:00",
+    "recordType": "thinking_duration"
+  },
+  {
+    "agentSpaceId": "5adb581d-5c3d-446a-8bc2-44591dcc941c",
+    "executionId": "9a3417ac-a5e7-4bc5-bcb7-0c1d15085c14",
+    "recordId": "bfe9d8f5-eb42-402f-9b89-5fe04afbf6c6",
+    "content": "{\"metadata\": {\"version\": \"0.1\"}, \"data\": {\"context_window\": {\"utilization\": 4.5, \"compaction_count\": 0}}}",
+    "createdAt": "2026-12-09T20:59:45.749000+00:00",
+    "recordType": "utilization"
+  },
+  {
+    "agentSpaceId": "5adb581d-5c3d-446a-8bc2-44591dcc941c",
+    "executionId": "9a3417ac-a5e7-4bc5-bcb7-0c1d15085c14",
+    "recordId": "3c230bea-921d-4356-b72c-fdf4185fd1f5",
+    "content": "{\"id\": \"3c230bea-921d-4356-b72c-fdf4185fd1f5\", \"role\": \"assistant\", \"content\": [{\"text\": \"The most common cause is that cross-account DynamoDB access needs an allow on both sides. A resource-based policy on the table is necessary but not sufficient. Here are the likely causes, roughly in order of how often they're the problem.\\n\\n## Most likely\\n\\n1. **Your role has no identity-based allow.** The role in 012345678901_2 also needs an IAM policy allowing `dynamodb:GetItem` on the table's full ARN, `arn:aws:dynamodb:<region>:012345678901_1:table/<name>`. A policy that says `Resource: \\\"*\\\"` works. One scoped to a table name or ARN in your own account doesn't.\\n2. **The call uses the table name instead of the ARN.** For cross-account access, pass the full table ARN as `TableName`. With just the name, the request resolves to a table in your own account, and you get AccessDenied or ResourceNotFound.\\n3. **The resource policy has a mismatch.** Check these:\\n   - The `Principal` is the exact role ARN (or the account root) in 012345678901_2, with no typo in the account ID or role name.\\n   - `Action` includes `dynamodb:GetItem`.\\n   - `Resource` is the table ARN. If you query an index, it also needs `.../index/*`.\\n   - The policy is on the right table in the right Region.\\n4. **The role isn't the identity making the call.** Run `aws sts get-caller-identity` from the failing code path. A different profile, an assumed role chained from the first, or an instance or task role can all be the actual principal. For an assumed-role session, the resource policy should name the role ARN, not the session ARN.\\n\\n## Explicit denies and guardrails\\n\\nAn explicit deny overrides any allow.\\n\\n5. **SCPs** in your organization, such as region or service restrictions, can block the call.\\n6. **RCPs (resource control policies)** or SCPs in the table owner's organization can block external principals.\\n7. **Permissions boundary or session policy** on your role that doesn't include DynamoDB access to that table.\\n8. **VPC endpoint policy.** If the call goes through a DynamoDB gateway endpoint, the endpoint policy must allow the other account's table.\\n9. **Conditions** in either policy that your call doesn't satisfy:\\n   - `aws:PrincipalOrgID`\\n   - `aws:SourceVpce`\\n   - `dynamodb:LeadingKeys`\\n   - `dynamodb:Attributes`\\n\\n## Encryption\\n\\n10. **A customer managed KMS key on the table.** The key policy must allow your role (cross-account), and your role needs the KMS permissions on that key. A table with the AWS-owned key doesn't have this issue.\\n\\n## Fastest way to find the cause\\n\\n- **Read the full error message.** It usually says which layer denied the request, for example \\\"no identity-based policy allows the dynamodb:GetItem action\\\", \\\"no resource-based policy allows...\\\", or \\\"with an explicit deny in a service control policy\\\".\\n- **Use the IAM policy simulator** against your role. It covers the identity side only, so a pass doesn't clear the resource policy or any org-level policy.\\n- **Ask the table owner to check CloudTrail** in 012345678901_1 for the `GetItem` event. It shows the principal that actually arrived and the error detail.\\n\\nIf you paste the exact error text, the resource policy, and the role's policy, I can narrow it down. I can also look at the role's attached policies and SCPs in your account if it's one this agent space can access.\", \"type\": \"text\"}], \"created_at\": null}",
+    "createdAt": "2026-12-09T20:59:45.797000+00:00",
+    "recordType": "message"
+  },
+  {
+    "agentSpaceId": "5adb581d-5c3d-446a-8bc2-44591dcc941c",
+    "executionId": "9a3417ac-a5e7-4bc5-bcb7-0c1d15085c14",
+    "recordId": "586258f9-b680-45bd-8ae6-d129491458b3",
+    "content": "{\"id\": \"d171fbe2-4f86-4624-9c03-17a491cc1424\", \"role\": \"assistant\", \"content\": [{\"type\": \"text\", \"text\": \"The most common cause is that cross-account DynamoDB access needs an allow on both sides. A resource-based policy on the table is necessary but not sufficient. Here are the likely causes, roughly in order of how often they're the problem.\\n\\n## Most likely\\n\\n1. **Your role has no identity-based allow.** The role in 012345678901_2 also needs an IAM policy allowing `dynamodb:GetItem` on the table's full ARN, `arn:aws:dynamodb:<region>:012345678901_1:table/<name>`. A policy that says `Resource: \\\"*\\\"` works. One scoped to a table name or ARN in your own account doesn't.\\n2. **The call uses the table name instead of the ARN.** For cross-account access, pass the full table ARN as `TableName`. With just the name, the request resolves to a table in your own account, and you get AccessDenied or ResourceNotFound.\\n3. **The resource policy has a mismatch.** Check these:\\n   - The `Principal` is the exact role ARN (or the account root) in 012345678901_2, with no typo in the account ID or role name.\\n   - `Action` includes `dynamodb:GetItem`.\\n   - `Resource` is the table ARN. If you query an index, it also needs `.../index/*`.\\n   - The policy is on the right table in the right Region.\\n4. **The role isn't the identity making the call.** Run `aws sts get-caller-identity` from the failing code path. A different profile, an assumed role chained from the first, or an instance or task role can all be the actual principal. For an assumed-role session, the resource policy should name the role ARN, not the session ARN.\\n\\n## Explicit denies and guardrails\\n\\nAn explicit deny overrides any allow.\\n\\n5. **SCPs** in your organization, such as region or service restrictions, can block the call.\\n6. **RCPs (resource control policies)** or SCPs in the table owner's organization can block external principals.\\n7. **Permissions boundary or session policy** on your role that doesn't include DynamoDB access to that table.\\n8. **VPC endpoint policy.** If the call goes through a DynamoDB gateway endpoint, the endpoint policy must allow the other account's table.\\n9. **Conditions** in either policy that your call doesn't satisfy:\\n   - `aws:PrincipalOrgID`\\n   - `aws:SourceVpce`\\n   - `dynamodb:LeadingKeys`\\n   - `dynamodb:Attributes`\\n\\n## Encryption\\n\\n10. **A customer managed KMS key on the table.** The key policy must allow your role (cross-account), and your role needs the KMS permissions on that key. A table with the AWS-owned key doesn't have this issue.\\n\\n## Fastest way to find the cause\\n\\n- **Read the full error message.** It usually says which layer denied the request, for example \\\"no identity-based policy allows the dynamodb:GetItem action\\\", \\\"no resource-based policy allows...\\\", or \\\"with an explicit deny in a service control policy\\\".\\n- **Use the IAM policy simulator** against your role. It covers the identity side only, so a pass doesn't clear the resource policy or any org-level policy.\\n- **Ask the table owner to check CloudTrail** in 012345678901_1 for the `GetItem` event. It shows the principal that actually arrived and the error detail.\\n\\nIf you paste the exact error text, the resource policy, and the role's policy, I can narrow it down. I can also look at the role's attached policies and SCPs in your account if it's one this agent space can access.\"}]}",
+    "createdAt": "2026-12-09T20:59:45.841000+00:00",
+    "recordType": "final_response"
+  }
+]
