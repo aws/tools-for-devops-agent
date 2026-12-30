@@ -16,7 +16,7 @@ description: >
   or EC2 issues unrelated to EBS.
 metadata:
   author: dewavic
-  version: "1.0.0"
+  version: "1.0.1"
   summary: "Troubleshoot Amazon EBS performance, volume modifications, snapshots, encryption, quotas and cost, and review an account's EBS setup with read-only checks."
   aws-devops-agent-skills.agent-types: "CHAT, INCIDENT_RCA"
   aws-devops-agent-skills.aws-services: "Amazon EBS, Amazon EC2, Amazon CloudWatch, AWS CloudTrail, AWS Service Quotas"

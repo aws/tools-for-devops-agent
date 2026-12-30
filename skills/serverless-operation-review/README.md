@@ -124,27 +124,90 @@ Every action is read-only. The skill never calls a mutating API.
 
 | Agent type | Use |
 |---|---|
-| Chat tasks | on-demand review, targeted or account-wide, and posture reports |
+| On-demand | on-demand review, targeted or account-wide, and posture reports |
 
-For a scheduled weekly review, use the [serverless-operation-review custom agent](https://github.com/aws/tools-for-devops-agent/tree/main/custom-agents/serverless-operation-review). A custom agent can use the skill only if you select "All agents" when you upload it.
+For a scheduled weekly review, use the [serverless-operation-review custom agent](https://github.com/aws/tools-for-devops-agent/tree/main/custom-agents/serverless-operation-review). A custom agent can use the skill only if you select **Generic** when you upload it; see Option B below.
 
 ## Uploading to AWS Ops Agent
 
-```bash
-cd skills
-zip -r serverless-operation-review.zip serverless-operation-review/ -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' '*/CHANGELOG.md' '*/evals/*'
-```
+Grant the IAM permissions in [Prerequisites](#prerequisites) first, or add the skill as **Inactive** until it's done. You can add this skill in two ways:
 
-Then in the AWS Console:
+| Option | Agent type | Can you edit it? | Updates |
+|---|---|---|---|
+| A. Skills Catalog (recommended) | **On-demand** (`CHAT`), set by the skill | No | **Sync** on the skill's row |
+| B. Zip upload | You choose at upload; **On-demand** recommended | Yes: files and agent types | Re-upload a new zip |
 
-1. Open your Agent Space in AWS Ops Agent and go to **Skills**.
-2. Upload `serverless-operation-review.zip`.
-3. Select the agent type **Chat tasks**, or **All agents** if the custom agent will use the skill.
-4. Confirm the Agent Space role has the permissions listed above.
+This skill runs operational reviews when you ask for them, so target **On-demand** only. **Generic** would load it for every agent type, incident triage and RCA included, and add context those agents don't need.
+
+The [serverless-operation-review custom agent](https://github.com/aws/tools-for-devops-agent/tree/main/custom-agents/serverless-operation-review) loads only skills that target **Generic**. To run the scheduled review, use Option B and keep **Generic** selected.
+
+### Option A: Add from the Skills Catalog (recommended)
+
+You don't need a GitHub account or a zip file. The catalog copy keeps the published name, description, files, and agent type.
+
+1. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+2. Next to **Add skill**, choose **Browse catalog**.
+3. In **Find skills**, enter `serverless-operation-review`, or filter by AWS service **AWS Lambda**.
+4. Choose **Details** and check that the agent type is **On-demand**.
+5. Optional: to add the skill without activating it, choose the dropdown arrow next to **Add to agent space** and set **Status** to **Inactive**.
+6. Choose **Add to agent space**. When the button shows **Installed**, choose **View in Skills**.
+
+Catalog skills don't update automatically. To get a newer version, choose **Sync** on the skill's row. Your operator role needs the `AIDevOpsOperatorAppAccessPolicy` AWS managed policy, or the catalog and asset actions listed in [Skills Catalog](https://docs.aws.amazon.com/devopsagent/latest/userguide/devops-agent-skills-skills-catalog.html).
+
+### Option B: Upload as a zip file (customizable)
+
+Use this option to change the skill, for example to change the alarm thresholds in `references/cloudwatch-alarm-reference.md`, or to choose different agent types.
+
+1. Clone the repository, make your changes under `skills/serverless-operation-review/`, and build the zip from `skills/`. Delete any old archive first so removed files don't linger in it:
+
+   ```bash
+   git clone https://github.com/aws/tools-for-devops-agent.git
+   cd tools-for-devops-agent/skills
+   rm -f serverless-operation-review.zip
+   zip -r serverless-operation-review.zip serverless-operation-review/ \
+     -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' \
+        '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' \
+     -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' \
+        '*/CHANGELOG.md' '*/evals/*'
+   unzip -l serverless-operation-review.zip | tail -1   # expect 15 files
+   ```
+
+2. Check that the zip has this structure:
+
+   ```text
+   serverless-operation-review.zip
+   └── serverless-operation-review/
+       ├── SKILL.md                          # required: frontmatter with name and description
+       └── references/
+           ├── api-quirks.md
+           ├── budget-and-cost-tables.md
+           ├── checks-apigateway.md
+           ├── checks-dynamodb.md
+           ├── checks-event-sources.md
+           ├── checks-lambda.md
+           ├── checks-stepfunctions.md
+           ├── cloudwatch-alarm-reference.md
+           ├── collection-reference.md
+           ├── delegation-and-output-shape.md
+           ├── lambda-runtime-deprecations.md
+           ├── lambda-troubleshooting-runbooks.md
+           ├── metrics-and-logs.md
+           └── report-template.md
+   ```
+
+   The zip leaves out `evals/`, `.skilleval.yaml`, `CHANGELOG.md`, and `README.md`.
+
+3. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+4. Choose **Add skill**, and then choose **Upload skill**.
+5. Drag and drop `serverless-operation-review.zip`, or browse to it.
+6. For **Agent Type**, clear **Generic** and select **On-demand**.
+7. Review the validation results, and then choose **Upload**.
+
+If you also added the catalog copy, delete one of them. Agents might use only one of two skills that share a name. For more information, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#uploading-a-skill).
 
 ## How to Use This Skill
 
-### Chat tasks
+### On-demand
 
 ```
 "Run a serverless operational review for us-east-1"

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] - 2026-12-30
+
+### Changed
+
+- README: rewrote "Uploading to AWS Ops Agent": Option A (recommended) adds the skill from the Skills Catalog; Option B uploads a zip for customization, with the zip command and expected structure (9 files). Agent types: **On-demand** (`CHAT`), **Incident RCA** (`INCIDENT_RCA`), the names the web app shows, instead of `Chat tasks` and `All agents`. Removed the `devops-agent skills upload-skill` CLI command.
+
 ## [1.0.0] - 2026-11-03
 
 ### Fixed

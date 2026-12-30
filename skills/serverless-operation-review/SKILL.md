@@ -2,7 +2,7 @@
 name: serverless-operation-review
 description: Operational review and troubleshooting for AWS serverless workloads (Lambda, API Gateway, Step Functions, DynamoDB, and event sources SQS, SNS, EventBridge, Scheduler, DynamoDB Streams, Kinesis) against the Well-Architected Serverless Applications Lens. Use when the user asks to review, audit or health-check serverless functions or applications, or asks why one Lambda function is timing out, erroring, throttled or failing on VPC calls; load it before the built-in log and metric skills. Also covers concurrency, memory sizing, missing dead-letter queues, events dropped silently, poison-pill records, growing IteratorAge, duplicate SQS processing, deprecated runtimes, unauthenticated function URLs, and serverless cost and log-retention waste. Triggers 'serverless review', 'how healthy is my serverless workload', 'review my Lambda functions', 'why does my Lambda keep timing out', 'serverless ORR'. Load this skill before choosing subagent skills, and list it in preloaded_skills of every collection subagent.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   author: "ankitsri-aws, awslokesh"
   summary: "Reviews AWS serverless workloads — Lambda, API Gateway, Step Functions, DynamoDB and Lambda event sources — against the Well-Architected Serverless Applications Lens."
   aws-devops-agent-skills.agent-types: "CHAT"

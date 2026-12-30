@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 - 2026-12-30
+
+- README: rewrote "Uploading to AWS Ops Agent": Option A (recommended) adds the skill from the Skills Catalog; Option B uploads a zip for customization, with the zip command and expected structure (32 files). Agent types: **On-demand** (`CHAT`), **Incident Triage** (`INCIDENT_TRIAGE`), **Incident RCA** (`INCIDENT_RCA`), **Incident Mitigation** (`INCIDENT_MITIGATION`), **Evaluation** (`PREVENTION`), **Code Change Risk Analysis** (`RELEASE_READINESS_REVIEW`), the names the web app shows, instead of `Chat tasks` and `All agents`. Removed the Import from GitHub and Asset API options.
+
 ## 1.0.3
 
 - Four further tier corrections, from auditing the 120 `mutating-reversible` runbooks whose effect step analysis could not fully see, against each runbook's AWS documentation:

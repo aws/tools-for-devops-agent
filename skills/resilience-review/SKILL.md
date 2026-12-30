@@ -16,7 +16,7 @@ description: Use this skill when someone wants to know how their workload would
   failover.
 metadata:
   author: jonasmcferreira
-  version: "1.0.0"
+  version: "1.0.1"
   summary: "Checks one workload layer by layer: where it stands for each failure scenario, the RPO/RTO questions, the cheapest strategy, a roadmap and first tests. Can pre-fill a scoping sheet."
   aws-devops-agent-skills.agent-types: "CHAT"
   aws-devops-agent-skills.aws-services: "AWS Backup, Amazon RDS, Amazon EC2, Amazon ECS, Amazon EKS, Amazon S3, Amazon Route 53"

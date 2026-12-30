@@ -95,22 +95,74 @@ checked.
 
 ## Agent types
 
-- **Chat tasks** (`CHAT`): conversational questions about DR for a workload.
-
-If your Agent Space shows different agent type names, choose **All agents**.
+- **On-demand** (`CHAT`): conversational questions about DR for a workload.
 
 ## Uploading to AWS Ops Agent
 
-- **Import from GitHub:** in the Operator Web App, open **Knowledge**, then **Skills**,
-  choose **Add skill**, then **Import from repository**, and point to the skill directory.
-- **Upload a zip:** from the `skills/` directory, run the command below, then use
-  **Upload skill**:
+Grant the IAM permissions in [Prerequisites](#prerequisites) first, or add the skill as **Inactive** until it's done. You can add this skill in two ways:
 
-  ```bash
-  zip -r resilience-review.zip resilience-review/ -i '*.md' -x '*/README.md' '*/CHANGELOG.md' '*/evals/*'
-  ```
-- **Asset API:** `aws devops-agent create-asset` with `--asset-type skill`, then
-  `create-asset-file` for each file under `references/` and `assets/`.
+| Option | Agent type | Can you edit it? | Updates |
+|---|---|---|---|
+| A. Skills Catalog (recommended) | **On-demand** (`CHAT`), set by the skill | No | **Sync** on the skill's row |
+| B. Zip upload | You choose at upload; **On-demand** recommended | Yes: files and agent types | Re-upload a new zip |
+
+This skill answers disaster recovery questions for a workload when you ask, so target **On-demand** only. **Generic** would load it for every agent type, incident triage and RCA included, and add context those agents don't need.
+
+### Option A: Add from the Skills Catalog (recommended)
+
+You don't need a GitHub account or a zip file. The catalog copy keeps the published name, description, files, and agent type.
+
+1. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+2. Next to **Add skill**, choose **Browse catalog**.
+3. In **Find skills**, enter `resilience-review`, or filter by AWS service **AWS Backup**.
+4. Choose **Details** and check that the agent type is **On-demand**.
+5. Optional: to add the skill without activating it, choose the dropdown arrow next to **Add to agent space** and set **Status** to **Inactive**.
+6. Choose **Add to agent space**. When the button shows **Installed**, choose **View in Skills**.
+
+Catalog skills don't update automatically. To get a newer version, choose **Sync** on the skill's row. Your operator role needs the `AIDevOpsOperatorAppAccessPolicy` AWS managed policy, or the catalog and asset actions listed in [Skills Catalog](https://docs.aws.amazon.com/devopsagent/latest/userguide/devops-agent-skills-skills-catalog.html).
+
+### Option B: Upload as a zip file (customizable)
+
+Use this option to change the skill, for example to add your own checks to `references/checks-by-layer.md`, or to choose different agent types.
+
+1. Clone the repository, make your changes under `skills/resilience-review/`, and build the zip from `skills/`. Delete any old archive first so removed files don't linger in it:
+
+   ```bash
+   git clone https://github.com/aws/tools-for-devops-agent.git
+   cd tools-for-devops-agent/skills
+   rm -f resilience-review.zip
+   zip -r resilience-review.zip resilience-review/ \
+     -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' \
+        '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' \
+     -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' \
+        '*/CHANGELOG.md' '*/evals/*'
+   unzip -l resilience-review.zip | tail -1   # expect 6 files
+   ```
+
+2. Check that the zip has this structure:
+
+   ```text
+   resilience-review.zip
+   └── resilience-review/
+       ├── SKILL.md                          # required: frontmatter with name and description
+       ├── assets/
+       │   └── report-format.md
+       └── references/
+           ├── checks-by-layer.md
+           ├── dr-strategies.md
+           ├── scoping-sheet.md
+           └── testing.md
+   ```
+
+   The zip leaves out `evals/`, `.skilleval.yaml`, `CHANGELOG.md`, and `README.md`.
+
+3. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+4. Choose **Add skill**, and then choose **Upload skill**.
+5. Drag and drop `resilience-review.zip`, or browse to it.
+6. For **Agent Type**, clear **Generic** and select **On-demand**.
+7. Review the validation results, and then choose **Upload**.
+
+If you also added the catalog copy, delete one of them. Agents might use only one of two skills that share a name. For more information, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#uploading-a-skill).
 
 ## How to use this skill
 

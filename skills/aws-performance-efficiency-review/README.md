@@ -34,10 +34,10 @@ The skill only reads. It does not change resources, run code, or connect to data
 
 ## Agent types
 
-- **Chat tasks:** performance reviews, right-sizing questions, "will this scale for the peak".
+- **On-demand:** performance reviews, right-sizing questions, "will this scale for the peak".
 - **Incident RCA:** investigations where the symptom is latency, timeouts, throttling, backlog or saturation.
 
-Select **All agents** at upload if a custom agent should also load this skill.
+Select **Generic** at upload (Option B) if a custom agent should also load this skill.
 
 ## Prerequisites
 
@@ -72,23 +72,74 @@ The review is most complete with CloudWatch Application Signals or AWS X-Ray on 
 
 ## Uploading to AWS Ops Agent
 
-> Reference: [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#uploading-a-skill)
+Grant the IAM permissions in [Prerequisites](#prerequisites) first, or add the skill as **Inactive** until it's done. You can add this skill in two ways:
 
-Package from inside the skill directory so `SKILL.md` sits at the archive root, excluding development-only files:
+| Option | Agent type | Can you edit it? | Updates |
+|---|---|---|---|
+| A. Skills Catalog (recommended) | **On-demand** (`CHAT`) and **Incident RCA** (`INCIDENT_RCA`), set by the skill | No | **Sync** on the skill's row |
+| B. Zip upload | You choose at upload; **On-demand** and **Incident RCA** recommended | Yes: files and agent types | Re-upload a new zip |
 
-```bash
-cd skills/aws-performance-efficiency-review
-zip -r ../aws-performance-efficiency-review.zip . -x 'README.md' 'CHANGELOG.md' 'evals/*'
-```
+This skill runs performance reviews on demand and explains latency, throttling, and saturation during root cause analysis, so target **On-demand** and **Incident RCA**. **Generic** would load it for every agent type, triage and mitigation included, and add context those agents don't need.
 
-Then in the Agent Space Operator Web App:
+A custom agent loads only skills that target **Generic**. To let one use this skill, use Option B and keep **Generic** selected.
 
-1. Open **Skills**, then **Add skill**, then **Upload skill**.
-2. Drop `aws-performance-efficiency-review.zip`.
-3. Select agent types **Chat tasks** and **Incident RCA** (or **All agents**).
-4. Review the validation result, then **Upload**.
+### Option A: Add from the Skills Catalog (recommended)
 
-Or with the DevOps Agent CLI: `devops-agent skills upload-skill --skill-dir skills/aws-performance-efficiency-review --agent-space-id <id> --agent-types "CHAT,INCIDENT_RCA"`.
+You don't need a GitHub account or a zip file. The catalog copy keeps the published name, description, files, and agent types.
+
+1. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+2. Next to **Add skill**, choose **Browse catalog**.
+3. In **Find skills**, enter `aws-performance-efficiency-review`, or filter by AWS service **Amazon CloudWatch**.
+4. Choose **Details** and check that the agent types listed are **On-demand** and **Incident RCA**.
+5. Optional: to add the skill without activating it, choose the dropdown arrow next to **Add to agent space** and set **Status** to **Inactive**.
+6. Choose **Add to agent space**. When the button shows **Installed**, choose **View in Skills**.
+
+Catalog skills don't update automatically. To get a newer version, choose **Sync** on the skill's row. Your operator role needs the `AIDevOpsOperatorAppAccessPolicy` AWS managed policy, or the catalog and asset actions listed in [Skills Catalog](https://docs.aws.amazon.com/devopsagent/latest/userguide/devops-agent-skills-skills-catalog.html).
+
+### Option B: Upload as a zip file (customizable)
+
+Use this option to change the skill, for example to change the diagnosis thresholds in `references/diagnosis-rules.md`, or to choose different agent types.
+
+1. Clone the repository, make your changes under `skills/aws-performance-efficiency-review/`, and build the zip from `skills/`. Delete any old archive first so removed files don't linger in it:
+
+   ```bash
+   git clone https://github.com/aws/tools-for-devops-agent.git
+   cd tools-for-devops-agent/skills
+   rm -f aws-performance-efficiency-review.zip
+   zip -r aws-performance-efficiency-review.zip aws-performance-efficiency-review/ \
+     -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' \
+        '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' \
+     -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' \
+        '*/CHANGELOG.md' '*/evals/*'
+   unzip -l aws-performance-efficiency-review.zip | tail -1   # expect 9 files
+   ```
+
+2. Check that the zip has this structure:
+
+   ```text
+   aws-performance-efficiency-review.zip
+   └── aws-performance-efficiency-review/
+       ├── SKILL.md                          # required: frontmatter with name and description
+       └── references/
+           ├── bottleneck-patterns.md
+           ├── diagnosis-rules.md
+           ├── hidden-limits.md
+           ├── logs-and-statistics.md
+           ├── metrics-by-service.md
+           ├── report-and-delegation.md
+           ├── telemetry-sources.md
+           └── well-architected-mapping.md
+   ```
+
+   The zip leaves out `evals/`, `.skilleval.yaml`, `CHANGELOG.md`, and `README.md`.
+
+3. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+4. Choose **Add skill**, and then choose **Upload skill**.
+5. Drag and drop `aws-performance-efficiency-review.zip`, or browse to it.
+6. For **Agent Type**, clear **Generic** and select **On-demand** and **Incident RCA**.
+7. Review the validation results, and then choose **Upload**.
+
+If you also added the catalog copy, delete one of them. Agents might use only one of two skills that share a name. For more information, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#uploading-a-skill).
 
 ## Example prompts
 

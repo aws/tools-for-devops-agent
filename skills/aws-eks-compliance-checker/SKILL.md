@@ -16,7 +16,7 @@ description: >
   eks-upgrade-readiness), or a health snapshot (use aws-eks-healthdashboard).
 metadata:
   author: xavier-svj
-  version: "1.0.0"
+  version: "1.0.1"
   summary: "Read-only CIS Amazon EKS Benchmark v1.8.0 assessment with control-level evidence, mapped to NIST 800-53, PCI DSS, SOC 2, and HIPAA."
   aws-devops-agent-skills.agent-types: "CHAT"
   aws-devops-agent-skills.aws-services: "Amazon EKS"

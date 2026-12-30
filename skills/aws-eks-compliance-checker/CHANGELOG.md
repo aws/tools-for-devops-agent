@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 - 2026-12-30
+
+- README: rewrote "Uploading to AWS Ops Agent": Option A (recommended) adds the skill from the Skills Catalog; Option B uploads a zip for customization, with the zip command and expected structure (6 files). Agent types: **On-demand** (`CHAT`), the names the web app shows, instead of `Chat tasks` and `All agents`. Removed the Import from GitHub and Asset API options.
+
 ## 1.0.0
 
 - Initial version. Grades the CIS Amazon EKS Benchmark v1.8.0 (control IDs, titles, and types per the kube-bench `eks-1.8.0` profile) from read-only Kubernetes and AWS evidence, adds nine supplementary AWS checks (three aligned with Security Hub EKS.2, EKS.8, and EKS.9), and maps results to NIST SP 800-53 Rev. 5, PCI DSS v4.0.1, SOC 2, and HIPAA.

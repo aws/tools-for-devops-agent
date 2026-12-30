@@ -105,36 +105,80 @@ If a call is denied, the skill names the API under Gaps and says which conclusio
 
 This skill is used by the following agent types:
 
-- **Chat tasks (`CHAT`)**: conversational troubleshooting and Review mode
+- **On-demand (`CHAT`)**: conversational troubleshooting and Review mode
 - **Incident RCA (`INCIDENT_RCA`)**: root cause analysis for Amazon EBS alarms and incidents
 
-## Uploading to AWS DevOps Agent
+## Uploading to AWS Ops Agent
 
-The agent needs only `SKILL.md` and `references/`. When you upload or import the skill yourself, include only those.
+Grant the IAM permissions in [Prerequisites](#prerequisites) first, or add the skill as **Inactive** until it's done. You can add this skill in two ways:
 
-**Option A: Upload as a zip file**
+| Option | Agent type | Can you edit it? | Updates |
+|---|---|---|---|
+| A. Skills Catalog (recommended) | **On-demand** (`CHAT`) and **Incident RCA** (`INCIDENT_RCA`), set by the skill | No | **Sync** on the skill's row |
+| B. Zip upload | You choose at upload; **On-demand** and **Incident RCA** recommended | Yes: files and agent types | Re-upload a new zip |
 
-1. From the folder that contains `storage-ebs-operations/`, zip the directory (only including allowed extensions):
+This skill troubleshoots and reviews Amazon EBS on demand and explains EBS alarms during root cause analysis, so target **On-demand** and **Incident RCA**. **Generic** would load it for every agent type, triage and mitigation included, and add context those agents don't need.
+
+### Option A: Add from the Skills Catalog (recommended)
+
+You don't need a GitHub account or a zip file. The catalog copy keeps the published name, description, files, and agent types.
+
+1. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+2. Next to **Add skill**, choose **Browse catalog**.
+3. In **Find skills**, enter `storage-ebs-operations`, or filter by AWS service **Amazon EBS**.
+4. Choose **Details** and check that the agent types listed are **On-demand** and **Incident RCA**.
+5. Optional: to add the skill without activating it, choose the dropdown arrow next to **Add to agent space** and set **Status** to **Inactive**.
+6. Choose **Add to agent space**. When the button shows **Installed**, choose **View in Skills**.
+
+Catalog skills don't update automatically. To get a newer version, choose **Sync** on the skill's row. Your operator role needs the `AIDevOpsOperatorAppAccessPolicy` AWS managed policy, or the catalog and asset actions listed in [Skills Catalog](https://docs.aws.amazon.com/devopsagent/latest/userguide/devops-agent-skills-skills-catalog.html).
+
+### Option B: Upload as a zip file (customizable)
+
+Use this option to change the skill, for example to change the thresholds in `references/metrics-thresholds.md`, or to choose different agent types.
+
+1. Clone the repository, make your changes under `skills/storage-ebs-operations/`, and build the zip from `skills/`. Delete any old archive first so removed files don't linger in it:
+
    ```bash
-   zip -r -X storage-ebs-operations.zip storage-ebs-operations/ -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' '*/CHANGELOG.md' '*/evals/*' '*/.DS_Store'
+   git clone https://github.com/aws/tools-for-devops-agent.git
+   cd tools-for-devops-agent/skills
+   rm -f storage-ebs-operations.zip
+   zip -r storage-ebs-operations.zip storage-ebs-operations/ \
+     -i '*.md' '*.txt' '*.json' '*.yaml' '*.yml' '*.xml' '*.csv' '*.tsv' '*.html' '*.htm' \
+        '*.png' '*.jpg' '*.jpeg' '*.gif' '*.svg' '*.webp' '*.pdf' \
+     -x '*/.claude/*' '*/scripts/*' '*/README.md' '*/.skilleval.yaml' '*/.skilleval.yml' \
+        '*/CHANGELOG.md' '*/evals/*'
+   unzip -l storage-ebs-operations.zip | tail -1   # expect 12 files
    ```
-2. In the AWS DevOps Agent Operator Web App, choose **Knowledge**, then the **Skills** tab.
-3. Choose **Add skill**, then **Upload skill**.
-4. Drag and drop `storage-ebs-operations.zip` (max 6 MB).
-5. Select the agent types: **Chat tasks** and **Incident RCA**.
-6. Choose **Upload** and confirm the status is **Active**.
 
-**Option B: Import from a repository**
+2. Check that the zip has this structure:
 
-If your Agent Space has a repository connection, choose **Add skill**, then **Import from repository**. Import or zip only `SKILL.md` and `references/`. Pointing the import at the whole `storage-ebs-operations` directory pulls in every file in it, including `evals/`.
+   ```text
+   storage-ebs-operations.zip
+   └── storage-ebs-operations/
+       ├── SKILL.md                          # required: frontmatter with name and description
+       └── references/
+           ├── data-collection.md
+           ├── ebs-best-practices.md
+           ├── finding-logic.md
+           ├── metrics-thresholds.md
+           ├── review-operational.md
+           ├── review-report-format.md
+           ├── troubleshoot-billing.md
+           ├── troubleshoot-encryption.md
+           ├── troubleshoot-performance.md
+           ├── troubleshoot-snapshots.md
+           └── troubleshoot-volume-modification.md
+   ```
 
-**Option C: Upload via the Asset API**
+   The zip leaves out `evals/`, `.skilleval.yaml`, `CHANGELOG.md`, and `README.md`.
 
-Use the AWS DevOps Agent Asset API to manage the skill programmatically, for example from a CI/CD pipeline. Assign the skill to the `CHAT` and `INCIDENT_RCA` agent types. See [Managing a skill end-to-end](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-managing-assets.html).
+3. In the AWS Ops Agent web app, open the **Knowledge** page and choose the **Skills** tab.
+4. Choose **Add skill**, and then choose **Upload skill**.
+5. Drag and drop `storage-ebs-operations.zip`, or browse to it.
+6. For **Agent Type**, clear **Generic** and select **On-demand** and **Incident RCA**.
+7. Review the validation results, and then choose **Upload**.
 
-The single-file **Create skill** form in the Operator Web App holds only `SKILL.md`, so the `references/` files would not be available to the agent. Use one of the options above.
-
-For more details, see [AWS DevOps Agent skills](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html) in the AWS DevOps Agent User Guide.
+If you also added the catalog copy, delete one of them. Agents might use only one of two skills that share a name. For more information, see [Uploading a skill](https://docs.aws.amazon.com/devopsagent/latest/userguide/about-aws-devops-agent-devops-agent-skills.html#uploading-a-skill).
 
 ## How to Use This Skill
 
@@ -197,7 +241,7 @@ storage-ebs-operations/
 
 ## Version and Change Log
 
-Version 1.0.0. See the CHANGELOG.md file in this skill directory.
+Version 1.0.1. See the CHANGELOG.md file in this skill directory.
 
 ## Disclaimer
 

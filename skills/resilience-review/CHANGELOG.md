@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 - 2026-12-30
+
+- README: rewrote "Uploading to AWS Ops Agent": Option A (recommended) adds the skill from the Skills Catalog; Option B uploads a zip for customization, with the zip command and expected structure (6 files). Agent types: **On-demand** (`CHAT`), the names the web app shows, instead of `Chat tasks` and `All agents`. Removed the Import from GitHub and Asset API options.
+
 ## 1.0.0
 
 - Initial version.
