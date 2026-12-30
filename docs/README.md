@@ -105,6 +105,10 @@ To add a post, add an entry to `blogs/posts.json`:
 
 The build fails if an entry has a missing field, a tag that is not in `blogs/tags.json`, a URL that does not start with `https://`, a duplicate URL or a bad date. It also fails on a date that is not canonical `YYYY-MM-DD`, such as `20260131`, which would otherwise sort above every real date; a URL carrying credentials, such as `https://user:secret@example.com/`; an empty `source`; an author name that is only whitespace; the same tag listed twice; and a `duration` that is not `M:SS` or `H:MM:SS`.
 
+It fails on the limits above as well: a `description` of more than 25 words or of more than one sentence; more than five tags; a `duration` on a `written` entry; and an `official` value the host contradicts, which is `aws.amazon.com` with `false` or `builder.aws.com` with `true`. A host the hook does not list leaves `official` to the author, since a YouTube URL does not say who owns the channel. The build also fails on a key that is none of those listed above, because the hook ignores a key it does not know: an entry spelling `duratoin` would otherwise publish with no duration and a green build.
+
+A sentence ends where a `.`, `!` or `?` is followed by a space and another word, so a decimal such as `3.5` and a host name such as `health.aws.amazon.com` end none. An abbreviation followed by more words, such as "U.S. agencies", reads as a second sentence; rewrite the description rather than treating it as an exception.
+
 `tests/test_blogs_catalog.py` tests each of these checks, and also fails if a tag in `blogs/tags.json` is not used by any post, if a page named in the hook's `PAGES` does not exist or lacks the marker, or if a page starts on a date window the filter script does not offer.
 
 ## Add a hand-written page
