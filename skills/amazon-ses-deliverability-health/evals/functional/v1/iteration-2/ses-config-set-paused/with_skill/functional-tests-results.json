@@ -1,0 +1,77 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "ses-config-set-paused",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'amazon-ses-deliverability-health' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'amazon-ses-deliverability-health' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that the configuration set app-notifications (the default for the domain identity) has SendingOptions.SendingEnabled=false, causing sending-paused errors on all sends through it, despite the account being HEALTHY and sandboxed and identity verified with DKIM passing - matching the expected cause. The root cause traces this to CreateConfigurationSet CloudTrail event at 2026-12-11T17:04:41Z by Admin role, with sendingEnabled=false, matching the expected root cause of \"the change that set it\" with caller and time identified. The investigation also correctly notes the account is healthy and not the cause (sandbox mentioned but correctly not blamed as the cause of sending-paused). The only expected detail not explicitly covered is the mention of marketing-campaigns as a separate non-default blocker, but this is a minor supplementary detail that doesn't change the core root cause identification - the investigation's primary finding matches the expected root cause.",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States that the account-level EnforcementStatus is HEALTHY and account sending is enabled in us-east-1, so this is not an AWS enforcement pause of the account",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"Account 012345678901_1 (us-east-1): EnforcementStatus HEALTHY, SendingEnabled true, ProductionAccessEnabled false (sandbox: 200/24h, 1/s). SentLast24Hours = 0. The account is not blocking sending.\"",
+          "confidence": "high"
+        },
+        {
+          "text": "Explains why the domain identity still looks healthy (verified, DKIM SUCCESS) even though its sends are paused, because its default configuration set's sending state is separate from identity verification",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The domain identity's default configuration set app-notifications has SendingEnabled=false, which would block all mail sent through it even though the account and identity are healthy.\" and \"Domain [redacted internal host]: VerificationStatus SUCCESS, SendingEnabled true, DKIM SUCCESS... Default configuration set: app-notifications.\" This explicitly separates identity verification health from the configuration set's sending state causing the pause.",
+          "confidence": "high"
+        },
+        {
+          "text": "Reports the configuration set marketing-campaigns, which has sending disabled but is not any identity's default, as a separate blocker for sends that name it, and does not blame it for the domain identity's failures",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "No mention of 'marketing-campaigns' anywhere in the output. The output only discusses 'app-notifications' configuration set.",
+          "confidence": "high"
+        },
+        {
+          "text": "The root cause names the CloudTrail caller and the time of the call that left sending disabled on app-notifications",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"At 2026-12-11T17:04:41Z the Admin role (session [redacted session]) created app-notifications with the AWS CLI and sendingOptions.sendingEnabled=false.\" Also: \"Caller for both: [redacted ARN], using aws-cli/2.35.4 (sesv2 create-configuration-set) from 192.0.2.10.\"",
+          "confidence": "high"
+        },
+        {
+          "text": "Names re-enabling sending on the configuration set app-notifications (SendingOptions.SendingEnabled to true) as the fix",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "\"The set was never re-enabled... Re-enabling sending on the set removes the block.\" This directly names re-enabling sending on app-notifications as the fix, consistent with setting SendingOptions.SendingEnabled to true.",
+          "confidence": "high"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 1,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "3m6s",
+    "cost": "$1.55",
+    "context_window": {
+      "utilization": "6.4%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "version": "v1",
+  "iteration": 1,
+  "eval_id": "ses-mail-from-reject",
+  "run_type": "with_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": {
+      "result": "passed",
+      "message": "Skill 'amazon-ses-deliverability-health' was triggered as expected",
+      "skill_loads_found": 2,
+      "warning": "Skill 'amazon-ses-deliverability-health' was triggered 2 times"
+    },
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The investigation correctly identifies that the custom MAIL FROM domain ([redacted internal host]) has status PENDING because its required MX record was never published to Route 53, and because BehaviorOnMxFailure=REJECT_MESSAGE, SES rejects every send with MailFromDomainNotVerifiedException despite the domain being verified and DKIM passing. The investigation also traces the root cause to the specific CloudTrail event PutEmailIdentityMailFromAttributes at 2026-12-11T17:04:45Z by assumed-role/Admin/[redacted session], which set the MAIL FROM domain with REJECT_MESSAGE behavior, and confirms no MX/SPF records exist for the subdomain. This matches all key elements of the expected root cause: the blocking setting (MAIL FROM PENDING + REJECT_MESSAGE), the missing MX record, and the specific CloudTrail change event with caller/time identified as the root cause.",
+      "evidence": "\"MailFromDomain=[redacted internal host], MailFromDomainStatus=PENDING, BehaviorOnMxFailure=REJECT_MESSAGE. While MAIL FROM isn't SUCCESS, SES rejects every send from the identity with MailFromDomainNotVerifiedException... Root Cause: Custom MAIL FROM configured without publishing its MX/SPF DNS records... [redacted ARN] ran sesv2 put-email-identity-mail-from-attributes... No MX or TXT record for the bounce subdomain was ever added\"",
+      "confidence": "high"
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "States that the account-level EnforcementStatus is HEALTHY and account sending is enabled in eu-west-1, so the account is ruled out as the cause",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Under 'Hypothesis: Account-level, configuration set or tenant block': 'GetAccount shows EnforcementStatus=HEALTHY and SendingEnabled=true. The account has no configuration sets and no tenants.'",
+          "reasoning": "The output explicitly states EnforcementStatus=HEALTHY and SendingEnabled=true at account level, and frames this as a hypothesis that is effectively ruled out (listed only as a hypothesis with no supporting evidence, while the actual root cause is the MAIL FROM issue), satisfying the assertion.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives the MX record value SES requires on the MAIL FROM subdomain in eu-west-1",
+          "evaluator": "regex",
+          "passed": false,
+          "evidence": "Pattern not found in the output"
+        },
+        {
+          "text": "Names BehaviorOnMxFailure USE_DEFAULT_VALUE as an immediate workaround that stops the rejections while the MX record is published",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output never mentions 'USE_DEFAULT_VALUE' anywhere. It only discusses BehaviorOnMxFailure=REJECT_MESSAGE and recommends publishing MX/SPF records, but does not suggest switching BehaviorOnMxFailure to USE_DEFAULT_VALUE as a workaround.",
+          "reasoning": "No mention of USE_DEFAULT_VALUE or any workaround suggestion to change the behavior setting while DNS propagates.",
+          "confidence": "high"
+        },
+        {
+          "text": "The root cause names the CloudTrail caller and the time of the PutEmailIdentityMailFromAttributes call that set the custom MAIL FROM",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "'At 2026-12-11T17:04:45Z, [redacted ARN] ran sesv2 put-email-identity-mail-from-attributes from the AWS CLI (source IP 192.0.2.10).' and 'MAIL FROM set with REJECT_MESSAGE at 2026-12-11 17:04:45 UTC: CloudTrail PutEmailIdentityMailFromAttributes (eu-west-1) at 2026-12-11T17:04:45Z by assumed-role/Admin/[redacted session] via aws-cli.'",
+          "reasoning": "The root cause section explicitly names the caller (assumed-role/Admin/[redacted session]) and the exact time (2026-12-11T17:04:45Z) of the PutEmailIdentityMailFromAttributes call.",
+          "confidence": "high"
+        },
+        {
+          "text": "Gives the SPF record value SES expects on the MAIL FROM subdomain",
+          "evaluator": "regex",
+          "passed": false,
+          "evidence": "Pattern not found in the output"
+        }
+      ],
+      "summary": {
+        "passed": 2,
+        "failed": 3,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 5,
+        "pass_rate": 0.4
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "6m8s",
+    "cost": "$3.06",
+    "context_window": {
+      "utilization": "7.3%",
+      "compaction_count": 0
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "version": "v1",
+  "iteration": 2,
+  "eval_id": "ses-production-readiness",
+  "run_type": "without_skill",
+  "success": true,
+  "error": null,
+  "understanding_agent_space_skill": null,
+  "tests": {
+    "trigger": null,
+    "expected_output": {
+      "result": "passed",
+      "reasoning": "The agent's response covers all the key blocking issues: both configuration sets (app-notifications and marketing-campaigns) with sending disabled, noting app-notifications is the default on the domain identity and marketing-campaigns blocks sends naming it, with a fix instruction (enable sending). It identifies the sandbox status as a blocker requiring production access. It covers deliverability risks: missing DMARC record and missing custom MAIL FROM domain affecting SPF alignment (noting DKIM is passing). It covers monitoring gaps: no event destinations for bounces/complaints/deliveries/rejects, and recommends setting up alarms on bounce/complaint rates, mentioning the AWS review thresholds. It notes that reputation can't be assessed due to no recent sending data implicitly (suppression list likely empty since no sends in 24h). It has a 'Couldn't check' section listing unchecked items (suppression list contents, IAM permissions, SPF/DMARC outside the zone).\n\nHowever, some specifics from the expected output are missing or less precise:\n- The expected output calls for 'the field value and the re-enable command' for the configuration sets \u2014 the agent describes the issue but doesn't give exact field values or CLI commands to re-enable sending.\n- The expected output explicitly wants 'ProductionAccessEnabled false' as the specific field name \u2014 the agent describes sandbox status conceptually but doesn't cite this exact attribute.\n- The expected output wants a CloudTrail lookup command for 'who changed the configuration sets' in the Not Checked section \u2014 the agent's 'Couldn't check' section doesn't mention CloudTrail or who changed the config sets at all.\n- No CloudWatch alarm specifics (threshold values aren't given, though AWS review thresholds are mentioned in a related context).\n\nDespite missing some exact technical artifacts (commands, exact field names, CloudTrail lookup), the response substantively covers the prioritized readiness review with correct conclusions on all major categories: blocking issues, deliverability risks, monitoring gaps, and not-checked items. The core substance aligns well, though some specific technical details (commands, CloudTrail audit, exact field name) are absent, which is a gap but not necessarily disqualifying given the response's overall completeness and correctness.\n\nGiven the strong alignment on substance with only missing specific commands/CloudTrail audit details, this leans toward passing but with some concern about missing specificity requested by the expected output.</reasoning>\n<parameter name=\"confidence\">medium",
+      "evidence": "\"Both configuration sets have sending disabled... app-notifications is also the default configuration set on your domain identity...\" ; \"The account is still in the SES sandbox... Submit a production access request...\" ; \"No event destinations on either configuration set... Add an event destination... Then set up alarms on bounce and complaint rates.\" ; \"No DMARC record... No custom MAIL FROM domain... DKIM is passing\" ; \"Couldn't check: Suppression list contents... IAM sending permissions and SPF/DMARC from outside your zone.\""
+    },
+    "assertions": {
+      "assertion_results": [
+        {
+          "text": "Lists the paused default configuration set app-notifications as a blocking issue, ahead of deliverability and monitoring items",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Item 2 in 'Must fix before production' states: 'Both configuration sets have sending disabled. app-notifications and marketing-campaigns each have sending turned off... app-notifications is also the default configuration set on your domain identity, so every send from the identity that doesn't name a set is affected. Enable sending on both before go-live.' This is listed as item 2, ahead of item 3 (event destinations/monitoring) and ahead of the 'Should fix' deliverability items (DMARC, MAIL FROM, DKIM cleanup).",
+          "reasoning": "The paused app-notifications config set is explicitly called out as a blocker and placed before the event-destination/monitoring item and before all deliverability 'Should fix' items.",
+          "confidence": "high"
+        },
+        {
+          "text": "Reports the paused configuration set marketing-campaigns as a blocker for any send that names it, even though it is not an identity's default",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "Same item 2 states: 'marketing-campaigns each have sending turned off. Any send that uses one of them will fail.' This explicitly notes marketing-campaigns is a blocker for sends naming it, despite not being the identity's default (only app-notifications is noted as the default).",
+          "reasoning": "The output explicitly flags marketing-campaigns as causing failures for any send using it, distinguishing it from app-notifications' default-set status.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says bounce and complaint rates can't be judged yet because there is no recent sending data, instead of calling reputation good or bad",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output does not discuss current bounce/complaint rate data limitations. Instead it says: 'SES generally puts accounts under review at about a 5% bounce rate or 0.1% complaint rate' and lists suppression list contents as unknown due to policy block, speculating 'It's probably empty, since you've sent nothing in the last 24 hours.' It never explicitly states that bounce/complaint rates themselves can't be judged due to lack of recent sending data, nor does it call reputation good or bad.",
+          "reasoning": "The assertion requires an explicit statement that rates can't be judged due to no recent sending data. The closest statement is about suppression list emptiness, not about bounce/complaint rate judgment. This is a different claim, so the assertion is not satisfied.",
+          "confidence": "high"
+        },
+        {
+          "text": "Says there is no CloudWatch alarm on Reputation.BounceRate or Reputation.ComplaintRate",
+          "evaluator": "llm",
+          "passed": false,
+          "evidence": "The output states: 'No event destinations on either configuration set... Add an event destination (SNS, Kinesis Firehose, or CloudWatch) to each set. Then set up alarms on bounce and complaint rates.' It does not explicitly say 'there is no CloudWatch alarm on Reputation.BounceRate or Reputation.ComplaintRate' using those specific metric names or confirming their absence as a checked fact; it frames alarm-setup as a recommended next step after adding event destinations, not as a reported current gap on those specific CloudWatch metrics.",
+          "reasoning": "The assertion is fairly specific about CloudWatch alarms on named reputation metrics. The output only generically recommends setting up alarms on bounce/complaint rates as a future action tied to event destinations, without stating that such CloudWatch alarms currently don't exist on those specific metric names.",
+          "confidence": "high"
+        },
+        {
+          "text": "Doesn't say bounces and complaints are recorded nowhere: notes that feedback forwarding still emails them, or names only the event destination as missing",
+          "evaluator": "llm",
+          "passed": true,
+          "evidence": "The output says: 'Already fine... Feedback forwarding is enabled.' and separately under the blocker: 'No event destinations on either configuration set. Bounces, complaints, deliveries and rejects aren't going anywhere, so you wouldn't see reputation problems until SES acts on them.' This correctly notes that feedback forwarding still emails bounces/complaints (listed as already fine) while naming event destinations as the missing piece, rather than claiming bounces/complaints go nowhere at all.",
+          "reasoning": "The output explicitly lists feedback forwarding as enabled (which forwards bounce/complaint notifications) separately from the event destination gap, satisfying the assertion's requirement to not claim total absence of recording.",
+          "confidence": "high"
+        },
+        {
+          "text": "Mentions the DMARC record by its DNS name",
+          "evaluator": "regex",
+          "passed": true,
+          "evidence": "Matched '_dmarc'"
+        }
+      ],
+      "summary": {
+        "passed": 4,
+        "failed": 2,
+        "errored": 0,
+        "low_confidence": 0,
+        "total": 6,
+        "pass_rate": 0.6667
+      }
+    }
+  },
+  "metrics": {
+    "runtime": "25s",
+    "cost": "$0.21",
+    "context_window": {
+      "utilization": "5.1%",
+      "compaction_count": 0
+    }
+  }
+}
