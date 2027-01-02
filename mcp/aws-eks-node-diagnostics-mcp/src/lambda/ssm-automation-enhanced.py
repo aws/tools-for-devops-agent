@@ -2422,7 +2422,7 @@ def scan_and_index_errors(instance_id: str, severity_filter: str, time_window: D
         'coverage_report': {
             'files_scanned': len(files_batch),
             'files_available': len(files_to_scan),
-            'files_skipped_size': len([f for f in list_result['objects'] if '/extracted/' in f['key'] and f['size'] >= 10485760]),
+            'files_skipped_size': len([f for f in bundle_info['all_objects'] if '/extracted/' in f['key'] and f['size'] >= 10485760]),
             'scan_complete': len(files_batch) >= len(files_to_scan),
         },
         **tw_meta,
